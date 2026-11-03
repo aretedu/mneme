@@ -1,0 +1,176 @@
+version: "3"
+
+vars:
+  BIN: bin/anki
+  COMPOSE_DATABASE_URL: postgres://anki:anki@localhost:5432/anki?sslmode=disable
+  MIGRATE_DATABASE_URL: postgres://anki:anki@postgres:5432/anki?sslmode=disable&x-migrations-table=cards_schema_migrations
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  run:
+    desc: Run the app locally (needs ANKI_CARDS_DATABASE_URL, e.g. after `task up:db`)
+    env:
+      ANKI_CARDS_DATABASE_URL: '{{.ANKI_CARDS_DATABASE_URL | default .COMPOSE_DATABASE_URL}}'
+    cmds:
+      - go run ./cmd/anki
+
+  build:
+    desc: Build the binary into {{.BIN}}
+    sources:
+      - go.mod
+      - go.sum
+      - cmd/**/*.go
+      - internal/**/*.go
+    generates:
+      - '{{.BIN}}'
+    cmds:
+      - go build -trimpath -ldflags="-s -w" -o {{.BIN}} ./cmd/anki
+
+  test:
+    desc: Run unit tests
+    cmds:
+      - go test ./...
+
+  test:race:
+    desc: Run unit tests with the race detector
+    cmds:
+      - go test -race ./...
+
+  test:cover:
+    desc: Run tests with coverage report
+    cmds:
+      - mkdir -p bin
+      - go test -coverprofile=bin/coverage.out ./...
+      - go tool cover -func=bin/coverage.out
+
+  test:integration:
+    desc: Run Postgres integration tests (uses compose postgres by default)
+    env:
+      ANKI_CARDS_TEST_DATABASE_URL: '{{.ANKI_CARDS_TEST_DATABASE_URL | default .COMPOSE_DATABASE_URL}}'
+    cmds:
+      - go test -count=1 ./internal/cards/adapter/out/postgres/...
+
+  generate:
+    desc: Run all code generation
+    cmds:
+      - task: generate:sqlc
+      - task: generate:mocks
+
+  generate:sqlc:
+    desc: Generate sqlc code
+    cmds:
+      - sqlc generate -f .sqlc.yaml
+
+  generate:mocks:
+    desc: Generate mockery mocks
+    cmds:
+      - mockery --config .mockery.yaml
+
+  tools:
+    desc: Install codegen tools with the current Go toolchain
+    cmds:
+      - go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
+      - go install github.com/vektra/mockery/v3@v3.8.0
+
+  fmt:
+    desc: Format code
+    cmds:
+      - gofmt -w cmd internal
+
+  lint:
+    desc: Check formatting and run go vet
+    cmds:
+      - test -z "$(gofmt -l cmd internal)" || (gofmt -l cmd internal && exit 1)
+      - go vet ./...
+
+  tidy:
+    desc: Tidy go.mod
+    cmds:
+      - go mod tidy
+
+  clean:
+    desc: Remove build artifacts
+    cmds:
+      - rm -rf bin
+
+  docker:build:
+    desc: Build the app image
+    cmds:
+      - docker compose build app
+
+  up:
+    desc: Start postgres, run migrations and the app
+    cmds:
+      - docker compose up --build -d
+      - docker compose ps
+
+  up:db:
+    desc: Start postgres and apply migrations only
+    cmds:
+      - docker compose up -d --wait postgres
+      - docker compose run --rm cards-migrate
+
+  down:
+    desc: Stop the stack
+    cmds:
+      - docker compose down
+
+  down:volumes:
+    desc: Stop the stack and delete the database volume
+    prompt: This deletes the local database. Continue?
+    cmds:
+      - docker compose down -v
+
+  logs:
+    desc: Follow app logs
+    cmds:
+      - docker compose logs -f app
+
+  migrate:up:
+    desc: Apply cards migrations
+    cmds:
+      - docker compose run --rm cards-migrate
+
+  migrate:down:
+    desc: Roll back the last cards migration
+    cmds:
+      - docker compose run --rm cards-migrate -path=/migrations -database='{{.MIGRATE_DATABASE_URL}}' down 1
+
+  migrate:create:
+    desc: 'Create a cards migration, e.g. task migrate:create -- add_tags'
+    requires:
+      vars: [CLI_ARGS]
+    cmds:
+      - docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/internal/cards/adapter/out/postgres/migrations:/migrations" migrate/migrate:v4.18.3 create -ext sql -dir /migrations -seq -digits 6 {{.CLI_ARGS}}
+
+  psql:
+    desc: Open psql in the postgres container
+    cmds:
+      - docker compose exec postgres psql -U anki -d anki
+
+  web:install:
+    desc: Install frontend dependencies
+    dir: frontend
+    cmds:
+      - npm install
+
+  web:dev:
+    desc: Run the frontend dev server on :5173 (proxies /api to :8080)
+    dir: frontend
+    cmds:
+      - npm run dev
+
+  web:build:
+    desc: Typecheck and build the frontend into frontend/dist
+    dir: frontend
+    cmds:
+      - npm run build
+
+  web:test:
+    desc: Run frontend unit tests
+    dir: frontend
+    cmds:
+      - npm test

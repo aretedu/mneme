@@ -1,0 +1,10 @@
+template: testify
+dir: internal/cards/usecase/mocks
+filename: mocks.go
+pkgname: mocks
+structname: "Mock{{.InterfaceName}}"
+packages:
+  github.com/dev/anki/internal/cards/usecase:
+    interfaces:
+      Cards:
+      Repository:
