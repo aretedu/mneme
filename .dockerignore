@@ -1,0 +1,13 @@
+.git
+.idea
+bin
+docs
+context.md
+*.md
+Taskfile.yaml
+compose.yaml
+Dockerfile
+.dockerignore
+**/*_test.go
+internal/cards/usecase/mocks
+frontend
