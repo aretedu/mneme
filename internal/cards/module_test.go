@@ -1,0 +1,113 @@
+package cards_test
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"github.com/dev/anki/internal/cards"
+	"github.com/dev/anki/internal/cards/config"
+	"github.com/dev/anki/internal/cards/domain"
+	"github.com/dev/anki/internal/cards/usecase/mocks"
+	"github.com/dev/anki/internal/platform/auth"
+)
+
+var (
+	testTime   = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
+	testUser   = uuid.New()
+	testConfig = config.Config{MaxBodyBytes: 1024, DatabaseURL: "postgres://unused"}
+)
+
+func fixedClock() time.Time {
+	return testTime
+}
+
+func newMux(t *testing.T) (*http.ServeMux, *mocks.MockRepository) {
+	t.Helper()
+
+	repo := mocks.NewMockRepository(t)
+	module, err := cards.NewWith(testConfig, repo, fixedClock)
+	require.NoError(t, err)
+
+	mux := http.NewServeMux()
+	module.Routes(mux)
+	return mux, repo
+}
+
+func do(mux http.Handler, method, path, body string) *httptest.ResponseRecorder {
+	var reader io.Reader
+	if body != "" {
+		reader = strings.NewReader(body)
+	}
+	req := httptest.NewRequest(method, path, reader)
+	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestNewRejectsInvalidConfig(t *testing.T) {
+	module, err := cards.New(config.Config{}, nil)
+
+	require.ErrorContains(t, err, "database url is required")
+	require.Nil(t, module)
+}
+
+func TestNewWithRejectsInvalidConfig(t *testing.T) {
+	module, err := cards.NewWith(config.Config{}, mocks.NewMockRepository(t), fixedClock)
+
+	require.Error(t, err)
+	require.Nil(t, module)
+}
+
+func TestListGoesThroughToRepository(t *testing.T) {
+	mux, repo := newMux(t)
+	card, err := domain.NewCard(uuid.New(), testUser, "Question", "Answer", testTime)
+	require.NoError(t, err)
+	repo.EXPECT().List(mock.Anything, testUser).Return([]domain.Card{card}, nil).Once()
+
+	rec := do(mux, http.MethodGet, "/api/cards", "")
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), card.ID.String())
+	require.Contains(t, rec.Body.String(), `"title":"Question"`)
+}
+
+func TestCreateStoresNormalizedCardWithClockTime(t *testing.T) {
+	mux, repo := newMux(t)
+	var stored domain.Card
+	repo.EXPECT().Insert(mock.Anything, mock.Anything).
+		Run(func(_ context.Context, card domain.Card) { stored = card }).
+		Return(nil).Once()
+
+	rec := do(mux, http.MethodPost, "/api/cards", `{"title":"  Question ","content":" Answer "}`)
+
+	require.Equal(t, http.StatusCreated, rec.Code)
+	require.NotEqual(t, uuid.Nil(), stored.ID)
+	require.Equal(t, testUser, stored.UserID)
+	require.Equal(t, "Question", stored.Title)
+	require.Equal(t, "Answer", stored.Content)
+	require.Equal(t, testTime, stored.CreatedAt)
+	require.Equal(t, "/api/cards/"+stored.ID.String(), rec.Header().Get("Location"))
+}
+
+func TestRepositoryFailureBecomesInternalError(t *testing.T) {
+	mux, repo := newMux(t)
+	repo.EXPECT().List(mock.Anything, testUser).Return(nil, io.ErrUnexpectedEOF).Once()
+
+	rec := do(mux, http.MethodGet, "/api/cards", "")
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+	require.JSONEq(t, `{"error":"internal server error"}`, rec.Body.String())
+}
