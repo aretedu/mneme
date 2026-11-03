@@ -58,3 +58,17 @@ curl -H 'X-User-ID: 0195f4d2-8b1e-7c3a-9f00-000000000001' \
      -H 'Content-Type: application/json' \
      -d '{"title":"Q","content":"A"}' localhost:8080/api/cards
 ```
+
+## frontend
+
+`frontend/` — mneme, React + TypeScript + Vite. The dev server proxies `/api`
+to `localhost:8080` (override with `MNEME_API`), so no CORS is needed. The user
+id sent in `X-User-ID` is generated once and kept in `localStorage`; click it in
+the header to switch users.
+
+```
+task up            # backend
+task web:install
+task web:dev       # http://localhost:5173
+task web:test
+```
