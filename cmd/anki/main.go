@@ -1,0 +1,16 @@
+package main
+
+import (
+	"context"
+	"log/slog"
+	"os"
+
+	"github.com/dev/anki/internal/app"
+)
+
+func main() {
+	if err := app.Run(context.Background()); err != nil {
+		slog.Error("anki stopped", "err", err)
+		os.Exit(1)
+	}
+}
