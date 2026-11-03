@@ -1,0 +1,213 @@
+package postgres_test
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/require"
+
+	"github.com/dev/anki/internal/cards/adapter/out/postgres"
+	"github.com/dev/anki/internal/cards/domain"
+)
+
+const testDatabaseURLEnv = "ANKI_CARDS_TEST_DATABASE_URL"
+
+var (
+	base  = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
+	owner = uuid.NewV7()
+)
+
+func newRepository(t *testing.T) *postgres.Repository {
+	t.Helper()
+
+	databaseURL := os.Getenv(testDatabaseURLEnv)
+	if databaseURL == "" {
+		t.Skipf("%s is not set", testDatabaseURLEnv)
+	}
+
+	ctx := context.Background()
+	admin, err := pgxpool.New(ctx, databaseURL)
+	require.NoError(t, err)
+
+	schema := "cards_test_" + strings.ReplaceAll(uuid.NewV7().String(), "-", "")
+	_, err = admin.Exec(ctx, "CREATE SCHEMA "+schema)
+	if err != nil {
+		admin.Close()
+	}
+	require.NoError(t, err)
+
+	t.Cleanup(func() {
+		_, dropErr := admin.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
+		admin.Close()
+		require.NoError(t, dropErr)
+	})
+
+	cfg, err := pgxpool.ParseConfig(databaseURL)
+	require.NoError(t, err)
+	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	require.NoError(t, err)
+	t.Cleanup(pool.Close)
+
+	migrations, err := filepath.Glob("migrations/*.up.sql")
+	require.NoError(t, err)
+	require.NotEmpty(t, migrations)
+	for _, file := range migrations {
+		migration, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = pool.Exec(ctx, string(migration))
+		require.NoError(t, err, file)
+	}
+
+	return postgres.NewRepository(pool)
+}
+
+func newCard(t *testing.T, title string, offset time.Duration) domain.Card {
+	t.Helper()
+	return newCardOf(t, owner, title, offset)
+}
+
+func newCardOf(t *testing.T, userID uuid.UUID, title string, offset time.Duration) domain.Card {
+	t.Helper()
+
+	card, err := domain.NewCard(uuid.NewV7(), userID, title, "content of "+title, base.Add(offset))
+	require.NoError(t, err)
+	return card
+}
+
+func requireSameCard(t *testing.T, want, got domain.Card) {
+	t.Helper()
+
+	require.Equal(t, want.ID, got.ID)
+	require.Equal(t, want.UserID, got.UserID)
+	require.Equal(t, want.Title, got.Title)
+	require.Equal(t, want.Content, got.Content)
+	require.True(t, want.CreatedAt.Equal(got.CreatedAt), "created at: want %v, got %v", want.CreatedAt, got.CreatedAt)
+	require.True(t, want.UpdatedAt.Equal(got.UpdatedAt), "updated at: want %v, got %v", want.UpdatedAt, got.UpdatedAt)
+}
+
+func TestRepositoryInsertGet(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	card := newCard(t, "a", 0)
+
+	require.NoError(t, repo.Insert(ctx, card))
+
+	got, err := repo.Get(ctx, owner, card.ID)
+	require.NoError(t, err)
+	requireSameCard(t, card, got)
+}
+
+func TestRepositoryInsertDuplicate(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	card := newCard(t, "a", 0)
+	require.NoError(t, repo.Insert(ctx, card))
+
+	require.Error(t, repo.Insert(ctx, card))
+}
+
+func TestRepositoryListOrdersByCreation(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	third := newCard(t, "c", 2*time.Minute)
+	first := newCard(t, "a", 0)
+	second := newCard(t, "b", time.Minute)
+	for _, card := range []domain.Card{third, first, second} {
+		require.NoError(t, repo.Insert(ctx, card))
+	}
+
+	got, err := repo.List(ctx, owner)
+
+	require.NoError(t, err)
+	require.Len(t, got, 3)
+	requireSameCard(t, first, got[0])
+	requireSameCard(t, second, got[1])
+	requireSameCard(t, third, got[2])
+}
+
+func TestRepositoryListEmpty(t *testing.T) {
+	repo := newRepository(t)
+
+	got, err := repo.List(context.Background(), owner)
+
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	require.Empty(t, got)
+}
+
+func TestRepositoryUpdateAndDelete(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	card := newCard(t, "a", 0)
+	require.NoError(t, repo.Insert(ctx, card))
+
+	require.NoError(t, card.Edit("new title", "new content", base.Add(time.Hour)))
+	require.NoError(t, repo.Update(ctx, card))
+
+	got, err := repo.Get(ctx, owner, card.ID)
+	require.NoError(t, err)
+	requireSameCard(t, card, got)
+
+	require.NoError(t, repo.Delete(ctx, owner, card.ID))
+	_, err = repo.Get(ctx, owner, card.ID)
+	require.ErrorIs(t, err, domain.ErrNotFound)
+}
+
+func TestRepositoryMissingCard(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	card := newCard(t, "a", 0)
+
+	_, err := repo.Get(ctx, owner, card.ID)
+	require.ErrorIs(t, err, domain.ErrNotFound)
+	require.ErrorIs(t, repo.Update(ctx, card), domain.ErrNotFound)
+	require.ErrorIs(t, repo.Delete(ctx, owner, card.ID), domain.ErrNotFound)
+}
+
+func TestRepositoryIsolatesUsers(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	stranger := uuid.NewV7()
+	mine := newCard(t, "mine", 0)
+	theirs := newCardOf(t, stranger, "theirs", time.Minute)
+	require.NoError(t, repo.Insert(ctx, mine))
+	require.NoError(t, repo.Insert(ctx, theirs))
+
+	got, err := repo.List(ctx, owner)
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	requireSameCard(t, mine, got[0])
+
+	_, err = repo.Get(ctx, owner, theirs.ID)
+	require.ErrorIs(t, err, domain.ErrNotFound)
+
+	hijack := theirs
+	hijack.UserID = owner
+	require.NoError(t, hijack.Edit("stolen", "stolen", base.Add(time.Hour)))
+	require.ErrorIs(t, repo.Update(ctx, hijack), domain.ErrNotFound)
+	require.ErrorIs(t, repo.Delete(ctx, owner, theirs.ID), domain.ErrNotFound)
+
+	still, err := repo.Get(ctx, stranger, theirs.ID)
+	require.NoError(t, err)
+	requireSameCard(t, theirs, still)
+}
+
+func TestSchemaEnforcesFieldRules(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	newRaw := func(title string) domain.Card {
+		return domain.Card{ID: uuid.NewV7(), UserID: owner, Title: title, Content: "x", CreatedAt: base, UpdatedAt: base}
+	}
+
+	require.Error(t, repo.Insert(ctx, newRaw("")))
+	require.Error(t, repo.Insert(ctx, newRaw(strings.Repeat("я", domain.MaxFieldRunes+1))))
+	require.NoError(t, repo.Insert(ctx, newRaw(strings.Repeat("я", domain.MaxFieldRunes))))
+}

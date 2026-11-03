@@ -1,0 +1,101 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	dbgen "github.com/dev/anki/internal/cards/adapter/out/postgres/sqlc"
+	"github.com/dev/anki/internal/cards/domain"
+)
+
+type Querier = dbgen.DBTX
+
+type Repository struct {
+	queries *dbgen.Queries
+}
+
+func NewRepository(db Querier) *Repository {
+	return &Repository{queries: dbgen.New(db)}
+}
+
+func (r *Repository) Insert(ctx context.Context, card domain.Card) error {
+	err := r.queries.InsertCard(ctx, dbgen.InsertCardParams{
+		ID:        card.ID,
+		UserID:    card.UserID,
+		Title:     card.Title,
+		Content:   card.Content,
+		CreatedAt: card.CreatedAt,
+		UpdatedAt: card.UpdatedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("insert into cards: %w", err)
+	}
+	return nil
+}
+
+func (r *Repository) Get(ctx context.Context, userID, id uuid.UUID) (domain.Card, error) {
+	row, err := r.queries.GetCard(ctx, dbgen.GetCardParams{ID: id, UserID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Card{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return domain.Card{}, fmt.Errorf("select card: %w", err)
+	}
+	return toDomain(row), nil
+}
+
+func (r *Repository) List(ctx context.Context, userID uuid.UUID) ([]domain.Card, error) {
+	rows, err := r.queries.ListCards(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("select cards: %w", err)
+	}
+
+	cards := make([]domain.Card, 0, len(rows))
+	for _, row := range rows {
+		cards = append(cards, toDomain(row))
+	}
+	return cards, nil
+}
+
+func (r *Repository) Update(ctx context.Context, card domain.Card) error {
+	affected, err := r.queries.UpdateCard(ctx, dbgen.UpdateCardParams{
+		ID:        card.ID,
+		UserID:    card.UserID,
+		Title:     card.Title,
+		Content:   card.Content,
+		UpdatedAt: card.UpdatedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("update cards: %w", err)
+	}
+	if affected == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repository) Delete(ctx context.Context, userID, id uuid.UUID) error {
+	affected, err := r.queries.DeleteCard(ctx, dbgen.DeleteCardParams{ID: id, UserID: userID})
+	if err != nil {
+		return fmt.Errorf("delete from cards: %w", err)
+	}
+	if affected == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func toDomain(row dbgen.Card) domain.Card {
+	return domain.Card{
+		ID:        row.ID,
+		UserID:    row.UserID,
+		Title:     row.Title,
+		Content:   row.Content,
+		CreatedAt: row.CreatedAt.UTC(),
+		UpdatedAt: row.UpdatedAt.UTC(),
+	}
+}
