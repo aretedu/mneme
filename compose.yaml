@@ -1,0 +1,53 @@
+name: anki
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: anki
+      POSTGRES_PASSWORD: anki
+      POSTGRES_DB: anki
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anki -d anki"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
+  cards-migrate:
+    image: migrate/migrate:v4.18.3
+    command:
+      - -path=/migrations
+      - -database=postgres://anki:anki@postgres:5432/anki?sslmode=disable&x-migrations-table=cards_schema_migrations
+      - up
+    volumes:
+      - ./internal/cards/adapter/out/postgres/migrations:/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build: .
+    image: anki:local
+    environment:
+      ANKI_CARDS_DATABASE_URL: postgres://anki:anki@postgres:5432/anki?sslmode=disable
+      ANKI_LOG_LEVEL: debug
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      cards-migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+volumes:
+  pgdata:
