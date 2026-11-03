@@ -1,0 +1,20 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: internal/cards/adapter/out/postgres/migrations
+    queries: internal/cards/adapter/out/postgres/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/cards/adapter/out/postgres/sqlc
+        sql_package: pgx/v5
+        emit_empty_slices: true
+        overrides:
+          - db_type: uuid
+            go_type:
+              import: uuid
+              type: UUID
+          - db_type: timestamptz
+            go_type:
+              import: time
+              type: Time
