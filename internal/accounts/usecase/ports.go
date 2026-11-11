@@ -1,0 +1,33 @@
+package usecase
+
+import (
+	"context"
+	"time"
+	"uuid"
+
+	"github.com/aretedu/mneme-users/internal/accounts/domain"
+)
+
+const MaxBatch = 100
+
+type Accounts interface {
+	SignIn(ctx context.Context, profile domain.ExternalProfile) (domain.User, error)
+	Get(ctx context.Context, id uuid.UUID) (domain.User, error)
+	BatchGet(ctx context.Context, ids []uuid.UUID) ([]domain.User, error)
+	Rename(ctx context.Context, id uuid.UUID, name string) (domain.User, error)
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+type Repository interface {
+	FindByIdentity(ctx context.Context, provider, subject string) (domain.User, bool, error)
+	Create(ctx context.Context, user domain.User, identity domain.Identity) error
+	TouchIdentity(ctx context.Context, provider, subject, email string, at time.Time) error
+	Get(ctx context.Context, id uuid.UUID) (domain.User, error)
+	List(ctx context.Context, ids []uuid.UUID) ([]domain.User, error)
+	Update(ctx context.Context, user domain.User) error
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+type DeleteHook func(ctx context.Context, userID uuid.UUID) error
+
+type Clock func() time.Time
