@@ -8,7 +8,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/dev/anki/internal/platform/logging"
+	"github.com/dev/mneme/internal/platform/logging"
 )
 
 const (

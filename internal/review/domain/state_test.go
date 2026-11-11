@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/review/domain"
+	"github.com/dev/mneme/internal/review/domain"
 )
 
 var now = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)

@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"uuid"
 
-	"github.com/dev/anki/internal/platform/httpx"
-	"github.com/dev/anki/internal/platform/logging"
+	"github.com/dev/mneme/internal/platform/httpx"
+	"github.com/dev/mneme/internal/platform/logging"
 )
 
 type ctxKey struct{}

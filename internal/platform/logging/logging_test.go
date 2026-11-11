@@ -12,7 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/platform/logging"
+	"github.com/dev/mneme/internal/platform/logging"
 )
 
 func decodeLines(t *testing.T, buf *bytes.Buffer) []map[string]any {

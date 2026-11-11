@@ -5,11 +5,11 @@ import (
 	"errors"
 	"uuid"
 
-	"github.com/dev/anki/internal/cards"
-	cardsdomain "github.com/dev/anki/internal/cards/domain"
-	cardsusecase "github.com/dev/anki/internal/cards/usecase"
-	reviewdomain "github.com/dev/anki/internal/review/domain"
-	reviewusecase "github.com/dev/anki/internal/review/usecase"
+	"github.com/dev/mneme/internal/cards"
+	cardsdomain "github.com/dev/mneme/internal/cards/domain"
+	cardsusecase "github.com/dev/mneme/internal/cards/usecase"
+	reviewdomain "github.com/dev/mneme/internal/review/domain"
+	reviewusecase "github.com/dev/mneme/internal/review/usecase"
 )
 
 type reviewCards struct {

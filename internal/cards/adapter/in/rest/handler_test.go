@@ -14,12 +14,12 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/cards/adapter/in/rest"
-	"github.com/dev/anki/internal/cards/config"
-	"github.com/dev/anki/internal/cards/domain"
-	"github.com/dev/anki/internal/cards/usecase"
-	"github.com/dev/anki/internal/cards/usecase/mocks"
-	"github.com/dev/anki/internal/platform/auth"
+	"github.com/dev/mneme/internal/cards/adapter/in/rest"
+	"github.com/dev/mneme/internal/cards/config"
+	"github.com/dev/mneme/internal/cards/domain"
+	"github.com/dev/mneme/internal/cards/usecase"
+	"github.com/dev/mneme/internal/cards/usecase/mocks"
+	"github.com/dev/mneme/internal/platform/auth"
 )
 
 const (

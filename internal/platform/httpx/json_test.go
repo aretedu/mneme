@@ -11,7 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/platform/httpx"
+	"github.com/dev/mneme/internal/platform/httpx"
 )
 
 type payload struct {

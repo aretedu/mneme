@@ -13,9 +13,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/cards/domain"
-	"github.com/dev/anki/internal/cards/usecase"
-	"github.com/dev/anki/internal/cards/usecase/mocks"
+	"github.com/dev/mneme/internal/cards/domain"
+	"github.com/dev/mneme/internal/cards/usecase"
+	"github.com/dev/mneme/internal/cards/usecase/mocks"
 )
 
 var (

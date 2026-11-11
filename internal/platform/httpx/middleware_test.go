@@ -12,8 +12,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/platform/httpx"
-	"github.com/dev/anki/internal/platform/logging"
+	"github.com/dev/mneme/internal/platform/httpx"
+	"github.com/dev/mneme/internal/platform/logging"
 )
 
 func captureLogs(t *testing.T) *bytes.Buffer {

@@ -12,10 +12,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/app"
-	"github.com/dev/anki/internal/platform/auth"
-	"github.com/dev/anki/internal/platform/httpx"
-	"github.com/dev/anki/internal/platform/logging"
+	"github.com/dev/mneme/internal/app"
+	"github.com/dev/mneme/internal/platform/auth"
+	"github.com/dev/mneme/internal/platform/httpx"
+	"github.com/dev/mneme/internal/platform/logging"
 )
 
 func TestNewRejectsInvalidConfigBeforeConnecting(t *testing.T) {
@@ -27,9 +27,9 @@ func TestNewRejectsInvalidConfigBeforeConnecting(t *testing.T) {
 
 func TestNewReportsDatabaseConnectionError(t *testing.T) {
 	cfg, err := app.LoadConfig(map[string]string{
-		"ANKI_CARDS_DATABASE_URL":  "postgres://%zz",
-		"ANKI_DECKS_DATABASE_URL":  "postgres://%zz",
-		"ANKI_REVIEW_DATABASE_URL": "postgres://%zz",
+		"MNEME_CARDS_DATABASE_URL":  "postgres://%zz",
+		"MNEME_DECKS_DATABASE_URL":  "postgres://%zz",
+		"MNEME_REVIEW_DATABASE_URL": "postgres://%zz",
 	})
 	require.NoError(t, err)
 
@@ -41,9 +41,9 @@ func TestNewReportsDatabaseConnectionError(t *testing.T) {
 
 func TestHandlerAppliesMiddleware(t *testing.T) {
 	cfg, err := app.LoadConfig(map[string]string{
-		"ANKI_CARDS_DATABASE_URL":  "postgres://localhost/anki",
-		"ANKI_DECKS_DATABASE_URL":  "postgres://localhost/anki",
-		"ANKI_REVIEW_DATABASE_URL": "postgres://localhost/anki",
+		"MNEME_CARDS_DATABASE_URL":  "postgres://localhost/mneme",
+		"MNEME_DECKS_DATABASE_URL":  "postgres://localhost/mneme",
+		"MNEME_REVIEW_DATABASE_URL": "postgres://localhost/mneme",
 	})
 	require.NoError(t, err)
 	var seen uuid.UUID
@@ -96,9 +96,9 @@ func TestHandlerAccessLogNamesRouteAndUser(t *testing.T) {
 	slog.SetDefault(logging.New(&buf, logging.Config{}))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 	cfg, err := app.LoadConfig(map[string]string{
-		"ANKI_CARDS_DATABASE_URL":  "postgres://localhost/anki",
-		"ANKI_DECKS_DATABASE_URL":  "postgres://localhost/anki",
-		"ANKI_REVIEW_DATABASE_URL": "postgres://localhost/anki",
+		"MNEME_CARDS_DATABASE_URL":  "postgres://localhost/mneme",
+		"MNEME_DECKS_DATABASE_URL":  "postgres://localhost/mneme",
+		"MNEME_REVIEW_DATABASE_URL": "postgres://localhost/mneme",
 	})
 	require.NoError(t, err)
 	routes := http.NewServeMux()

@@ -1,4 +1,4 @@
-module github.com/dev/anki
+module github.com/dev/mneme
 
 go 1.27.3
 

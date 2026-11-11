@@ -9,8 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/dev/anki/internal/review/domain"
-	"github.com/dev/anki/internal/review/usecase"
+	"github.com/dev/mneme/internal/review/domain"
+	"github.com/dev/mneme/internal/review/usecase"
 	mock "github.com/stretchr/testify/mock"
 )
 

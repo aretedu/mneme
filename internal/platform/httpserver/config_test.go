@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/platform/httpserver"
+	"github.com/dev/mneme/internal/platform/httpserver"
 )
 
 func validConfig() httpserver.Config {

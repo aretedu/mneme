@@ -12,12 +12,12 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/platform/auth"
-	"github.com/dev/anki/internal/review"
-	"github.com/dev/anki/internal/review/config"
-	"github.com/dev/anki/internal/review/domain"
-	"github.com/dev/anki/internal/review/usecase"
-	"github.com/dev/anki/internal/review/usecase/mocks"
+	"github.com/dev/mneme/internal/platform/auth"
+	"github.com/dev/mneme/internal/review"
+	"github.com/dev/mneme/internal/review/config"
+	"github.com/dev/mneme/internal/review/domain"
+	"github.com/dev/mneme/internal/review/usecase"
+	"github.com/dev/mneme/internal/review/usecase/mocks"
 )
 
 var (

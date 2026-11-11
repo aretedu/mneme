@@ -12,10 +12,10 @@ COPY cmd ./cmd
 COPY internal ./internal
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    go build -trimpath -ldflags="-s -w" -o /out/anki ./cmd/mneme
+    go build -trimpath -ldflags="-s -w" -o /out/mneme ./cmd/mneme
 
 FROM gcr.io/distroless/static-debian12:nonroot
-COPY --from=build /out/anki /anki
+COPY --from=build /out/mneme /mneme
 USER nonroot:nonroot
 EXPOSE 8080
-ENTRYPOINT ["/anki"]
+ENTRYPOINT ["/mneme"]

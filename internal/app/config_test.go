@@ -7,19 +7,19 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/app"
-	cardsconfig "github.com/dev/anki/internal/cards/config"
-	decksconfig "github.com/dev/anki/internal/decks/config"
-	reviewconfig "github.com/dev/anki/internal/review/config"
+	"github.com/dev/mneme/internal/app"
+	cardsconfig "github.com/dev/mneme/internal/cards/config"
+	decksconfig "github.com/dev/mneme/internal/decks/config"
+	reviewconfig "github.com/dev/mneme/internal/review/config"
 )
 
-const databaseURL = "postgres://user:secret@localhost:5432/anki"
+const databaseURL = "postgres://user:secret@localhost:5432/mneme"
 
 func environment(overrides map[string]string) map[string]string {
 	env := map[string]string{
-		"ANKI_CARDS_DATABASE_URL":  databaseURL,
-		"ANKI_DECKS_DATABASE_URL":  databaseURL,
-		"ANKI_REVIEW_DATABASE_URL": databaseURL,
+		"MNEME_CARDS_DATABASE_URL":  databaseURL,
+		"MNEME_DECKS_DATABASE_URL":  databaseURL,
+		"MNEME_REVIEW_DATABASE_URL": databaseURL,
 	}
 	for key, value := range overrides {
 		env[key] = value
@@ -51,20 +51,20 @@ func TestLoadConfigDefaults(t *testing.T) {
 
 func TestLoadConfigOverrides(t *testing.T) {
 	cfg, err := app.LoadConfig(environment(map[string]string{
-		"ANKI_HTTP_ADDR":                "127.0.0.1:9000",
-		"ANKI_HTTP_READ_HEADER_TIMEOUT": "1s",
-		"ANKI_HTTP_READ_TIMEOUT":        "2s",
-		"ANKI_HTTP_WRITE_TIMEOUT":       "3s",
-		"ANKI_HTTP_IDLE_TIMEOUT":        "4m",
-		"ANKI_HTTP_SHUTDOWN_TIMEOUT":    "5s",
-		"ANKI_HTTP_MAX_HEADER_BYTES":    "4096",
-		"ANKI_LOG_LEVEL":                "debug",
-		"ANKI_LOG_ADD_SOURCE":           "true",
-		"ANKI_AUTH_USER_ID_HEADER":      "X-Gateway-User",
-		"ANKI_CARDS_MAX_BODY_BYTES":     "2048",
-		"ANKI_DECKS_MAX_BODY_BYTES":     "1024",
-		"ANKI_REVIEW_MAX_BODY_BYTES":    "512",
-		"ANKI_REVIEW_NEW_CARDS_PER_DAY": "5",
+		"MNEME_HTTP_ADDR":                "127.0.0.1:9000",
+		"MNEME_HTTP_READ_HEADER_TIMEOUT": "1s",
+		"MNEME_HTTP_READ_TIMEOUT":        "2s",
+		"MNEME_HTTP_WRITE_TIMEOUT":       "3s",
+		"MNEME_HTTP_IDLE_TIMEOUT":        "4m",
+		"MNEME_HTTP_SHUTDOWN_TIMEOUT":    "5s",
+		"MNEME_HTTP_MAX_HEADER_BYTES":    "4096",
+		"MNEME_LOG_LEVEL":                "debug",
+		"MNEME_LOG_ADD_SOURCE":           "true",
+		"MNEME_AUTH_USER_ID_HEADER":      "X-Gateway-User",
+		"MNEME_CARDS_MAX_BODY_BYTES":     "2048",
+		"MNEME_DECKS_MAX_BODY_BYTES":     "1024",
+		"MNEME_REVIEW_MAX_BODY_BYTES":    "512",
+		"MNEME_REVIEW_NEW_CARDS_PER_DAY": "5",
 	}))
 
 	require.NoError(t, err)
@@ -88,10 +88,10 @@ func TestLoadConfigOverrides(t *testing.T) {
 
 func TestLoadConfigIgnoresVariablesWithoutPrefix(t *testing.T) {
 	cfg, err := app.LoadConfig(environment(map[string]string{
-		"ADDR":                ":1",
-		"HTTP_ADDR":           ":2",
-		"MAX_BODY_BYTES":      "1",
-		"ANKI_MAX_BODY_BYTES": "1",
+		"ADDR":                 ":1",
+		"HTTP_ADDR":            ":2",
+		"MAX_BODY_BYTES":       "1",
+		"MNEME_MAX_BODY_BYTES": "1",
 	}))
 
 	require.NoError(t, err)
@@ -100,7 +100,7 @@ func TestLoadConfigIgnoresVariablesWithoutPrefix(t *testing.T) {
 }
 
 func TestLoadConfigRequiresEveryModuleDatabaseURL(t *testing.T) {
-	for _, key := range []string{"ANKI_CARDS_DATABASE_URL", "ANKI_DECKS_DATABASE_URL", "ANKI_REVIEW_DATABASE_URL"} {
+	for _, key := range []string{"MNEME_CARDS_DATABASE_URL", "MNEME_DECKS_DATABASE_URL", "MNEME_REVIEW_DATABASE_URL"} {
 		t.Run(key+"/unset", func(t *testing.T) {
 			env := environment(nil)
 			delete(env, key)
@@ -120,15 +120,15 @@ func TestLoadConfigRequiresEveryModuleDatabaseURL(t *testing.T) {
 }
 
 func TestLoadConfigDoesNotShareDatabaseURLs(t *testing.T) {
-	_, err := app.LoadConfig(map[string]string{"ANKI_DATABASE_URL": databaseURL, "ANKI_CARDS_DATABASE_URL": databaseURL})
+	_, err := app.LoadConfig(map[string]string{"MNEME_DATABASE_URL": databaseURL, "MNEME_CARDS_DATABASE_URL": databaseURL})
 
-	require.ErrorContains(t, err, "ANKI_DECKS_DATABASE_URL")
-	require.ErrorContains(t, err, "ANKI_REVIEW_DATABASE_URL")
-	require.NotContains(t, err.Error(), "ANKI_CARDS_DATABASE_URL")
+	require.ErrorContains(t, err, "MNEME_DECKS_DATABASE_URL")
+	require.ErrorContains(t, err, "MNEME_REVIEW_DATABASE_URL")
+	require.NotContains(t, err.Error(), "MNEME_CARDS_DATABASE_URL")
 }
 
 func TestLoadConfigRejectsBlankDatabaseURL(t *testing.T) {
-	for _, key := range []string{"ANKI_CARDS_DATABASE_URL", "ANKI_DECKS_DATABASE_URL", "ANKI_REVIEW_DATABASE_URL"} {
+	for _, key := range []string{"MNEME_CARDS_DATABASE_URL", "MNEME_DECKS_DATABASE_URL", "MNEME_REVIEW_DATABASE_URL"} {
 		_, err := app.LoadConfig(environment(map[string]string{key: "   "}))
 
 		require.ErrorContains(t, err, "database url is required", key)
@@ -137,11 +137,11 @@ func TestLoadConfigRejectsBlankDatabaseURL(t *testing.T) {
 
 func TestLoadConfigRejectsUnparsableValues(t *testing.T) {
 	for key, raw := range map[string]string{
-		"ANKI_HTTP_READ_TIMEOUT":     "soon",
-		"ANKI_CARDS_MAX_BODY_BYTES":  "lots",
-		"ANKI_DECKS_MAX_BODY_BYTES":  "lots",
-		"ANKI_REVIEW_MAX_BODY_BYTES": "lots",
-		"ANKI_LOG_LEVEL":             "loud",
+		"MNEME_HTTP_READ_TIMEOUT":     "soon",
+		"MNEME_CARDS_MAX_BODY_BYTES":  "lots",
+		"MNEME_DECKS_MAX_BODY_BYTES":  "lots",
+		"MNEME_REVIEW_MAX_BODY_BYTES": "lots",
+		"MNEME_LOG_LEVEL":             "loud",
 	} {
 		t.Run(key, func(t *testing.T) {
 			_, err := app.LoadConfig(environment(map[string]string{key: raw}))
@@ -158,15 +158,15 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 		raw     string
 		message string
 	}{
-		{key: "ANKI_HTTP_ADDR", raw: " ", message: "addr is required"},
-		{key: "ANKI_HTTP_SHUTDOWN_TIMEOUT", raw: "0s", message: "shutdown timeout must be positive"},
-		{key: "ANKI_HTTP_WRITE_TIMEOUT", raw: "-1s", message: "write timeout must be positive"},
-		{key: "ANKI_CARDS_MAX_BODY_BYTES", raw: "0", message: "cards config: max body bytes must be positive"},
-		{key: "ANKI_DECKS_MAX_BODY_BYTES", raw: "0", message: "decks config: max body bytes must be positive"},
-		{key: "ANKI_REVIEW_MAX_BODY_BYTES", raw: "0", message: "review config: max body bytes must be positive"},
-		{key: "ANKI_REVIEW_NEW_CARDS_PER_DAY", raw: "-1", message: "review config: new cards per day must not be negative"},
-		{key: "ANKI_HTTP_MAX_HEADER_BYTES", raw: "0", message: "max header bytes must be positive"},
-		{key: "ANKI_AUTH_USER_ID_HEADER", raw: " ", message: "user id header is required"},
+		{key: "MNEME_HTTP_ADDR", raw: " ", message: "addr is required"},
+		{key: "MNEME_HTTP_SHUTDOWN_TIMEOUT", raw: "0s", message: "shutdown timeout must be positive"},
+		{key: "MNEME_HTTP_WRITE_TIMEOUT", raw: "-1s", message: "write timeout must be positive"},
+		{key: "MNEME_CARDS_MAX_BODY_BYTES", raw: "0", message: "cards config: max body bytes must be positive"},
+		{key: "MNEME_DECKS_MAX_BODY_BYTES", raw: "0", message: "decks config: max body bytes must be positive"},
+		{key: "MNEME_REVIEW_MAX_BODY_BYTES", raw: "0", message: "review config: max body bytes must be positive"},
+		{key: "MNEME_REVIEW_NEW_CARDS_PER_DAY", raw: "-1", message: "review config: new cards per day must not be negative"},
+		{key: "MNEME_HTTP_MAX_HEADER_BYTES", raw: "0", message: "max header bytes must be positive"},
+		{key: "MNEME_AUTH_USER_ID_HEADER", raw: " ", message: "user id header is required"},
 	}
 
 	for _, tt := range tests {

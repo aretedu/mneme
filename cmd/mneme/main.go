@@ -6,7 +6,7 @@ import (
 	"os"
 	_ "time/tzdata"
 
-	"github.com/dev/anki/internal/app"
+	"github.com/dev/mneme/internal/app"
 )
 
 func main() {

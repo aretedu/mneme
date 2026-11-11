@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/platform/httpx"
+	"github.com/dev/mneme/internal/platform/httpx"
 )
 
 func pathUUID(t *testing.T, raw string) (uuid.UUID, bool) {

@@ -1,18 +1,18 @@
-name: anki
+name: mneme
 
 services:
   postgres:
     image: postgres:18-alpine
     environment:
-      POSTGRES_USER: anki
-      POSTGRES_PASSWORD: anki
-      POSTGRES_DB: anki
+      POSTGRES_USER: mneme
+      POSTGRES_PASSWORD: mneme
+      POSTGRES_DB: mneme
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U anki -d anki"]
+      test: ["CMD-SHELL", "pg_isready -U mneme -d mneme"]
       interval: 2s
       timeout: 3s
       retries: 30
@@ -22,7 +22,7 @@ services:
     image: migrate/migrate:v4.18.3
     command:
       - -path=/migrations
-      - -database=postgres://anki:anki@postgres:5432/anki?sslmode=disable&x-migrations-table=decks_schema_migrations
+      - -database=postgres://mneme:mneme@postgres:5432/mneme?sslmode=disable&x-migrations-table=decks_schema_migrations
       - up
     volumes:
       - ./internal/decks/adapter/out/postgres/migrations:/migrations:ro
@@ -35,7 +35,7 @@ services:
     image: migrate/migrate:v4.18.3
     command:
       - -path=/migrations
-      - -database=postgres://anki:anki@postgres:5432/anki?sslmode=disable&x-migrations-table=cards_schema_migrations
+      - -database=postgres://mneme:mneme@postgres:5432/mneme?sslmode=disable&x-migrations-table=cards_schema_migrations
       - up
     volumes:
       - ./internal/cards/adapter/out/postgres/migrations:/migrations:ro
@@ -48,7 +48,7 @@ services:
     image: migrate/migrate:v4.18.3
     command:
       - -path=/migrations
-      - -database=postgres://anki:anki@postgres:5432/anki?sslmode=disable&x-migrations-table=review_schema_migrations
+      - -database=postgres://mneme:mneme@postgres:5432/mneme?sslmode=disable&x-migrations-table=review_schema_migrations
       - up
     volumes:
       - ./internal/review/adapter/out/postgres/migrations:/migrations:ro
@@ -59,12 +59,12 @@ services:
 
   app:
     build: .
-    image: anki:local
+    image: mneme:local
     environment:
-      ANKI_CARDS_DATABASE_URL: postgres://anki:anki@postgres:5432/anki?sslmode=disable
-      ANKI_DECKS_DATABASE_URL: postgres://anki:anki@postgres:5432/anki?sslmode=disable
-      ANKI_REVIEW_DATABASE_URL: postgres://anki:anki@postgres:5432/anki?sslmode=disable
-      ANKI_LOG_LEVEL: debug
+      MNEME_CARDS_DATABASE_URL: postgres://mneme:mneme@postgres:5432/mneme?sslmode=disable
+      MNEME_DECKS_DATABASE_URL: postgres://mneme:mneme@postgres:5432/mneme?sslmode=disable
+      MNEME_REVIEW_DATABASE_URL: postgres://mneme:mneme@postgres:5432/mneme?sslmode=disable
+      MNEME_LOG_LEVEL: debug
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

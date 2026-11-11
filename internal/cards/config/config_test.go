@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/cards/config"
+	"github.com/dev/mneme/internal/cards/config"
 )
 
 func TestValidateAcceptsValidConfig(t *testing.T) {

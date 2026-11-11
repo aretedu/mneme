@@ -6,10 +6,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/dev/anki/internal/review/adapter/in/rest"
-	"github.com/dev/anki/internal/review/adapter/out/postgres"
-	"github.com/dev/anki/internal/review/config"
-	"github.com/dev/anki/internal/review/usecase"
+	"github.com/dev/mneme/internal/review/adapter/in/rest"
+	"github.com/dev/mneme/internal/review/adapter/out/postgres"
+	"github.com/dev/mneme/internal/review/config"
+	"github.com/dev/mneme/internal/review/usecase"
 )
 
 type Module struct {

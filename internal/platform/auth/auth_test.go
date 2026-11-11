@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/platform/auth"
+	"github.com/dev/mneme/internal/platform/auth"
 )
 
 const header = "X-User-ID"

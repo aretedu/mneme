@@ -5,7 +5,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/dev/anki/internal/review/domain"
+	"github.com/dev/mneme/internal/review/domain"
 )
 
 type Card struct {

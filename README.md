@@ -1,4 +1,4 @@
-## mneme - anki cards
+## mneme - spaced repetition flashcards
 
 ## layout
 
@@ -20,7 +20,7 @@
 ## auth
 
 There is no real authentication yet. The app trusts the user id from the
-`ANKI_AUTH_USER_ID_HEADER` header (`X-User-ID` by default), so it must only be
+`MNEME_AUTH_USER_ID_HEADER` header (`X-User-ID` by default), so it must only be
 exposed behind a gateway that sets this header. Every deck, card and review
 state belongs to a user; other users' data behaves as not found.
 
@@ -28,23 +28,23 @@ state belongs to a user; other users' data behaves as not found.
 
 | env | default |
 | --- | --- |
-| `ANKI_LOG_LEVEL` | `INFO` |
-| `ANKI_LOG_ADD_SOURCE` | `false` |
-| `ANKI_HTTP_ADDR` | `:8080` |
-| `ANKI_HTTP_READ_HEADER_TIMEOUT` | `5s` |
-| `ANKI_HTTP_READ_TIMEOUT` | `10s` |
-| `ANKI_HTTP_WRITE_TIMEOUT` | `10s` |
-| `ANKI_HTTP_IDLE_TIMEOUT` | `60s` |
-| `ANKI_HTTP_SHUTDOWN_TIMEOUT` | `10s` |
-| `ANKI_HTTP_MAX_HEADER_BYTES` | `16384` |
-| `ANKI_AUTH_USER_ID_HEADER` | `X-User-ID` |
-| `ANKI_DECKS_DATABASE_URL` | required |
-| `ANKI_DECKS_MAX_BODY_BYTES` | `65536` |
-| `ANKI_CARDS_DATABASE_URL` | required |
-| `ANKI_CARDS_MAX_BODY_BYTES` | `65536` |
-| `ANKI_REVIEW_DATABASE_URL` | required |
-| `ANKI_REVIEW_MAX_BODY_BYTES` | `65536` |
-| `ANKI_REVIEW_NEW_CARDS_PER_DAY` | `20` |
+| `MNEME_LOG_LEVEL` | `INFO` |
+| `MNEME_LOG_ADD_SOURCE` | `false` |
+| `MNEME_HTTP_ADDR` | `:8080` |
+| `MNEME_HTTP_READ_HEADER_TIMEOUT` | `5s` |
+| `MNEME_HTTP_READ_TIMEOUT` | `10s` |
+| `MNEME_HTTP_WRITE_TIMEOUT` | `10s` |
+| `MNEME_HTTP_IDLE_TIMEOUT` | `60s` |
+| `MNEME_HTTP_SHUTDOWN_TIMEOUT` | `10s` |
+| `MNEME_HTTP_MAX_HEADER_BYTES` | `16384` |
+| `MNEME_AUTH_USER_ID_HEADER` | `X-User-ID` |
+| `MNEME_DECKS_DATABASE_URL` | required |
+| `MNEME_DECKS_MAX_BODY_BYTES` | `65536` |
+| `MNEME_CARDS_DATABASE_URL` | required |
+| `MNEME_CARDS_MAX_BODY_BYTES` | `65536` |
+| `MNEME_REVIEW_DATABASE_URL` | required |
+| `MNEME_REVIEW_MAX_BODY_BYTES` | `65536` |
+| `MNEME_REVIEW_NEW_CARDS_PER_DAY` | `20` |
 
 Each module owns its tables and its migrations table (`<module>_schema_migrations`),
 so the URLs may point to one database or to separate ones.
@@ -70,7 +70,7 @@ in the same transaction as the state update; deleting a card deletes its history
 
 "Today" is the day in the `X-Timezone` request header (IANA name, the frontend sends
 the browser's zone; UTC when absent, 400 when unknown). The queue shows at most
-`ANKI_REVIEW_NEW_CARDS_PER_DAY` new cards per day, counted over the cards it is built
+`MNEME_REVIEW_NEW_CARDS_PER_DAY` new cards per day, counted over the cards it is built
 from, and reports the rest as `newTotal`.
 
 ## commands

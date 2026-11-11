@@ -14,11 +14,11 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/decks"
-	"github.com/dev/anki/internal/decks/config"
-	"github.com/dev/anki/internal/decks/domain"
-	"github.com/dev/anki/internal/decks/usecase/mocks"
-	"github.com/dev/anki/internal/platform/auth"
+	"github.com/dev/mneme/internal/decks"
+	"github.com/dev/mneme/internal/decks/config"
+	"github.com/dev/mneme/internal/decks/domain"
+	"github.com/dev/mneme/internal/decks/usecase/mocks"
+	"github.com/dev/mneme/internal/platform/auth"
 )
 
 var (

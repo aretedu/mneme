@@ -12,14 +12,14 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/dev/anki/internal/cards"
-	"github.com/dev/anki/internal/decks"
-	"github.com/dev/anki/internal/platform/auth"
-	"github.com/dev/anki/internal/platform/httpserver"
-	"github.com/dev/anki/internal/platform/httpx"
-	"github.com/dev/anki/internal/platform/logging"
-	"github.com/dev/anki/internal/platform/postgres"
-	"github.com/dev/anki/internal/review"
+	"github.com/dev/mneme/internal/cards"
+	"github.com/dev/mneme/internal/decks"
+	"github.com/dev/mneme/internal/platform/auth"
+	"github.com/dev/mneme/internal/platform/httpserver"
+	"github.com/dev/mneme/internal/platform/httpx"
+	"github.com/dev/mneme/internal/platform/logging"
+	"github.com/dev/mneme/internal/platform/postgres"
+	"github.com/dev/mneme/internal/review"
 )
 
 type App struct {

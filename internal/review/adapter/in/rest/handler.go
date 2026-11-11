@@ -8,11 +8,11 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/dev/anki/internal/platform/auth"
-	"github.com/dev/anki/internal/platform/httpx"
-	"github.com/dev/anki/internal/review/config"
-	"github.com/dev/anki/internal/review/domain"
-	"github.com/dev/anki/internal/review/usecase"
+	"github.com/dev/mneme/internal/platform/auth"
+	"github.com/dev/mneme/internal/platform/httpx"
+	"github.com/dev/mneme/internal/review/config"
+	"github.com/dev/mneme/internal/review/domain"
+	"github.com/dev/mneme/internal/review/usecase"
 )
 
 const (

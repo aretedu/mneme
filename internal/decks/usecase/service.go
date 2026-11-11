@@ -7,7 +7,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/dev/anki/internal/decks/domain"
+	"github.com/dev/mneme/internal/decks/domain"
 )
 
 type Service struct {

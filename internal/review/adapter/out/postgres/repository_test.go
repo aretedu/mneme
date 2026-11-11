@@ -12,11 +12,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/review/adapter/out/postgres"
-	"github.com/dev/anki/internal/review/domain"
+	"github.com/dev/mneme/internal/review/adapter/out/postgres"
+	"github.com/dev/mneme/internal/review/domain"
 )
 
-const testDatabaseURLEnv = "ANKI_REVIEW_TEST_DATABASE_URL"
+const testDatabaseURLEnv = "MNEME_REVIEW_TEST_DATABASE_URL"
 
 var (
 	base  = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)

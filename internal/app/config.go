@@ -9,14 +9,14 @@ import (
 
 	"github.com/caarlos0/env/v11"
 
-	cardsconfig "github.com/dev/anki/internal/cards/config"
-	decksconfig "github.com/dev/anki/internal/decks/config"
-	"github.com/dev/anki/internal/platform/httpserver"
-	"github.com/dev/anki/internal/platform/logging"
-	reviewconfig "github.com/dev/anki/internal/review/config"
+	cardsconfig "github.com/dev/mneme/internal/cards/config"
+	decksconfig "github.com/dev/mneme/internal/decks/config"
+	"github.com/dev/mneme/internal/platform/httpserver"
+	"github.com/dev/mneme/internal/platform/logging"
+	reviewconfig "github.com/dev/mneme/internal/review/config"
 )
 
-const envPrefix = "ANKI_"
+const envPrefix = "MNEME_"
 
 type Config struct {
 	Log    LogConfig           `envPrefix:"LOG_"`

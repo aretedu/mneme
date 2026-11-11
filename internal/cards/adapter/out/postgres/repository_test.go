@@ -12,12 +12,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/anki/internal/cards/adapter/out/postgres"
-	"github.com/dev/anki/internal/cards/domain"
-	"github.com/dev/anki/internal/cards/usecase"
+	"github.com/dev/mneme/internal/cards/adapter/out/postgres"
+	"github.com/dev/mneme/internal/cards/domain"
+	"github.com/dev/mneme/internal/cards/usecase"
 )
 
-const testDatabaseURLEnv = "ANKI_CARDS_TEST_DATABASE_URL"
+const testDatabaseURLEnv = "MNEME_CARDS_TEST_DATABASE_URL"
 
 var (
 	base  = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)

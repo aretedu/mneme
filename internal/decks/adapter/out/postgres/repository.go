@@ -8,8 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	dbgen "github.com/dev/anki/internal/decks/adapter/out/postgres/sqlc"
-	"github.com/dev/anki/internal/decks/domain"
+	dbgen "github.com/dev/mneme/internal/decks/adapter/out/postgres/sqlc"
+	"github.com/dev/mneme/internal/decks/domain"
 )
 
 type Querier = dbgen.DBTX
