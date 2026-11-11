@@ -31,6 +31,7 @@ Then open http://localhost: the gateway serves the built UI and the API on one o
 | VictoriaMetrics | http://localhost:8428/vmui | OTLP metrics from services, scrapes the gateway and the Victoria backends |
 | VictoriaLogs | http://localhost:9428/select/vmui | OTLP logs |
 | VictoriaTraces | http://localhost:10428 | OTLP traces from services and the gateway, read through Grafana |
+| RustFS | console http://localhost:9001 | S3 storage for card photos (`rustfs:9000` inside the network), keys from `MNEME_STORAGE_*` in `.env` |
 | Grafana | http://localhost:3000 | anonymous admin, dashboards `mneme-cards` and `mneme-users` |
 
 ## gateway

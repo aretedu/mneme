@@ -120,6 +120,11 @@ services:
       MNEME_CARDS_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
       MNEME_DECKS_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
       MNEME_REVIEW_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
+      MNEME_STORAGE_ENDPOINT: rustfs:9000
+      MNEME_STORAGE_ACCESS_KEY: ${MNEME_STORAGE_ACCESS_KEY:-mneme-local}
+      MNEME_STORAGE_SECRET_KEY: ${MNEME_STORAGE_SECRET_KEY:-mneme-local-secret}
+      MNEME_STORAGE_BUCKET: mneme-cards
+      MNEME_USERS_GRPC_TARGET: users:9090
       MNEME_LOG_LEVEL: debug
       MNEME_TELEMETRY_SERVICE_NAME: mneme-cards
       MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
@@ -132,6 +137,8 @@ services:
         condition: service_completed_successfully
       cards-review-migrate:
         condition: service_completed_successfully
+      rustfs:
+        condition: service_started
       victoria-metrics:
         condition: service_started
       victoria-logs:
@@ -143,6 +150,21 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+    restart: unless-stopped
+
+  rustfs:
+    image: rustfs/rustfs:1.0.3
+    environment:
+      RUSTFS_ACCESS_KEY: ${MNEME_STORAGE_ACCESS_KEY:-mneme-local}
+      RUSTFS_SECRET_KEY: ${MNEME_STORAGE_SECRET_KEY:-mneme-local-secret}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    volumes:
+      - rustfsdata:/data
+    ports:
+      - "127.0.0.1:9001:9001"
     restart: unless-stopped
 
   gateway:
@@ -229,6 +251,7 @@ networks:
         - subnet: 172.30.0.0/24
 
 volumes:
+  rustfsdata:
   pgdata:
   caddydata:
   vmdata:
