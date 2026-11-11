@@ -77,10 +77,10 @@ services:
     environment:
       MNEME_ACCOUNTS_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
       MNEME_IDENTITY_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
-      MNEME_IDENTITY_PUBLIC_ORIGIN: http://localhost:5173
-      MNEME_IDENTITY_GOOGLE_ISSUER: http://oidc.localhost:8090/google
-      MNEME_IDENTITY_GOOGLE_CLIENT_ID: mneme-local
-      MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: mneme-local-secret
+      MNEME_IDENTITY_PUBLIC_ORIGIN: ${MNEME_PUBLIC_ORIGIN:-http://localhost}
+      MNEME_IDENTITY_GOOGLE_ISSUER: ${MNEME_GOOGLE_ISSUER:-http://oidc.localhost:8090/google}
+      MNEME_IDENTITY_GOOGLE_CLIENT_ID: ${MNEME_GOOGLE_CLIENT_ID:-mneme-local}
+      MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: ${MNEME_GOOGLE_CLIENT_SECRET:-mneme-local-secret}
       MNEME_CARDS_GRPC_TARGET: cards:9090
       MNEME_LOG_LEVEL: debug
       MNEME_TELEMETRY_SERVICE_NAME: mneme-users
@@ -146,14 +146,17 @@ services:
     restart: unless-stopped
 
   gateway:
-    image: caddy:2.11.6-alpine
+    build:
+      context: ./gateway
+      additional_contexts:
+        web: ../web
+    image: mneme-gateway:local
     environment:
       OTEL_SERVICE_NAME: mneme-gateway
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:80:80"
     volumes:
-      - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddydata:/data
     depends_on:
       - cards

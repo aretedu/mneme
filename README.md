@@ -21,11 +21,11 @@ task psql:cards / task psql:users
 task down:volumes
 ```
 
-Then `task dev` in `../web` and open http://localhost:5173.
+Then open http://localhost: the gateway serves the built UI and the API on one origin.
 
 | service | address | notes |
 | --- | --- | --- |
-| gateway (Caddy) | http://localhost:8000 | the only entry to the services |
+| gateway (Caddy) | http://localhost | the UI (built from `../web` into the gateway image) and the only entry to the services |
 | mock OIDC | http://oidc.localhost:8090 | stands in for Google: any user name, claims as JSON |
 | postgres | localhost:5432 | one database and role per service (`cards`/`cards`, `users`/`users`), superuser `postgres` |
 | VictoriaMetrics | http://localhost:8428/vmui | OTLP metrics from services, scrapes the gateway and the Victoria backends |
@@ -41,6 +41,9 @@ Then `task dev` in `../web` and open http://localhost:5173.
   writes from a foreign `Origin` are refused, and the user id is passed on as
   `X-User-ID`; a client-sent `X-User-ID` is always stripped first
 - `/auth/session` itself is not routed, services publish no ports
+- everything else is the UI: `/assets/*` (hashed names) with a one-year
+  immutable cache and a real 404 when missing, every other path falls back to
+  `index.html` with `no-cache` and a strict CSP (`'self'` only, avatars from https)
 - every request gets a gateway span, so one trace covers the session check and
   the service call; Caddy exports it over OTLP/HTTP (`OTEL_*` env)
 
@@ -51,12 +54,24 @@ Users is configured with the mock provider as its "Google" issuer
 loopback, and inside the compose network `oidc.localhost` points at the mock's
 fixed address, so the browser and the users container see the same issuer URL.
 The sign-in page of the mock accepts any user name; put `sub`, `email`, `name`,
-`picture` into the claims field to choose who you are. The public origin is
-`http://localhost:5173` (the Vite dev server proxies `/api` and `/auth` here).
+`picture` into the claims field to choose who you are.
 
-For real Google set `MNEME_IDENTITY_GOOGLE_ISSUER` back to its default,
-`MNEME_IDENTITY_GOOGLE_CLIENT_ID`/`_SECRET` from a Google OAuth client and
-register `<public origin>/auth/google/callback` as its redirect URI.
+Settings come from `.env` (ignored by git, see `.env.example`):
+
+| variable | default |
+| --- | --- |
+| `MNEME_PUBLIC_ORIGIN` | `http://localhost` |
+| `MNEME_GOOGLE_ISSUER` | the mock provider |
+| `MNEME_GOOGLE_CLIENT_ID`, `MNEME_GOOGLE_CLIENT_SECRET` | the mock's dummy client |
+
+Real Google: in Google Cloud Console configure the OAuth consent screen, create
+an OAuth client of type "Web application" with the redirect URI
+`<MNEME_PUBLIC_ORIGIN>/auth/google/callback`, then put
+`MNEME_GOOGLE_ISSUER=https://accounts.google.com` and the client id and secret
+into `.env` and `task up`.
+
+Working on the UI with hot reload: `task dev` in `../web` proxies to the gateway;
+set `MNEME_PUBLIC_ORIGIN=http://localhost:5173` so sign-in returns to Vite.
 
 ## notes
 
