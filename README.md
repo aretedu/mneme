@@ -63,6 +63,8 @@ so the URLs may point to one database or to separate ones.
 Scheduling is SM-2: ease starts at 2.5 (min 1.3), good gives 1 → 6 → interval × ease days,
 hard −0.15 ease and ×1.2, easy +0.15 ease and ×1.3, again −0.2 ease, counts a lapse
 and brings the card back in 10 minutes.
+Every answer is also appended to `review_log` (grade, previous and new interval, ease)
+in the same transaction as the state update; deleting a card deletes its history.
 
 ## commands
 

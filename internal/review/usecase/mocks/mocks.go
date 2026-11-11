@@ -632,36 +632,37 @@ func (_c *MockRepository_ListByCards_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
-// Save provides a mock function for the type MockRepository
-func (_mock *MockRepository) Save(ctx context.Context, state domain.State) error {
-	ret := _mock.Called(ctx, state)
+// Record provides a mock function for the type MockRepository
+func (_mock *MockRepository) Record(ctx context.Context, state domain.State, entry domain.LogEntry) error {
+	ret := _mock.Called(ctx, state, entry)
 
 	if len(ret) == 0 {
-		panic("no return value specified for Save")
+		panic("no return value specified for Record")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.State) error); ok {
-		r0 = returnFunc(ctx, state)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.State, domain.LogEntry) error); ok {
+		r0 = returnFunc(ctx, state, entry)
 	} else {
 		r0 = ret.Error(0)
 	}
 	return r0
 }
 
-// MockRepository_Save_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Save'
-type MockRepository_Save_Call struct {
+// MockRepository_Record_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Record'
+type MockRepository_Record_Call struct {
 	*mock.Call
 }
 
-// Save is a helper method to define mock.On call
+// Record is a helper method to define mock.On call
 //   - ctx context.Context
 //   - state domain.State
-func (_e *MockRepository_Expecter) Save(ctx any, state any) *MockRepository_Save_Call {
-	return &MockRepository_Save_Call{Call: _e.mock.On("Save", ctx, state)}
+//   - entry domain.LogEntry
+func (_e *MockRepository_Expecter) Record(ctx any, state any, entry any) *MockRepository_Record_Call {
+	return &MockRepository_Record_Call{Call: _e.mock.On("Record", ctx, state, entry)}
 }
 
-func (_c *MockRepository_Save_Call) Run(run func(ctx context.Context, state domain.State)) *MockRepository_Save_Call {
+func (_c *MockRepository_Record_Call) Run(run func(ctx context.Context, state domain.State, entry domain.LogEntry)) *MockRepository_Record_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -671,20 +672,25 @@ func (_c *MockRepository_Save_Call) Run(run func(ctx context.Context, state doma
 		if args[1] != nil {
 			arg1 = args[1].(domain.State)
 		}
+		var arg2 domain.LogEntry
+		if args[2] != nil {
+			arg2 = args[2].(domain.LogEntry)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
 }
 
-func (_c *MockRepository_Save_Call) Return(err error) *MockRepository_Save_Call {
+func (_c *MockRepository_Record_Call) Return(err error) *MockRepository_Record_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockRepository_Save_Call) RunAndReturn(run func(ctx context.Context, state domain.State) error) *MockRepository_Save_Call {
+func (_c *MockRepository_Record_Call) RunAndReturn(run func(ctx context.Context, state domain.State, entry domain.LogEntry) error) *MockRepository_Record_Call {
 	_c.Call.Return(run)
 	return _c
 }

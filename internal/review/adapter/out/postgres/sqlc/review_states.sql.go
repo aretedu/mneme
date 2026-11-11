@@ -12,6 +12,21 @@ import (
 	"uuid"
 )
 
+const deleteReviewLogByCards = `-- name: DeleteReviewLogByCards :exec
+DELETE FROM review_log
+WHERE user_id = $1 AND card_id = ANY($2::uuid[])
+`
+
+type DeleteReviewLogByCardsParams struct {
+	UserID  uuid.UUID
+	CardIds []uuid.UUID
+}
+
+func (q *Queries) DeleteReviewLogByCards(ctx context.Context, arg DeleteReviewLogByCardsParams) error {
+	_, err := q.db.Exec(ctx, deleteReviewLogByCards, arg.UserID, arg.CardIds)
+	return err
+}
+
 const deleteReviewStatesByCards = `-- name: DeleteReviewStatesByCards :exec
 DELETE FROM review_states
 WHERE user_id = $1 AND card_id = ANY($2::uuid[])
@@ -52,6 +67,38 @@ func (q *Queries) GetReviewState(ctx context.Context, arg GetReviewStateParams) 
 		&i.ReviewedAt,
 	)
 	return i, err
+}
+
+const insertReviewLog = `-- name: InsertReviewLog :exec
+INSERT INTO review_log (id, user_id, card_id, grade, was_new, previous_interval_days, interval_days, ease, reviewed_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+`
+
+type InsertReviewLogParams struct {
+	ID                   uuid.UUID
+	UserID               uuid.UUID
+	CardID               uuid.UUID
+	Grade                int16
+	WasNew               bool
+	PreviousIntervalDays int32
+	IntervalDays         int32
+	Ease                 float64
+	ReviewedAt           time.Time
+}
+
+func (q *Queries) InsertReviewLog(ctx context.Context, arg InsertReviewLogParams) error {
+	_, err := q.db.Exec(ctx, insertReviewLog,
+		arg.ID,
+		arg.UserID,
+		arg.CardID,
+		arg.Grade,
+		arg.WasNew,
+		arg.PreviousIntervalDays,
+		arg.IntervalDays,
+		arg.Ease,
+		arg.ReviewedAt,
+	)
+	return err
 }
 
 const listReviewStatesByCards = `-- name: ListReviewStatesByCards :many

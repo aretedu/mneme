@@ -44,8 +44,8 @@ func TestAnswerStoresScheduledState(t *testing.T) {
 	var saved domain.State
 	cards.EXPECT().Get(mock.Anything, testUser, card.ID).Return(card, nil).Once()
 	repo.EXPECT().Find(mock.Anything, testUser, card.ID).Return(domain.State{}, false, nil).Once()
-	repo.EXPECT().Save(mock.Anything, mock.Anything).
-		Run(func(_ context.Context, state domain.State) { saved = state }).
+	repo.EXPECT().Record(mock.Anything, mock.Anything, mock.Anything).
+		Run(func(_ context.Context, state domain.State, _ domain.LogEntry) { saved = state }).
 		Return(nil).Once()
 
 	req := httptest.NewRequest(http.MethodPost, "/api/review/cards/"+card.ID.String(), strings.NewReader(`{"grade":"good"}`))

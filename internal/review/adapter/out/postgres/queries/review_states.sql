@@ -22,3 +22,11 @@ SET ease = EXCLUDED.ease,
 -- name: DeleteReviewStatesByCards :exec
 DELETE FROM review_states
 WHERE user_id = $1 AND card_id = ANY(sqlc.arg(card_ids)::uuid[]);
+
+-- name: InsertReviewLog :exec
+INSERT INTO review_log (id, user_id, card_id, grade, was_new, previous_interval_days, interval_days, ease, reviewed_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+
+-- name: DeleteReviewLogByCards :exec
+DELETE FROM review_log
+WHERE user_id = $1 AND card_id = ANY(sqlc.arg(card_ids)::uuid[]);

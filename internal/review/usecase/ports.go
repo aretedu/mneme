@@ -44,7 +44,7 @@ type Cards interface {
 type Repository interface {
 	Find(ctx context.Context, userID, cardID uuid.UUID) (domain.State, bool, error)
 	ListByCards(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) ([]domain.State, error)
-	Save(ctx context.Context, state domain.State) error
+	Record(ctx context.Context, state domain.State, entry domain.LogEntry) error
 	DeleteByCards(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) error
 }
 

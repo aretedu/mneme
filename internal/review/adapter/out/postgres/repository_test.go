@@ -23,7 +23,7 @@ var (
 	owner = uuid.NewV7()
 )
 
-func newRepository(t *testing.T) *postgres.Repository {
+func newDatabase(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 
 	databaseURL := os.Getenv(testDatabaseURLEnv)
@@ -66,7 +66,26 @@ func newRepository(t *testing.T) *postgres.Repository {
 		require.NoError(t, err, file)
 	}
 
-	return postgres.NewRepository(pool)
+	return pool
+}
+
+func newRepository(t *testing.T) *postgres.Repository {
+	t.Helper()
+	return postgres.NewRepository(newDatabase(t))
+}
+
+func record(t *testing.T, repo *postgres.Repository, before, after domain.State, grade domain.Grade) error {
+	t.Helper()
+	return repo.Record(context.Background(), after, domain.NewLogEntry(uuid.NewV7(), before, after, grade))
+}
+
+func countLog(t *testing.T, db *pgxpool.Pool, userID, cardID uuid.UUID) int {
+	t.Helper()
+
+	var n int
+	err := db.QueryRow(context.Background(), "SELECT count(*) FROM review_log WHERE user_id = $1 AND card_id = $2", userID, cardID).Scan(&n)
+	require.NoError(t, err)
+	return n
 }
 
 func answered(t *testing.T, userID, cardID uuid.UUID, grade domain.Grade, at time.Time) domain.State {
@@ -87,15 +106,16 @@ func TestRepositorySaveFindAndOverwrite(t *testing.T) {
 	require.False(t, ok)
 
 	state := answered(t, owner, cardID, domain.GradeGood, base)
-	require.NoError(t, repo.Save(ctx, state))
+	require.NoError(t, record(t, repo, domain.NewState(owner, cardID), state, domain.GradeGood))
 
 	got, ok, err := repo.Find(ctx, owner, cardID)
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.Equal(t, state, got)
 
+	before := state
 	require.NoError(t, state.Answer(domain.GradeAgain, base.Add(24*time.Hour)))
-	require.NoError(t, repo.Save(ctx, state))
+	require.NoError(t, record(t, repo, before, state, domain.GradeAgain))
 
 	got, ok, err = repo.Find(ctx, owner, cardID)
 	require.NoError(t, err)
@@ -112,7 +132,7 @@ func TestRepositoryListAndDeleteByCards(t *testing.T) {
 	untouched := answered(t, owner, uuid.NewV7(), domain.GradeEasy, base)
 	foreign := answered(t, stranger, first.CardID, domain.GradeGood, base)
 	for _, state := range []domain.State{first, second, untouched, foreign} {
-		require.NoError(t, repo.Save(ctx, state))
+		require.NoError(t, record(t, repo, domain.NewState(state.UserID, state.CardID), state, domain.GradeGood))
 	}
 
 	got, err := repo.ListByCards(ctx, owner, []uuid.UUID{first.CardID, second.CardID, uuid.NewV7()})
@@ -142,5 +162,42 @@ func TestSchemaEnforcesStateRules(t *testing.T) {
 	state := answered(t, owner, uuid.NewV7(), domain.GradeGood, base)
 	state.Ease = 1.0
 
-	require.Error(t, repo.Save(ctx, state))
+	require.Error(t, repo.Record(ctx, state, domain.NewLogEntry(uuid.NewV7(), domain.NewState(owner, state.CardID), state, domain.GradeGood)))
+}
+
+func TestRepositoryRecordWritesLogAtomically(t *testing.T) {
+	db := newDatabase(t)
+	repo := postgres.NewRepository(db)
+	ctx := context.Background()
+	cardID := uuid.NewV7()
+	fresh := domain.NewState(owner, cardID)
+	first := answered(t, owner, cardID, domain.GradeGood, base)
+	require.NoError(t, record(t, repo, fresh, first, domain.GradeGood))
+	require.Equal(t, 1, countLog(t, db, owner, cardID))
+
+	second := first
+	require.NoError(t, second.Answer(domain.GradeEasy, base.Add(24*time.Hour)))
+	err := repo.Record(ctx, second, domain.NewLogEntry(uuid.NewV7(), first, second, domain.Grade(0)))
+
+	require.Error(t, err)
+	require.Equal(t, 1, countLog(t, db, owner, cardID))
+	stored, ok, err := repo.Find(ctx, owner, cardID)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, first, stored)
+}
+
+func TestRepositoryDeleteByCardsRemovesLog(t *testing.T) {
+	db := newDatabase(t)
+	repo := postgres.NewRepository(db)
+	ctx := context.Background()
+	gone, kept := uuid.NewV7(), uuid.NewV7()
+	for _, cardID := range []uuid.UUID{gone, kept} {
+		require.NoError(t, record(t, repo, domain.NewState(owner, cardID), answered(t, owner, cardID, domain.GradeGood, base), domain.GradeGood))
+	}
+
+	require.NoError(t, repo.DeleteByCards(ctx, owner, []uuid.UUID{gone}))
+
+	require.Zero(t, countLog(t, db, owner, gone))
+	require.Equal(t, 1, countLog(t, db, owner, kept))
 }

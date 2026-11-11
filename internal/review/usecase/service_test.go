@@ -153,17 +153,25 @@ func TestAnswerNewCardCreatesState(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
 	card := newCard("a")
-	var saved domain.State
+	var (
+		saved  domain.State
+		logged domain.LogEntry
+	)
 	f.cards.EXPECT().Get(ctx, testUser, card.ID).Return(card, nil).Once()
 	f.repo.EXPECT().Find(ctx, testUser, card.ID).Return(domain.State{}, false, nil).Once()
-	f.repo.EXPECT().Save(ctx, mock.Anything).
-		Run(func(_ context.Context, state domain.State) { saved = state }).
+	f.repo.EXPECT().Record(ctx, mock.Anything, mock.Anything).
+		Run(func(_ context.Context, state domain.State, entry domain.LogEntry) {
+			saved = state
+			logged = entry
+		}).
 		Return(nil).Once()
 
 	state, err := f.svc.Answer(ctx, testUser, card.ID, domain.GradeGood)
 
 	require.NoError(t, err)
 	require.Equal(t, saved, state)
+	require.NotEqual(t, uuid.Nil(), logged.ID)
+	require.Equal(t, domain.NewLogEntry(logged.ID, domain.NewState(testUser, card.ID), state, domain.GradeGood), logged)
 	require.Equal(t, testUser, state.UserID)
 	require.Equal(t, card.ID, state.CardID)
 	require.Equal(t, 1, state.Repetitions)
@@ -178,7 +186,13 @@ func TestAnswerAdvancesExistingState(t *testing.T) {
 	existing := stateDueAt(card, testTime)
 	f.cards.EXPECT().Get(ctx, testUser, card.ID).Return(card, nil).Once()
 	f.repo.EXPECT().Find(ctx, testUser, card.ID).Return(existing, true, nil).Once()
-	f.repo.EXPECT().Save(ctx, mock.Anything).Return(nil).Once()
+	f.repo.EXPECT().Record(ctx, mock.Anything, mock.Anything).
+		Run(func(_ context.Context, _ domain.State, entry domain.LogEntry) {
+			require.False(t, entry.WasNew)
+			require.Equal(t, 1, entry.PreviousIntervalDays)
+			require.Equal(t, 6, entry.IntervalDays)
+		}).
+		Return(nil).Once()
 
 	state, err := f.svc.Answer(ctx, testUser, card.ID, domain.GradeGood)
 
@@ -196,7 +210,7 @@ func TestAnswerUnknownCard(t *testing.T) {
 	_, err := f.svc.Answer(ctx, testUser, id, domain.GradeGood)
 
 	require.ErrorIs(t, err, domain.ErrCardNotFound)
-	f.repo.AssertNotCalled(t, "Save", mock.Anything, mock.Anything)
+	f.repo.AssertNotCalled(t, "Record", mock.Anything, mock.Anything, mock.Anything)
 }
 
 func TestAnswerInvalidGradeIsNotStored(t *testing.T) {
@@ -209,7 +223,7 @@ func TestAnswerInvalidGradeIsNotStored(t *testing.T) {
 	_, err := f.svc.Answer(ctx, testUser, card.ID, domain.Grade(9))
 
 	require.ErrorIs(t, err, domain.ErrInvalid)
-	f.repo.AssertNotCalled(t, "Save", mock.Anything, mock.Anything)
+	f.repo.AssertNotCalled(t, "Record", mock.Anything, mock.Anything, mock.Anything)
 }
 
 func TestAnswerRepositoryFailures(t *testing.T) {
@@ -226,11 +240,11 @@ func TestAnswerRepositoryFailures(t *testing.T) {
 		require.ErrorIs(t, err, errBoom)
 	})
 
-	t.Run("save", func(t *testing.T) {
+	t.Run("record", func(t *testing.T) {
 		f := newFixture(t)
 		f.cards.EXPECT().Get(ctx, testUser, card.ID).Return(card, nil).Once()
 		f.repo.EXPECT().Find(ctx, testUser, card.ID).Return(domain.State{}, false, nil).Once()
-		f.repo.EXPECT().Save(ctx, mock.Anything).Return(errBoom).Once()
+		f.repo.EXPECT().Record(ctx, mock.Anything, mock.Anything).Return(errBoom).Once()
 
 		_, err := f.svc.Answer(ctx, testUser, card.ID, domain.GradeGood)
 

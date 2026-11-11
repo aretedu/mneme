@@ -10,6 +10,18 @@ import (
 	"uuid"
 )
 
+type ReviewLog struct {
+	ID                   uuid.UUID
+	UserID               uuid.UUID
+	CardID               uuid.UUID
+	Grade                int16
+	WasNew               bool
+	PreviousIntervalDays int32
+	IntervalDays         int32
+	Ease                 float64
+	ReviewedAt           time.Time
+}
+
 type ReviewState struct {
 	UserID       uuid.UUID
 	CardID       uuid.UUID

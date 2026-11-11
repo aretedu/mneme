@@ -91,11 +91,13 @@ func (s *Service) Answer(ctx context.Context, userID, cardID uuid.UUID, grade do
 		state = domain.NewState(userID, cardID)
 	}
 
+	before := state
 	if err := state.Answer(grade, s.now()); err != nil {
 		return domain.State{}, err
 	}
-	if err := s.repo.Save(ctx, state); err != nil {
-		return domain.State{}, fmt.Errorf("save review state of card %s: %w", cardID, err)
+	entry := domain.NewLogEntry(uuid.NewV7(), before, state, grade)
+	if err := s.repo.Record(ctx, state, entry); err != nil {
+		return domain.State{}, fmt.Errorf("record review of card %s: %w", cardID, err)
 	}
 	return state, nil
 }
@@ -105,8 +107,8 @@ func (s *Service) Forget(ctx context.Context, userID uuid.UUID, cardIDs []uuid.U
 		return nil
 	}
 	if err := s.repo.DeleteByCards(ctx, userID, cardIDs); err != nil {
-		return fmt.Errorf("delete review states: %w", err)
+		return fmt.Errorf("delete review history: %w", err)
 	}
-	slog.DebugContext(ctx, "review states deleted", "cards", len(cardIDs))
+	slog.DebugContext(ctx, "review history deleted", "cards", len(cardIDs))
 	return nil
 }
