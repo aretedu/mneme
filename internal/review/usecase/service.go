@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 	"uuid"
@@ -106,5 +107,6 @@ func (s *Service) Forget(ctx context.Context, userID uuid.UUID, cardIDs []uuid.U
 	if err := s.repo.DeleteByCards(ctx, userID, cardIDs); err != nil {
 		return fmt.Errorf("delete review states: %w", err)
 	}
+	slog.DebugContext(ctx, "review states deleted", "cards", len(cardIDs))
 	return nil
 }

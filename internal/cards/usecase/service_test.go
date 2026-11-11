@@ -1,7 +1,10 @@
 package usecase_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"log/slog"
 	"errors"
 	"testing"
 	"time"
@@ -445,4 +448,23 @@ func TestServiceDeleteByDeckFailures(t *testing.T) {
 
 		require.ErrorIs(t, svc.DeleteByDeck(ctx, testUser, testDeck), errBoom)
 	})
+}
+
+func TestServiceDeleteByDeckLogsEvent(t *testing.T) {
+	var buf bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	ctx := context.Background()
+	svc, repo := newService(t)
+	repo.EXPECT().ListIDsByDeck(ctx, testUser, testDeck).Return([]uuid.UUID{uuid.New(), uuid.New()}, nil).Once()
+	repo.EXPECT().DeleteByDeck(ctx, testUser, testDeck).Return(nil).Once()
+
+	require.NoError(t, svc.DeleteByDeck(ctx, testUser, testDeck))
+
+	var entry map[string]any
+	require.NoError(t, json.Unmarshal(buf.Bytes(), &entry))
+	require.Equal(t, "deck cards deleted", entry["msg"])
+	require.Equal(t, testDeck.String(), entry["deck_id"])
+	require.EqualValues(t, 2, entry["cards"])
 }

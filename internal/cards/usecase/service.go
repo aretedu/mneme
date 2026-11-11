@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 	"uuid"
 
@@ -90,6 +91,7 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	if err := s.repo.Delete(ctx, userID, id); err != nil {
 		return fmt.Errorf("delete card %s: %w", id, err)
 	}
+	slog.InfoContext(ctx, "card deleted", "card_id", id.String())
 	return nil
 }
 
@@ -107,6 +109,7 @@ func (s *Service) DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID) er
 	if err := s.repo.DeleteByDeck(ctx, userID, deckID); err != nil {
 		return fmt.Errorf("delete cards of deck %s: %w", deckID, err)
 	}
+	slog.InfoContext(ctx, "deck cards deleted", "deck_id", deckID.String(), "cards", len(ids))
 	return nil
 }
 
