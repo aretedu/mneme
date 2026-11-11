@@ -253,3 +253,26 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+.chip-tag { margin-left: 6px; font-size: 11px; color: var(--accent); }
+.link.active { color: var(--ink); }
+.credit { margin: 0; }
+.panel { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.choice:hover:not(:disabled) { border-color: var(--muted); }
+.choice.active { border-color: var(--accent); background: var(--accent-soft); }
+.share-link, .files-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.share-link .field { flex: 1 1 260px; min-width: 0; font-size: 12px; }
+.check { display: inline-flex; align-items: center; gap: 6px; }
+.image-field { display: flex; align-items: flex-end; gap: 12px; }
+.thumb { max-width: 160px; max-height: 120px; border-radius: 8px; object-fit: cover; border: 1px solid var(--line); }
+.card-thumb { width: 64px; height: 64px; flex-shrink: 0; border-radius: 8px; object-fit: cover; border: 1px solid var(--line); }
+.card-body { flex: 1; }
+.flash-image { max-width: 100%; max-height: 280px; width: auto; height: auto; border-radius: 10px; margin: 8px auto; display: block; }
+.section-title { font: 400 22px var(--serif); margin: 0; }
+.library-item { text-align: left; display: block; width: 100%; }
+.library-item:hover h3 { color: var(--accent); }
+.preview-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.preview-head p { margin: 4px 0 0; }
+.back { align-self: flex-start; }

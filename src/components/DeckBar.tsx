@@ -1,7 +1,12 @@
 import { useState } from "react";
-import type { Deck } from "../lib/api";
+import type { Api, Author, Deck } from "../lib/api";
+import { FilesPanel, SharePanel } from "./DeckTools";
 
 type Props = {
+  api: Api;
+  originAuthor: Author | null;
+  onDeckChange: (deck: Deck) => void;
+  onImported: (deckId: string) => void;
   decks: Deck[];
   selected: string | null;
   onSelect: (id: string) => void;
@@ -10,9 +15,11 @@ type Props = {
   onDelete: (deck: Deck) => Promise<void>;
 };
 
-type Mode = "idle" | "create" | "rename" | "confirm";
+type Mode = "idle" | "create" | "rename" | "confirm" | "share" | "files";
 
-export function DeckBar({ decks, selected, onSelect, onCreate, onRename, onDelete }: Props) {
+const VISIBILITY_LABEL = { private: "", shared: "за посиланням", public: "публічна" } as const;
+
+export function DeckBar({ api, originAuthor, onDeckChange, onImported, decks, selected, onSelect, onCreate, onRename, onDelete }: Props) {
   const [mode, setMode] = useState<Mode>("idle");
   const current = decks.find((d) => d.id === selected) ?? null;
 
@@ -33,6 +40,7 @@ export function DeckBar({ decks, selected, onSelect, onCreate, onRename, onDelet
             }}
           >
             {deck.name}
+            {deck.visibility !== "private" && <span className="chip-tag">{VISIBILITY_LABEL[deck.visibility]}</span>}
           </button>
         ))}
         {mode === "create" ? (
@@ -55,7 +63,7 @@ export function DeckBar({ decks, selected, onSelect, onCreate, onRename, onDelet
         />
       )}
 
-      {current && (mode === "idle" || mode === "confirm") && (
+      {current && mode !== "create" && mode !== "rename" && (
         <div className="deck-actions">
           {mode === "confirm" ? (
             <>
@@ -81,9 +89,26 @@ export function DeckBar({ decks, selected, onSelect, onCreate, onRename, onDelet
               <button className="link" onClick={() => setMode("confirm")}>
                 видалити
               </button>
+              <button className={mode === "share" ? "link active" : "link"} onClick={() => setMode(mode === "share" ? "idle" : "share")}>
+                доступ
+              </button>
+              <button className={mode === "files" ? "link active" : "link"} onClick={() => setMode(mode === "files" ? "idle" : "files")}>
+                файли
+              </button>
             </>
           )}
         </div>
+      )}
+
+      {current?.origin && (
+        <p className="muted small credit">
+          на основі колоди {originAuthor ? `від ${originAuthor.displayName}` : "іншого автора"}
+        </p>
+      )}
+
+      {current && mode === "share" && <SharePanel key={current.id} api={api} deck={current} onChange={onDeckChange} />}
+      {current && mode === "files" && (
+        <FilesPanel key={current.id} api={api} deck={current} onImported={(deckId) => onImported(deckId)} />
       )}
     </div>
   );

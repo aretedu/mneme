@@ -7,6 +7,10 @@ const deck = (id: string): Deck => ({
   userId: "u",
   name: id,
   description: "",
+  visibility: "private",
+  publishedAt: null,
+  origin: null,
+  copies: 0,
   createdAt: "",
   updatedAt: "",
 });

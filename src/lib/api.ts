@@ -1,10 +1,24 @@
+export type Visibility = "private" | "shared" | "public";
+
 export type Deck = {
   id: string;
   userId: string;
   name: string;
   description: string;
+  visibility: Visibility;
+  shareToken?: string;
+  publishedAt: string | null;
+  origin: { deckId: string; authorId: string } | null;
+  copies: number;
   createdAt: string;
   updatedAt: string;
+};
+
+export type CardImage = {
+  id?: string;
+  url: string;
+  width: number;
+  height: number;
 };
 
 export type DeckInput = {
@@ -20,6 +34,7 @@ export type Card = {
   content: string;
   createdAt: string;
   updatedAt: string;
+  image: CardImage | null;
 };
 
 export type CardInput = {
@@ -46,6 +61,7 @@ export type QueueItem = {
   deckId: string;
   title: string;
   content: string;
+  image: CardImage | null;
   state: ReviewState;
 };
 
@@ -84,6 +100,44 @@ export type AuthStatus = {
   expiresAt?: string;
 };
 
+export type Author = {
+  id: string;
+  displayName: string;
+  avatarUrl: string;
+};
+
+export type RegistryDeck = {
+  id: string;
+  name: string;
+  description: string;
+  access: "public" | "shared";
+  author: Author | null;
+  origin: { deckId: string; author: Author | null } | null;
+  cards: number;
+  copies: number;
+  publishedAt: string | null;
+};
+
+export type RegistryCard = {
+  id: string;
+  title: string;
+  content: string;
+  image: CardImage | null;
+};
+
+export type RegistryDetail = RegistryDeck & {
+  cardList: RegistryCard[];
+  truncated: boolean;
+};
+
+export type TransferFormat = "csv" | "tsv" | "json" | "yaml" | "zip";
+
+export type Imported = {
+  deckId: string;
+  cards: number;
+  created: boolean;
+};
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -113,9 +167,10 @@ export function createApi(
   fetchFn: Fetch = (...a) => fetch(...a),
   getTimezone: () => string = browserTimezone,
 ) {
-  async function send<T>(method: string, url: string, body?: unknown): Promise<T> {
+  async function send<T>(method: string, url: string, body?: unknown, raw?: { data: Blob; type: string }): Promise<T> {
     const headers: Record<string, string> = { "X-Timezone": getTimezone() };
     if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (raw) headers["Content-Type"] = raw.type;
 
     let res: Response;
     try {
@@ -123,7 +178,7 @@ export function createApi(
         method,
         headers,
         credentials: "same-origin",
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: raw ? raw.data : body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {
       throw new ApiError(0, "сервер недоступний");
@@ -162,6 +217,16 @@ export function createApi(
       create: (input: DeckInput) => request<Deck>("POST", "/decks", input),
       update: (deckId: string, input: DeckInput) => request<Deck>("PUT", `/decks/${id(deckId)}`, input),
       remove: (deckId: string) => request<void>("DELETE", `/decks/${id(deckId)}`),
+      setVisibility: (deckId: string, visibility: Visibility) =>
+        request<Deck>("PUT", `/decks/${id(deckId)}/visibility`, { visibility }),
+      rotateShareLink: (deckId: string) => request<Deck>("POST", `/decks/${id(deckId)}/share-link`),
+      exportUrl: (deckId: string, format: TransferFormat) => `/api/decks/${id(deckId)}/export?format=${format}`,
+      importFile: (file: Blob, format: TransferFormat, options: { deckId?: string; name?: string } = {}) => {
+        const params = new URLSearchParams({ format });
+        if (options.deckId) params.set("deckId", options.deckId);
+        if (options.name) params.set("name", options.name);
+        return send<Imported>("POST", `/api/decks/import?${params}`, undefined, { data: file, type: "application/octet-stream" });
+      },
     },
     cards: {
       list: async (deckId?: string) => {
@@ -171,6 +236,26 @@ export function createApi(
       create: (input: CardInput) => request<Card>("POST", "/cards", input),
       update: (cardId: string, input: CardInput) => request<Card>("PUT", `/cards/${id(cardId)}`, input),
       remove: (cardId: string) => request<void>("DELETE", `/cards/${id(cardId)}`),
+      setImage: (cardId: string, file: Blob) =>
+        send<Card>("PUT", `/api/cards/${id(cardId)}/image`, undefined, { data: file, type: file.type || "application/octet-stream" }),
+      removeImage: (cardId: string) => request<void>("DELETE", `/cards/${id(cardId)}/image`),
+    },
+    registry: {
+      browse: async (query: string, limit: number, offset: number) => {
+        const params = new URLSearchParams({ q: query, limit: String(limit), offset: String(offset) });
+        return (await request<{ decks: RegistryDeck[] }>("GET", `/registry/decks?${params}`)).decks;
+      },
+      deck: (deckId: string) => request<RegistryDetail>("GET", `/registry/decks/${id(deckId)}`),
+      shared: (token: string) => request<RegistryDetail>("GET", `/registry/shared/${id(token)}`),
+      copy: (deckId: string) => request<{ deckId: string; cards: number }>("POST", `/registry/decks/${id(deckId)}/copy`),
+      copyShared: (token: string) =>
+        request<{ deckId: string; cards: number }>("POST", `/registry/shared/${id(token)}/copy`),
+      authors: async (ids: string[]) => {
+        if (ids.length === 0) return [];
+        const params = new URLSearchParams();
+        ids.forEach((authorId) => params.append("id", authorId));
+        return (await request<{ authors: Author[] }>("GET", `/registry/authors?${params}`)).authors;
+      },
     },
     review: {
       queue: (deckId: string, limit: number) =>

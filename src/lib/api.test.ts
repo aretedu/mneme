@@ -152,6 +152,50 @@ describe("createApi", () => {
     expect(call(fetchFn, 1)).toMatchObject({ url: "/api/users/me", method: "PATCH", body: { displayName: "Ada" } });
   });
 
+  it("uploads raw bodies for images and imports", async () => {
+    const { fetchFn, api } = setup(() => json(200, { id: "c" }));
+    const image = new Blob(["png"], { type: "image/png" });
+    const file = new Blob(["a,b"]);
+
+    await api.cards.setImage("c1", image);
+    await api.decks.importFile(file, "csv", { name: "Слова", deckId: DECK });
+
+    const upload = fetchFn.mock.calls[0]!;
+    expect(upload[0]).toBe("/api/cards/c1/image");
+    expect(upload[1].method).toBe("PUT");
+    expect(upload[1].headers["Content-Type"]).toBe("image/png");
+    expect(upload[1].body).toBe(image);
+    const imported = fetchFn.mock.calls[1]!;
+    expect(imported[0]).toBe(`/api/decks/import?format=csv&deckId=${DECK}&name=%D0%A1%D0%BB%D0%BE%D0%B2%D0%B0`);
+    expect(imported[1].headers["Content-Type"]).toBe("application/octet-stream");
+    expect(imported[1].body).toBe(file);
+  });
+
+  it("talks to the registry", async () => {
+    const { fetchFn, api } = setup(() => json(200, { decks: [], authors: [] }));
+
+    await api.registry.browse("go deep", 20, 40);
+    await api.registry.shared("tok/../x");
+    await api.registry.copy(DECK);
+    await api.registry.authors(["a", "b"]);
+    await api.registry.authors([]);
+
+    expect(call(fetchFn, 0).url).toBe("/api/registry/decks?q=go+deep&limit=20&offset=40");
+    expect(call(fetchFn, 1).url).toBe("/api/registry/shared/tok%2F..%2Fx");
+    expect(call(fetchFn, 2)).toMatchObject({ url: `/api/registry/decks/${DECK}/copy`, method: "POST" });
+    expect(call(fetchFn, 3).url).toBe("/api/registry/authors?id=a&id=b");
+    expect(fetchFn).toHaveBeenCalledTimes(4);
+  });
+
+  it("changes deck visibility and builds export links", async () => {
+    const { fetchFn, api } = setup(() => json(200, { id: DECK }));
+
+    await api.decks.setVisibility(DECK, "shared");
+
+    expect(call(fetchFn)).toMatchObject({ url: `/api/decks/${DECK}/visibility`, method: "PUT", body: { visibility: "shared" } });
+    expect(api.decks.exportUrl(DECK, "zip")).toBe(`/api/decks/${DECK}/export?format=zip`);
+  });
+
   it("builds the sign-in url with a return path", () => {
     expect(signInUrl("/decks?x=1")).toBe("/auth/google/login?return_to=%2Fdecks%3Fx%3D1");
   });

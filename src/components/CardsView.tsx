@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Api, Card, Deck } from "../lib/api";
-import { CardForm } from "./CardForm";
+import { CardForm, type ImageChange } from "./CardForm";
 
 type Props = {
   api: Api;
@@ -45,6 +45,15 @@ export function CardsView({ api, deckId, decks, onError }: Props) {
     ? cards.filter((c) => c.title.toLowerCase().includes(q) || c.content.toLowerCase().includes(q))
     : cards;
 
+  const applyImage = async (cardId: string, image: ImageChange, card: Card): Promise<Card> => {
+    if (image.kind === "set") return api.cards.setImage(cardId, image.file);
+    if (image.kind === "remove") {
+      await api.cards.removeImage(cardId);
+      return { ...card, image: null };
+    }
+    return card;
+  };
+
   const remove = async (id: string) => {
     setConfirming(null);
     try {
@@ -61,9 +70,11 @@ export function CardsView({ api, deckId, decks, onError }: Props) {
         key={deckId}
         deckId={deckId}
         submitLabel="додати"
-        onSubmit={async (input) => {
-          const card = await api.cards.create(input);
+        onSubmit={async (input, image) => {
+          let card = await api.cards.create(input);
           setCards((prev) => [card, ...prev]);
+          card = await applyImage(card.id, image, card);
+          setCards((prev) => prev.map((c) => (c.id === card.id ? card : c)));
         }}
       />
 
@@ -92,12 +103,13 @@ export function CardsView({ api, deckId, decks, onError }: Props) {
               <CardForm
                 deckId={card.deckId}
                 decks={decks}
-                initial={{ title: card.title, content: card.content }}
+                initial={{ title: card.title, content: card.content, image: card.image }}
                 submitLabel="зберегти"
                 autoFocus
                 onCancel={() => setEditing(null)}
-                onSubmit={async (input) => {
-                  const updated = await api.cards.update(card.id, input);
+                onSubmit={async (input, image) => {
+                  let updated = await api.cards.update(card.id, input);
+                  updated = await applyImage(card.id, image, updated);
                   setCards((prev) =>
                     updated.deckId === deckId
                       ? prev.map((c) => (c.id === updated.id ? updated : c))
@@ -109,6 +121,7 @@ export function CardsView({ api, deckId, decks, onError }: Props) {
             </li>
           ) : (
             <li key={card.id} className="card">
+              {card.image && <img className="card-thumb" src={card.image.url} alt="" loading="lazy" />}
               <div className="card-body">
                 <h3>{card.title}</h3>
                 <p>{card.content}</p>

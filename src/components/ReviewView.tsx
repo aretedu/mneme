@@ -132,6 +132,15 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
         aria-label={revealed ? "сховати відповідь" : "показати відповідь"}
       >
         {current.state.new && <span className="badge">нова</span>}
+        {current.image && (
+          <img
+            className="flash-image"
+            src={current.image.url}
+            alt=""
+            width={current.image.width}
+            height={current.image.height}
+          />
+        )}
         <span className="flash-title">{current.title}</span>
         {revealed ? (
           <span className="flash-content">{current.content}</span>

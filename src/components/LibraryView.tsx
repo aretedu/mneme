@@ -1,0 +1,181 @@
+import { useEffect, useState } from "react";
+import type { Api, RegistryDeck, RegistryDetail } from "../lib/api";
+
+const PAGE = 20;
+
+type Props = {
+  api: Api;
+  onCopied: (deckId: string) => void;
+};
+
+export function LibraryView({ api, onCopied }: Props) {
+  const [query, setQuery] = useState("");
+  const [decks, setDecks] = useState<RegistryDeck[]>([]);
+  const [more, setMore] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const page = await api.registry.browse(query.trim(), PAGE + 1, 0);
+        if (cancelled) return;
+        setDecks(page.slice(0, PAGE));
+        setMore(page.length > PAGE);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [api, query]);
+
+  const loadMore = async () => {
+    try {
+      const page = await api.registry.browse(query.trim(), PAGE + 1, decks.length);
+      setDecks((prev) => [...prev, ...page.slice(0, PAGE)]);
+      setMore(page.length > PAGE);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  if (open) {
+    return (
+      <DeckPreview
+        load={() => api.registry.deck(open)}
+        copy={() => api.registry.copy(open)}
+        onBack={() => setOpen(null)}
+        onCopied={onCopied}
+      />
+    );
+  }
+
+  return (
+    <section className="stack">
+      <div className="list-head">
+        <h2 className="section-title">бібліотека</h2>
+        <input
+          className="field search"
+          placeholder="пошук"
+          value={query}
+          maxLength={100}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="пошук колод"
+        />
+      </div>
+      {error && <p className="form-error">{error}</p>}
+      {loading && decks.length === 0 ? (
+        <p className="empty">завантаження…</p>
+      ) : decks.length === 0 ? (
+        <p className="empty">{query ? "Нічого не знайдено." : "Поки що ніхто не опублікував колод."}</p>
+      ) : (
+        <ul className="cards">
+          {decks.map((deck) => (
+            <li key={deck.id} className="card">
+              <button className="card-body library-item" onClick={() => setOpen(deck.id)}>
+                <h3>{deck.name}</h3>
+                {deck.description && <p>{deck.description}</p>}
+                <span className="muted small">
+                  {deck.author?.displayName ?? "невідомий автор"} · карток: {deck.cards} · копій: {deck.copies}
+                  {deck.origin && ` · на основі колоди ${deck.origin.author?.displayName ?? "іншого автора"}`}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {more && (
+        <button className="ghost" onClick={() => void loadMore()}>
+          ще
+        </button>
+      )}
+    </section>
+  );
+}
+
+type PreviewProps = {
+  load: () => Promise<RegistryDetail>;
+  copy: () => Promise<{ deckId: string; cards: number }>;
+  onBack?: () => void;
+  onCopied: (deckId: string) => void;
+};
+
+export function DeckPreview({ load, copy, onBack, onCopied }: PreviewProps) {
+  const [deck, setDeck] = useState<RegistryDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    load()
+      .then((d) => !cancelled && setDeck(d))
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
+
+  const doCopy = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const copied = await copy();
+      onCopied(copied.deckId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="stack">
+      {onBack && (
+        <button className="link back" onClick={onBack}>
+          ← бібліотека
+        </button>
+      )}
+      {error && <p className="form-error">{error}</p>}
+      {!deck ? (
+        !error && <p className="empty">завантаження…</p>
+      ) : (
+        <>
+          <div className="preview-head">
+            <div>
+              <h2 className="section-title">{deck.name}</h2>
+              {deck.description && <p className="muted">{deck.description}</p>}
+              <p className="muted small">
+                автор: {deck.author?.displayName ?? "невідомий"}
+                {deck.origin && ` · на основі колоди ${deck.origin.author?.displayName ?? "іншого автора"}`} · карток:{" "}
+                {deck.cards}
+              </p>
+            </div>
+            <button className="primary" disabled={busy} onClick={() => void doCopy()}>
+              {busy ? "…" : "скопіювати собі"}
+            </button>
+          </div>
+          <ul className="cards">
+            {deck.cardList.map((card) => (
+              <li key={card.id} className="card">
+                {card.image && <img className="card-thumb" src={card.image.url} alt="" loading="lazy" />}
+                <div className="card-body">
+                  <h3>{card.title}</h3>
+                  <p>{card.content}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {deck.truncated && <p className="muted small">показано перші {deck.cardList.length} карток</p>}
+        </>
+      )}
+    </section>
+  );
+}
