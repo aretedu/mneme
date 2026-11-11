@@ -1,13 +1,15 @@
 ## mneme-web
 
 The mneme UI: React + TypeScript + Vite. Talks only to the gateway from
-[mneme-infra](../infra); in development Vite proxies `/api` and `/auth` to it
-(`MNEME_API`, default `http://localhost:8000`), so the session cookie stays
-first-party and no CORS is needed.
+[mneme-infra](../infra), which also builds this repo and serves it on
+http://localhost. With hot reload Vite proxies `/api` and `/auth` to the gateway
+(`MNEME_API`, default `http://localhost`), so the session cookie stays
+first-party and no CORS is needed; set `MNEME_PUBLIC_ORIGIN=http://localhost:5173`
+in the infra `.env` so sign-in returns to the dev server.
 
 ```
 task install
-task dev        # http://localhost:5173, needs `task up` in ../infra
+task dev        # http://localhost:5173 with hot reload, needs `task up` in ../infra
 task test
 task build
 ```
