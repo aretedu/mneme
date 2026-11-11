@@ -14,7 +14,8 @@
   - `httpx` — JSON decode/encode, error-returning handlers, middleware (request id, access log, recover, secure headers)
   - `auth` — user id in context, trusted-header middleware
   - `logging` — JSON `slog` logger with context attributes
-  - `postgres` — pgx pool
+  - `postgres` — pgx pool, traced and measured with otelpgx (span and metric names are the sqlc query names)
+  - `telemetry` — OpenTelemetry SDK setup: traces, metrics and logs over OTLP/HTTP
 - `.sqlc.yaml`, `.mockery.yaml` — codegen configs in the project root
 
 ## auth
@@ -45,6 +46,13 @@ state belongs to a user; other users' data behaves as not found.
 | `MNEME_REVIEW_DATABASE_URL` | required |
 | `MNEME_REVIEW_MAX_BODY_BYTES` | `65536` |
 | `MNEME_REVIEW_NEW_CARDS_PER_DAY` | `20` |
+| `MNEME_TELEMETRY_SERVICE_NAME` | `mneme` |
+| `MNEME_TELEMETRY_ENVIRONMENT` | `local` |
+| `MNEME_TELEMETRY_TRACES_ENDPOINT` | empty (traces off) |
+| `MNEME_TELEMETRY_METRICS_ENDPOINT` | empty (metrics off) |
+| `MNEME_TELEMETRY_LOGS_ENDPOINT` | empty (logs stay on stdout only) |
+| `MNEME_TELEMETRY_TRACE_SAMPLE_RATIO` | `1` |
+| `MNEME_TELEMETRY_METRICS_INTERVAL` | `15s` |
 
 Each module owns its tables and its migrations table (`<module>_schema_migrations`),
 so the URLs may point to one database or to separate ones.
@@ -72,6 +80,28 @@ in the same transaction as the state update; deleting a card deletes its history
 the browser's zone; UTC when absent, 400 when unknown). The queue shows at most
 `MNEME_REVIEW_NEW_CARDS_PER_DAY` new cards per day, counted over the cards it is built
 from, and reports the rest as `newTotal`.
+
+## observability
+
+`task up` also starts the Victoria stack and Grafana; the app pushes everything
+over OTLP/HTTP, no collector in between:
+
+| what | where | ui |
+| --- | --- | --- |
+| metrics | VictoriaMetrics, `/opentelemetry/v1/metrics`, Prometheus naming | http://localhost:8428/vmui |
+| logs | VictoriaLogs, `/insert/opentelemetry/v1/logs` (stdout keeps JSON logs too) | http://localhost:9428/select/vmui |
+| traces | VictoriaTraces, `/insert/opentelemetry/v1/traces` | Grafana Explore |
+| dashboards | Grafana, anonymous admin, dashboard `mneme` | http://localhost:3000 |
+
+- traces: one span per request named after the route, a span per SQL query
+  (named after the sqlc query), spans around queue, answer, stats and the deck
+  deletion cascade; every log line carries `trace_id` and `span_id`
+- metrics: `http.server.*` by route and status, `db.client.operation.duration`
+  by module and query, pgx pool stats, Go runtime, and domain counters
+  `mneme.review.answers{mneme.grade,mneme.new}`, `mneme.{decks,cards}.{created,deleted}`
+- the dashboard lives in `infra/grafana/dashboards/mneme.json`, datasources in
+  `infra/grafana/provisioning`; Grafana is bound to 127.0.0.1 and has no login,
+  so it is for local use only
 
 ## commands
 

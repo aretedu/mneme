@@ -65,6 +65,9 @@ services:
       MNEME_DECKS_DATABASE_URL: postgres://mneme:mneme@postgres:5432/mneme?sslmode=disable
       MNEME_REVIEW_DATABASE_URL: postgres://mneme:mneme@postgres:5432/mneme?sslmode=disable
       MNEME_LOG_LEVEL: debug
+      MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+      MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
+      MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -74,6 +77,12 @@ services:
         condition: service_completed_successfully
       review-migrate:
         condition: service_completed_successfully
+      victoria-metrics:
+        condition: service_started
+      victoria-logs:
+        condition: service_started
+      victoria-traces:
+        condition: service_started
     stop_grace_period: 15s
     read_only: true
     cap_drop: [ALL]
@@ -81,5 +90,68 @@ services:
       - no-new-privileges:true
     restart: unless-stopped
 
+  victoria-metrics:
+    image: victoriametrics/victoria-metrics:v1.155.0
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=30d
+      - -opentelemetry.usePrometheusNaming
+      - -promscrape.config=/etc/victoria-metrics/scrape.yaml
+    volumes:
+      - vmdata:/storage
+      - ./infra/victoria-metrics/scrape.yaml:/etc/victoria-metrics/scrape.yaml:ro
+    ports:
+      - "127.0.0.1:8428:8428"
+    restart: unless-stopped
+
+  victoria-logs:
+    image: victoriametrics/victoria-logs:v1.53.0
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=7d
+    volumes:
+      - vldata:/storage
+    ports:
+      - "127.0.0.1:9428:9428"
+    restart: unless-stopped
+
+  victoria-traces:
+    image: victoriametrics/victoria-traces:v0.12.1
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=7d
+    volumes:
+      - vtdata:/storage
+    ports:
+      - "127.0.0.1:10428:10428"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.2.6
+    environment:
+      GF_PLUGINS_PREINSTALL_SYNC: victoriametrics-logs-datasource
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/mneme.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - grafanadata:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - victoria-metrics
+      - victoria-logs
+      - victoria-traces
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  vmdata:
+  vldata:
+  vtdata:
+  grafanadata:
