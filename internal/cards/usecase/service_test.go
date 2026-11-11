@@ -57,7 +57,7 @@ func TestServiceCreate(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newService(t)
 	var inserted domain.Card
-	repo.EXPECT().Insert(ctx, mock.Anything).
+	repo.EXPECT().Insert(mock.Anything, mock.Anything).
 		Run(func(_ context.Context, card domain.Card) { inserted = card }).
 		Return(nil).Once()
 
@@ -78,7 +78,7 @@ func TestServiceCreateGeneratesDistinctIDs(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newService(t)
 	var ids []uuid.UUID
-	repo.EXPECT().Insert(ctx, mock.Anything).
+	repo.EXPECT().Insert(mock.Anything, mock.Anything).
 		Run(func(_ context.Context, card domain.Card) { ids = append(ids, card.ID) }).
 		Return(nil).Twice()
 
@@ -95,7 +95,7 @@ func TestServiceCreateTruncatesTimestampsToMicroseconds(t *testing.T) {
 	ctx := context.Background()
 	precise := time.Date(2026, 11, 3, 12, 0, 0, 123456789, time.UTC)
 	svc, repo := newServiceAt(t, precise)
-	repo.EXPECT().Insert(ctx, mock.Anything).Return(nil).Once()
+	repo.EXPECT().Insert(mock.Anything, mock.Anything).Return(nil).Once()
 
 	card, err := svc.Create(ctx, testUser, usecase.CardInput{DeckID: testDeck, Title: "a", Content: "b"})
 
@@ -141,7 +141,7 @@ func TestServiceCreateRequiresUser(t *testing.T) {
 func TestServiceCreateRepositoryFailure(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newService(t)
-	repo.EXPECT().Insert(ctx, mock.Anything).Return(errBoom).Once()
+	repo.EXPECT().Insert(mock.Anything, mock.Anything).Return(errBoom).Once()
 
 	_, err := svc.Create(ctx, testUser, usecase.CardInput{DeckID: testDeck, Title: "a", Content: "b"})
 
@@ -155,7 +155,7 @@ func TestServiceGet(t *testing.T) {
 
 	t.Run("found", func(t *testing.T) {
 		svc, repo := newService(t)
-		repo.EXPECT().Get(ctx, testUser, card.ID).Return(card, nil).Once()
+		repo.EXPECT().Get(mock.Anything, testUser, card.ID).Return(card, nil).Once()
 
 		got, err := svc.Get(ctx, testUser, card.ID)
 
@@ -165,7 +165,7 @@ func TestServiceGet(t *testing.T) {
 
 	t.Run("not found", func(t *testing.T) {
 		svc, repo := newService(t)
-		repo.EXPECT().Get(ctx, testUser, card.ID).Return(domain.Card{}, domain.ErrNotFound).Once()
+		repo.EXPECT().Get(mock.Anything, testUser, card.ID).Return(domain.Card{}, domain.ErrNotFound).Once()
 
 		_, err := svc.Get(ctx, testUser, card.ID)
 
@@ -180,7 +180,7 @@ func TestServiceList(t *testing.T) {
 		svc, repo := newService(t)
 		cards := []domain.Card{existingCard(t), existingCard(t)}
 		filter := usecase.ListFilter{DeckID: &testDeck}
-		repo.EXPECT().List(ctx, testUser, filter).Return(cards, nil).Once()
+		repo.EXPECT().List(mock.Anything, testUser, filter).Return(cards, nil).Once()
 
 		got, err := svc.List(ctx, testUser, filter)
 
@@ -190,7 +190,7 @@ func TestServiceList(t *testing.T) {
 
 	t.Run("repository failure", func(t *testing.T) {
 		svc, repo := newService(t)
-		repo.EXPECT().List(ctx, testUser, usecase.ListFilter{}).Return(nil, errBoom).Once()
+		repo.EXPECT().List(mock.Anything, testUser, usecase.ListFilter{}).Return(nil, errBoom).Once()
 
 		_, err := svc.List(ctx, testUser, usecase.ListFilter{})
 
@@ -204,8 +204,8 @@ func TestServiceUpdate(t *testing.T) {
 	svc, repo := newServiceAt(t, later)
 	existing := existingCard(t)
 	var saved domain.Card
-	repo.EXPECT().Get(ctx, testUser, existing.ID).Return(existing, nil).Once()
-	repo.EXPECT().Update(ctx, mock.Anything).
+	repo.EXPECT().Get(mock.Anything, testUser, existing.ID).Return(existing, nil).Once()
+	repo.EXPECT().Update(mock.Anything, mock.Anything).
 		Run(func(_ context.Context, card domain.Card) { saved = card }).
 		Return(nil).Once()
 
@@ -225,7 +225,7 @@ func TestServiceUpdateInvalidInputIsNotStored(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newService(t)
 	existing := existingCard(t)
-	repo.EXPECT().Get(ctx, testUser, existing.ID).Return(existing, nil).Once()
+	repo.EXPECT().Get(mock.Anything, testUser, existing.ID).Return(existing, nil).Once()
 
 	_, err := svc.Update(ctx, testUser, existing.ID, usecase.CardInput{DeckID: testDeck, Title: " ", Content: "x"})
 
@@ -237,7 +237,7 @@ func TestServiceUpdateNotFound(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newService(t)
 	id := uuid.New()
-	repo.EXPECT().Get(ctx, testUser, id).Return(domain.Card{}, domain.ErrNotFound).Once()
+	repo.EXPECT().Get(mock.Anything, testUser, id).Return(domain.Card{}, domain.ErrNotFound).Once()
 
 	_, err := svc.Update(ctx, testUser, id, usecase.CardInput{DeckID: testDeck, Title: "f", Content: "b"})
 
@@ -249,8 +249,8 @@ func TestServiceUpdateRepositoryFailure(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newService(t)
 	existing := existingCard(t)
-	repo.EXPECT().Get(ctx, testUser, existing.ID).Return(existing, nil).Once()
-	repo.EXPECT().Update(ctx, mock.Anything).Return(errBoom).Once()
+	repo.EXPECT().Get(mock.Anything, testUser, existing.ID).Return(existing, nil).Once()
+	repo.EXPECT().Update(mock.Anything, mock.Anything).Return(errBoom).Once()
 
 	_, err := svc.Update(ctx, testUser, existing.ID, usecase.CardInput{DeckID: testDeck, Title: "f", Content: "b"})
 
@@ -272,7 +272,7 @@ func TestServiceDelete(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, repo := newService(t)
-			repo.EXPECT().Delete(ctx, testUser, id).Return(tt.err).Once()
+			repo.EXPECT().Delete(mock.Anything, testUser, id).Return(tt.err).Once()
 
 			err := svc.Delete(ctx, testUser, id)
 
@@ -288,7 +288,7 @@ func TestServiceDelete(t *testing.T) {
 func TestServiceCreateMissingDeckIsInvalid(t *testing.T) {
 	ctx := context.Background()
 	decks := mocks.NewMockDecks(t)
-	decks.EXPECT().Exists(ctx, testUser, testDeck).Return(false, nil).Once()
+	decks.EXPECT().Exists(mock.Anything, testUser, testDeck).Return(false, nil).Once()
 	svc, repo := newServiceWith(t, testTime, decks)
 
 	_, err := svc.Create(ctx, testUser, usecase.CardInput{DeckID: testDeck, Title: "a", Content: "b"})
@@ -301,7 +301,7 @@ func TestServiceCreateMissingDeckIsInvalid(t *testing.T) {
 func TestServiceCreateDeckLookupFailure(t *testing.T) {
 	ctx := context.Background()
 	decks := mocks.NewMockDecks(t)
-	decks.EXPECT().Exists(ctx, testUser, testDeck).Return(false, errBoom).Once()
+	decks.EXPECT().Exists(mock.Anything, testUser, testDeck).Return(false, errBoom).Once()
 	svc, repo := newServiceWith(t, testTime, decks)
 
 	_, err := svc.Create(ctx, testUser, usecase.CardInput{DeckID: testDeck, Title: "a", Content: "b"})
@@ -324,11 +324,11 @@ func TestServiceUpdateMovesCardToExistingDeck(t *testing.T) {
 	ctx := context.Background()
 	target := uuid.New()
 	decks := mocks.NewMockDecks(t)
-	decks.EXPECT().Exists(ctx, testUser, target).Return(true, nil).Once()
+	decks.EXPECT().Exists(mock.Anything, testUser, target).Return(true, nil).Once()
 	svc, repo := newServiceWith(t, testTime, decks)
 	existing := existingCard(t)
-	repo.EXPECT().Get(ctx, testUser, existing.ID).Return(existing, nil).Once()
-	repo.EXPECT().Update(ctx, mock.Anything).Return(nil).Once()
+	repo.EXPECT().Get(mock.Anything, testUser, existing.ID).Return(existing, nil).Once()
+	repo.EXPECT().Update(mock.Anything, mock.Anything).Return(nil).Once()
 
 	updated, err := svc.Update(ctx, testUser, existing.ID, usecase.CardInput{DeckID: target, Title: "a", Content: "b"})
 
@@ -340,8 +340,8 @@ func TestServiceUpdateSameDeckSkipsDeckLookup(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newServiceWith(t, testTime, mocks.NewMockDecks(t))
 	existing := existingCard(t)
-	repo.EXPECT().Get(ctx, testUser, existing.ID).Return(existing, nil).Once()
-	repo.EXPECT().Update(ctx, mock.Anything).Return(nil).Once()
+	repo.EXPECT().Get(mock.Anything, testUser, existing.ID).Return(existing, nil).Once()
+	repo.EXPECT().Update(mock.Anything, mock.Anything).Return(nil).Once()
 
 	_, err := svc.Update(ctx, testUser, existing.ID, usecase.CardInput{DeckID: testDeck, Title: "a", Content: "b"})
 
@@ -352,10 +352,10 @@ func TestServiceUpdateToMissingDeckIsNotStored(t *testing.T) {
 	ctx := context.Background()
 	target := uuid.New()
 	decks := mocks.NewMockDecks(t)
-	decks.EXPECT().Exists(ctx, testUser, target).Return(false, nil).Once()
+	decks.EXPECT().Exists(mock.Anything, testUser, target).Return(false, nil).Once()
 	svc, repo := newServiceWith(t, testTime, decks)
 	existing := existingCard(t)
-	repo.EXPECT().Get(ctx, testUser, existing.ID).Return(existing, nil).Once()
+	repo.EXPECT().Get(mock.Anything, testUser, existing.ID).Return(existing, nil).Once()
 
 	_, err := svc.Update(ctx, testUser, existing.ID, usecase.CardInput{DeckID: target, Title: "a", Content: "b"})
 
@@ -374,7 +374,7 @@ func TestServiceDeleteRunsHooksBeforeDeleting(t *testing.T) {
 		calls = append(calls, "hook")
 		return nil
 	})
-	repo.EXPECT().Delete(ctx, testUser, id).
+	repo.EXPECT().Delete(mock.Anything, testUser, id).
 		Run(func(context.Context, uuid.UUID, uuid.UUID) { calls = append(calls, "delete") }).
 		Return(nil).Once()
 
@@ -402,8 +402,8 @@ func TestServiceDeleteByDeck(t *testing.T) {
 		released = got
 		return nil
 	})
-	repo.EXPECT().ListIDsByDeck(ctx, testUser, testDeck).Return(ids, nil).Once()
-	repo.EXPECT().DeleteByDeck(ctx, testUser, testDeck).Return(nil).Once()
+	repo.EXPECT().ListIDsByDeck(mock.Anything, testUser, testDeck).Return(ids, nil).Once()
+	repo.EXPECT().DeleteByDeck(mock.Anything, testUser, testDeck).Return(nil).Once()
 
 	require.NoError(t, svc.DeleteByDeck(ctx, testUser, testDeck))
 	require.Equal(t, ids, released)
@@ -416,7 +416,7 @@ func TestServiceDeleteByEmptyDeckDoesNothing(t *testing.T) {
 		t.Fatal("hook must not run")
 		return nil
 	})
-	repo.EXPECT().ListIDsByDeck(ctx, testUser, testDeck).Return([]uuid.UUID{}, nil).Once()
+	repo.EXPECT().ListIDsByDeck(mock.Anything, testUser, testDeck).Return([]uuid.UUID{}, nil).Once()
 
 	require.NoError(t, svc.DeleteByDeck(ctx, testUser, testDeck))
 	repo.AssertNotCalled(t, "DeleteByDeck", mock.Anything, mock.Anything, mock.Anything)
@@ -427,7 +427,7 @@ func TestServiceDeleteByDeckFailures(t *testing.T) {
 
 	t.Run("listing", func(t *testing.T) {
 		svc, repo := newService(t)
-		repo.EXPECT().ListIDsByDeck(ctx, testUser, testDeck).Return(nil, errBoom).Once()
+		repo.EXPECT().ListIDsByDeck(mock.Anything, testUser, testDeck).Return(nil, errBoom).Once()
 
 		require.ErrorIs(t, svc.DeleteByDeck(ctx, testUser, testDeck), errBoom)
 	})
@@ -435,7 +435,7 @@ func TestServiceDeleteByDeckFailures(t *testing.T) {
 	t.Run("hook", func(t *testing.T) {
 		svc, repo := newService(t)
 		svc.OnDelete(func(context.Context, uuid.UUID, []uuid.UUID) error { return errBoom })
-		repo.EXPECT().ListIDsByDeck(ctx, testUser, testDeck).Return([]uuid.UUID{uuid.New()}, nil).Once()
+		repo.EXPECT().ListIDsByDeck(mock.Anything, testUser, testDeck).Return([]uuid.UUID{uuid.New()}, nil).Once()
 
 		require.ErrorIs(t, svc.DeleteByDeck(ctx, testUser, testDeck), errBoom)
 		repo.AssertNotCalled(t, "DeleteByDeck", mock.Anything, mock.Anything, mock.Anything)
@@ -443,8 +443,8 @@ func TestServiceDeleteByDeckFailures(t *testing.T) {
 
 	t.Run("deleting", func(t *testing.T) {
 		svc, repo := newService(t)
-		repo.EXPECT().ListIDsByDeck(ctx, testUser, testDeck).Return([]uuid.UUID{uuid.New()}, nil).Once()
-		repo.EXPECT().DeleteByDeck(ctx, testUser, testDeck).Return(errBoom).Once()
+		repo.EXPECT().ListIDsByDeck(mock.Anything, testUser, testDeck).Return([]uuid.UUID{uuid.New()}, nil).Once()
+		repo.EXPECT().DeleteByDeck(mock.Anything, testUser, testDeck).Return(errBoom).Once()
 
 		require.ErrorIs(t, svc.DeleteByDeck(ctx, testUser, testDeck), errBoom)
 	})
@@ -457,8 +457,8 @@ func TestServiceDeleteByDeckLogsEvent(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(previous) })
 	ctx := context.Background()
 	svc, repo := newService(t)
-	repo.EXPECT().ListIDsByDeck(ctx, testUser, testDeck).Return([]uuid.UUID{uuid.New(), uuid.New()}, nil).Once()
-	repo.EXPECT().DeleteByDeck(ctx, testUser, testDeck).Return(nil).Once()
+	repo.EXPECT().ListIDsByDeck(mock.Anything, testUser, testDeck).Return([]uuid.UUID{uuid.New(), uuid.New()}, nil).Once()
+	repo.EXPECT().DeleteByDeck(mock.Anything, testUser, testDeck).Return(nil).Once()
 
 	require.NoError(t, svc.DeleteByDeck(ctx, testUser, testDeck))
 

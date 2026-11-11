@@ -9,7 +9,19 @@ import (
 	"time"
 	"uuid"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/dev/mneme/internal/platform/telemetry"
 	"github.com/dev/mneme/internal/review/domain"
+)
+
+const instrumentation = "github.com/dev/mneme/internal/review"
+
+var (
+	tracer  = telemetry.Tracer(instrumentation)
+	answers = telemetry.Counter(instrumentation, "mneme.review.answers", "{answer}", "Review answers by grade")
 )
 
 type Service struct {
@@ -29,7 +41,10 @@ func (s *Service) now() time.Time {
 	return s.clock().UTC().Truncate(time.Microsecond)
 }
 
-func (s *Service) Queue(ctx context.Context, userID uuid.UUID, query QueueQuery) (Queue, error) {
+func (s *Service) Queue(ctx context.Context, userID uuid.UUID, query QueueQuery) (_ Queue, err error) {
+	ctx, span := tracer.Start(ctx, "review.Queue")
+	defer func() { telemetry.End(span, err) }()
+
 	if query.Limit <= 0 {
 		return Queue{}, &domain.ValidationError{Message: "limit must be positive"}
 	}
@@ -82,6 +97,11 @@ func (s *Service) Queue(ctx context.Context, userID uuid.UUID, query QueueQuery)
 	}
 
 	items := append(due, fresh...)
+	span.SetAttributes(
+		attribute.Int("mneme.queue.due", len(due)),
+		attribute.Int("mneme.queue.new", len(fresh)),
+		attribute.Int("mneme.queue.new_total", newTotal),
+	)
 	return Queue{
 		Items:    items[:min(query.Limit, len(items))],
 		Due:      len(due),
@@ -90,7 +110,13 @@ func (s *Service) Queue(ctx context.Context, userID uuid.UUID, query QueueQuery)
 	}, nil
 }
 
-func (s *Service) Answer(ctx context.Context, userID, cardID uuid.UUID, grade domain.Grade) (domain.State, error) {
+func (s *Service) Answer(ctx context.Context, userID, cardID uuid.UUID, grade domain.Grade) (_ domain.State, err error) {
+	ctx, span := tracer.Start(ctx, "review.Answer", trace.WithAttributes(
+		attribute.String("mneme.card_id", cardID.String()),
+		attribute.String("mneme.grade", grade.String()),
+	))
+	defer func() { telemetry.End(span, err) }()
+
 	if _, err := s.cards.Get(ctx, userID, cardID); err != nil {
 		return domain.State{}, fmt.Errorf("get card %s: %w", cardID, err)
 	}
@@ -111,10 +137,18 @@ func (s *Service) Answer(ctx context.Context, userID, cardID uuid.UUID, grade do
 	if err := s.repo.Record(ctx, state, entry); err != nil {
 		return domain.State{}, fmt.Errorf("record review of card %s: %w", cardID, err)
 	}
+	answers.Add(ctx, 1, metric.WithAttributes(
+		attribute.String("mneme.grade", grade.String()),
+		attribute.Bool("mneme.new", entry.WasNew),
+	))
+	span.SetAttributes(attribute.Int("mneme.interval_days", state.IntervalDays))
 	return state, nil
 }
 
-func (s *Service) Stats(ctx context.Context, userID uuid.UUID, query StatsQuery) (Stats, error) {
+func (s *Service) Stats(ctx context.Context, userID uuid.UUID, query StatsQuery) (_ Stats, err error) {
+	ctx, span := tracer.Start(ctx, "review.Stats")
+	defer func() { telemetry.End(span, err) }()
+
 	if query.Days < 1 {
 		return Stats{}, &domain.ValidationError{Message: "days must be positive"}
 	}
@@ -167,10 +201,13 @@ func locationOrUTC(loc *time.Location) *time.Location {
 	return loc
 }
 
-func (s *Service) Forget(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) error {
+func (s *Service) Forget(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) (err error) {
 	if len(cardIDs) == 0 {
 		return nil
 	}
+	ctx, span := tracer.Start(ctx, "review.Forget", trace.WithAttributes(attribute.Int("mneme.cards", len(cardIDs))))
+	defer func() { telemetry.End(span, err) }()
+
 	if err := s.repo.DeleteByCards(ctx, userID, cardIDs); err != nil {
 		return fmt.Errorf("delete review history: %w", err)
 	}

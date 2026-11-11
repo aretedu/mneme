@@ -7,7 +7,19 @@ import (
 	"time"
 	"uuid"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/dev/mneme/internal/decks/domain"
+	"github.com/dev/mneme/internal/platform/telemetry"
+)
+
+const instrumentation = "github.com/dev/mneme/internal/decks"
+
+var (
+	tracer       = telemetry.Tracer(instrumentation)
+	decksCreated = telemetry.Counter(instrumentation, "mneme.decks.created", "{deck}", "Decks created")
+	decksDeleted = telemetry.Counter(instrumentation, "mneme.decks.deleted", "{deck}", "Decks deleted")
 )
 
 type Service struct {
@@ -39,6 +51,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in DeckInput) (d
 	if err := s.repo.Insert(ctx, deck); err != nil {
 		return domain.Deck{}, fmt.Errorf("insert deck: %w", err)
 	}
+	decksCreated.Add(ctx, 1)
 	return deck, nil
 }
 
@@ -74,7 +87,10 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, in DeckInput
 	return deck, nil
 }
 
-func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
+func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) (err error) {
+	ctx, span := tracer.Start(ctx, "decks.Delete", trace.WithAttributes(attribute.String("mneme.deck_id", id.String())))
+	defer func() { telemetry.End(span, err) }()
+
 	if _, err := s.repo.Get(ctx, userID, id); err != nil {
 		return fmt.Errorf("get deck %s: %w", id, err)
 	}
@@ -88,6 +104,7 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	if err := s.repo.Delete(ctx, userID, id); err != nil {
 		return fmt.Errorf("delete deck %s: %w", id, err)
 	}
+	decksDeleted.Add(ctx, 1)
 	slog.InfoContext(ctx, "deck deleted", "deck_id", id.String())
 	return nil
 }

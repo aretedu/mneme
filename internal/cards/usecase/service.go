@@ -7,7 +7,20 @@ import (
 	"time"
 	"uuid"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/dev/mneme/internal/cards/domain"
+	"github.com/dev/mneme/internal/platform/telemetry"
+)
+
+const instrumentation = "github.com/dev/mneme/internal/cards"
+
+var (
+	tracer       = telemetry.Tracer(instrumentation)
+	cardsCreated = telemetry.Counter(instrumentation, "mneme.cards.created", "{card}", "Cards created")
+	cardsDeleted = telemetry.Counter(instrumentation, "mneme.cards.deleted", "{card}", "Cards deleted, alone or with their deck")
 )
 
 type Service struct {
@@ -43,6 +56,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in CardInput) (d
 	if err := s.repo.Insert(ctx, card); err != nil {
 		return domain.Card{}, fmt.Errorf("insert card: %w", err)
 	}
+	cardsCreated.Add(ctx, 1)
 	return card, nil
 }
 
@@ -91,11 +105,15 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	if err := s.repo.Delete(ctx, userID, id); err != nil {
 		return fmt.Errorf("delete card %s: %w", id, err)
 	}
+	cardsDeleted.Add(ctx, 1, metric.WithAttributes(attribute.Bool("mneme.with_deck", false)))
 	slog.InfoContext(ctx, "card deleted", "card_id", id.String())
 	return nil
 }
 
-func (s *Service) DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID) error {
+func (s *Service) DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID) (err error) {
+	ctx, span := tracer.Start(ctx, "cards.DeleteByDeck", trace.WithAttributes(attribute.String("mneme.deck_id", deckID.String())))
+	defer func() { telemetry.End(span, err) }()
+
 	ids, err := s.repo.ListIDsByDeck(ctx, userID, deckID)
 	if err != nil {
 		return fmt.Errorf("list cards of deck %s: %w", deckID, err)
@@ -109,6 +127,8 @@ func (s *Service) DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID) er
 	if err := s.repo.DeleteByDeck(ctx, userID, deckID); err != nil {
 		return fmt.Errorf("delete cards of deck %s: %w", deckID, err)
 	}
+	span.SetAttributes(attribute.Int("mneme.cards", len(ids)))
+	cardsDeleted.Add(ctx, int64(len(ids)), metric.WithAttributes(attribute.Bool("mneme.with_deck", true)))
 	slog.InfoContext(ctx, "deck cards deleted", "deck_id", deckID.String(), "cards", len(ids))
 	return nil
 }
