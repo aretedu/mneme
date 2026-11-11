@@ -1,6 +1,21 @@
+export type Deck = {
+  id: string;
+  userId: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type DeckInput = {
+  name: string;
+  description: string;
+};
+
 export type Card = {
   id: string;
   userId: string;
+  deckId: string;
   title: string;
   content: string;
   createdAt: string;
@@ -8,8 +23,36 @@ export type Card = {
 };
 
 export type CardInput = {
+  deckId: string;
   title: string;
   content: string;
+};
+
+export type Grade = "again" | "hard" | "good" | "easy";
+
+export type ReviewState = {
+  cardId: string;
+  new: boolean;
+  ease: number;
+  intervalDays: number;
+  repetitions: number;
+  lapses: number;
+  dueAt: string | null;
+  reviewedAt: string | null;
+};
+
+export type QueueItem = {
+  id: string;
+  deckId: string;
+  title: string;
+  content: string;
+  state: ReviewState;
+};
+
+export type Queue = {
+  due: number;
+  new: number;
+  cards: QueueItem[];
 };
 
 export class ApiError extends Error {
@@ -53,13 +96,30 @@ export function createApi(getUserId: () => string, fetchFn: Fetch = (...a) => fe
     return data as T;
   }
 
+  const id = encodeURIComponent;
+
   return {
-    list: async () => (await request<{ cards: Card[] }>("GET", "/cards")).cards,
-    get: (id: string) => request<Card>("GET", `/cards/${encodeURIComponent(id)}`),
-    create: (input: CardInput) => request<Card>("POST", "/cards", input),
-    update: (id: string, input: CardInput) =>
-      request<Card>("PUT", `/cards/${encodeURIComponent(id)}`, input),
-    remove: (id: string) => request<void>("DELETE", `/cards/${encodeURIComponent(id)}`),
+    decks: {
+      list: async () => (await request<{ decks: Deck[] }>("GET", "/decks")).decks,
+      create: (input: DeckInput) => request<Deck>("POST", "/decks", input),
+      update: (deckId: string, input: DeckInput) => request<Deck>("PUT", `/decks/${id(deckId)}`, input),
+      remove: (deckId: string) => request<void>("DELETE", `/decks/${id(deckId)}`),
+    },
+    cards: {
+      list: async (deckId?: string) => {
+        const query = deckId ? `?deckId=${id(deckId)}` : "";
+        return (await request<{ cards: Card[] }>("GET", `/cards${query}`)).cards;
+      },
+      create: (input: CardInput) => request<Card>("POST", "/cards", input),
+      update: (cardId: string, input: CardInput) => request<Card>("PUT", `/cards/${id(cardId)}`, input),
+      remove: (cardId: string) => request<void>("DELETE", `/cards/${id(cardId)}`),
+    },
+    review: {
+      queue: (deckId: string, limit: number) =>
+        request<Queue>("GET", `/review/queue?deckId=${id(deckId)}&limit=${limit}`),
+      answer: (cardId: string, grade: Grade) =>
+        request<ReviewState>("POST", `/review/cards/${id(cardId)}`, { grade }),
+    },
   };
 }
 

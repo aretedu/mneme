@@ -1,17 +1,20 @@
 import { useState } from "react";
-import type { CardInput } from "../lib/api";
+import type { CardInput, Deck } from "../lib/api";
 
 type Props = {
-  initial?: CardInput;
+  deckId: string;
+  initial?: { title: string; content: string };
+  decks?: Deck[];
   submitLabel: string;
   onSubmit: (input: CardInput) => Promise<void>;
   onCancel?: () => void;
   autoFocus?: boolean;
 };
 
-export function CardForm({ initial, submitLabel, onSubmit, onCancel, autoFocus }: Props) {
+export function CardForm({ deckId, initial, decks, submitLabel, onSubmit, onCancel, autoFocus }: Props) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [content, setContent] = useState(initial?.content ?? "");
+  const [targetDeck, setTargetDeck] = useState(deckId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,7 +26,7 @@ export function CardForm({ initial, submitLabel, onSubmit, onCancel, autoFocus }
     setBusy(true);
     setError(null);
     try {
-      await onSubmit({ title, content });
+      await onSubmit({ deckId: targetDeck, title, content });
       if (!initial) {
         setTitle("");
         setContent("");
@@ -62,7 +65,22 @@ export function CardForm({ initial, submitLabel, onSubmit, onCancel, autoFocus }
       />
       {error && <p className="form-error">{error}</p>}
       <div className="row">
-        <span className="hint">ctrl + enter</span>
+        {decks && decks.length > 1 ? (
+          <select
+            className="field compact deck-select"
+            value={targetDeck}
+            onChange={(e) => setTargetDeck(e.target.value)}
+            aria-label="колода"
+          >
+            {decks.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="hint">ctrl + enter</span>
+        )}
         {onCancel && (
           <button type="button" className="ghost" onClick={onCancel}>
             скасувати

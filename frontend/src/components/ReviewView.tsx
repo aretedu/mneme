@@ -1,107 +1,128 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Card } from "../lib/api";
-import { shuffle } from "../lib/shuffle";
+import type { Api, Grade } from "../lib/api";
+import { GRADES, advance, formatInterval, gradeForKey, startSession, type Session } from "../lib/review";
+
+const BATCH = 20;
 
 type Props = {
-  cards: Card[];
-  loading: boolean;
+  api: Api;
+  deckId: string;
+  onError: (error: unknown) => void;
   onEmpty: () => void;
 };
 
-export function ReviewView({ cards, loading, onEmpty }: Props) {
-  const [queue, setQueue] = useState<Card[]>(() => shuffle(cards));
+export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
+  const [session, setSession] = useState<Session | null>(null);
   const [revealed, setRevealed] = useState(false);
-  const [known, setKnown] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState<string | null>(null);
 
-  const restart = useCallback(() => {
-    setQueue(shuffle(cards));
-    setRevealed(false);
-    setKnown(0);
-  }, [cards]);
-
-  useEffect(restart, [restart]);
-
-  const current = queue[0];
-
-  const answer = useCallback(
-    (remembered: boolean) => {
-      if (!current) return;
-      setRevealed(false);
-      if (remembered) {
-        setKnown((k) => k + 1);
-        setQueue((q) => q.slice(1));
-      } else {
-        // put it back a few cards later
-        setQueue((q) => {
-          const rest = q.slice(1);
-          const at = Math.min(rest.length, 3);
-          return [...rest.slice(0, at), current, ...rest.slice(at)];
-        });
+  const load = useCallback(
+    async (reviewed: number) => {
+      try {
+        const queue = await api.review.queue(deckId, BATCH);
+        setSession(startSession(queue, reviewed));
+      } catch (e) {
+        onError(e);
+        setSession(startSession({ due: 0, new: 0, cards: [] }, reviewed));
       }
     },
-    [current],
+    [api, deckId, onError],
+  );
+
+  useEffect(() => {
+    setSession(null);
+    setRevealed(false);
+    setLast(null);
+    void load(0);
+  }, [load]);
+
+  const current = session?.items[0];
+
+  const answer = useCallback(
+    async (grade: Grade) => {
+      if (!session || !current || busy) return;
+      setBusy(true);
+      try {
+        const state = await api.review.answer(current.id, grade);
+        setLast(formatInterval(state.intervalDays));
+        const next = advance(session);
+        setRevealed(false);
+        if (next.items.length === 0) {
+          await load(next.reviewed);
+        } else {
+          setSession(next);
+        }
+      } catch (e) {
+        onError(e);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [api, busy, current, load, onError, session],
   );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === " " || e.key === "Enter") {
+      if (e.ctrlKey || e.metaKey || e.altKey || !current) return;
+      if (e.target instanceof HTMLButtonElement && (e.key === " " || e.key === "Enter")) return;
+      if (!revealed) {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          setRevealed(true);
+        }
+        return;
+      }
+      const grade = gradeForKey(e.key);
+      if (grade) {
         e.preventDefault();
-        if (!revealed) setRevealed(true);
-        else answer(true);
-      } else if (revealed && (e.key === "1" || e.key === "ArrowLeft")) {
-        answer(false);
-      } else if (revealed && (e.key === "2" || e.key === "ArrowRight")) {
-        answer(true);
+        void answer(grade);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [revealed, answer]);
+  }, [revealed, answer, current]);
 
-  if (loading) return <p className="empty">завантаження…</p>;
-
-  if (cards.length === 0) {
-    return (
-      <div className="empty">
-        <p>Немає карток для повторення.</p>
-        <button className="ghost" onClick={onEmpty}>
-          додати картки
-        </button>
-      </div>
-    );
-  }
+  if (!session) return <p className="empty">завантаження…</p>;
 
   if (!current) {
+    if (session.reviewed === 0) {
+      return (
+        <div className="empty">
+          <p>На зараз нічого повторювати.</p>
+          <button className="ghost" onClick={onEmpty}>
+            до карток
+          </button>
+        </div>
+      );
+    }
     return (
       <div className="done">
         <p className="done-title">Готово</p>
-        <p className="muted">
-          {known} з {cards.length}
-        </p>
-        <button className="primary" onClick={restart}>
-          ще раз
+        <p className="muted">повторено: {session.reviewed}</p>
+        <button className="primary" onClick={() => void load(session.reviewed)}>
+          перевірити ще
         </button>
       </div>
     );
   }
 
-  const progress = known / cards.length;
-
   return (
     <section className="review">
-      <div className="progress" aria-hidden>
-        <div className="progress-fill" style={{ width: `${progress * 100}%` }} />
+      <div className="review-head muted small">
+        <span>
+          до повторення <b>{session.due}</b> · нових <b>{session.fresh}</b>
+        </span>
+        {last && <span>попередня: {last}</span>}
       </div>
-      <p className="muted small">
-        {known} / {cards.length}
-      </p>
 
       <button
         className={revealed ? "flash revealed" : "flash"}
         onClick={() => setRevealed((r) => !r)}
         aria-label={revealed ? "сховати відповідь" : "показати відповідь"}
       >
+        {current.state.new && <span className="badge">нова</span>}
         <span className="flash-title">{current.title}</span>
         {revealed ? (
           <span className="flash-content">{current.content}</span>
@@ -111,12 +132,16 @@ export function ReviewView({ cards, loading, onEmpty }: Props) {
       </button>
 
       <div className={revealed ? "answers" : "answers hidden"}>
-        <button className="ghost" onClick={() => answer(false)} disabled={!revealed}>
-          ще не пам'ятаю <kbd>1</kbd>
-        </button>
-        <button className="primary" onClick={() => answer(true)} disabled={!revealed}>
-          пам'ятаю <kbd>2</kbd>
-        </button>
+        {GRADES.map(({ grade, label, key }) => (
+          <button
+            key={grade}
+            className={grade === "good" ? "primary" : "ghost"}
+            onClick={() => void answer(grade)}
+            disabled={!revealed || busy}
+          >
+            {label} <kbd>{key}</kbd>
+          </button>
+        ))}
       </div>
     </section>
   );

@@ -1,18 +1,44 @@
-import { useState, type Dispatch, type SetStateAction } from "react";
-import type { Api, Card } from "../lib/api";
+import { useEffect, useState } from "react";
+import type { Api, Card, Deck } from "../lib/api";
 import { CardForm } from "./CardForm";
 
 type Props = {
   api: Api;
-  cards: Card[];
-  setCards: Dispatch<SetStateAction<Card[]>>;
-  loading: boolean;
+  deckId: string;
+  decks: Deck[];
+  onError: (error: unknown) => void;
 };
 
-export function CardsView({ api, cards, setCards, loading }: Props) {
+export function CardsView({ api, deckId, decks, onError }: Props) {
+  const [cards, setCards] = useState<Card[]>([]);
+  const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setEditing(null);
+    setConfirming(null);
+    setQuery("");
+    api.cards
+      .list(deckId)
+      .then((list) => {
+        if (!cancelled) setCards(list.slice().reverse());
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        setCards([]);
+        onError(e);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, deckId, onError]);
 
   const q = query.trim().toLowerCase();
   const visible = q
@@ -20,17 +46,23 @@ export function CardsView({ api, cards, setCards, loading }: Props) {
     : cards;
 
   const remove = async (id: string) => {
-    await api.remove(id);
-    setCards((prev) => prev.filter((c) => c.id !== id));
     setConfirming(null);
+    try {
+      await api.cards.remove(id);
+      setCards((prev) => prev.filter((c) => c.id !== id));
+    } catch (e) {
+      onError(e);
+    }
   };
 
   return (
     <section className="stack">
       <CardForm
+        key={deckId}
+        deckId={deckId}
         submitLabel="додати"
         onSubmit={async (input) => {
-          const card = await api.create(input);
+          const card = await api.cards.create(input);
           setCards((prev) => [card, ...prev]);
         }}
       />
@@ -50,7 +82,7 @@ export function CardsView({ api, cards, setCards, loading }: Props) {
       </div>
 
       {!loading && cards.length === 0 && (
-        <p className="empty">Поки порожньо. Додайте першу картку вище.</p>
+        <p className="empty">У колоді поки порожньо. Додайте першу картку вище.</p>
       )}
 
       <ul className="cards">
@@ -58,13 +90,19 @@ export function CardsView({ api, cards, setCards, loading }: Props) {
           editing === card.id ? (
             <li key={card.id} className="card editing">
               <CardForm
+                deckId={card.deckId}
+                decks={decks}
                 initial={{ title: card.title, content: card.content }}
                 submitLabel="зберегти"
                 autoFocus
                 onCancel={() => setEditing(null)}
                 onSubmit={async (input) => {
-                  const updated = await api.update(card.id, input);
-                  setCards((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+                  const updated = await api.cards.update(card.id, input);
+                  setCards((prev) =>
+                    updated.deckId === deckId
+                      ? prev.map((c) => (c.id === updated.id ? updated : c))
+                      : prev.filter((c) => c.id !== updated.id),
+                  );
                   setEditing(null);
                 }}
               />
