@@ -1,0 +1,43 @@
+package decks
+
+import (
+	"context"
+	"net/http"
+	"time"
+	"uuid"
+
+	"github.com/dev/anki/internal/decks/adapter/in/rest"
+	"github.com/dev/anki/internal/decks/adapter/out/postgres"
+	"github.com/dev/anki/internal/decks/config"
+	"github.com/dev/anki/internal/decks/usecase"
+)
+
+type Module struct {
+	service *usecase.Service
+	rest    *rest.Handler
+}
+
+func New(cfg config.Config, db postgres.Querier) (*Module, error) {
+	return NewWith(cfg, postgres.NewRepository(db), time.Now)
+}
+
+func NewWith(cfg config.Config, repo usecase.Repository, clock usecase.Clock) (*Module, error) {
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+
+	service := usecase.NewService(repo, clock)
+	return &Module{service: service, rest: rest.NewHandler(service, cfg)}, nil
+}
+
+func (m *Module) Routes(mux *http.ServeMux) {
+	m.rest.Routes(mux)
+}
+
+func (m *Module) Exists(ctx context.Context, userID, deckID uuid.UUID) (bool, error) {
+	return m.service.Exists(ctx, userID, deckID)
+}
+
+func (m *Module) OnDelete(hook func(ctx context.Context, userID, deckID uuid.UUID) error) {
+	m.service.OnDelete(hook)
+}
