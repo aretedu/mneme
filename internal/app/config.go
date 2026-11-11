@@ -12,6 +12,7 @@ import (
 	cardsconfig "github.com/aretedu/mneme-cards/internal/cards/config"
 	decksconfig "github.com/aretedu/mneme-cards/internal/decks/config"
 	reviewconfig "github.com/aretedu/mneme-cards/internal/review/config"
+	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/httpserver"
 	"github.com/aretedu/mneme-kit/logging"
 	"github.com/aretedu/mneme-kit/telemetry"
@@ -25,6 +26,7 @@ const (
 type Config struct {
 	Log       LogConfig           `envPrefix:"LOG_"`
 	HTTP      HTTPConfig          `envPrefix:"HTTP_"`
+	GRPC      grpcx.ServerConfig  `envPrefix:"GRPC_"`
 	Auth      AuthConfig          `envPrefix:"AUTH_"`
 	Telemetry telemetry.Config    `envPrefix:"TELEMETRY_"`
 	Cards     cardsconfig.Config  `envPrefix:"CARDS_"`
@@ -68,6 +70,7 @@ func LoadConfig(environment map[string]string) (Config, error) {
 func (c Config) Validate() error {
 	return errors.Join(
 		c.HTTP.Server().Validate(),
+		c.GRPC.Validate(),
 		c.Auth.Validate(),
 		c.Telemetry.Validate(),
 		c.Cards.Validate(),

@@ -11,6 +11,7 @@ import (
 	cardsconfig "github.com/aretedu/mneme-cards/internal/cards/config"
 	decksconfig "github.com/aretedu/mneme-cards/internal/decks/config"
 	reviewconfig "github.com/aretedu/mneme-cards/internal/review/config"
+	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
 
@@ -43,6 +44,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 			ShutdownTimeout:   10 * time.Second,
 			MaxHeaderBytes:    16384,
 		},
+		GRPC: grpcx.ServerConfig{Addr: ":9090", ShutdownTimeout: 10 * time.Second},
 		Auth: app.AuthConfig{UserIDHeader: "X-User-ID"},
 		Telemetry: telemetry.Config{
 			ServiceName:      "mneme-cards",
@@ -93,6 +95,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 			ShutdownTimeout:   5 * time.Second,
 			MaxHeaderBytes:    4096,
 		},
+		GRPC: grpcx.ServerConfig{Addr: ":9090", ShutdownTimeout: 10 * time.Second},
 		Auth: app.AuthConfig{UserIDHeader: "X-Gateway-User"},
 		Telemetry: telemetry.Config{
 			ServiceName:      "mneme-test",

@@ -5,12 +5,14 @@ WORKDIR /src
 ENV CGO_ENABLED=0 GOWORK=/src/go.work
 
 COPY kit/go.mod kit/go.sum ./kit/
+COPY contracts/go.mod contracts/go.sum ./contracts/
 COPY cards/go.mod cards/go.sum ./cards/
-RUN printf 'go 1.27.3\n\nuse (\n\t./cards\n\t./kit\n)\n\nreplace github.com/aretedu/mneme-kit v0.0.0 => ./kit\n' > go.work
+RUN printf 'go 1.27.3\n\nuse (\n\t./cards\n\t./contracts\n\t./kit\n)\n\nreplace (\n\tgithub.com/aretedu/mneme-contracts v0.0.0 => ./contracts\n\tgithub.com/aretedu/mneme-kit v0.0.0 => ./kit\n)\n' > go.work
 RUN --mount=type=cache,target=/go/pkg/mod \
     cd cards && go mod download
 
 COPY kit ./kit
+COPY contracts ./contracts
 COPY cards/cmd ./cards/cmd
 COPY cards/internal ./cards/internal
 RUN --mount=type=cache,target=/go/pkg/mod \
@@ -20,5 +22,5 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/mneme-cards /mneme-cards
 USER nonroot:nonroot
-EXPOSE 8080
+EXPOSE 8080 9090
 ENTRYPOINT ["/mneme-cards"]

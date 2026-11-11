@@ -11,11 +11,18 @@ import (
 	"syscall"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/sync/errgroup"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+
+	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
 
 	"github.com/aretedu/mneme-cards/internal/cards"
 	"github.com/aretedu/mneme-cards/internal/decks"
 	"github.com/aretedu/mneme-cards/internal/review"
 	"github.com/aretedu/mneme-kit/auth"
+	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/httpserver"
 	"github.com/aretedu/mneme-kit/httpx"
 	"github.com/aretedu/mneme-kit/logging"
@@ -26,6 +33,7 @@ import (
 type App struct {
 	cfg     Config
 	handler http.Handler
+	grpc    *grpc.Server
 	closers []func()
 }
 
@@ -125,6 +133,10 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	cardsModule.Routes(mux)
 	reviewModule.Routes(mux)
 	a.handler = Handler(cfg, mux)
+
+	a.grpc = grpcx.NewServer()
+	cardsv1.RegisterUserDataServiceServer(a.grpc, userData{decks: decksModule, cards: cardsModule})
+	healthpb.RegisterHealthServer(a.grpc, health.NewServer())
 	return a, nil
 }
 
@@ -152,7 +164,10 @@ func Handler(cfg Config, routes *http.ServeMux) http.Handler {
 }
 
 func (a *App) Serve(ctx context.Context) error {
-	return httpserver.Run(ctx, a.cfg.HTTP.Server(), a.handler)
+	group, ctx := errgroup.WithContext(ctx)
+	group.Go(func() error { return httpserver.Run(ctx, a.cfg.HTTP.Server(), a.handler) })
+	group.Go(func() error { return grpcx.Run(ctx, a.cfg.GRPC, a.grpc) })
+	return group.Wait()
 }
 
 func (a *App) Close() {

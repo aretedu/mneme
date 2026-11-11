@@ -38,6 +38,19 @@ func (m *Module) Exists(ctx context.Context, userID, deckID uuid.UUID) (bool, er
 	return m.service.Exists(ctx, userID, deckID)
 }
 
+func (m *Module) DeleteAllForUser(ctx context.Context, userID uuid.UUID) (int, error) {
+	decks, err := m.service.List(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	for _, deck := range decks {
+		if err := m.service.Delete(ctx, userID, deck.ID); err != nil {
+			return 0, err
+		}
+	}
+	return len(decks), nil
+}
+
 func (m *Module) OnDelete(hook func(ctx context.Context, userID, deckID uuid.UUID) error) {
 	m.service.OnDelete(hook)
 }

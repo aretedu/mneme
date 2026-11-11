@@ -19,7 +19,7 @@ the UI in [mneme-web](../web).
 
 ## auth
 
-The service trusts the user id from the `MNEME_AUTH_USER_ID_HEADER` header
+Sign-in lives in mneme-users. The service trusts the user id from the `MNEME_AUTH_USER_ID_HEADER` header
 (`X-User-ID` by default). It must only be reachable through the gateway in
 `mneme-infra`, which is the only place that sets this header. Every deck, card and review
 state belongs to a user; other users' data behaves as not found.
@@ -37,6 +37,8 @@ state belongs to a user; other users' data behaves as not found.
 | `MNEME_HTTP_IDLE_TIMEOUT` | `60s` |
 | `MNEME_HTTP_SHUTDOWN_TIMEOUT` | `10s` |
 | `MNEME_HTTP_MAX_HEADER_BYTES` | `16384` |
+| `MNEME_GRPC_ADDR` | `:9090` |
+| `MNEME_GRPC_SHUTDOWN_TIMEOUT` | `10s` |
 | `MNEME_AUTH_USER_ID_HEADER` | `X-User-ID` |
 | `MNEME_DECKS_DATABASE_URL` | required |
 | `MNEME_DECKS_MAX_BODY_BYTES` | `65536` |
@@ -80,6 +82,12 @@ the browser's zone; UTC when absent, 400 when unknown). The queue shows at most
 `MNEME_REVIEW_NEW_CARDS_PER_DAY` new cards per day, counted over the cards it is built
 from, and reports the rest as `newTotal`.
 
+## grpc
+
+`mneme.cards.v1.UserDataService/DeleteUserData` (from mneme-contracts) deletes
+all decks of a user through the usual cascade (cards, review states, review log);
+mneme-users calls it when an account is deleted. Standard gRPC health service included.
+
 ## observability
 
 Traces, metrics and logs are pushed over OTLP/HTTP when the
@@ -94,15 +102,16 @@ Traces, metrics and logs are pushed over OTLP/HTTP when the
 
 ## development
 
-Requires [Task](https://taskfile.dev) and a sibling checkout of `mneme-kit`:
-until it is published, `../go.work` (outside every repo) points the module at
-`../kit`, and the image is built with the parent folder as context.
+Requires [Task](https://taskfile.dev) and sibling checkouts of `mneme-kit` and
+`mneme-contracts`: until they are published, `../go.work` (outside every repo)
+points the modules at them, and the image is built with the parent folder as context.
 
 ```
 ../go.work:
   go 1.27.3
-  use (./cards ./kit)
+  use (./cards ./contracts ./kit ./users)
   replace github.com/aretedu/mneme-kit v0.0.0 => ./kit
+  replace github.com/aretedu/mneme-contracts v0.0.0 => ./contracts
 ```
 
 ```

@@ -2,6 +2,9 @@
 !kit/go.mod
 !kit/go.sum
 !kit/**/*.go
+!contracts/go.mod
+!contracts/go.sum
+!contracts/gen/**
 !cards/go.mod
 !cards/go.sum
 !cards/cmd/**

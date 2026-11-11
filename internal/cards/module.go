@@ -43,6 +43,14 @@ func (m *Module) List(ctx context.Context, userID uuid.UUID, filter usecase.List
 	return m.service.List(ctx, userID, filter)
 }
 
+func (m *Module) Count(ctx context.Context, userID uuid.UUID) (int, error) {
+	cards, err := m.service.List(ctx, userID, usecase.ListFilter{})
+	if err != nil {
+		return 0, err
+	}
+	return len(cards), nil
+}
+
 func (m *Module) DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID) error {
 	return m.service.DeleteByDeck(ctx, userID, deckID)
 }
