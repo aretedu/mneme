@@ -3,7 +3,8 @@ version: "3"
 vars:
   BIN: bin/anki
   COMPOSE_DATABASE_URL: postgres://anki:anki@localhost:5432/anki?sslmode=disable
-  MIGRATE_DATABASE_URL: postgres://anki:anki@postgres:5432/anki?sslmode=disable&x-migrations-table=cards_schema_migrations
+  MIGRATE_DATABASE_URL: postgres://anki:anki@postgres:5432/anki?sslmode=disable
+  MODULES: decks cards review
 
 tasks:
   default:
@@ -11,11 +12,13 @@ tasks:
       - task --list
 
   run:
-    desc: Run the app locally (needs ANKI_CARDS_DATABASE_URL, e.g. after `task up:db`)
+    desc: Run the app locally (needs ANKI_{CARDS,DECKS,REVIEW}_DATABASE_URL, e.g. after `task up:db`)
     env:
       ANKI_CARDS_DATABASE_URL: '{{.ANKI_CARDS_DATABASE_URL | default .COMPOSE_DATABASE_URL}}'
+      ANKI_DECKS_DATABASE_URL: '{{.ANKI_DECKS_DATABASE_URL | default .COMPOSE_DATABASE_URL}}'
+      ANKI_REVIEW_DATABASE_URL: '{{.ANKI_REVIEW_DATABASE_URL | default .COMPOSE_DATABASE_URL}}'
     cmds:
-      - go run ./cmd/anki
+      - go run ./cmd/mneme
 
   build:
     desc: Build the binary into {{.BIN}}
@@ -27,7 +30,7 @@ tasks:
     generates:
       - '{{.BIN}}'
     cmds:
-      - go build -trimpath -ldflags="-s -w" -o {{.BIN}} ./cmd/anki
+      - go build -trimpath -ldflags="-s -w" -o {{.BIN}} ./cmd/mneme
 
   test:
     desc: Run unit tests
@@ -50,8 +53,10 @@ tasks:
     desc: Run Postgres integration tests (uses compose postgres by default)
     env:
       ANKI_CARDS_TEST_DATABASE_URL: '{{.ANKI_CARDS_TEST_DATABASE_URL | default .COMPOSE_DATABASE_URL}}'
+      ANKI_DECKS_TEST_DATABASE_URL: '{{.ANKI_DECKS_TEST_DATABASE_URL | default .COMPOSE_DATABASE_URL}}'
+      ANKI_REVIEW_TEST_DATABASE_URL: '{{.ANKI_REVIEW_TEST_DATABASE_URL | default .COMPOSE_DATABASE_URL}}'
     cmds:
-      - go test -count=1 ./internal/cards/adapter/out/postgres/...
+      - go test -count=1 ./internal/cards/adapter/out/postgres/... ./internal/decks/adapter/out/postgres/... ./internal/review/adapter/out/postgres/...
 
   generate:
     desc: Run all code generation
@@ -111,7 +116,7 @@ tasks:
     desc: Start postgres and apply migrations only
     cmds:
       - docker compose up -d --wait postgres
-      - docker compose run --rm cards-migrate
+      - task: migrate:up
 
   down:
     desc: Stop the stack
@@ -130,21 +135,29 @@ tasks:
       - docker compose logs -f app
 
   migrate:up:
-    desc: Apply cards migrations
+    desc: Apply migrations of every module
     cmds:
-      - docker compose run --rm cards-migrate
+      - for: { var: MODULES }
+        cmd: docker compose run --rm {{.ITEM}}-migrate
 
   migrate:down:
-    desc: Roll back the last cards migration
+    desc: 'Roll back the last migration of a module, e.g. task migrate:down MODULE=decks'
+    requires:
+      vars:
+        - name: MODULE
+          enum: [decks, cards, review]
     cmds:
-      - docker compose run --rm cards-migrate -path=/migrations -database='{{.MIGRATE_DATABASE_URL}}' down 1
+      - docker compose run --rm {{.MODULE}}-migrate -path=/migrations -database='{{.MIGRATE_DATABASE_URL}}&x-migrations-table={{.MODULE}}_schema_migrations' down 1
 
   migrate:create:
-    desc: 'Create a cards migration, e.g. task migrate:create -- add_tags'
+    desc: 'Create a migration in a module, e.g. task migrate:create MODULE=cards -- add_tags'
     requires:
-      vars: [CLI_ARGS]
+      vars:
+        - name: MODULE
+          enum: [decks, cards, review]
+        - CLI_ARGS
     cmds:
-      - docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/internal/cards/adapter/out/postgres/migrations:/migrations" migrate/migrate:v4.18.3 create -ext sql -dir /migrations -seq -digits 6 {{.CLI_ARGS}}
+      - docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/internal/{{.MODULE}}/adapter/out/postgres/migrations:/migrations" migrate/migrate:v4.18.3 create -ext sql -dir /migrations -seq -digits 6 {{.CLI_ARGS}}
 
   psql:
     desc: Open psql in the postgres container

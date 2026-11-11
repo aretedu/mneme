@@ -10,17 +10,21 @@ import (
 	"github.com/caarlos0/env/v11"
 
 	cardsconfig "github.com/dev/anki/internal/cards/config"
+	decksconfig "github.com/dev/anki/internal/decks/config"
 	"github.com/dev/anki/internal/platform/httpserver"
 	"github.com/dev/anki/internal/platform/logging"
+	reviewconfig "github.com/dev/anki/internal/review/config"
 )
 
 const envPrefix = "ANKI_"
 
 type Config struct {
-	Log   LogConfig          `envPrefix:"LOG_"`
-	HTTP  HTTPConfig         `envPrefix:"HTTP_"`
-	Auth  AuthConfig         `envPrefix:"AUTH_"`
-	Cards cardsconfig.Config `envPrefix:"CARDS_"`
+	Log    LogConfig           `envPrefix:"LOG_"`
+	HTTP   HTTPConfig          `envPrefix:"HTTP_"`
+	Auth   AuthConfig          `envPrefix:"AUTH_"`
+	Cards  cardsconfig.Config  `envPrefix:"CARDS_"`
+	Decks  decksconfig.Config  `envPrefix:"DECKS_"`
+	Review reviewconfig.Config `envPrefix:"REVIEW_"`
 }
 
 type LogConfig struct {
@@ -54,7 +58,13 @@ func LoadConfig(environment map[string]string) (Config, error) {
 }
 
 func (c Config) Validate() error {
-	return errors.Join(c.HTTP.Server().Validate(), c.Auth.Validate(), c.Cards.Validate())
+	return errors.Join(
+		c.HTTP.Server().Validate(),
+		c.Auth.Validate(),
+		c.Cards.Validate(),
+		c.Decks.Validate(),
+		c.Review.Validate(),
+	)
 }
 
 func (c LogConfig) Logging() logging.Config {

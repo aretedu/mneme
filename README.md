@@ -2,9 +2,13 @@
 
 ## layout
 
-- `cmd/anki/main.go` — entrypoint, calls `app.Run`
+- `cmd/mneme/main.go` — entrypoint, calls `app.Run`
 - `internal/app` — config loading (`config.go`), dependency wiring, middleware chain, run, graceful shutdown (`app.go`)
-- `internal/<module>/module.go` — module constructor and routes
+- `internal/<module>/module.go` — module constructor, routes and the API other modules may use
+- modules: `decks`, `cards` (every card belongs to one deck), `review` (SM-2 scheduling)
+- modules never import each other; `internal/app` wires them through consumer-side ports
+  (`bridge.go` adapts cards for review) and delete hooks:
+  deleting a deck deletes its cards, deleting a card deletes its review state
 - `internal/platform` — reusable utilities only, no app-specific bindings
   - `httpserver` — HTTP server lifecycle with graceful shutdown
   - `httpx` — JSON decode/encode, error-returning handlers, middleware (request id, access log, recover, secure headers)
@@ -17,8 +21,8 @@
 
 There is no real authentication yet. The app trusts the user id from the
 `ANKI_AUTH_USER_ID_HEADER` header (`X-User-ID` by default), so it must only be
-exposed behind a gateway that sets this header. Every card belongs to a user;
-other users' cards behave as not found.
+exposed behind a gateway that sets this header. Every deck, card and review
+state belongs to a user; other users' data behaves as not found.
 
 ## config
 
@@ -34,8 +38,31 @@ other users' cards behave as not found.
 | `ANKI_HTTP_SHUTDOWN_TIMEOUT` | `10s` |
 | `ANKI_HTTP_MAX_HEADER_BYTES` | `16384` |
 | `ANKI_AUTH_USER_ID_HEADER` | `X-User-ID` |
+| `ANKI_DECKS_DATABASE_URL` | required |
+| `ANKI_DECKS_MAX_BODY_BYTES` | `65536` |
 | `ANKI_CARDS_DATABASE_URL` | required |
 | `ANKI_CARDS_MAX_BODY_BYTES` | `65536` |
+| `ANKI_REVIEW_DATABASE_URL` | required |
+| `ANKI_REVIEW_MAX_BODY_BYTES` | `65536` |
+
+Each module owns its tables and its migrations table (`<module>_schema_migrations`),
+so the URLs may point to one database or to separate ones.
+
+## api
+
+| method | path | notes |
+| --- | --- | --- |
+| `GET` `POST` | `/api/decks` | `{"name","description"}` |
+| `GET` `PUT` `DELETE` | `/api/decks/{id}` | delete removes the deck's cards and their review states |
+| `GET` | `/api/cards?deckId=` | `deckId` is optional |
+| `POST` | `/api/cards` | `{"deckId","title","content"}`, unknown deck → 422 |
+| `GET` `PUT` `DELETE` | `/api/cards/{id}` | `PUT` may move the card to another deck |
+| `GET` | `/api/review/queue?deckId=&limit=` | due cards (oldest first), then new ones; `limit` 1..100, default 20 |
+| `POST` | `/api/review/cards/{id}` | `{"grade":"again"\|"hard"\|"good"\|"easy"}` → new state |
+
+Scheduling is SM-2: ease starts at 2.5 (min 1.3), good gives 1 → 6 → interval × ease days,
+hard −0.15 ease and ×1.2, easy +0.15 ease and ×1.3, again −0.2 ease, counts a lapse
+and brings the card back in 10 minutes.
 
 ## commands
 
@@ -49,14 +76,20 @@ task run / task build
 task test / task test:race / task test:cover
 task test:integration   # against compose postgres by default
 task generate           # sqlc + mockery (task tools installs them with the current Go)
-task migrate:up / task migrate:down / task migrate:create -- name
+task migrate:up                              # every module
+task migrate:down MODULE=decks
+task migrate:create MODULE=cards -- name
 task lint
 ```
 
 ```
-curl -H 'X-User-ID: 0195f4d2-8b1e-7c3a-9f00-000000000001' \
-     -H 'Content-Type: application/json' \
-     -d '{"title":"Q","content":"A"}' localhost:8080/api/cards
+H='X-User-ID: 0195f4d2-8b1e-7c3a-9f00-000000000001'
+curl -H "$H" -H 'Content-Type: application/json' -d '{"name":"Go"}' localhost:8080/api/decks
+curl -H "$H" -H 'Content-Type: application/json' \
+     -d '{"deckId":"<deck id>","title":"Q","content":"A"}' localhost:8080/api/cards
+curl -H "$H" 'localhost:8080/api/review/queue?deckId=<deck id>'
+curl -H "$H" -H 'Content-Type: application/json' -d '{"grade":"good"}' \
+     localhost:8080/api/review/cards/<card id>
 ```
 
 ## frontend

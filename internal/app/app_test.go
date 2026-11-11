@@ -22,17 +22,25 @@ func TestNewRejectsInvalidConfigBeforeConnecting(t *testing.T) {
 }
 
 func TestNewReportsDatabaseConnectionError(t *testing.T) {
-	cfg, err := app.LoadConfig(map[string]string{"ANKI_CARDS_DATABASE_URL": "postgres://%zz"})
+	cfg, err := app.LoadConfig(map[string]string{
+		"ANKI_CARDS_DATABASE_URL":  "postgres://%zz",
+		"ANKI_DECKS_DATABASE_URL":  "postgres://%zz",
+		"ANKI_REVIEW_DATABASE_URL": "postgres://%zz",
+	})
 	require.NoError(t, err)
 
 	a, err := app.New(context.Background(), cfg)
 
-	require.ErrorContains(t, err, "connect cards database")
+	require.ErrorContains(t, err, "connect decks database")
 	require.Nil(t, a)
 }
 
 func TestHandlerAppliesMiddleware(t *testing.T) {
-	cfg, err := app.LoadConfig(map[string]string{"ANKI_CARDS_DATABASE_URL": "postgres://localhost/cards"})
+	cfg, err := app.LoadConfig(map[string]string{
+		"ANKI_CARDS_DATABASE_URL":  "postgres://localhost/anki",
+		"ANKI_DECKS_DATABASE_URL":  "postgres://localhost/anki",
+		"ANKI_REVIEW_DATABASE_URL": "postgres://localhost/anki",
+	})
 	require.NoError(t, err)
 	var seen uuid.UUID
 	routes := http.NewServeMux()

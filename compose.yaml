@@ -18,6 +18,19 @@ services:
       retries: 30
       start_period: 5s
 
+  decks-migrate:
+    image: migrate/migrate:v4.18.3
+    command:
+      - -path=/migrations
+      - -database=postgres://anki:anki@postgres:5432/anki?sslmode=disable&x-migrations-table=decks_schema_migrations
+      - up
+    volumes:
+      - ./internal/decks/adapter/out/postgres/migrations:/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
   cards-migrate:
     image: migrate/migrate:v4.18.3
     command:
@@ -31,16 +44,35 @@ services:
         condition: service_healthy
     restart: "no"
 
+  review-migrate:
+    image: migrate/migrate:v4.18.3
+    command:
+      - -path=/migrations
+      - -database=postgres://anki:anki@postgres:5432/anki?sslmode=disable&x-migrations-table=review_schema_migrations
+      - up
+    volumes:
+      - ./internal/review/adapter/out/postgres/migrations:/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
   app:
     build: .
     image: anki:local
     environment:
       ANKI_CARDS_DATABASE_URL: postgres://anki:anki@postgres:5432/anki?sslmode=disable
+      ANKI_DECKS_DATABASE_URL: postgres://anki:anki@postgres:5432/anki?sslmode=disable
+      ANKI_REVIEW_DATABASE_URL: postgres://anki:anki@postgres:5432/anki?sslmode=disable
       ANKI_LOG_LEVEL: debug
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
+      decks-migrate:
+        condition: service_completed_successfully
       cards-migrate:
+        condition: service_completed_successfully
+      review-migrate:
         condition: service_completed_successfully
     stop_grace_period: 15s
     read_only: true

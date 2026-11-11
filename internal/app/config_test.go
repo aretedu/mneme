@@ -9,12 +9,26 @@ import (
 
 	"github.com/dev/anki/internal/app"
 	cardsconfig "github.com/dev/anki/internal/cards/config"
+	decksconfig "github.com/dev/anki/internal/decks/config"
+	reviewconfig "github.com/dev/anki/internal/review/config"
 )
 
-const databaseURL = "postgres://user:secret@localhost:5432/cards"
+const databaseURL = "postgres://user:secret@localhost:5432/anki"
+
+func environment(overrides map[string]string) map[string]string {
+	env := map[string]string{
+		"ANKI_CARDS_DATABASE_URL":  databaseURL,
+		"ANKI_DECKS_DATABASE_URL":  databaseURL,
+		"ANKI_REVIEW_DATABASE_URL": databaseURL,
+	}
+	for key, value := range overrides {
+		env[key] = value
+	}
+	return env
+}
 
 func TestLoadConfigDefaults(t *testing.T) {
-	cfg, err := app.LoadConfig(map[string]string{"ANKI_CARDS_DATABASE_URL": databaseURL})
+	cfg, err := app.LoadConfig(environment(nil))
 
 	require.NoError(t, err)
 	require.Equal(t, app.Config{
@@ -28,13 +42,15 @@ func TestLoadConfigDefaults(t *testing.T) {
 			ShutdownTimeout:   10 * time.Second,
 			MaxHeaderBytes:    16384,
 		},
-		Auth:  app.AuthConfig{UserIDHeader: "X-User-ID"},
-		Cards: cardsconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
+		Auth:   app.AuthConfig{UserIDHeader: "X-User-ID"},
+		Cards:  cardsconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
+		Decks:  decksconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
+		Review: reviewconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
 	}, cfg)
 }
 
 func TestLoadConfigOverrides(t *testing.T) {
-	cfg, err := app.LoadConfig(map[string]string{
+	cfg, err := app.LoadConfig(environment(map[string]string{
 		"ANKI_HTTP_ADDR":                "127.0.0.1:9000",
 		"ANKI_HTTP_READ_HEADER_TIMEOUT": "1s",
 		"ANKI_HTTP_READ_TIMEOUT":        "2s",
@@ -45,9 +61,10 @@ func TestLoadConfigOverrides(t *testing.T) {
 		"ANKI_LOG_LEVEL":                "debug",
 		"ANKI_LOG_ADD_SOURCE":           "true",
 		"ANKI_AUTH_USER_ID_HEADER":      "X-Gateway-User",
-		"ANKI_CARDS_DATABASE_URL":       databaseURL,
 		"ANKI_CARDS_MAX_BODY_BYTES":     "2048",
-	})
+		"ANKI_DECKS_MAX_BODY_BYTES":     "1024",
+		"ANKI_REVIEW_MAX_BODY_BYTES":    "512",
+	}))
 
 	require.NoError(t, err)
 	require.Equal(t, app.Config{
@@ -61,60 +78,72 @@ func TestLoadConfigOverrides(t *testing.T) {
 			ShutdownTimeout:   5 * time.Second,
 			MaxHeaderBytes:    4096,
 		},
-		Auth:  app.AuthConfig{UserIDHeader: "X-Gateway-User"},
-		Cards: cardsconfig.Config{MaxBodyBytes: 2048, DatabaseURL: databaseURL},
+		Auth:   app.AuthConfig{UserIDHeader: "X-Gateway-User"},
+		Cards:  cardsconfig.Config{MaxBodyBytes: 2048, DatabaseURL: databaseURL},
+		Decks:  decksconfig.Config{MaxBodyBytes: 1024, DatabaseURL: databaseURL},
+		Review: reviewconfig.Config{MaxBodyBytes: 512, DatabaseURL: databaseURL},
 	}, cfg)
 }
 
 func TestLoadConfigIgnoresVariablesWithoutPrefix(t *testing.T) {
-	cfg, err := app.LoadConfig(map[string]string{
-		"ANKI_CARDS_DATABASE_URL": databaseURL,
-		"ADDR":                    ":1",
-		"HTTP_ADDR":               ":2",
-		"MAX_BODY_BYTES":          "1",
-		"ANKI_MAX_BODY_BYTES":     "1",
-	})
+	cfg, err := app.LoadConfig(environment(map[string]string{
+		"ADDR":                ":1",
+		"HTTP_ADDR":           ":2",
+		"MAX_BODY_BYTES":      "1",
+		"ANKI_MAX_BODY_BYTES": "1",
+	}))
 
 	require.NoError(t, err)
 	require.Equal(t, ":8080", cfg.HTTP.Addr)
 	require.Equal(t, int64(65536), cfg.Cards.MaxBodyBytes)
 }
 
-func TestLoadConfigRequiresCardsDatabaseURL(t *testing.T) {
-	tests := []struct {
-		name        string
-		environment map[string]string
-	}{
-		{name: "unset", environment: map[string]string{}},
-		{name: "empty", environment: map[string]string{"ANKI_CARDS_DATABASE_URL": ""}},
-		{name: "global variable is not used", environment: map[string]string{"ANKI_DATABASE_URL": databaseURL}},
-		{name: "other module variable is not used", environment: map[string]string{"ANKI_DECKS_DATABASE_URL": databaseURL}},
-	}
+func TestLoadConfigRequiresEveryModuleDatabaseURL(t *testing.T) {
+	for _, key := range []string{"ANKI_CARDS_DATABASE_URL", "ANKI_DECKS_DATABASE_URL", "ANKI_REVIEW_DATABASE_URL"} {
+		t.Run(key+"/unset", func(t *testing.T) {
+			env := environment(nil)
+			delete(env, key)
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			_, err := app.LoadConfig(tt.environment)
+			_, err := app.LoadConfig(env)
 
-			require.ErrorContains(t, err, "ANKI_CARDS_DATABASE_URL")
+			require.ErrorContains(t, err, key)
 			require.NotContains(t, err.Error(), "secret")
+		})
+
+		t.Run(key+"/empty", func(t *testing.T) {
+			_, err := app.LoadConfig(environment(map[string]string{key: ""}))
+
+			require.ErrorContains(t, err, key)
 		})
 	}
 }
 
-func TestLoadConfigRejectsBlankDatabaseURL(t *testing.T) {
-	_, err := app.LoadConfig(map[string]string{"ANKI_CARDS_DATABASE_URL": "   "})
+func TestLoadConfigDoesNotShareDatabaseURLs(t *testing.T) {
+	_, err := app.LoadConfig(map[string]string{"ANKI_DATABASE_URL": databaseURL, "ANKI_CARDS_DATABASE_URL": databaseURL})
 
-	require.ErrorContains(t, err, "database url is required")
+	require.ErrorContains(t, err, "ANKI_DECKS_DATABASE_URL")
+	require.ErrorContains(t, err, "ANKI_REVIEW_DATABASE_URL")
+	require.NotContains(t, err.Error(), "ANKI_CARDS_DATABASE_URL")
+}
+
+func TestLoadConfigRejectsBlankDatabaseURL(t *testing.T) {
+	for _, key := range []string{"ANKI_CARDS_DATABASE_URL", "ANKI_DECKS_DATABASE_URL", "ANKI_REVIEW_DATABASE_URL"} {
+		_, err := app.LoadConfig(environment(map[string]string{key: "   "}))
+
+		require.ErrorContains(t, err, "database url is required", key)
+	}
 }
 
 func TestLoadConfigRejectsUnparsableValues(t *testing.T) {
 	for key, raw := range map[string]string{
-		"ANKI_HTTP_READ_TIMEOUT":    "soon",
-		"ANKI_CARDS_MAX_BODY_BYTES": "lots",
-		"ANKI_LOG_LEVEL":            "loud",
+		"ANKI_HTTP_READ_TIMEOUT":     "soon",
+		"ANKI_CARDS_MAX_BODY_BYTES":  "lots",
+		"ANKI_DECKS_MAX_BODY_BYTES":  "lots",
+		"ANKI_REVIEW_MAX_BODY_BYTES": "lots",
+		"ANKI_LOG_LEVEL":             "loud",
 	} {
 		t.Run(key, func(t *testing.T) {
-			_, err := app.LoadConfig(map[string]string{"ANKI_CARDS_DATABASE_URL": databaseURL, key: raw})
+			_, err := app.LoadConfig(environment(map[string]string{key: raw}))
 
 			require.Error(t, err)
 			require.NotContains(t, err.Error(), "secret")
@@ -131,14 +160,16 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 		{key: "ANKI_HTTP_ADDR", raw: " ", message: "addr is required"},
 		{key: "ANKI_HTTP_SHUTDOWN_TIMEOUT", raw: "0s", message: "shutdown timeout must be positive"},
 		{key: "ANKI_HTTP_WRITE_TIMEOUT", raw: "-1s", message: "write timeout must be positive"},
-		{key: "ANKI_CARDS_MAX_BODY_BYTES", raw: "0", message: "max body bytes must be positive"},
+		{key: "ANKI_CARDS_MAX_BODY_BYTES", raw: "0", message: "cards config: max body bytes must be positive"},
+		{key: "ANKI_DECKS_MAX_BODY_BYTES", raw: "0", message: "decks config: max body bytes must be positive"},
+		{key: "ANKI_REVIEW_MAX_BODY_BYTES", raw: "0", message: "review config: max body bytes must be positive"},
 		{key: "ANKI_HTTP_MAX_HEADER_BYTES", raw: "0", message: "max header bytes must be positive"},
 		{key: "ANKI_AUTH_USER_ID_HEADER", raw: " ", message: "user id header is required"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.key, func(t *testing.T) {
-			_, err := app.LoadConfig(map[string]string{"ANKI_CARDS_DATABASE_URL": databaseURL, tt.key: tt.raw})
+			_, err := app.LoadConfig(environment(map[string]string{tt.key: tt.raw}))
 
 			require.ErrorContains(t, err, tt.message)
 		})
@@ -151,4 +182,6 @@ func TestValidateReportsProblemsFromEverySection(t *testing.T) {
 	require.ErrorContains(t, err, "http config")
 	require.ErrorContains(t, err, "auth config")
 	require.ErrorContains(t, err, "cards config")
+	require.ErrorContains(t, err, "decks config")
+	require.ErrorContains(t, err, "review config")
 }

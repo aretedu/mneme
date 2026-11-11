@@ -11,11 +11,13 @@ import (
 	"syscall"
 
 	"github.com/dev/anki/internal/cards"
+	"github.com/dev/anki/internal/decks"
 	"github.com/dev/anki/internal/platform/auth"
 	"github.com/dev/anki/internal/platform/httpserver"
 	"github.com/dev/anki/internal/platform/httpx"
 	"github.com/dev/anki/internal/platform/logging"
 	"github.com/dev/anki/internal/platform/postgres"
+	"github.com/dev/anki/internal/review"
 )
 
 type App struct {
@@ -63,19 +65,43 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 		}
 	}()
 
+	decksPool, err := postgres.Connect(ctx, cfg.Decks.DatabaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("connect decks database: %w", err)
+	}
+	a.onClose(decksPool.Close)
+
 	cardsPool, err := postgres.Connect(ctx, cfg.Cards.DatabaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("connect cards database: %w", err)
 	}
 	a.onClose(cardsPool.Close)
 
-	cardsModule, err := cards.New(cfg.Cards, cardsPool)
+	reviewPool, err := postgres.Connect(ctx, cfg.Review.DatabaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("connect review database: %w", err)
+	}
+	a.onClose(reviewPool.Close)
+
+	decksModule, err := decks.New(cfg.Decks, decksPool)
+	if err != nil {
+		return nil, fmt.Errorf("init decks module: %w", err)
+	}
+	cardsModule, err := cards.New(cfg.Cards, cardsPool, decksModule)
 	if err != nil {
 		return nil, fmt.Errorf("init cards module: %w", err)
 	}
+	reviewModule, err := review.New(cfg.Review, reviewPool, reviewCards{cards: cardsModule})
+	if err != nil {
+		return nil, fmt.Errorf("init review module: %w", err)
+	}
+	decksModule.OnDelete(cardsModule.DeleteByDeck)
+	cardsModule.OnDelete(reviewModule.Forget)
 
 	mux := http.NewServeMux()
+	decksModule.Routes(mux)
 	cardsModule.Routes(mux)
+	reviewModule.Routes(mux)
 	a.handler = Handler(cfg, mux)
 	return a, nil
 }

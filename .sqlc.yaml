@@ -18,3 +18,39 @@ sql:
             go_type:
               import: time
               type: Time
+  - engine: postgresql
+    schema: internal/decks/adapter/out/postgres/migrations
+    queries: internal/decks/adapter/out/postgres/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/decks/adapter/out/postgres/sqlc
+        sql_package: pgx/v5
+        emit_empty_slices: true
+        overrides:
+          - db_type: uuid
+            go_type:
+              import: uuid
+              type: UUID
+          - db_type: timestamptz
+            go_type:
+              import: time
+              type: Time
+  - engine: postgresql
+    schema: internal/review/adapter/out/postgres/migrations
+    queries: internal/review/adapter/out/postgres/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/review/adapter/out/postgres/sqlc
+        sql_package: pgx/v5
+        emit_empty_slices: true
+        overrides:
+          - db_type: uuid
+            go_type:
+              import: uuid
+              type: UUID
+          - db_type: timestamptz
+            go_type:
+              import: time
+              type: Time
