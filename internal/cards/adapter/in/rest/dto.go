@@ -9,17 +9,19 @@ import (
 )
 
 type cardRequest struct {
-	Title   string `json:"title"`
-	Content string `json:"content"`
+	DeckID  uuid.UUID `json:"deckId"`
+	Title   string    `json:"title"`
+	Content string    `json:"content"`
 }
 
 func (r cardRequest) input() usecase.CardInput {
-	return usecase.CardInput{Title: r.Title, Content: r.Content}
+	return usecase.CardInput{DeckID: r.DeckID, Title: r.Title, Content: r.Content}
 }
 
 type cardResponse struct {
 	ID        uuid.UUID `json:"id"`
 	UserID    uuid.UUID `json:"userId"`
+	DeckID    uuid.UUID `json:"deckId"`
 	Title     string    `json:"title"`
 	Content   string    `json:"content"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -34,6 +36,7 @@ func toCardResponse(card domain.Card) cardResponse {
 	return cardResponse{
 		ID:        card.ID,
 		UserID:    card.UserID,
+		DeckID:    card.DeckID,
 		Title:     card.Title,
 		Content:   card.Content,
 		CreatedAt: card.CreatedAt,

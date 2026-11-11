@@ -17,4 +17,5 @@ type Card struct {
 	Content   string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	DeckID    uuid.UUID
 }

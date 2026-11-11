@@ -16,6 +16,7 @@ import (
 	"github.com/dev/anki/internal/cards"
 	"github.com/dev/anki/internal/cards/config"
 	"github.com/dev/anki/internal/cards/domain"
+	"github.com/dev/anki/internal/cards/usecase"
 	"github.com/dev/anki/internal/cards/usecase/mocks"
 	"github.com/dev/anki/internal/platform/auth"
 )
@@ -23,6 +24,7 @@ import (
 var (
 	testTime   = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	testUser   = uuid.New()
+	testDeck   = uuid.New()
 	testConfig = config.Config{MaxBodyBytes: 1024, DatabaseURL: "postgres://unused"}
 )
 
@@ -34,7 +36,9 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockRepository) {
 	t.Helper()
 
 	repo := mocks.NewMockRepository(t)
-	module, err := cards.NewWith(testConfig, repo, fixedClock)
+	decks := mocks.NewMockDecks(t)
+	decks.EXPECT().Exists(mock.Anything, testUser, testDeck).Return(true, nil).Maybe()
+	module, err := cards.NewWith(testConfig, repo, decks, fixedClock)
 	require.NoError(t, err)
 
 	mux := http.NewServeMux()
@@ -58,14 +62,14 @@ func do(mux http.Handler, method, path, body string) *httptest.ResponseRecorder 
 }
 
 func TestNewRejectsInvalidConfig(t *testing.T) {
-	module, err := cards.New(config.Config{}, nil)
+	module, err := cards.New(config.Config{}, nil, nil)
 
 	require.ErrorContains(t, err, "database url is required")
 	require.Nil(t, module)
 }
 
 func TestNewWithRejectsInvalidConfig(t *testing.T) {
-	module, err := cards.NewWith(config.Config{}, mocks.NewMockRepository(t), fixedClock)
+	module, err := cards.NewWith(config.Config{}, mocks.NewMockRepository(t), mocks.NewMockDecks(t), fixedClock)
 
 	require.Error(t, err)
 	require.Nil(t, module)
@@ -73,9 +77,9 @@ func TestNewWithRejectsInvalidConfig(t *testing.T) {
 
 func TestListGoesThroughToRepository(t *testing.T) {
 	mux, repo := newMux(t)
-	card, err := domain.NewCard(uuid.New(), testUser, "Question", "Answer", testTime)
+	card, err := domain.NewCard(uuid.New(), testUser, testDeck, "Question", "Answer", testTime)
 	require.NoError(t, err)
-	repo.EXPECT().List(mock.Anything, testUser).Return([]domain.Card{card}, nil).Once()
+	repo.EXPECT().List(mock.Anything, testUser, usecase.ListFilter{}).Return([]domain.Card{card}, nil).Once()
 
 	rec := do(mux, http.MethodGet, "/api/cards", "")
 
@@ -91,11 +95,12 @@ func TestCreateStoresNormalizedCardWithClockTime(t *testing.T) {
 		Run(func(_ context.Context, card domain.Card) { stored = card }).
 		Return(nil).Once()
 
-	rec := do(mux, http.MethodPost, "/api/cards", `{"title":"  Question ","content":" Answer "}`)
+	rec := do(mux, http.MethodPost, "/api/cards", `{"deckId":"`+testDeck.String()+`","title":"  Question ","content":" Answer "}`)
 
 	require.Equal(t, http.StatusCreated, rec.Code)
 	require.NotEqual(t, uuid.Nil(), stored.ID)
 	require.Equal(t, testUser, stored.UserID)
+	require.Equal(t, testDeck, stored.DeckID)
 	require.Equal(t, "Question", stored.Title)
 	require.Equal(t, "Answer", stored.Content)
 	require.Equal(t, testTime, stored.CreatedAt)
@@ -104,7 +109,7 @@ func TestCreateStoresNormalizedCardWithClockTime(t *testing.T) {
 
 func TestRepositoryFailureBecomesInternalError(t *testing.T) {
 	mux, repo := newMux(t)
-	repo.EXPECT().List(mock.Anything, testUser).Return(nil, io.ErrUnexpectedEOF).Once()
+	repo.EXPECT().List(mock.Anything, testUser, usecase.ListFilter{}).Return(nil, io.ErrUnexpectedEOF).Once()
 
 	rec := do(mux, http.MethodGet, "/api/cards", "")
 

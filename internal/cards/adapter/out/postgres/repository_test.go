@@ -14,6 +14,7 @@ import (
 
 	"github.com/dev/anki/internal/cards/adapter/out/postgres"
 	"github.com/dev/anki/internal/cards/domain"
+	"github.com/dev/anki/internal/cards/usecase"
 )
 
 const testDatabaseURLEnv = "ANKI_CARDS_TEST_DATABASE_URL"
@@ -21,6 +22,7 @@ const testDatabaseURLEnv = "ANKI_CARDS_TEST_DATABASE_URL"
 var (
 	base  = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	owner = uuid.NewV7()
+	deck  = uuid.NewV7()
 )
 
 func newRepository(t *testing.T) *postgres.Repository {
@@ -76,8 +78,13 @@ func newCard(t *testing.T, title string, offset time.Duration) domain.Card {
 
 func newCardOf(t *testing.T, userID uuid.UUID, title string, offset time.Duration) domain.Card {
 	t.Helper()
+	return newCardIn(t, userID, deck, title, offset)
+}
 
-	card, err := domain.NewCard(uuid.NewV7(), userID, title, "content of "+title, base.Add(offset))
+func newCardIn(t *testing.T, userID, deckID uuid.UUID, title string, offset time.Duration) domain.Card {
+	t.Helper()
+
+	card, err := domain.NewCard(uuid.NewV7(), userID, deckID, title, "content of "+title, base.Add(offset))
 	require.NoError(t, err)
 	return card
 }
@@ -87,6 +94,7 @@ func requireSameCard(t *testing.T, want, got domain.Card) {
 
 	require.Equal(t, want.ID, got.ID)
 	require.Equal(t, want.UserID, got.UserID)
+	require.Equal(t, want.DeckID, got.DeckID)
 	require.Equal(t, want.Title, got.Title)
 	require.Equal(t, want.Content, got.Content)
 	require.True(t, want.CreatedAt.Equal(got.CreatedAt), "created at: want %v, got %v", want.CreatedAt, got.CreatedAt)
@@ -124,7 +132,7 @@ func TestRepositoryListOrdersByCreation(t *testing.T) {
 		require.NoError(t, repo.Insert(ctx, card))
 	}
 
-	got, err := repo.List(ctx, owner)
+	got, err := repo.List(ctx, owner, usecase.ListFilter{})
 
 	require.NoError(t, err)
 	require.Len(t, got, 3)
@@ -136,7 +144,7 @@ func TestRepositoryListOrdersByCreation(t *testing.T) {
 func TestRepositoryListEmpty(t *testing.T) {
 	repo := newRepository(t)
 
-	got, err := repo.List(context.Background(), owner)
+	got, err := repo.List(context.Background(), owner, usecase.ListFilter{})
 
 	require.NoError(t, err)
 	require.NotNil(t, got)
@@ -149,7 +157,7 @@ func TestRepositoryUpdateAndDelete(t *testing.T) {
 	card := newCard(t, "a", 0)
 	require.NoError(t, repo.Insert(ctx, card))
 
-	require.NoError(t, card.Edit("new title", "new content", base.Add(time.Hour)))
+	require.NoError(t, card.Edit(uuid.NewV7(), "new title", "new content", base.Add(time.Hour)))
 	require.NoError(t, repo.Update(ctx, card))
 
 	got, err := repo.Get(ctx, owner, card.ID)
@@ -181,7 +189,7 @@ func TestRepositoryIsolatesUsers(t *testing.T) {
 	require.NoError(t, repo.Insert(ctx, mine))
 	require.NoError(t, repo.Insert(ctx, theirs))
 
-	got, err := repo.List(ctx, owner)
+	got, err := repo.List(ctx, owner, usecase.ListFilter{})
 	require.NoError(t, err)
 	require.Len(t, got, 1)
 	requireSameCard(t, mine, got[0])
@@ -191,7 +199,7 @@ func TestRepositoryIsolatesUsers(t *testing.T) {
 
 	hijack := theirs
 	hijack.UserID = owner
-	require.NoError(t, hijack.Edit("stolen", "stolen", base.Add(time.Hour)))
+	require.NoError(t, hijack.Edit(deck, "stolen", "stolen", base.Add(time.Hour)))
 	require.ErrorIs(t, repo.Update(ctx, hijack), domain.ErrNotFound)
 	require.ErrorIs(t, repo.Delete(ctx, owner, theirs.ID), domain.ErrNotFound)
 
@@ -204,10 +212,50 @@ func TestSchemaEnforcesFieldRules(t *testing.T) {
 	repo := newRepository(t)
 	ctx := context.Background()
 	newRaw := func(title string) domain.Card {
-		return domain.Card{ID: uuid.NewV7(), UserID: owner, Title: title, Content: "x", CreatedAt: base, UpdatedAt: base}
+		return domain.Card{ID: uuid.NewV7(), UserID: owner, DeckID: deck, Title: title, Content: "x", CreatedAt: base, UpdatedAt: base}
 	}
 
 	require.Error(t, repo.Insert(ctx, newRaw("")))
 	require.Error(t, repo.Insert(ctx, newRaw(strings.Repeat("я", domain.MaxFieldRunes+1))))
 	require.NoError(t, repo.Insert(ctx, newRaw(strings.Repeat("я", domain.MaxFieldRunes))))
+}
+
+func TestRepositoryDeckScopedQueries(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	other := uuid.NewV7()
+	first := newCardIn(t, owner, deck, "a", 0)
+	second := newCardIn(t, owner, deck, "b", time.Minute)
+	elsewhere := newCardIn(t, owner, other, "c", 2*time.Minute)
+	foreign := newCardIn(t, uuid.NewV7(), deck, "d", 3*time.Minute)
+	for _, card := range []domain.Card{second, elsewhere, first, foreign} {
+		require.NoError(t, repo.Insert(ctx, card))
+	}
+
+	got, err := repo.List(ctx, owner, usecase.ListFilter{DeckID: &deck})
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	requireSameCard(t, first, got[0])
+	requireSameCard(t, second, got[1])
+
+	ids, err := repo.ListIDsByDeck(ctx, owner, deck)
+	require.NoError(t, err)
+	require.ElementsMatch(t, []uuid.UUID{first.ID, second.ID}, ids)
+
+	require.NoError(t, repo.DeleteByDeck(ctx, owner, deck))
+
+	got, err = repo.List(ctx, owner, usecase.ListFilter{})
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	requireSameCard(t, elsewhere, got[0])
+
+	kept, err := repo.Get(ctx, foreign.UserID, foreign.ID)
+	require.NoError(t, err)
+	requireSameCard(t, foreign, kept)
+}
+
+func TestRepositoryDeleteByEmptyDeck(t *testing.T) {
+	repo := newRepository(t)
+
+	require.NoError(t, repo.DeleteByDeck(context.Background(), owner, uuid.NewV7()))
 }

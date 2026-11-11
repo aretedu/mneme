@@ -30,6 +30,7 @@ const (
 var (
 	testTime = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	testUser = uuid.New()
+	testDeck = uuid.New()
 )
 
 func newMux(t *testing.T) (*http.ServeMux, *mocks.MockCards) {
@@ -44,15 +45,15 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockCards) {
 func newCard(t *testing.T) domain.Card {
 	t.Helper()
 
-	card, err := domain.NewCard(uuid.New(), testUser, "Question", "Answer", testTime)
+	card, err := domain.NewCard(uuid.New(), testUser, testDeck, "Question", "Answer", testTime)
 	require.NoError(t, err)
 	return card
 }
 
 func cardJSON(card domain.Card) string {
 	return fmt.Sprintf(
-		`{"id":%q,"userId":%q,"title":%q,"content":%q,"createdAt":%q,"updatedAt":%q}`,
-		card.ID.String(), card.UserID.String(), card.Title, card.Content, timestamp, timestamp,
+		`{"id":%q,"userId":%q,"deckId":%q,"title":%q,"content":%q,"createdAt":%q,"updatedAt":%q}`,
+		card.ID.String(), card.UserID.String(), card.DeckID.String(), card.Title, card.Content, timestamp, timestamp,
 	)
 }
 
@@ -87,7 +88,7 @@ func doJSON(mux http.Handler, method, path, body string) *httptest.ResponseRecor
 func TestList(t *testing.T) {
 	mux, cards := newMux(t)
 	card := newCard(t)
-	cards.EXPECT().List(mock.Anything, testUser).Return([]domain.Card{card}, nil).Once()
+	cards.EXPECT().List(mock.Anything, testUser, usecase.ListFilter{}).Return([]domain.Card{card}, nil).Once()
 
 	rec := doJSON(mux, http.MethodGet, "/api/cards", "")
 
@@ -98,7 +99,7 @@ func TestList(t *testing.T) {
 
 func TestListEncodesEmptyListAsArray(t *testing.T) {
 	mux, cards := newMux(t)
-	cards.EXPECT().List(mock.Anything, testUser).Return(nil, nil).Once()
+	cards.EXPECT().List(mock.Anything, testUser, usecase.ListFilter{}).Return(nil, nil).Once()
 
 	rec := doJSON(mux, http.MethodGet, "/api/cards", "")
 
@@ -110,14 +111,48 @@ func TestCreate(t *testing.T) {
 	mux, cards := newMux(t)
 	card := newCard(t)
 	cards.EXPECT().
-		Create(mock.Anything, testUser, usecase.CardInput{Title: "Question", Content: "Answer"}).
+		Create(mock.Anything, testUser, usecase.CardInput{DeckID: testDeck, Title: "Question", Content: "Answer"}).
 		Return(card, nil).Once()
 
-	rec := doJSON(mux, http.MethodPost, "/api/cards", `{"title":"Question","content":"Answer"}`)
+	rec := doJSON(mux, http.MethodPost, "/api/cards", `{"deckId":"`+testDeck.String()+`","title":"Question","content":"Answer"}`)
 
 	require.Equal(t, http.StatusCreated, rec.Code)
 	require.Equal(t, "/api/cards/"+card.ID.String(), rec.Header().Get("Location"))
 	require.JSONEq(t, cardJSON(card), rec.Body.String())
+}
+
+func TestListFiltersByDeck(t *testing.T) {
+	mux, cards := newMux(t)
+	card := newCard(t)
+	cards.EXPECT().List(mock.Anything, testUser, usecase.ListFilter{DeckID: &testDeck}).
+		Return([]domain.Card{card}, nil).Once()
+
+	rec := doJSON(mux, http.MethodGet, "/api/cards?deckId="+testDeck.String(), "")
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.JSONEq(t, `{"cards":[`+cardJSON(card)+`]}`, rec.Body.String())
+}
+
+func TestListRejectsInvalidDeckFilter(t *testing.T) {
+	for _, raw := range []string{"nope", uuid.Nil().String()} {
+		t.Run(raw, func(t *testing.T) {
+			mux, _ := newMux(t)
+
+			rec := doJSON(mux, http.MethodGet, "/api/cards?deckId="+raw, "")
+
+			require.Equal(t, http.StatusBadRequest, rec.Code)
+			require.JSONEq(t, errorJSON("invalid deck id"), rec.Body.String())
+		})
+	}
+}
+
+func TestCreateWithInvalidDeckIDIsBadRequest(t *testing.T) {
+	mux, _ := newMux(t)
+
+	rec := doJSON(mux, http.MethodPost, "/api/cards", `{"deckId":"nope","title":"Q","content":"A"}`)
+
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.JSONEq(t, errorJSON("invalid JSON body"), rec.Body.String())
 }
 
 func TestGet(t *testing.T) {
@@ -138,10 +173,10 @@ func TestUpdate(t *testing.T) {
 	updated.Title = "Q2"
 	updated.Content = "A2"
 	cards.EXPECT().
-		Update(mock.Anything, testUser, card.ID, usecase.CardInput{Title: "Q2", Content: "A2"}).
+		Update(mock.Anything, testUser, card.ID, usecase.CardInput{DeckID: testDeck, Title: "Q2", Content: "A2"}).
 		Return(updated, nil).Once()
 
-	rec := doJSON(mux, http.MethodPut, "/api/cards/"+card.ID.String(), `{"title":"Q2","content":"A2"}`)
+	rec := doJSON(mux, http.MethodPut, "/api/cards/"+card.ID.String(), `{"deckId":"`+testDeck.String()+`","title":"Q2","content":"A2"}`)
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.JSONEq(t, cardJSON(updated), rec.Body.String())
@@ -172,7 +207,7 @@ func TestUseCaseErrorsAreMappedToStatuses(t *testing.T) {
 		expect func(cards *mocks.MockCards, err error)
 	}{
 		{"list", http.MethodGet, "/api/cards", "", func(c *mocks.MockCards, err error) {
-			c.EXPECT().List(mock.Anything, testUser).Return(nil, err).Once()
+			c.EXPECT().List(mock.Anything, testUser, usecase.ListFilter{}).Return(nil, err).Once()
 		}},
 		{"create", http.MethodPost, "/api/cards", body, func(c *mocks.MockCards, err error) {
 			c.EXPECT().Create(mock.Anything, testUser, input).Return(domain.Card{}, err).Once()
@@ -312,7 +347,7 @@ func TestRequestsWithoutUserAreUnauthorized(t *testing.T) {
 
 func TestResponsesHaveNoSniffHeader(t *testing.T) {
 	mux, cards := newMux(t)
-	cards.EXPECT().List(mock.Anything, testUser).Return(nil, nil).Once()
+	cards.EXPECT().List(mock.Anything, testUser, usecase.ListFilter{}).Return(nil, nil).Once()
 
 	rec := doJSON(mux, http.MethodGet, "/api/cards", "")
 

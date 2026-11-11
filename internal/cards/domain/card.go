@@ -12,18 +12,22 @@ const MaxFieldRunes = 5000
 type Card struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID
+	DeckID    uuid.UUID
 	Title     string
 	Content   string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
-func NewCard(id, userID uuid.UUID, title, content string, now time.Time) (Card, error) {
+func NewCard(id, userID, deckID uuid.UUID, title, content string, now time.Time) (Card, error) {
 	if id == uuid.Nil() {
 		return Card{}, &ValidationError{Message: "id is required"}
 	}
 	if userID == uuid.Nil() {
 		return Card{}, &ValidationError{Message: "user id is required"}
+	}
+	if deckID == uuid.Nil() {
+		return Card{}, &ValidationError{Message: "deck id is required"}
 	}
 	cleanTitle, cleanContent, err := normalize(title, content)
 	if err != nil {
@@ -32,6 +36,7 @@ func NewCard(id, userID uuid.UUID, title, content string, now time.Time) (Card, 
 	return Card{
 		ID:        id,
 		UserID:    userID,
+		DeckID:    deckID,
 		Title:     cleanTitle,
 		Content:   cleanContent,
 		CreatedAt: now,
@@ -39,11 +44,15 @@ func NewCard(id, userID uuid.UUID, title, content string, now time.Time) (Card, 
 	}, nil
 }
 
-func (c *Card) Edit(title, content string, now time.Time) error {
+func (c *Card) Edit(deckID uuid.UUID, title, content string, now time.Time) error {
+	if deckID == uuid.Nil() {
+		return &ValidationError{Message: "deck id is required"}
+	}
 	cleanTitle, cleanContent, err := normalize(title, content)
 	if err != nil {
 		return err
 	}
+	c.DeckID = deckID
 	c.Title = cleanTitle
 	c.Content = cleanContent
 	c.UpdatedAt = now

@@ -39,7 +39,12 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	cards, err := h.cards.List(r.Context(), userID)
+	filter, err := listFilter(r)
+	if err != nil {
+		return err
+	}
+
+	cards, err := h.cards.List(r.Context(), userID, filter)
 	if err != nil {
 		return err
 	}
@@ -117,6 +122,18 @@ func target(r *http.Request) (userID, id uuid.UUID, err error) {
 		return uuid.UUID{}, uuid.UUID{}, domain.ErrNotFound
 	}
 	return userID, id, nil
+}
+
+func listFilter(r *http.Request) (usecase.ListFilter, error) {
+	raw := r.URL.Query().Get("deckId")
+	if raw == "" {
+		return usecase.ListFilter{}, nil
+	}
+	deckID, err := uuid.Parse(raw)
+	if err != nil || deckID == uuid.Nil() {
+		return usecase.ListFilter{}, httpx.NewError(http.StatusBadRequest, "invalid deck id")
+	}
+	return usecase.ListFilter{DeckID: &deckID}, nil
 }
 
 func mapError(err error) *httpx.Error {

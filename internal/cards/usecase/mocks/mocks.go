@@ -56,6 +56,7 @@ func (_mock *MockCards) Create(ctx context.Context, userID uuid.UUID, in usecase
 	if len(ret) == 0 {
 		panic("no return value specified for Create")
 	}
+
 	var r0 domain.Card
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, usecase.CardInput) (domain.Card, error)); ok {
@@ -127,6 +128,7 @@ func (_mock *MockCards) Delete(ctx context.Context, userID uuid.UUID, id uuid.UU
 	if len(ret) == 0 {
 		panic("no return value specified for Delete")
 	}
+
 	var r0 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
 		r0 = returnFunc(ctx, userID, id)
@@ -182,6 +184,69 @@ func (_c *MockCards_Delete_Call) RunAndReturn(run func(ctx context.Context, user
 	return _c
 }
 
+// DeleteByDeck provides a mock function for the type MockCards
+func (_mock *MockCards) DeleteByDeck(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) error {
+	ret := _mock.Called(ctx, userID, deckID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteByDeck")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, userID, deckID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCards_DeleteByDeck_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteByDeck'
+type MockCards_DeleteByDeck_Call struct {
+	*mock.Call
+}
+
+// DeleteByDeck is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+func (_e *MockCards_Expecter) DeleteByDeck(ctx any, userID any, deckID any) *MockCards_DeleteByDeck_Call {
+	return &MockCards_DeleteByDeck_Call{Call: _e.mock.On("DeleteByDeck", ctx, userID, deckID)}
+}
+
+func (_c *MockCards_DeleteByDeck_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID)) *MockCards_DeleteByDeck_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCards_DeleteByDeck_Call) Return(err error) *MockCards_DeleteByDeck_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCards_DeleteByDeck_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) error) *MockCards_DeleteByDeck_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Get provides a mock function for the type MockCards
 func (_mock *MockCards) Get(ctx context.Context, userID uuid.UUID, id uuid.UUID) (domain.Card, error) {
 	ret := _mock.Called(ctx, userID, id)
@@ -189,6 +254,7 @@ func (_mock *MockCards) Get(ctx context.Context, userID uuid.UUID, id uuid.UUID)
 	if len(ret) == 0 {
 		panic("no return value specified for Get")
 	}
+
 	var r0 domain.Card
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (domain.Card, error)); ok {
@@ -254,26 +320,27 @@ func (_c *MockCards_Get_Call) RunAndReturn(run func(ctx context.Context, userID 
 }
 
 // List provides a mock function for the type MockCards
-func (_mock *MockCards) List(ctx context.Context, userID uuid.UUID) ([]domain.Card, error) {
-	ret := _mock.Called(ctx, userID)
+func (_mock *MockCards) List(ctx context.Context, userID uuid.UUID, filter usecase.ListFilter) ([]domain.Card, error) {
+	ret := _mock.Called(ctx, userID, filter)
 
 	if len(ret) == 0 {
 		panic("no return value specified for List")
 	}
+
 	var r0 []domain.Card
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]domain.Card, error)); ok {
-		return returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, usecase.ListFilter) ([]domain.Card, error)); ok {
+		return returnFunc(ctx, userID, filter)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []domain.Card); ok {
-		r0 = returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, usecase.ListFilter) []domain.Card); ok {
+		r0 = returnFunc(ctx, userID, filter)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]domain.Card)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, usecase.ListFilter) error); ok {
+		r1 = returnFunc(ctx, userID, filter)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -288,11 +355,12 @@ type MockCards_List_Call struct {
 // List is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID uuid.UUID
-func (_e *MockCards_Expecter) List(ctx any, userID any) *MockCards_List_Call {
-	return &MockCards_List_Call{Call: _e.mock.On("List", ctx, userID)}
+//   - filter usecase.ListFilter
+func (_e *MockCards_Expecter) List(ctx any, userID any, filter any) *MockCards_List_Call {
+	return &MockCards_List_Call{Call: _e.mock.On("List", ctx, userID, filter)}
 }
 
-func (_c *MockCards_List_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockCards_List_Call {
+func (_c *MockCards_List_Call) Run(run func(ctx context.Context, userID uuid.UUID, filter usecase.ListFilter)) *MockCards_List_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -302,9 +370,14 @@ func (_c *MockCards_List_Call) Run(run func(ctx context.Context, userID uuid.UUI
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
+		var arg2 usecase.ListFilter
+		if args[2] != nil {
+			arg2 = args[2].(usecase.ListFilter)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -315,7 +388,7 @@ func (_c *MockCards_List_Call) Return(cards []domain.Card, err error) *MockCards
 	return _c
 }
 
-func (_c *MockCards_List_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) ([]domain.Card, error)) *MockCards_List_Call {
+func (_c *MockCards_List_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, filter usecase.ListFilter) ([]domain.Card, error)) *MockCards_List_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -327,6 +400,7 @@ func (_mock *MockCards) Update(ctx context.Context, userID uuid.UUID, id uuid.UU
 	if len(ret) == 0 {
 		panic("no return value specified for Update")
 	}
+
 	var r0 domain.Card
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, usecase.CardInput) (domain.Card, error)); ok {
@@ -440,6 +514,7 @@ func (_mock *MockRepository) Delete(ctx context.Context, userID uuid.UUID, id uu
 	if len(ret) == 0 {
 		panic("no return value specified for Delete")
 	}
+
 	var r0 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
 		r0 = returnFunc(ctx, userID, id)
@@ -495,6 +570,69 @@ func (_c *MockRepository_Delete_Call) RunAndReturn(run func(ctx context.Context,
 	return _c
 }
 
+// DeleteByDeck provides a mock function for the type MockRepository
+func (_mock *MockRepository) DeleteByDeck(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) error {
+	ret := _mock.Called(ctx, userID, deckID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteByDeck")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, userID, deckID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_DeleteByDeck_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteByDeck'
+type MockRepository_DeleteByDeck_Call struct {
+	*mock.Call
+}
+
+// DeleteByDeck is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+func (_e *MockRepository_Expecter) DeleteByDeck(ctx any, userID any, deckID any) *MockRepository_DeleteByDeck_Call {
+	return &MockRepository_DeleteByDeck_Call{Call: _e.mock.On("DeleteByDeck", ctx, userID, deckID)}
+}
+
+func (_c *MockRepository_DeleteByDeck_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID)) *MockRepository_DeleteByDeck_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_DeleteByDeck_Call) Return(err error) *MockRepository_DeleteByDeck_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_DeleteByDeck_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) error) *MockRepository_DeleteByDeck_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Get provides a mock function for the type MockRepository
 func (_mock *MockRepository) Get(ctx context.Context, userID uuid.UUID, id uuid.UUID) (domain.Card, error) {
 	ret := _mock.Called(ctx, userID, id)
@@ -502,6 +640,7 @@ func (_mock *MockRepository) Get(ctx context.Context, userID uuid.UUID, id uuid.
 	if len(ret) == 0 {
 		panic("no return value specified for Get")
 	}
+
 	var r0 domain.Card
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (domain.Card, error)); ok {
@@ -573,6 +712,7 @@ func (_mock *MockRepository) Insert(ctx context.Context, card domain.Card) error
 	if len(ret) == 0 {
 		panic("no return value specified for Insert")
 	}
+
 	var r0 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Card) error); ok {
 		r0 = returnFunc(ctx, card)
@@ -623,26 +763,27 @@ func (_c *MockRepository_Insert_Call) RunAndReturn(run func(ctx context.Context,
 }
 
 // List provides a mock function for the type MockRepository
-func (_mock *MockRepository) List(ctx context.Context, userID uuid.UUID) ([]domain.Card, error) {
-	ret := _mock.Called(ctx, userID)
+func (_mock *MockRepository) List(ctx context.Context, userID uuid.UUID, filter usecase.ListFilter) ([]domain.Card, error) {
+	ret := _mock.Called(ctx, userID, filter)
 
 	if len(ret) == 0 {
 		panic("no return value specified for List")
 	}
+
 	var r0 []domain.Card
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]domain.Card, error)); ok {
-		return returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, usecase.ListFilter) ([]domain.Card, error)); ok {
+		return returnFunc(ctx, userID, filter)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []domain.Card); ok {
-		r0 = returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, usecase.ListFilter) []domain.Card); ok {
+		r0 = returnFunc(ctx, userID, filter)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]domain.Card)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, userID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, usecase.ListFilter) error); ok {
+		r1 = returnFunc(ctx, userID, filter)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -657,11 +798,12 @@ type MockRepository_List_Call struct {
 // List is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID uuid.UUID
-func (_e *MockRepository_Expecter) List(ctx any, userID any) *MockRepository_List_Call {
-	return &MockRepository_List_Call{Call: _e.mock.On("List", ctx, userID)}
+//   - filter usecase.ListFilter
+func (_e *MockRepository_Expecter) List(ctx any, userID any, filter any) *MockRepository_List_Call {
+	return &MockRepository_List_Call{Call: _e.mock.On("List", ctx, userID, filter)}
 }
 
-func (_c *MockRepository_List_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockRepository_List_Call {
+func (_c *MockRepository_List_Call) Run(run func(ctx context.Context, userID uuid.UUID, filter usecase.ListFilter)) *MockRepository_List_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -671,9 +813,14 @@ func (_c *MockRepository_List_Call) Run(run func(ctx context.Context, userID uui
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
+		var arg2 usecase.ListFilter
+		if args[2] != nil {
+			arg2 = args[2].(usecase.ListFilter)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -684,7 +831,81 @@ func (_c *MockRepository_List_Call) Return(cards []domain.Card, err error) *Mock
 	return _c
 }
 
-func (_c *MockRepository_List_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) ([]domain.Card, error)) *MockRepository_List_Call {
+func (_c *MockRepository_List_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, filter usecase.ListFilter) ([]domain.Card, error)) *MockRepository_List_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListIDsByDeck provides a mock function for the type MockRepository
+func (_mock *MockRepository) ListIDsByDeck(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) ([]uuid.UUID, error) {
+	ret := _mock.Called(ctx, userID, deckID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListIDsByDeck")
+	}
+
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, userID, deckID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, userID, deckID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, deckID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ListIDsByDeck_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListIDsByDeck'
+type MockRepository_ListIDsByDeck_Call struct {
+	*mock.Call
+}
+
+// ListIDsByDeck is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+func (_e *MockRepository_Expecter) ListIDsByDeck(ctx any, userID any, deckID any) *MockRepository_ListIDsByDeck_Call {
+	return &MockRepository_ListIDsByDeck_Call{Call: _e.mock.On("ListIDsByDeck", ctx, userID, deckID)}
+}
+
+func (_c *MockRepository_ListIDsByDeck_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID)) *MockRepository_ListIDsByDeck_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ListIDsByDeck_Call) Return(uUIDs []uuid.UUID, err error) *MockRepository_ListIDsByDeck_Call {
+	_c.Call.Return(uUIDs, err)
+	return _c
+}
+
+func (_c *MockRepository_ListIDsByDeck_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) ([]uuid.UUID, error)) *MockRepository_ListIDsByDeck_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -696,6 +917,7 @@ func (_mock *MockRepository) Update(ctx context.Context, card domain.Card) error
 	if len(ret) == 0 {
 		panic("no return value specified for Update")
 	}
+
 	var r0 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Card) error); ok {
 		r0 = returnFunc(ctx, card)
@@ -741,6 +963,114 @@ func (_c *MockRepository_Update_Call) Return(err error) *MockRepository_Update_C
 }
 
 func (_c *MockRepository_Update_Call) RunAndReturn(run func(ctx context.Context, card domain.Card) error) *MockRepository_Update_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// NewMockDecks creates a new instance of MockDecks. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
+// The first argument is typically a *testing.T value.
+func NewMockDecks(t interface {
+	mock.TestingT
+	Cleanup(func())
+}) *MockDecks {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
+	mock := &MockDecks{}
+	mock.Mock.Test(t)
+
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
+
+	return mock
+}
+
+// MockDecks is an autogenerated mock type for the Decks type
+type MockDecks struct {
+	mock.Mock
+}
+
+type MockDecks_Expecter struct {
+	mock *mock.Mock
+}
+
+func (_m *MockDecks) EXPECT() *MockDecks_Expecter {
+	return &MockDecks_Expecter{mock: &_m.Mock}
+}
+
+// Exists provides a mock function for the type MockDecks
+func (_mock *MockDecks) Exists(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (bool, error) {
+	ret := _mock.Called(ctx, userID, deckID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Exists")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (bool, error)); ok {
+		return returnFunc(ctx, userID, deckID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) bool); ok {
+		r0 = returnFunc(ctx, userID, deckID)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, deckID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDecks_Exists_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Exists'
+type MockDecks_Exists_Call struct {
+	*mock.Call
+}
+
+// Exists is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+func (_e *MockDecks_Expecter) Exists(ctx any, userID any, deckID any) *MockDecks_Exists_Call {
+	return &MockDecks_Exists_Call{Call: _e.mock.On("Exists", ctx, userID, deckID)}
+}
+
+func (_c *MockDecks_Exists_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID)) *MockDecks_Exists_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDecks_Exists_Call) Return(b bool, err error) *MockDecks_Exists_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockDecks_Exists_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (bool, error)) *MockDecks_Exists_Call {
 	_c.Call.Return(run)
 	return _c
 }

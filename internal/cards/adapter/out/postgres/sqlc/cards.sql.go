@@ -30,8 +30,23 @@ func (q *Queries) DeleteCard(ctx context.Context, arg DeleteCardParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const deleteCardsByDeck = `-- name: DeleteCardsByDeck :exec
+DELETE FROM cards
+WHERE user_id = $1 AND deck_id = $2
+`
+
+type DeleteCardsByDeckParams struct {
+	UserID uuid.UUID
+	DeckID uuid.UUID
+}
+
+func (q *Queries) DeleteCardsByDeck(ctx context.Context, arg DeleteCardsByDeckParams) error {
+	_, err := q.db.Exec(ctx, deleteCardsByDeck, arg.UserID, arg.DeckID)
+	return err
+}
+
 const getCard = `-- name: GetCard :one
-SELECT id, user_id, title, content, created_at, updated_at
+SELECT id, user_id, title, content, created_at, updated_at, deck_id
 FROM cards
 WHERE id = $1 AND user_id = $2
 `
@@ -51,18 +66,20 @@ func (q *Queries) GetCard(ctx context.Context, arg GetCardParams) (Card, error) 
 		&i.Content,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DeckID,
 	)
 	return i, err
 }
 
 const insertCard = `-- name: InsertCard :exec
-INSERT INTO cards (id, user_id, title, content, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO cards (id, user_id, deck_id, title, content, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertCardParams struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID
+	DeckID    uuid.UUID
 	Title     string
 	Content   string
 	CreatedAt time.Time
@@ -73,6 +90,7 @@ func (q *Queries) InsertCard(ctx context.Context, arg InsertCardParams) error {
 	_, err := q.db.Exec(ctx, insertCard,
 		arg.ID,
 		arg.UserID,
+		arg.DeckID,
 		arg.Title,
 		arg.Content,
 		arg.CreatedAt,
@@ -81,8 +99,39 @@ func (q *Queries) InsertCard(ctx context.Context, arg InsertCardParams) error {
 	return err
 }
 
+const listCardIDsByDeck = `-- name: ListCardIDsByDeck :many
+SELECT id
+FROM cards
+WHERE user_id = $1 AND deck_id = $2
+`
+
+type ListCardIDsByDeckParams struct {
+	UserID uuid.UUID
+	DeckID uuid.UUID
+}
+
+func (q *Queries) ListCardIDsByDeck(ctx context.Context, arg ListCardIDsByDeckParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listCardIDsByDeck, arg.UserID, arg.DeckID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCards = `-- name: ListCards :many
-SELECT id, user_id, title, content, created_at, updated_at
+SELECT id, user_id, title, content, created_at, updated_at, deck_id
 FROM cards
 WHERE user_id = $1
 ORDER BY created_at, id
@@ -104,6 +153,47 @@ func (q *Queries) ListCards(ctx context.Context, userID uuid.UUID) ([]Card, erro
 			&i.Content,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.DeckID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCardsByDeck = `-- name: ListCardsByDeck :many
+SELECT id, user_id, title, content, created_at, updated_at, deck_id
+FROM cards
+WHERE user_id = $1 AND deck_id = $2
+ORDER BY created_at, id
+`
+
+type ListCardsByDeckParams struct {
+	UserID uuid.UUID
+	DeckID uuid.UUID
+}
+
+func (q *Queries) ListCardsByDeck(ctx context.Context, arg ListCardsByDeckParams) ([]Card, error) {
+	rows, err := q.db.Query(ctx, listCardsByDeck, arg.UserID, arg.DeckID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Card{}
+	for rows.Next() {
+		var i Card
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Title,
+			&i.Content,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeckID,
 		); err != nil {
 			return nil, err
 		}
@@ -117,13 +207,14 @@ func (q *Queries) ListCards(ctx context.Context, userID uuid.UUID) ([]Card, erro
 
 const updateCard = `-- name: UpdateCard :execrows
 UPDATE cards
-SET title = $3, content = $4, updated_at = $5
+SET deck_id = $3, title = $4, content = $5, updated_at = $6
 WHERE id = $1 AND user_id = $2
 `
 
 type UpdateCardParams struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID
+	DeckID    uuid.UUID
 	Title     string
 	Content   string
 	UpdatedAt time.Time
@@ -133,6 +224,7 @@ func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (int64, 
 	result, err := q.db.Exec(ctx, updateCard,
 		arg.ID,
 		arg.UserID,
+		arg.DeckID,
 		arg.Title,
 		arg.Content,
 		arg.UpdatedAt,
