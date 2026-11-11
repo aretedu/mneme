@@ -10,6 +10,8 @@ import (
 	"slices"
 	"syscall"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/dev/anki/internal/cards"
 	"github.com/dev/anki/internal/decks"
 	"github.com/dev/anki/internal/platform/auth"
@@ -34,6 +36,11 @@ func Run(ctx context.Context) error {
 		return err
 	}
 	slog.SetDefault(logging.New(os.Stdout, cfg.Log.Logging()))
+	slog.Info("config loaded",
+		"log_level", cfg.Log.Level.String(),
+		"http_addr", cfg.HTTP.Addr,
+		"user_id_header", cfg.Auth.UserIDHeader,
+	)
 
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -65,23 +72,20 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 		}
 	}()
 
-	decksPool, err := postgres.Connect(ctx, cfg.Decks.DatabaseURL)
+	decksPool, err := a.connect(ctx, "decks", cfg.Decks.DatabaseURL)
 	if err != nil {
-		return nil, fmt.Errorf("connect decks database: %w", err)
+		return nil, err
 	}
-	a.onClose(decksPool.Close)
 
-	cardsPool, err := postgres.Connect(ctx, cfg.Cards.DatabaseURL)
+	cardsPool, err := a.connect(ctx, "cards", cfg.Cards.DatabaseURL)
 	if err != nil {
-		return nil, fmt.Errorf("connect cards database: %w", err)
+		return nil, err
 	}
-	a.onClose(cardsPool.Close)
 
-	reviewPool, err := postgres.Connect(ctx, cfg.Review.DatabaseURL)
+	reviewPool, err := a.connect(ctx, "review", cfg.Review.DatabaseURL)
 	if err != nil {
-		return nil, fmt.Errorf("connect review database: %w", err)
+		return nil, err
 	}
-	a.onClose(reviewPool.Close)
 
 	decksModule, err := decks.New(cfg.Decks, decksPool)
 	if err != nil {
@@ -98,6 +102,8 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	decksModule.OnDelete(cardsModule.DeleteByDeck)
 	cardsModule.OnDelete(reviewModule.Forget)
 
+	slog.InfoContext(ctx, "modules ready", "modules", []string{"decks", "cards", "review"})
+
 	mux := http.NewServeMux()
 	decksModule.Routes(mux)
 	cardsModule.Routes(mux)
@@ -106,8 +112,20 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	return a, nil
 }
 
-func Handler(cfg Config, routes http.Handler) http.Handler {
-	return httpx.Chain(routes,
+func (a *App) connect(ctx context.Context, module, databaseURL string) (*pgxpool.Pool, error) {
+	pool, err := postgres.Connect(ctx, databaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("connect %s database: %w", module, err)
+	}
+	a.onClose(pool.Close)
+
+	conn := pool.Config().ConnConfig
+	slog.InfoContext(ctx, "database connected", "module", module, "host", conn.Host, "port", conn.Port, "database", conn.Database)
+	return pool, nil
+}
+
+func Handler(cfg Config, routes *http.ServeMux) http.Handler {
+	return httpx.Chain(httpx.Routes(routes),
 		httpx.RequestID,
 		httpx.AccessLog,
 		httpx.Recover,

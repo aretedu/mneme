@@ -1,7 +1,10 @@
 package app_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,6 +15,7 @@ import (
 	"github.com/dev/anki/internal/app"
 	"github.com/dev/anki/internal/platform/auth"
 	"github.com/dev/anki/internal/platform/httpx"
+	"github.com/dev/anki/internal/platform/logging"
 )
 
 func TestNewRejectsInvalidConfigBeforeConnecting(t *testing.T) {
@@ -84,4 +88,34 @@ func TestHandlerAppliesMiddleware(t *testing.T) {
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
 		require.JSONEq(t, `{"error":"internal server error"}`, rec.Body.String())
 	})
+}
+
+func TestHandlerAccessLogNamesRouteAndUser(t *testing.T) {
+	var buf bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(logging.New(&buf, logging.Config{}))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	cfg, err := app.LoadConfig(map[string]string{
+		"ANKI_CARDS_DATABASE_URL":  "postgres://localhost/anki",
+		"ANKI_DECKS_DATABASE_URL":  "postgres://localhost/anki",
+		"ANKI_REVIEW_DATABASE_URL": "postgres://localhost/anki",
+	})
+	require.NoError(t, err)
+	routes := http.NewServeMux()
+	routes.HandleFunc("GET /api/things/{id}", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	user := uuid.New()
+	req := httptest.NewRequest(http.MethodGet, "/api/things/42", nil)
+	req.Header.Set("X-User-ID", user.String())
+
+	app.Handler(cfg, routes).ServeHTTP(httptest.NewRecorder(), req)
+
+	var entry map[string]any
+	require.NoError(t, json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &entry))
+	require.Equal(t, "http request", entry["msg"])
+	require.Equal(t, "GET /api/things/{id}", entry["route"])
+	require.Equal(t, user.String(), entry["user_id"])
+	require.NotEmpty(t, entry["request_id"])
+	require.EqualValues(t, http.StatusNoContent, entry["status"])
 }
