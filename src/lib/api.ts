@@ -71,6 +71,19 @@ export type Stats = {
   days: DayStats[];
 };
 
+export type User = {
+  id: string;
+  displayName: string;
+  avatarUrl: string;
+  createdAt: string;
+};
+
+export type AuthStatus = {
+  authenticated: boolean;
+  userId?: string;
+  expiresAt?: string;
+};
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -91,26 +104,32 @@ export function browserTimezone(): string {
   }
 }
 
+export function signInUrl(returnTo: string): string {
+  return `/auth/google/login?return_to=${encodeURIComponent(returnTo)}`;
+}
+
 export function createApi(
-  getUserId: () => string,
+  onUnauthorized: () => void = () => {},
   fetchFn: Fetch = (...a) => fetch(...a),
   getTimezone: () => string = browserTimezone,
 ) {
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const headers: Record<string, string> = { "X-User-ID": getUserId(), "X-Timezone": getTimezone() };
+  async function send<T>(method: string, url: string, body?: unknown): Promise<T> {
+    const headers: Record<string, string> = { "X-Timezone": getTimezone() };
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
     let res: Response;
     try {
-      res = await fetchFn(`/api${path}`, {
+      res = await fetchFn(url, {
         method,
         headers,
+        credentials: "same-origin",
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {
       throw new ApiError(0, "сервер недоступний");
     }
 
+    if (res.status === 401) onUnauthorized();
     if (res.status === 204) return undefined as T;
 
     const data: unknown = await res.json().catch(() => null);
@@ -124,9 +143,20 @@ export function createApi(
     return data as T;
   }
 
+  const request = <T>(method: string, path: string, body?: unknown) => send<T>(method, `/api${path}`, body);
+
   const id = encodeURIComponent;
 
   return {
+    auth: {
+      status: () => send<AuthStatus>("GET", "/auth/status"),
+      logout: () => send<void>("POST", "/auth/logout"),
+    },
+    users: {
+      me: () => request<User>("GET", "/users/me"),
+      rename: (displayName: string) => request<User>("PATCH", "/users/me", { displayName }),
+      remove: () => request<void>("DELETE", "/users/me"),
+    },
     decks: {
       list: async () => (await request<{ decks: Deck[] }>("GET", "/decks")).decks,
       create: (input: DeckInput) => request<Deck>("POST", "/decks", input),

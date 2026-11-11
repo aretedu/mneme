@@ -1,24 +1,82 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createApi, type Deck } from "./lib/api";
+import { createApi, type Deck, type User } from "./lib/api";
+import { authErrorMessage, withoutAuthError } from "./lib/auth";
 import { loadSelectedDeck, pickDeck, saveSelectedDeck } from "./lib/decks";
-import { loadUserId, saveUserId } from "./lib/user";
+import { AccountMenu } from "./components/AccountMenu";
+import { SignIn } from "./components/SignIn";
 import { CardsView } from "./components/CardsView";
 import { DeckBar } from "./components/DeckBar";
 import { ReviewView } from "./components/ReviewView";
 import { StatsView } from "./components/StatsView";
-import { UserBadge } from "./components/UserBadge";
 
 type View = "cards" | "review" | "stats";
 
+type Session = { state: "loading" } | { state: "signed-out" } | { state: "signed-in"; user: User };
+
 export function App() {
-  const [userId, setUserId] = useState(loadUserId);
+  const [session, setSession] = useState<Session>({ state: "loading" });
+  const [authError] = useState(() => authErrorMessage(window.location.search));
+  const api = useMemo(() => createApi(() => setSession({ state: "signed-out" })), []);
+
+  useEffect(() => {
+    if (authError) window.history.replaceState(null, "", withoutAuthError(window.location.href));
+  }, [authError]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const status = await api.auth.status();
+        if (!status.authenticated) {
+          if (!cancelled) setSession({ state: "signed-out" });
+          return;
+        }
+        const user = await api.users.me();
+        if (!cancelled) setSession({ state: "signed-in", user });
+      } catch {
+        if (!cancelled) setSession({ state: "signed-out" });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
+
+  if (session.state === "loading") return <p className="empty">завантаження…</p>;
+  if (session.state === "signed-out") return <SignIn error={authError} />;
+
+  return (
+    <Workspace
+      key={session.user.id}
+      api={api}
+      user={session.user}
+      onSignOut={async () => {
+        await api.auth.logout();
+        setSession({ state: "signed-out" });
+      }}
+      onDelete={async () => {
+        await api.users.remove();
+        await api.auth.logout().catch(() => undefined);
+        setSession({ state: "signed-out" });
+      }}
+    />
+  );
+}
+
+type WorkspaceProps = {
+  api: ReturnType<typeof createApi>;
+  user: User;
+  onSignOut: () => Promise<void>;
+  onDelete: () => Promise<void>;
+};
+
+function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
+  const userId = user.id;
   const [view, setView] = useState<View>("cards");
   const [decks, setDecks] = useState<Deck[]>([]);
   const [deckId, setDeckId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const api = useMemo(() => createApi(() => userId), [userId]);
 
   const report = useCallback((e: unknown) => {
     setError(e instanceof Error ? e.message : String(e));
@@ -51,11 +109,6 @@ export function App() {
   useEffect(() => {
     void reload();
   }, [reload]);
-
-  const changeUser = (id: string) => {
-    saveUserId(id);
-    setUserId(id);
-  };
 
   const createDeck = async (name: string) => {
     const deck = await api.decks.create({ name, description: "" });
@@ -95,7 +148,7 @@ export function App() {
             статистика
           </button>
         </nav>
-        <UserBadge userId={userId} onChange={changeUser} />
+        <AccountMenu user={user} onSignOut={onSignOut} onDelete={onDelete} />
       </header>
 
       <main>

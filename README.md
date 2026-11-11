@@ -1,8 +1,9 @@
 ## mneme-web
 
 The mneme UI: React + TypeScript + Vite. Talks only to the gateway from
-[mneme-infra](../infra); in development Vite proxies `/api` to it
-(`MNEME_API`, default `http://localhost:8000`), so no CORS is needed.
+[mneme-infra](../infra); in development Vite proxies `/api` and `/auth` to it
+(`MNEME_API`, default `http://localhost:8000`), so the session cookie stays
+first-party and no CORS is needed.
 
 ```
 task install
@@ -11,5 +12,7 @@ task test
 task build
 ```
 
-Until sign-in exists the user id sent in `X-User-ID` is generated once and kept
-in `localStorage`; click it in the header to switch users.
+Sign-in goes through Google (the mock provider locally): the app asks
+`/auth/status` on load, shows the sign-in screen when there is no session, and
+returns to it whenever the API answers 401. The avatar menu signs out or
+deletes the account with everything in it.

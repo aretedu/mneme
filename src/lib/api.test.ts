@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, createApi } from "./api";
-
-const USER = "0195f4d2-8b1e-7c3a-9f00-000000000001";
+import { ApiError, createApi, signInUrl } from "./api";
 const DECK = "0195f4d2-8b1e-7c3a-9f00-0000000000d1";
 
 function json(status: number, body: unknown) {
@@ -15,23 +13,25 @@ function setup(response: Response | (() => Response)) {
   const fetchFn = vi.fn().mockImplementation(() =>
     Promise.resolve(typeof response === "function" ? response() : response),
   );
-  return { fetchFn, api: createApi(() => USER, fetchFn, () => "Europe/Kyiv") };
+  const onUnauthorized = vi.fn();
+  return { fetchFn, onUnauthorized, api: createApi(onUnauthorized, fetchFn, () => "Europe/Kyiv") };
 }
 
 function call(fetchFn: ReturnType<typeof vi.fn>, n = 0) {
   const [url, init] = fetchFn.mock.calls[n]!;
-  return { url, method: init.method, headers: init.headers, body: init.body && JSON.parse(init.body) };
+  return { url, method: init.method, headers: init.headers, credentials: init.credentials, body: init.body && JSON.parse(init.body) };
 }
 
 describe("createApi", () => {
-  it("lists decks with the user header", async () => {
+  it("lists decks with cookies and the timezone, never a user header", async () => {
     const { fetchFn, api } = setup(json(200, { decks: [{ id: DECK }] }));
 
     expect(await api.decks.list()).toEqual([{ id: DECK }]);
     const req = call(fetchFn);
     expect(req.url).toBe("/api/decks");
     expect(req.method).toBe("GET");
-    expect(req.headers["X-User-ID"]).toBe(USER);
+    expect(req.credentials).toBe("same-origin");
+    expect(req.headers["X-User-ID"]).toBeUndefined();
     expect(req.headers["X-Timezone"]).toBe("Europe/Kyiv");
     expect(req.headers["Content-Type"]).toBeUndefined();
   });
@@ -120,20 +120,39 @@ describe("createApi", () => {
 
   it("maps network failures to status 0", async () => {
     const fetchFn = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-    const api = createApi(() => USER, fetchFn);
+    const api = createApi(() => {}, fetchFn);
 
     await expect(api.decks.list()).rejects.toMatchObject({ status: 0 });
   });
 
-  it("reads the user id on every request", async () => {
-    let user = USER;
-    const fetchFn = vi.fn().mockImplementation(() => Promise.resolve(json(200, { decks: [] })));
-    const api = createApi(() => user, fetchFn);
+  it("reports 401 so the app can show sign-in", async () => {
+    const { api, onUnauthorized } = setup(json(401, { error: "authentication required" }));
 
-    await api.decks.list();
-    user = "0195f4d2-8b1e-7c3a-9f00-000000000002";
-    await api.decks.list();
+    await expect(api.decks.list()).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
 
-    expect(call(fetchFn, 1).headers["X-User-ID"]).toBe(user);
+  it("talks to the auth endpoints outside /api", async () => {
+    const { fetchFn, api } = setup(() => json(200, { authenticated: false }));
+
+    await expect(api.auth.status()).resolves.toEqual({ authenticated: false });
+    await api.auth.logout();
+
+    expect(call(fetchFn, 0)).toMatchObject({ url: "/auth/status", method: "GET" });
+    expect(call(fetchFn, 1)).toMatchObject({ url: "/auth/logout", method: "POST" });
+  });
+
+  it("manages the signed-in user", async () => {
+    const { fetchFn, api } = setup(() => json(200, { id: "u" }));
+
+    await api.users.me();
+    await api.users.rename("Ada");
+
+    expect(call(fetchFn, 0)).toMatchObject({ url: "/api/users/me", method: "GET" });
+    expect(call(fetchFn, 1)).toMatchObject({ url: "/api/users/me", method: "PATCH", body: { displayName: "Ada" } });
+  });
+
+  it("builds the sign-in url with a return path", () => {
+    expect(signInUrl("/decks?x=1")).toBe("/auth/google/login?return_to=%2Fdecks%3Fx%3D1");
   });
 });
