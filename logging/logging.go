@@ -151,12 +151,23 @@ func (h contextHandler) Handle(ctx context.Context, record slog.Record) error {
 	if ctx == nil {
 		return h.Handler.Handle(ctx, record)
 	}
-	attrs := attrsFrom(ctx)
-	scoped := scopeAttrs(ctx)
-	if len(attrs) > 0 || len(scoped) > 0 {
-		record = record.Clone()
-		record.AddAttrs(attrs...)
-		record.AddAttrs(scoped...)
+	extra := append(attrsFrom(ctx), scopeAttrs(ctx)...)
+	if len(extra) == 0 {
+		return h.Handler.Handle(ctx, record)
+	}
+
+	present := make(map[string]struct{}, record.NumAttrs()+len(extra))
+	record.Attrs(func(a slog.Attr) bool {
+		present[a.Key] = struct{}{}
+		return true
+	})
+	record = record.Clone()
+	for _, a := range extra {
+		if _, ok := present[a.Key]; ok {
+			continue
+		}
+		present[a.Key] = struct{}{}
+		record.AddAttrs(a)
 	}
 	return h.Handler.Handle(ctx, record)
 }

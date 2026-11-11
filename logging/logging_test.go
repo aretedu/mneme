@@ -233,3 +233,21 @@ func TestExtraHandlersGetContextAttrsAndRespectLevel(t *testing.T) {
 	require.Equal(t, "GET /x", route)
 	require.Equal(t, []slog.Attr{slog.String("component", "test")}, store.attrs)
 }
+
+func TestContextAttrsNeverDuplicateRecordKeys(t *testing.T) {
+	var buf bytes.Buffer
+	logger := logging.New(&buf, logging.Config{})
+	ctx := logging.WithScope(logging.WithAttrs(context.Background(), slog.String("request_id", "r1")))
+	logging.Annotate(ctx, slog.String("user_id", "from-scope"), slog.String("route", "GET /x"))
+	logging.Annotate(ctx, slog.String("route", "GET /y"))
+
+	logger.InfoContext(ctx, "deleted", "user_id", "explicit")
+
+	line := strings.TrimSpace(buf.String())
+	require.Equal(t, 1, strings.Count(line, `"user_id"`))
+	require.Equal(t, 1, strings.Count(line, `"route"`))
+	entry := decodeLines(t, &buf)[0]
+	require.Equal(t, "explicit", entry["user_id"])
+	require.Equal(t, "GET /x", entry["route"])
+	require.Equal(t, "r1", entry["request_id"])
+}
