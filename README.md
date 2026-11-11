@@ -10,6 +10,9 @@ Shared Go code of mneme services. Only infrastructure, no product logic.
 | `logging` | JSON `slog` logger: request scope (`request_id`, `user_id`, `route`), `trace_id`/`span_id`, extra handlers |
 | `postgres` | pgx pool traced and measured with otelpgx, sqlc query names as span and metric names |
 | `telemetry` | OpenTelemetry setup: traces, metrics, logs over OTLP/HTTP, each off when its endpoint is empty |
+| `grpcx` | gRPC server and client with tracing and health |
+| `images` | safe image normalization: decode JPEG/PNG/WebP with size and pixel limits, EXIF orientation, resize, re-encode without metadata |
+| `objectstore` | S3-compatible object storage client (bucket bootstrap, put/get/copy/delete) |
 
 ```
 task test / task test:race / task lint
