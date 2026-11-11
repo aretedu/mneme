@@ -1,0 +1,47 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"time"
+	"uuid"
+
+	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
+	"github.com/aretedu/mneme-users/internal/accounts"
+	accountsdomain "github.com/aretedu/mneme-users/internal/accounts/domain"
+	identityusecase "github.com/aretedu/mneme-users/internal/identity/usecase"
+)
+
+type identityAccounts struct {
+	accounts *accounts.Module
+}
+
+var _ identityusecase.Accounts = identityAccounts{}
+
+func (a identityAccounts) SignIn(ctx context.Context, provider string, profile identityusecase.Profile) (uuid.UUID, error) {
+	user, err := a.accounts.SignIn(ctx, accountsdomain.ExternalProfile{
+		Provider: provider,
+		Subject:  profile.Subject,
+		Email:    profile.Email,
+		Name:     profile.Name,
+		Picture:  profile.Picture,
+	})
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	return user.ID, nil
+}
+
+type cardsData struct {
+	client  cardsv1.UserDataServiceClient
+	timeout time.Duration
+}
+
+func (c cardsData) Delete(ctx context.Context, userID uuid.UUID) error {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	if _, err := c.client.DeleteUserData(ctx, &cardsv1.DeleteUserDataRequest{UserId: userID.String()}); err != nil {
+		return fmt.Errorf("delete cards data: %w", err)
+	}
+	return nil
+}
