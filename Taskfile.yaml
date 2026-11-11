@@ -39,6 +39,17 @@ tasks:
       - docker compose run --rm cards-cards-migrate
       - docker compose run --rm cards-review-migrate
 
+  migrate:users:
+    desc: Apply migrations of every users module
+    cmds:
+      - docker compose run --rm users-accounts-migrate
+      - docker compose run --rm users-identity-migrate
+
+  psql:users:
+    desc: Open psql in the users database
+    cmds:
+      - docker compose exec postgres psql -U users -d users
+
   psql:cards:
     desc: Open psql in the cards database
     cmds:

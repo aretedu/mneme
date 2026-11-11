@@ -1,6 +1,6 @@
 name: mneme
 
-x-cards-migrate: &cards-migrate
+x-migrate: &migrate
   image: migrate/migrate:v4.18.3
   depends_on:
     postgres:
@@ -26,22 +26,90 @@ services:
       start_period: 5s
 
   cards-decks-migrate:
-    <<: *cards-migrate
+    <<: *migrate
     command: ["-path=/migrations", "-database=postgres://cards:cards@postgres:5432/cards?sslmode=disable&x-migrations-table=decks_schema_migrations", "up"]
     volumes:
       - ../cards/internal/decks/adapter/out/postgres/migrations:/migrations:ro
 
   cards-cards-migrate:
-    <<: *cards-migrate
+    <<: *migrate
     command: ["-path=/migrations", "-database=postgres://cards:cards@postgres:5432/cards?sslmode=disable&x-migrations-table=cards_schema_migrations", "up"]
     volumes:
       - ../cards/internal/cards/adapter/out/postgres/migrations:/migrations:ro
 
   cards-review-migrate:
-    <<: *cards-migrate
+    <<: *migrate
     command: ["-path=/migrations", "-database=postgres://cards:cards@postgres:5432/cards?sslmode=disable&x-migrations-table=review_schema_migrations", "up"]
     volumes:
       - ../cards/internal/review/adapter/out/postgres/migrations:/migrations:ro
+
+  users-accounts-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://users:users@postgres:5432/users?sslmode=disable&x-migrations-table=accounts_schema_migrations", "up"]
+    volumes:
+      - ../users/internal/accounts/adapter/out/postgres/migrations:/migrations:ro
+
+  users-identity-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://users:users@postgres:5432/users?sslmode=disable&x-migrations-table=identity_schema_migrations", "up"]
+    volumes:
+      - ../users/internal/identity/adapter/out/postgres/migrations:/migrations:ro
+
+  oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:3.0.1
+    environment:
+      SERVER_PORT: "8090"
+      JSON_CONFIG_PATH: /config/config.json
+    volumes:
+      - ./oidc/config.json:/config/config.json:ro
+    ports:
+      - "127.0.0.1:8090:8090"
+    networks:
+      default:
+        ipv4_address: 172.30.0.10
+    restart: unless-stopped
+
+  users:
+    build:
+      context: ..
+      dockerfile: users/Dockerfile
+    image: mneme-users:local
+    environment:
+      MNEME_ACCOUNTS_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
+      MNEME_IDENTITY_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
+      MNEME_IDENTITY_PUBLIC_ORIGIN: http://localhost:5173
+      MNEME_IDENTITY_GOOGLE_ISSUER: http://oidc.localhost:8090/google
+      MNEME_IDENTITY_GOOGLE_CLIENT_ID: mneme-local
+      MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: mneme-local-secret
+      MNEME_CARDS_GRPC_TARGET: cards:9090
+      MNEME_LOG_LEVEL: debug
+      MNEME_TELEMETRY_SERVICE_NAME: mneme-users
+      MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+      MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
+      MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
+    extra_hosts:
+      - "oidc.localhost:172.30.0.10"
+    depends_on:
+      users-accounts-migrate:
+        condition: service_completed_successfully
+      users-identity-migrate:
+        condition: service_completed_successfully
+      oidc:
+        condition: service_started
+      cards:
+        condition: service_started
+      victoria-metrics:
+        condition: service_started
+      victoria-logs:
+        condition: service_started
+      victoria-traces:
+        condition: service_started
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
 
   cards:
     build:
@@ -79,6 +147,9 @@ services:
 
   gateway:
     image: caddy:2.11.6-alpine
+    environment:
+      OTEL_SERVICE_NAME: mneme-gateway
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
@@ -86,6 +157,7 @@ services:
       - caddydata:/data
     depends_on:
       - cards
+      - users
     restart: unless-stopped
 
   victoria-metrics:
@@ -146,6 +218,12 @@ services:
       - victoria-logs
       - victoria-traces
     restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 
 volumes:
   pgdata:
