@@ -1,0 +1,31 @@
+version: "3"
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  install:
+    desc: Install dependencies
+    cmds:
+      - npm ci
+
+  dev:
+    desc: Run the dev server on :5173, proxying /api to the gateway (MNEME_API, default http://localhost:8000)
+    cmds:
+      - npm run dev
+
+  build:
+    desc: Typecheck and build into dist
+    cmds:
+      - npm run build
+
+  test:
+    desc: Run unit tests
+    cmds:
+      - npm test
+
+  typecheck:
+    desc: Typecheck without building
+    cmds:
+      - npm run typecheck
