@@ -5,7 +5,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/dev/mneme/internal/cards/domain"
+	"github.com/aretedu/mneme-cards/internal/cards/domain"
 )
 
 type CardInput struct {

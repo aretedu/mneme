@@ -7,11 +7,11 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/mneme/internal/app"
-	cardsconfig "github.com/dev/mneme/internal/cards/config"
-	decksconfig "github.com/dev/mneme/internal/decks/config"
-	"github.com/dev/mneme/internal/platform/telemetry"
-	reviewconfig "github.com/dev/mneme/internal/review/config"
+	"github.com/aretedu/mneme-cards/internal/app"
+	cardsconfig "github.com/aretedu/mneme-cards/internal/cards/config"
+	decksconfig "github.com/aretedu/mneme-cards/internal/decks/config"
+	reviewconfig "github.com/aretedu/mneme-cards/internal/review/config"
+	"github.com/aretedu/mneme-kit/telemetry"
 )
 
 const databaseURL = "postgres://user:secret@localhost:5432/mneme"
@@ -45,7 +45,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 		},
 		Auth: app.AuthConfig{UserIDHeader: "X-User-ID"},
 		Telemetry: telemetry.Config{
-			ServiceName:      "mneme",
+			ServiceName:      "mneme-cards",
 			Environment:      "local",
 			TraceSampleRatio: 1,
 			MetricsInterval:  15 * time.Second,

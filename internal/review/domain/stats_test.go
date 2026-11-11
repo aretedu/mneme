@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/mneme/internal/review/domain"
+	"github.com/aretedu/mneme-cards/internal/review/domain"
 )
 
 func TestStartOfDay(t *testing.T) {

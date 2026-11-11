@@ -6,11 +6,11 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/dev/mneme/internal/cards/adapter/in/rest"
-	"github.com/dev/mneme/internal/cards/adapter/out/postgres"
-	"github.com/dev/mneme/internal/cards/config"
-	"github.com/dev/mneme/internal/cards/domain"
-	"github.com/dev/mneme/internal/cards/usecase"
+	"github.com/aretedu/mneme-cards/internal/cards/adapter/in/rest"
+	"github.com/aretedu/mneme-cards/internal/cards/adapter/out/postgres"
+	"github.com/aretedu/mneme-cards/internal/cards/config"
+	"github.com/aretedu/mneme-cards/internal/cards/domain"
+	"github.com/aretedu/mneme-cards/internal/cards/usecase"
 )
 
 type Module struct {

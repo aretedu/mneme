@@ -9,15 +9,18 @@ import (
 
 	"github.com/caarlos0/env/v11"
 
-	cardsconfig "github.com/dev/mneme/internal/cards/config"
-	decksconfig "github.com/dev/mneme/internal/decks/config"
-	"github.com/dev/mneme/internal/platform/httpserver"
-	"github.com/dev/mneme/internal/platform/logging"
-	"github.com/dev/mneme/internal/platform/telemetry"
-	reviewconfig "github.com/dev/mneme/internal/review/config"
+	cardsconfig "github.com/aretedu/mneme-cards/internal/cards/config"
+	decksconfig "github.com/aretedu/mneme-cards/internal/decks/config"
+	reviewconfig "github.com/aretedu/mneme-cards/internal/review/config"
+	"github.com/aretedu/mneme-kit/httpserver"
+	"github.com/aretedu/mneme-kit/logging"
+	"github.com/aretedu/mneme-kit/telemetry"
 )
 
-const envPrefix = "MNEME_"
+const (
+	envPrefix   = "MNEME_"
+	serviceName = "mneme-cards"
+)
 
 type Config struct {
 	Log       LogConfig           `envPrefix:"LOG_"`
@@ -52,6 +55,9 @@ func LoadConfig(environment map[string]string) (Config, error) {
 	cfg, err := env.ParseAsWithOptions[Config](env.Options{Environment: environment, Prefix: envPrefix})
 	if err != nil {
 		return Config{}, fmt.Errorf("parse config: %w", err)
+	}
+	if cfg.Telemetry.ServiceName == "" {
+		cfg.Telemetry.ServiceName = serviceName
 	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err

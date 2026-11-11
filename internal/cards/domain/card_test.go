@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/mneme/internal/cards/domain"
+	"github.com/aretedu/mneme-cards/internal/cards/domain"
 )
 
 var now = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)

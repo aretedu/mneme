@@ -4,8 +4,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/dev/mneme/internal/review/domain"
-	"github.com/dev/mneme/internal/review/usecase"
+	"github.com/aretedu/mneme-cards/internal/review/domain"
+	"github.com/aretedu/mneme-cards/internal/review/usecase"
 )
 
 type answerRequest struct {

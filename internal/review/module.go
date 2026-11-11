@@ -6,10 +6,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/dev/mneme/internal/review/adapter/in/rest"
-	"github.com/dev/mneme/internal/review/adapter/out/postgres"
-	"github.com/dev/mneme/internal/review/config"
-	"github.com/dev/mneme/internal/review/usecase"
+	"github.com/aretedu/mneme-cards/internal/review/adapter/in/rest"
+	"github.com/aretedu/mneme-cards/internal/review/adapter/out/postgres"
+	"github.com/aretedu/mneme-cards/internal/review/config"
+	"github.com/aretedu/mneme-cards/internal/review/usecase"
 )
 
 type Module struct {

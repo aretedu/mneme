@@ -13,9 +13,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/mneme/internal/decks/domain"
-	"github.com/dev/mneme/internal/decks/usecase"
-	"github.com/dev/mneme/internal/decks/usecase/mocks"
+	"github.com/aretedu/mneme-cards/internal/decks/domain"
+	"github.com/aretedu/mneme-cards/internal/decks/usecase"
+	"github.com/aretedu/mneme-cards/internal/decks/usecase/mocks"
 )
 
 var (

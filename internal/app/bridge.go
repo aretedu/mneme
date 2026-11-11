@@ -5,11 +5,11 @@ import (
 	"errors"
 	"uuid"
 
-	"github.com/dev/mneme/internal/cards"
-	cardsdomain "github.com/dev/mneme/internal/cards/domain"
-	cardsusecase "github.com/dev/mneme/internal/cards/usecase"
-	reviewdomain "github.com/dev/mneme/internal/review/domain"
-	reviewusecase "github.com/dev/mneme/internal/review/usecase"
+	"github.com/aretedu/mneme-cards/internal/cards"
+	cardsdomain "github.com/aretedu/mneme-cards/internal/cards/domain"
+	cardsusecase "github.com/aretedu/mneme-cards/internal/cards/usecase"
+	reviewdomain "github.com/aretedu/mneme-cards/internal/review/domain"
+	reviewusecase "github.com/aretedu/mneme-cards/internal/review/usecase"
 )
 
 type reviewCards struct {

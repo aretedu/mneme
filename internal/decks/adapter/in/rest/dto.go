@@ -4,8 +4,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/dev/mneme/internal/decks/domain"
-	"github.com/dev/mneme/internal/decks/usecase"
+	"github.com/aretedu/mneme-cards/internal/decks/domain"
+	"github.com/aretedu/mneme-cards/internal/decks/usecase"
 )
 
 type deckRequest struct {

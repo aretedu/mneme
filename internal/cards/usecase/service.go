@@ -11,11 +11,11 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/dev/mneme/internal/cards/domain"
-	"github.com/dev/mneme/internal/platform/telemetry"
+	"github.com/aretedu/mneme-cards/internal/cards/domain"
+	"github.com/aretedu/mneme-kit/telemetry"
 )
 
-const instrumentation = "github.com/dev/mneme/internal/cards"
+const instrumentation = "github.com/aretedu/mneme-cards/internal/cards"
 
 var (
 	tracer       = telemetry.Tracer(instrumentation)

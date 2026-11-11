@@ -12,12 +12,12 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/mneme/internal/platform/auth"
-	"github.com/dev/mneme/internal/review"
-	"github.com/dev/mneme/internal/review/config"
-	"github.com/dev/mneme/internal/review/domain"
-	"github.com/dev/mneme/internal/review/usecase"
-	"github.com/dev/mneme/internal/review/usecase/mocks"
+	"github.com/aretedu/mneme-cards/internal/review"
+	"github.com/aretedu/mneme-cards/internal/review/config"
+	"github.com/aretedu/mneme-cards/internal/review/domain"
+	"github.com/aretedu/mneme-cards/internal/review/usecase"
+	"github.com/aretedu/mneme-cards/internal/review/usecase/mocks"
+	"github.com/aretedu/mneme-kit/auth"
 )
 
 var (

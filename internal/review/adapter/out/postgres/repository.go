@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	dbgen "github.com/dev/mneme/internal/review/adapter/out/postgres/sqlc"
-	"github.com/dev/mneme/internal/review/domain"
+	dbgen "github.com/aretedu/mneme-cards/internal/review/adapter/out/postgres/sqlc"
+	"github.com/aretedu/mneme-cards/internal/review/domain"
 )
 
 type Querier interface {

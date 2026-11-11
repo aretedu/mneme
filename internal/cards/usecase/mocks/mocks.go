@@ -8,8 +8,8 @@ import (
 	"context"
 	"uuid"
 
-	"github.com/dev/mneme/internal/cards/domain"
-	"github.com/dev/mneme/internal/cards/usecase"
+	"github.com/aretedu/mneme-cards/internal/cards/domain"
+	"github.com/aretedu/mneme-cards/internal/cards/usecase"
 	mock "github.com/stretchr/testify/mock"
 )
 

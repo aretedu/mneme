@@ -14,12 +14,12 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/mneme/internal/decks/adapter/in/rest"
-	"github.com/dev/mneme/internal/decks/config"
-	"github.com/dev/mneme/internal/decks/domain"
-	"github.com/dev/mneme/internal/decks/usecase"
-	"github.com/dev/mneme/internal/decks/usecase/mocks"
-	"github.com/dev/mneme/internal/platform/auth"
+	"github.com/aretedu/mneme-cards/internal/decks/adapter/in/rest"
+	"github.com/aretedu/mneme-cards/internal/decks/config"
+	"github.com/aretedu/mneme-cards/internal/decks/domain"
+	"github.com/aretedu/mneme-cards/internal/decks/usecase"
+	"github.com/aretedu/mneme-cards/internal/decks/usecase/mocks"
+	"github.com/aretedu/mneme-kit/auth"
 )
 
 const timestamp = "2026-11-03T12:00:00Z"

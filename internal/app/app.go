@@ -12,15 +12,15 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/dev/mneme/internal/cards"
-	"github.com/dev/mneme/internal/decks"
-	"github.com/dev/mneme/internal/platform/auth"
-	"github.com/dev/mneme/internal/platform/httpserver"
-	"github.com/dev/mneme/internal/platform/httpx"
-	"github.com/dev/mneme/internal/platform/logging"
-	"github.com/dev/mneme/internal/platform/postgres"
-	"github.com/dev/mneme/internal/platform/telemetry"
-	"github.com/dev/mneme/internal/review"
+	"github.com/aretedu/mneme-cards/internal/cards"
+	"github.com/aretedu/mneme-cards/internal/decks"
+	"github.com/aretedu/mneme-cards/internal/review"
+	"github.com/aretedu/mneme-kit/auth"
+	"github.com/aretedu/mneme-kit/httpserver"
+	"github.com/aretedu/mneme-kit/httpx"
+	"github.com/aretedu/mneme-kit/logging"
+	"github.com/aretedu/mneme-kit/postgres"
+	"github.com/aretedu/mneme-kit/telemetry"
 )
 
 type App struct {

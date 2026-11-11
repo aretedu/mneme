@@ -4,16 +4,16 @@ filename: mocks.go
 pkgname: mocks
 structname: "Mock{{.InterfaceName}}"
 packages:
-  github.com/dev/mneme/internal/cards/usecase:
+  github.com/aretedu/mneme-cards/internal/cards/usecase:
     interfaces:
       Cards:
       Repository:
       Decks:
-  github.com/dev/mneme/internal/decks/usecase:
+  github.com/aretedu/mneme-cards/internal/decks/usecase:
     interfaces:
       Decks:
       Repository:
-  github.com/dev/mneme/internal/review/usecase:
+  github.com/aretedu/mneme-cards/internal/review/usecase:
     interfaces:
       Review:
       Cards:

@@ -6,7 +6,7 @@ import (
 	"os"
 	_ "time/tzdata"
 
-	"github.com/dev/mneme/internal/app"
+	"github.com/aretedu/mneme-cards/internal/app"
 )
 
 func main() {

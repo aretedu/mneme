@@ -12,10 +12,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/mneme/internal/app"
-	"github.com/dev/mneme/internal/platform/auth"
-	"github.com/dev/mneme/internal/platform/httpx"
-	"github.com/dev/mneme/internal/platform/logging"
+	"github.com/aretedu/mneme-cards/internal/app"
+	"github.com/aretedu/mneme-kit/auth"
+	"github.com/aretedu/mneme-kit/httpx"
+	"github.com/aretedu/mneme-kit/logging"
 )
 
 func TestNewRejectsInvalidConfigBeforeConnecting(t *testing.T) {

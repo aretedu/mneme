@@ -12,8 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
-	"github.com/dev/mneme/internal/decks/adapter/out/postgres"
-	"github.com/dev/mneme/internal/decks/domain"
+	"github.com/aretedu/mneme-cards/internal/decks/adapter/out/postgres"
+	"github.com/aretedu/mneme-cards/internal/decks/domain"
 )
 
 const testDatabaseURLEnv = "MNEME_DECKS_TEST_DATABASE_URL"
