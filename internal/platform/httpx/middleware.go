@@ -67,16 +67,25 @@ func SecureHeaders(next http.Handler) http.Handler {
 func AccessLog(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		r = r.WithContext(logging.WithScope(r.Context()))
 		rec := &recorder{ResponseWriter: w}
 		next.ServeHTTP(rec, r)
 		slog.InfoContext(r.Context(), "http request",
 			"method", r.Method,
 			"path", r.URL.Path,
-			"route", r.Pattern,
 			"status", rec.statusCode(),
 			"bytes", rec.bytes,
-			"duration", time.Since(start),
+			"duration_ms", float64(time.Since(start).Microseconds())/1000,
 		)
+	})
+}
+
+func Routes(mux *http.ServeMux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, pattern := mux.Handler(r); pattern != "" {
+			logging.Annotate(r.Context(), slog.String("route", pattern))
+		}
+		mux.ServeHTTP(w, r)
 	})
 }
 

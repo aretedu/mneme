@@ -2,6 +2,7 @@ package httpx_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -112,8 +113,14 @@ func TestAccessLogRecordsStatusAndRoute(t *testing.T) {
 		w.WriteHeader(http.StatusTeapot)
 		_, _ = w.Write([]byte("hey"))
 	})
+	copyRequest := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), struct{}{}, 1)))
+		})
+	}
+	h := httpx.Chain(httpx.Routes(mux), httpx.AccessLog, copyRequest)
 
-	httpx.AccessLog(mux).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/items/1", nil))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/items/1", nil))
 
 	entry := lastLog(t, logs)
 	require.Equal(t, "http request", entry["msg"])
@@ -121,6 +128,30 @@ func TestAccessLogRecordsStatusAndRoute(t *testing.T) {
 	require.EqualValues(t, 3, entry["bytes"])
 	require.Equal(t, "GET /items/{id}", entry["route"])
 	require.Equal(t, "/items/1", entry["path"])
+	require.IsType(t, float64(0), entry["duration_ms"])
+	require.NotContains(t, entry, "duration")
+}
+
+func TestAccessLogIncludesAnnotationsFromInnerHandlers(t *testing.T) {
+	logs := captureLogs(t)
+	inner := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		logging.Annotate(r.Context(), slog.String("user_id", "u1"))
+	})
+
+	httpx.AccessLog(inner).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+
+	require.Equal(t, "u1", lastLog(t, logs)["user_id"])
+}
+
+func TestRoutesSkipsUnknownPaths(t *testing.T) {
+	logs := captureLogs(t)
+	h := httpx.AccessLog(httpx.Routes(http.NewServeMux()))
+	rec := httptest.NewRecorder()
+
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/nope", nil))
+
+	require.Equal(t, http.StatusNotFound, rec.Code)
+	require.NotContains(t, lastLog(t, logs), "route")
 }
 
 func TestAccessLogDefaultsToOK(t *testing.T) {

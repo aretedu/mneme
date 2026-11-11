@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -103,4 +104,57 @@ func TestWithAttrsDoesNotLeakIntoParentContext(t *testing.T) {
 	line := decodeLines(t, &buf)[0]
 	require.Equal(t, "1", line["a"])
 	require.NotContains(t, line, "b")
+}
+
+func TestAnnotateReachesLogsOfTheScopeOwner(t *testing.T) {
+	var buf bytes.Buffer
+	logger := logging.New(&buf, logging.Config{})
+	outer := logging.WithScope(context.Background())
+	inner := logging.WithAttrs(logging.WithScope(outer), slog.String("only", "inner"))
+
+	logging.Annotate(inner, slog.String("user_id", "u1"))
+	logger.InfoContext(outer, "done")
+
+	line := decodeLines(t, &buf)[0]
+	require.Equal(t, "u1", line["user_id"])
+	require.NotContains(t, line, "only")
+}
+
+func TestAnnotateWithoutScopeIsIgnored(t *testing.T) {
+	var buf bytes.Buffer
+	logger := logging.New(&buf, logging.Config{})
+	ctx := context.Background()
+
+	logging.Annotate(ctx, slog.String("user_id", "u1"))
+	logger.InfoContext(ctx, "done")
+
+	require.NotContains(t, decodeLines(t, &buf)[0], "user_id")
+}
+
+func TestAnnotateIsSafeForConcurrentUse(t *testing.T) {
+	var buf bytes.Buffer
+	logger := logging.New(&buf, logging.Config{})
+	ctx := logging.WithScope(context.Background())
+
+	var wg sync.WaitGroup
+	for i := range 10 {
+		wg.Go(func() {
+			logging.Annotate(ctx, slog.Int("n", i))
+			logger.InfoContext(ctx, "tick")
+		})
+	}
+	wg.Wait()
+
+	require.Len(t, decodeLines(t, &buf), 10)
+}
+
+func TestDurationsAreHumanReadable(t *testing.T) {
+	var buf bytes.Buffer
+	logger := logging.New(&buf, logging.Config{})
+
+	logger.Info("waited", "timeout", 10*time.Second, slog.Group("g", "d", 1500*time.Millisecond))
+
+	line := decodeLines(t, &buf)[0]
+	require.Equal(t, "10s", line["timeout"])
+	require.Equal(t, "1.5s", line["g"].(map[string]any)["d"])
 }

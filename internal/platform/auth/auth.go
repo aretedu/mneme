@@ -2,10 +2,12 @@ package auth
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"uuid"
 
 	"github.com/dev/anki/internal/platform/httpx"
+	"github.com/dev/anki/internal/platform/logging"
 )
 
 type ctxKey struct{}
@@ -42,6 +44,7 @@ func TrustedHeader(header string) httpx.Middleware {
 				httpx.WriteError(w, r, Unauthenticated(), nil)
 				return
 			}
+			logging.Annotate(r.Context(), slog.String("user_id", id.String()))
 			next.ServeHTTP(w, r.WithContext(WithUserID(r.Context(), id)))
 		})
 	}

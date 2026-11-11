@@ -1,6 +1,7 @@
 package httpx_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -77,4 +78,32 @@ func TestErrorUnwrap(t *testing.T) {
 	require.ErrorIs(t, err, cause)
 	require.Equal(t, "bad: cause", err.Error())
 	require.Equal(t, "bad", httpx.NewError(http.StatusBadRequest, "bad").Error())
+}
+
+func TestHandleCanceledRequestIsNotAnError(t *testing.T) {
+	logs := captureLogs(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+
+	httpx.Handle(func(http.ResponseWriter, *http.Request) error {
+		return fmt.Errorf("select cards: %w", context.Canceled)
+	}, nil).ServeHTTP(rec, req)
+
+	require.Equal(t, httpx.StatusClientClosedRequest, rec.Code)
+	entry := lastLog(t, logs)
+	require.Equal(t, "WARN", entry["level"])
+	require.Equal(t, "request canceled by client", entry["msg"])
+}
+
+func TestHandleCanceledErrorWithLiveRequestIsInternal(t *testing.T) {
+	logs := captureLogs(t)
+
+	rec := serve(func(http.ResponseWriter, *http.Request) error {
+		return fmt.Errorf("worker: %w", context.Canceled)
+	}, nil)
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+	require.Equal(t, "ERROR", lastLog(t, logs)["level"])
 }

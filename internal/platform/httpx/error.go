@@ -1,12 +1,17 @@
 package httpx
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
 )
 
-const internalErrorMessage = "internal server error"
+const (
+	internalErrorMessage = "internal server error"
+
+	StatusClientClosedRequest = 499
+)
 
 type Error struct {
 	Status  int
@@ -44,6 +49,11 @@ func Handle(fn HandlerFunc, mapErr ErrorMapper) http.Handler {
 func WriteError(w http.ResponseWriter, r *http.Request, err error, mapErr ErrorMapper) {
 	if httpErr := resolve(err, mapErr); httpErr != nil {
 		writeErrorBody(w, httpErr.Status, httpErr.Message)
+		return
+	}
+	if errors.Is(err, context.Canceled) && r.Context().Err() != nil {
+		slog.WarnContext(r.Context(), "request canceled by client", "method", r.Method, "path", r.URL.Path, "err", err)
+		writeErrorBody(w, StatusClientClosedRequest, "request canceled")
 		return
 	}
 	slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "err", err)
