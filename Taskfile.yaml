@@ -1,9 +1,8 @@
 version: "3"
 
 vars:
-  BIN: bin/mneme
-  COMPOSE_DATABASE_URL: postgres://mneme:mneme@localhost:5432/mneme?sslmode=disable
-  MIGRATE_DATABASE_URL: postgres://mneme:mneme@postgres:5432/mneme?sslmode=disable
+  BIN: bin/mneme-cards
+  LOCAL_DATABASE_URL: postgres://cards:cards@localhost:5432/cards?sslmode=disable
   MODULES: decks cards review
 
 tasks:
@@ -12,13 +11,14 @@ tasks:
       - task --list
 
   run:
-    desc: Run the app locally (needs MNEME_{CARDS,DECKS,REVIEW}_DATABASE_URL, e.g. after `task up:db`)
+    desc: Run the service locally against the infra postgres (start it with `task up` in ../infra)
     env:
-      MNEME_CARDS_DATABASE_URL: '{{.MNEME_CARDS_DATABASE_URL | default .COMPOSE_DATABASE_URL}}'
-      MNEME_DECKS_DATABASE_URL: '{{.MNEME_DECKS_DATABASE_URL | default .COMPOSE_DATABASE_URL}}'
-      MNEME_REVIEW_DATABASE_URL: '{{.MNEME_REVIEW_DATABASE_URL | default .COMPOSE_DATABASE_URL}}'
+      MNEME_HTTP_ADDR: '{{.MNEME_HTTP_ADDR | default "127.0.0.1:8081"}}'
+      MNEME_CARDS_DATABASE_URL: '{{.MNEME_CARDS_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
+      MNEME_DECKS_DATABASE_URL: '{{.MNEME_DECKS_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
+      MNEME_REVIEW_DATABASE_URL: '{{.MNEME_REVIEW_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
     cmds:
-      - go run ./cmd/mneme
+      - go run ./cmd/cards
 
   build:
     desc: Build the binary into {{.BIN}}
@@ -30,7 +30,12 @@ tasks:
     generates:
       - '{{.BIN}}'
     cmds:
-      - go build -trimpath -ldflags="-s -w" -o {{.BIN}} ./cmd/mneme
+      - go build -trimpath -ldflags="-s -w" -o {{.BIN}} ./cmd/cards
+
+  docker:build:
+    desc: Build the image (context is the parent folder until mneme-kit is published)
+    cmds:
+      - docker build -f Dockerfile -t mneme-cards:local ..
 
   test:
     desc: Run unit tests
@@ -50,11 +55,11 @@ tasks:
       - go tool cover -func=bin/coverage.out
 
   test:integration:
-    desc: Run Postgres integration tests (uses compose postgres by default)
+    desc: Run Postgres integration tests against the infra postgres
     env:
-      MNEME_CARDS_TEST_DATABASE_URL: '{{.MNEME_CARDS_TEST_DATABASE_URL | default .COMPOSE_DATABASE_URL}}'
-      MNEME_DECKS_TEST_DATABASE_URL: '{{.MNEME_DECKS_TEST_DATABASE_URL | default .COMPOSE_DATABASE_URL}}'
-      MNEME_REVIEW_TEST_DATABASE_URL: '{{.MNEME_REVIEW_TEST_DATABASE_URL | default .COMPOSE_DATABASE_URL}}'
+      MNEME_CARDS_TEST_DATABASE_URL: '{{.MNEME_CARDS_TEST_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
+      MNEME_DECKS_TEST_DATABASE_URL: '{{.MNEME_DECKS_TEST_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
+      MNEME_REVIEW_TEST_DATABASE_URL: '{{.MNEME_REVIEW_TEST_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
     cmds:
       - go test -count=1 ./internal/cards/adapter/out/postgres/... ./internal/decks/adapter/out/postgres/... ./internal/review/adapter/out/postgres/...
 
@@ -91,64 +96,6 @@ tasks:
       - test -z "$(gofmt -l cmd internal)" || (gofmt -l cmd internal && exit 1)
       - go vet ./...
 
-  tidy:
-    desc: Tidy go.mod
-    cmds:
-      - go mod tidy
-
-  clean:
-    desc: Remove build artifacts
-    cmds:
-      - rm -rf bin
-
-  docker:build:
-    desc: Build the app image
-    cmds:
-      - docker compose build app
-
-  up:
-    desc: Start postgres, run migrations and the app
-    cmds:
-      - docker compose up --build -d
-      - docker compose ps
-
-  up:db:
-    desc: Start postgres and apply migrations only
-    cmds:
-      - docker compose up -d --wait postgres
-      - task: migrate:up
-
-  down:
-    desc: Stop the stack
-    cmds:
-      - docker compose down
-
-  down:volumes:
-    desc: Stop the stack and delete the database volume
-    prompt: This deletes the local database. Continue?
-    cmds:
-      - docker compose down -v
-
-  logs:
-    desc: Follow app logs
-    cmds:
-      - docker compose logs -f app
-
-  migrate:up:
-    desc: Apply migrations of every module
-    cmds:
-      - for: { var: MODULES }
-        cmd: docker compose run --rm {{.ITEM}}-migrate
-
-  migrate:down:
-    desc: 'Roll back the last migration of a module, e.g. task migrate:down MODULE=decks'
-    requires:
-      vars:
-        - name: MODULE
-          enum: [decks, cards, review]
-    cmds:
-      - docker compose run --rm {{.MODULE}}-migrate -path=/migrations -database='{{.MIGRATE_DATABASE_URL}}&x-migrations-table={{.MODULE}}_schema_migrations' down 1
-
   migrate:create:
     desc: 'Create a migration in a module, e.g. task migrate:create MODULE=cards -- add_tags'
     requires:
@@ -159,31 +106,7 @@ tasks:
     cmds:
       - docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/internal/{{.MODULE}}/adapter/out/postgres/migrations:/migrations" migrate/migrate:v4.18.3 create -ext sql -dir /migrations -seq -digits 6 {{.CLI_ARGS}}
 
-  psql:
-    desc: Open psql in the postgres container
+  clean:
+    desc: Remove build artifacts
     cmds:
-      - docker compose exec postgres psql -U mneme -d mneme
-
-  web:install:
-    desc: Install frontend dependencies
-    dir: frontend
-    cmds:
-      - npm install
-
-  web:dev:
-    desc: Run the frontend dev server on :5173 (proxies /api to :8080)
-    dir: frontend
-    cmds:
-      - npm run dev
-
-  web:build:
-    desc: Typecheck and build the frontend into frontend/dist
-    dir: frontend
-    cmds:
-      - npm run build
-
-  web:test:
-    desc: Run frontend unit tests
-    dir: frontend
-    cmds:
-      - npm test
+      - rm -rf bin

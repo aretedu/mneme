@@ -1,0 +1,10 @@
+**
+!kit/go.mod
+!kit/go.sum
+!kit/**/*.go
+!cards/go.mod
+!cards/go.sum
+!cards/cmd/**
+!cards/internal/**
+**/*_test.go
+**/mocks

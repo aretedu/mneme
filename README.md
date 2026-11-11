@@ -1,28 +1,27 @@
-## mneme - spaced repetition flashcards
+## mneme-cards
+
+Flashcards with spaced repetition for the mneme platform: decks, cards and SM-2 review.
+One service, three modules. Shared Go code lives in
+[mneme-kit](../kit), the local stack (postgres, gateway, observability) in [mneme-infra](../infra),
+the UI in [mneme-web](../web).
 
 ## layout
 
-- `cmd/mneme/main.go` — entrypoint, calls `app.Run`
+- `cmd/cards/main.go` — entrypoint, calls `app.Run`
 - `internal/app` — config loading (`config.go`), dependency wiring, middleware chain, run, graceful shutdown (`app.go`)
 - `internal/<module>/module.go` — module constructor, routes and the API other modules may use
 - modules: `decks`, `cards` (every card belongs to one deck), `review` (SM-2 scheduling)
 - modules never import each other; `internal/app` wires them through consumer-side ports
   (`bridge.go` adapts cards for review) and delete hooks:
   deleting a deck deletes its cards, deleting a card deletes its review state
-- `internal/platform` — reusable utilities only, no app-specific bindings
-  - `httpserver` — HTTP server lifecycle with graceful shutdown
-  - `httpx` — JSON decode/encode, error-returning handlers, middleware (request id, access log, recover, secure headers)
-  - `auth` — user id in context, trusted-header middleware
-  - `logging` — JSON `slog` logger with context attributes
-  - `postgres` — pgx pool, traced and measured with otelpgx (span and metric names are the sqlc query names)
-  - `telemetry` — OpenTelemetry SDK setup: traces, metrics and logs over OTLP/HTTP
+- infrastructure code (http server, middleware, auth header, logging, postgres, telemetry) comes from `mneme-kit`
 - `.sqlc.yaml`, `.mockery.yaml` — codegen configs in the project root
 
 ## auth
 
-There is no real authentication yet. The app trusts the user id from the
-`MNEME_AUTH_USER_ID_HEADER` header (`X-User-ID` by default), so it must only be
-exposed behind a gateway that sets this header. Every deck, card and review
+The service trusts the user id from the `MNEME_AUTH_USER_ID_HEADER` header
+(`X-User-ID` by default). It must only be reachable through the gateway in
+`mneme-infra`, which is the only place that sets this header. Every deck, card and review
 state belongs to a user; other users' data behaves as not found.
 
 ## config
@@ -46,7 +45,7 @@ state belongs to a user; other users' data behaves as not found.
 | `MNEME_REVIEW_DATABASE_URL` | required |
 | `MNEME_REVIEW_MAX_BODY_BYTES` | `65536` |
 | `MNEME_REVIEW_NEW_CARDS_PER_DAY` | `20` |
-| `MNEME_TELEMETRY_SERVICE_NAME` | `mneme` |
+| `MNEME_TELEMETRY_SERVICE_NAME` | `mneme-cards` |
 | `MNEME_TELEMETRY_ENVIRONMENT` | `local` |
 | `MNEME_TELEMETRY_TRACES_ENDPOINT` | empty (traces off) |
 | `MNEME_TELEMETRY_METRICS_ENDPOINT` | empty (metrics off) |
@@ -83,64 +82,36 @@ from, and reports the rest as `newTotal`.
 
 ## observability
 
-`task up` also starts the Victoria stack and Grafana; the app pushes everything
-over OTLP/HTTP, no collector in between:
+Traces, metrics and logs are pushed over OTLP/HTTP when the
+`MNEME_TELEMETRY_*_ENDPOINT` variables are set (the infra stack sets them):
 
-| what | where | ui |
-| --- | --- | --- |
-| metrics | VictoriaMetrics, `/opentelemetry/v1/metrics`, Prometheus naming | http://localhost:8428/vmui |
-| logs | VictoriaLogs, `/insert/opentelemetry/v1/logs` (stdout keeps JSON logs too) | http://localhost:9428/select/vmui |
-| traces | VictoriaTraces, `/insert/opentelemetry/v1/traces` | Grafana Explore |
-| dashboards | Grafana, anonymous admin, dashboard `mneme` | http://localhost:3000 |
-
-- traces: one span per request named after the route, a span per SQL query
+- traces: a span per request named after the route, a span per SQL query
   (named after the sqlc query), spans around queue, answer, stats and the deck
   deletion cascade; every log line carries `trace_id` and `span_id`
 - metrics: `http.server.*` by route and status, `db.client.operation.duration`
   by module and query, pgx pool stats, Go runtime, and domain counters
   `mneme.review.answers{mneme.grade,mneme.new}`, `mneme.{decks,cards}.{created,deleted}`
-- the dashboard lives in `infra/grafana/dashboards/mneme.json`, datasources in
-  `infra/grafana/provisioning`; Grafana is bound to 127.0.0.1 and has no login,
-  so it is for local use only
 
-## commands
+## development
 
-Requires [Task](https://taskfile.dev). `task` lists everything.
+Requires [Task](https://taskfile.dev) and a sibling checkout of `mneme-kit`:
+until it is published, `../go.work` (outside every repo) points the module at
+`../kit`, and the image is built with the parent folder as context.
 
 ```
-task up                 # postgres 18 + migrations job + app on 127.0.0.1:8080
-task up:db              # postgres + migrations only, then `task run`
-task down               # stop the stack (task down:volumes also drops data)
-task run / task build
-task test / task test:race / task test:cover
-task test:integration   # against compose postgres by default
-task generate           # sqlc + mockery (task tools installs them with the current Go)
-task migrate:up                              # every module
-task migrate:down MODULE=decks
+../go.work:
+  go 1.27.3
+  use (./cards ./kit)
+  replace github.com/aretedu/mneme-kit v0.0.0 => ./kit
+```
+
+```
+task test / task test:race / task lint
+task generate           # sqlc + mockery
+task run                # against the infra postgres, on 127.0.0.1:8081
+task test:integration   # against the infra postgres
+task docker:build
 task migrate:create MODULE=cards -- name
-task lint
 ```
 
-```
-H='X-User-ID: 0195f4d2-8b1e-7c3a-9f00-000000000001'
-curl -H "$H" -H 'Content-Type: application/json' -d '{"name":"Go"}' localhost:8080/api/decks
-curl -H "$H" -H 'Content-Type: application/json' \
-     -d '{"deckId":"<deck id>","title":"Q","content":"A"}' localhost:8080/api/cards
-curl -H "$H" 'localhost:8080/api/review/queue?deckId=<deck id>'
-curl -H "$H" -H 'Content-Type: application/json' -d '{"grade":"good"}' \
-     localhost:8080/api/review/cards/<card id>
-```
-
-## frontend
-
-`frontend/` — mneme, React + TypeScript + Vite. The dev server proxies `/api`
-to `localhost:8080` (override with `MNEME_API`), so no CORS is needed. The user
-id sent in `X-User-ID` is generated once and kept in `localStorage`; click it in
-the header to switch users.
-
-```
-task up            # backend
-task web:install
-task web:dev       # http://localhost:5173
-task web:test
-```
+The stack itself (database, migrations, gateway, Grafana) is started from `mneme-infra`.
