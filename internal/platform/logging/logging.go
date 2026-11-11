@@ -5,6 +5,8 @@ import (
 	"io"
 	"log/slog"
 	"sync"
+
+	"go.opentelemetry.io/otel/trace"
 )
 
 type Config struct {
@@ -12,13 +14,68 @@ type Config struct {
 	AddSource bool
 }
 
-func New(w io.Writer, cfg Config) *slog.Logger {
-	handler := slog.NewJSONHandler(w, &slog.HandlerOptions{
+func New(w io.Writer, cfg Config, extra ...slog.Handler) *slog.Logger {
+	var handler slog.Handler = traceHandler{Handler: slog.NewJSONHandler(w, &slog.HandlerOptions{
 		Level:       cfg.Level,
 		AddSource:   cfg.AddSource,
 		ReplaceAttr: replaceAttr,
-	})
+	})}
+	if len(extra) > 0 {
+		handlers := []slog.Handler{handler}
+		for _, h := range extra {
+			if h != nil {
+				handlers = append(handlers, levelHandler{Handler: h, level: cfg.Level})
+			}
+		}
+		handler = slog.NewMultiHandler(handlers...)
+	}
 	return slog.New(contextHandler{Handler: handler})
+}
+
+type traceHandler struct {
+	slog.Handler
+}
+
+func (h traceHandler) Handle(ctx context.Context, record slog.Record) error {
+	if ctx != nil {
+		if sc := trace.SpanContextFromContext(ctx); sc.IsValid() {
+			record = record.Clone()
+			record.AddAttrs(slog.String("trace_id", sc.TraceID().String()), slog.String("span_id", sc.SpanID().String()))
+		}
+	}
+	return h.Handler.Handle(ctx, record)
+}
+
+func (h traceHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return traceHandler{Handler: h.Handler.WithAttrs(attrs)}
+}
+
+func (h traceHandler) WithGroup(name string) slog.Handler {
+	return traceHandler{Handler: h.Handler.WithGroup(name)}
+}
+
+type levelHandler struct {
+	slog.Handler
+	level slog.Leveler
+}
+
+func (h levelHandler) Enabled(ctx context.Context, level slog.Level) bool {
+	return level >= h.level.Level() && h.Handler.Enabled(ctx, level)
+}
+
+func (h levelHandler) Handle(ctx context.Context, record slog.Record) error {
+	if record.Level < h.level.Level() {
+		return nil
+	}
+	return h.Handler.Handle(ctx, record)
+}
+
+func (h levelHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return levelHandler{Handler: h.Handler.WithAttrs(attrs), level: h.level}
+}
+
+func (h levelHandler) WithGroup(name string) slog.Handler {
+	return levelHandler{Handler: h.Handler.WithGroup(name), level: h.level}
 }
 
 func replaceAttr(groups []string, a slog.Attr) slog.Attr {

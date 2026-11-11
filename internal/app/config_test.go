@@ -10,6 +10,7 @@ import (
 	"github.com/dev/mneme/internal/app"
 	cardsconfig "github.com/dev/mneme/internal/cards/config"
 	decksconfig "github.com/dev/mneme/internal/decks/config"
+	"github.com/dev/mneme/internal/platform/telemetry"
 	reviewconfig "github.com/dev/mneme/internal/review/config"
 )
 
@@ -42,7 +43,13 @@ func TestLoadConfigDefaults(t *testing.T) {
 			ShutdownTimeout:   10 * time.Second,
 			MaxHeaderBytes:    16384,
 		},
-		Auth:   app.AuthConfig{UserIDHeader: "X-User-ID"},
+		Auth: app.AuthConfig{UserIDHeader: "X-User-ID"},
+		Telemetry: telemetry.Config{
+			ServiceName:      "mneme",
+			Environment:      "local",
+			TraceSampleRatio: 1,
+			MetricsInterval:  15 * time.Second,
+		},
 		Cards:  cardsconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
 		Decks:  decksconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
 		Review: reviewconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL, NewCardsPerDay: 20},
@@ -51,20 +58,27 @@ func TestLoadConfigDefaults(t *testing.T) {
 
 func TestLoadConfigOverrides(t *testing.T) {
 	cfg, err := app.LoadConfig(environment(map[string]string{
-		"MNEME_HTTP_ADDR":                "127.0.0.1:9000",
-		"MNEME_HTTP_READ_HEADER_TIMEOUT": "1s",
-		"MNEME_HTTP_READ_TIMEOUT":        "2s",
-		"MNEME_HTTP_WRITE_TIMEOUT":       "3s",
-		"MNEME_HTTP_IDLE_TIMEOUT":        "4m",
-		"MNEME_HTTP_SHUTDOWN_TIMEOUT":    "5s",
-		"MNEME_HTTP_MAX_HEADER_BYTES":    "4096",
-		"MNEME_LOG_LEVEL":                "debug",
-		"MNEME_LOG_ADD_SOURCE":           "true",
-		"MNEME_AUTH_USER_ID_HEADER":      "X-Gateway-User",
-		"MNEME_CARDS_MAX_BODY_BYTES":     "2048",
-		"MNEME_DECKS_MAX_BODY_BYTES":     "1024",
-		"MNEME_REVIEW_MAX_BODY_BYTES":    "512",
-		"MNEME_REVIEW_NEW_CARDS_PER_DAY": "5",
+		"MNEME_HTTP_ADDR":                    "127.0.0.1:9000",
+		"MNEME_HTTP_READ_HEADER_TIMEOUT":     "1s",
+		"MNEME_HTTP_READ_TIMEOUT":            "2s",
+		"MNEME_HTTP_WRITE_TIMEOUT":           "3s",
+		"MNEME_HTTP_IDLE_TIMEOUT":            "4m",
+		"MNEME_HTTP_SHUTDOWN_TIMEOUT":        "5s",
+		"MNEME_HTTP_MAX_HEADER_BYTES":        "4096",
+		"MNEME_LOG_LEVEL":                    "debug",
+		"MNEME_LOG_ADD_SOURCE":               "true",
+		"MNEME_AUTH_USER_ID_HEADER":          "X-Gateway-User",
+		"MNEME_CARDS_MAX_BODY_BYTES":         "2048",
+		"MNEME_DECKS_MAX_BODY_BYTES":         "1024",
+		"MNEME_REVIEW_MAX_BODY_BYTES":        "512",
+		"MNEME_REVIEW_NEW_CARDS_PER_DAY":     "5",
+		"MNEME_TELEMETRY_SERVICE_NAME":       "mneme-test",
+		"MNEME_TELEMETRY_ENVIRONMENT":        "ci",
+		"MNEME_TELEMETRY_TRACES_ENDPOINT":    "http://traces:10428/insert/opentelemetry/v1/traces",
+		"MNEME_TELEMETRY_METRICS_ENDPOINT":   "http://metrics:8428/opentelemetry/v1/metrics",
+		"MNEME_TELEMETRY_LOGS_ENDPOINT":      "http://logs:9428/insert/opentelemetry/v1/logs",
+		"MNEME_TELEMETRY_TRACE_SAMPLE_RATIO": "0.25",
+		"MNEME_TELEMETRY_METRICS_INTERVAL":   "5s",
 	}))
 
 	require.NoError(t, err)
@@ -79,7 +93,16 @@ func TestLoadConfigOverrides(t *testing.T) {
 			ShutdownTimeout:   5 * time.Second,
 			MaxHeaderBytes:    4096,
 		},
-		Auth:   app.AuthConfig{UserIDHeader: "X-Gateway-User"},
+		Auth: app.AuthConfig{UserIDHeader: "X-Gateway-User"},
+		Telemetry: telemetry.Config{
+			ServiceName:      "mneme-test",
+			Environment:      "ci",
+			TracesEndpoint:   "http://traces:10428/insert/opentelemetry/v1/traces",
+			MetricsEndpoint:  "http://metrics:8428/opentelemetry/v1/metrics",
+			LogsEndpoint:     "http://logs:9428/insert/opentelemetry/v1/logs",
+			TraceSampleRatio: 0.25,
+			MetricsInterval:  5 * time.Second,
+		},
 		Cards:  cardsconfig.Config{MaxBodyBytes: 2048, DatabaseURL: databaseURL},
 		Decks:  decksconfig.Config{MaxBodyBytes: 1024, DatabaseURL: databaseURL},
 		Review: reviewconfig.Config{MaxBodyBytes: 512, DatabaseURL: databaseURL, NewCardsPerDay: 5},
@@ -167,6 +190,8 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 		{key: "MNEME_REVIEW_NEW_CARDS_PER_DAY", raw: "-1", message: "review config: new cards per day must not be negative"},
 		{key: "MNEME_HTTP_MAX_HEADER_BYTES", raw: "0", message: "max header bytes must be positive"},
 		{key: "MNEME_AUTH_USER_ID_HEADER", raw: " ", message: "user id header is required"},
+		{key: "MNEME_TELEMETRY_TRACES_ENDPOINT", raw: "victoria-traces:10428", message: "traces endpoint: must be an http(s) url"},
+		{key: "MNEME_TELEMETRY_TRACE_SAMPLE_RATIO", raw: "2", message: "trace sample ratio must be between 0 and 1"},
 	}
 
 	for _, tt := range tests {
@@ -183,6 +208,7 @@ func TestValidateReportsProblemsFromEverySection(t *testing.T) {
 
 	require.ErrorContains(t, err, "http config")
 	require.ErrorContains(t, err, "auth config")
+	require.ErrorContains(t, err, "telemetry config")
 	require.ErrorContains(t, err, "cards config")
 	require.ErrorContains(t, err, "decks config")
 	require.ErrorContains(t, err, "review config")

@@ -13,18 +13,20 @@ import (
 	decksconfig "github.com/dev/mneme/internal/decks/config"
 	"github.com/dev/mneme/internal/platform/httpserver"
 	"github.com/dev/mneme/internal/platform/logging"
+	"github.com/dev/mneme/internal/platform/telemetry"
 	reviewconfig "github.com/dev/mneme/internal/review/config"
 )
 
 const envPrefix = "MNEME_"
 
 type Config struct {
-	Log    LogConfig           `envPrefix:"LOG_"`
-	HTTP   HTTPConfig          `envPrefix:"HTTP_"`
-	Auth   AuthConfig          `envPrefix:"AUTH_"`
-	Cards  cardsconfig.Config  `envPrefix:"CARDS_"`
-	Decks  decksconfig.Config  `envPrefix:"DECKS_"`
-	Review reviewconfig.Config `envPrefix:"REVIEW_"`
+	Log       LogConfig           `envPrefix:"LOG_"`
+	HTTP      HTTPConfig          `envPrefix:"HTTP_"`
+	Auth      AuthConfig          `envPrefix:"AUTH_"`
+	Telemetry telemetry.Config    `envPrefix:"TELEMETRY_"`
+	Cards     cardsconfig.Config  `envPrefix:"CARDS_"`
+	Decks     decksconfig.Config  `envPrefix:"DECKS_"`
+	Review    reviewconfig.Config `envPrefix:"REVIEW_"`
 }
 
 type LogConfig struct {
@@ -61,6 +63,7 @@ func (c Config) Validate() error {
 	return errors.Join(
 		c.HTTP.Server().Validate(),
 		c.Auth.Validate(),
+		c.Telemetry.Validate(),
 		c.Cards.Validate(),
 		c.Decks.Validate(),
 		c.Review.Validate(),

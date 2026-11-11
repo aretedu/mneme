@@ -19,6 +19,7 @@ import (
 	"github.com/dev/mneme/internal/platform/httpx"
 	"github.com/dev/mneme/internal/platform/logging"
 	"github.com/dev/mneme/internal/platform/postgres"
+	"github.com/dev/mneme/internal/platform/telemetry"
 	"github.com/dev/mneme/internal/review"
 )
 
@@ -35,11 +36,26 @@ func Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	slog.SetDefault(logging.New(os.Stdout, cfg.Log.Logging()))
+	tel, err := telemetry.Setup(ctx, cfg.Telemetry)
+	if err != nil {
+		return fmt.Errorf("set up telemetry: %w", err)
+	}
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfg.HTTP.ShutdownTimeout)
+		defer cancel()
+		if err := tel.Shutdown(shutdownCtx); err != nil {
+			slog.Error("telemetry shutdown failed", "err", err)
+		}
+	}()
+
+	slog.SetDefault(logging.New(os.Stdout, cfg.Log.Logging(), tel.LogHandler()))
 	slog.Info("config loaded",
 		"log_level", cfg.Log.Level.String(),
 		"http_addr", cfg.HTTP.Addr,
 		"user_id_header", cfg.Auth.UserIDHeader,
+		"traces", cfg.Telemetry.TracesEndpoint != "",
+		"metrics", cfg.Telemetry.MetricsEndpoint != "",
+		"otlp_logs", cfg.Telemetry.LogsEndpoint != "",
 	)
 
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
@@ -113,7 +129,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 }
 
 func (a *App) connect(ctx context.Context, module, databaseURL string) (*pgxpool.Pool, error) {
-	pool, err := postgres.Connect(ctx, databaseURL)
+	pool, err := postgres.Connect(ctx, databaseURL, module)
 	if err != nil {
 		return nil, fmt.Errorf("connect %s database: %w", module, err)
 	}
@@ -126,6 +142,7 @@ func (a *App) connect(ctx context.Context, module, databaseURL string) (*pgxpool
 
 func Handler(cfg Config, routes *http.ServeMux) http.Handler {
 	return httpx.Chain(httpx.Routes(routes),
+		httpx.Trace,
 		httpx.RequestID,
 		httpx.AccessLog,
 		httpx.Recover,
