@@ -5,9 +5,10 @@ import { loadUserId, saveUserId } from "./lib/user";
 import { CardsView } from "./components/CardsView";
 import { DeckBar } from "./components/DeckBar";
 import { ReviewView } from "./components/ReviewView";
+import { StatsView } from "./components/StatsView";
 import { UserBadge } from "./components/UserBadge";
 
-type View = "cards" | "review";
+type View = "cards" | "review" | "stats";
 
 export function App() {
   const [userId, setUserId] = useState(loadUserId);
@@ -90,6 +91,9 @@ export function App() {
           <button className={view === "review" ? "tab active" : "tab"} onClick={() => setView("review")}>
             повторення
           </button>
+          <button className={view === "stats" ? "tab active" : "tab"} onClick={() => setView("stats")}>
+            статистика
+          </button>
         </nav>
         <UserBadge userId={userId} onChange={changeUser} />
       </header>
@@ -120,8 +124,15 @@ export function App() {
               <p className="empty">Створіть першу колоду, щоб додавати картки.</p>
             ) : view === "cards" ? (
               <CardsView api={api} deckId={deckId} decks={decks} onError={report} />
-            ) : (
+            ) : view === "review" ? (
               <ReviewView api={api} deckId={deckId} onError={report} onEmpty={() => setView("cards")} />
+            ) : (
+              <StatsView
+                api={api}
+                deckId={deckId}
+                deckName={decks.find((d) => d.id === deckId)?.name ?? ""}
+                onError={report}
+              />
             )}
           </>
         )}

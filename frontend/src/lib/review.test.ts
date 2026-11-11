@@ -21,22 +21,27 @@ const item = (id: string, isNew: boolean): QueueItem => ({
 
 describe("session", () => {
   it("counts down due and new cards separately", () => {
-    let session = startSession({ due: 3, new: 5, cards: [item("a", false), item("b", true)] });
+    let session = startSession({ due: 3, new: 5, newTotal: 9, cards: [item("a", false), item("b", true)] });
 
     session = advance(session);
-    expect(session).toMatchObject({ due: 2, fresh: 5, reviewed: 1 });
+    expect(session).toMatchObject({ due: 2, fresh: 5, waiting: 4, reviewed: 1 });
     expect(session.items.map((i) => i.id)).toEqual(["b"]);
 
     session = advance(session);
     expect(session).toMatchObject({ due: 2, fresh: 4, reviewed: 2, items: [] });
   });
 
+  it("knows how many new cards wait for tomorrow", () => {
+    expect(startSession({ due: 0, new: 0, newTotal: 12, cards: [] }).waiting).toBe(12);
+    expect(startSession({ due: 0, new: 20, newTotal: 12, cards: [] }).waiting).toBe(0);
+  });
+
   it("keeps the reviewed count when a new batch starts", () => {
-    expect(startSession({ due: 0, new: 0, cards: [] }, 7).reviewed).toBe(7);
+    expect(startSession({ due: 0, new: 0, newTotal: 0, cards: [] }, 7).reviewed).toBe(7);
   });
 
   it("does nothing on an empty session", () => {
-    const empty = startSession({ due: 0, new: 0, cards: [] });
+    const empty = startSession({ due: 0, new: 0, newTotal: 0, cards: [] });
     expect(advance(empty)).toBe(empty);
   });
 });

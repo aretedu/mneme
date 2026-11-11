@@ -52,7 +52,23 @@ export type QueueItem = {
 export type Queue = {
   due: number;
   new: number;
+  newTotal: number;
   cards: QueueItem[];
+};
+
+export type DayStats = {
+  date: string;
+  reviews: number;
+  again: number;
+  newCards: number;
+  matureReviews: number;
+  matureAgain: number;
+};
+
+export type Stats = {
+  today: DayStats;
+  retention: number | null;
+  days: DayStats[];
 };
 
 export class ApiError extends Error {
@@ -67,9 +83,21 @@ export class ApiError extends Error {
 
 type Fetch = typeof fetch;
 
-export function createApi(getUserId: () => string, fetchFn: Fetch = (...a) => fetch(...a)) {
+export function browserTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+export function createApi(
+  getUserId: () => string,
+  fetchFn: Fetch = (...a) => fetch(...a),
+  getTimezone: () => string = browserTimezone,
+) {
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const headers: Record<string, string> = { "X-User-ID": getUserId() };
+    const headers: Record<string, string> = { "X-User-ID": getUserId(), "X-Timezone": getTimezone() };
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
     let res: Response;
@@ -119,6 +147,10 @@ export function createApi(getUserId: () => string, fetchFn: Fetch = (...a) => fe
         request<Queue>("GET", `/review/queue?deckId=${id(deckId)}&limit=${limit}`),
       answer: (cardId: string, grade: Grade) =>
         request<ReviewState>("POST", `/review/cards/${id(cardId)}`, { grade }),
+      stats: (deckId: string | null, days: number) => {
+        const deck = deckId ? `&deckId=${id(deckId)}` : "";
+        return request<Stats>("GET", `/review/stats?days=${days}${deck}`);
+      },
     },
   };
 }

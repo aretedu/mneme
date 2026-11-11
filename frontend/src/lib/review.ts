@@ -16,17 +16,25 @@ export type Session = {
   items: QueueItem[];
   due: number;
   fresh: number;
+  waiting: number;
   reviewed: number;
 };
 
 export function startSession(queue: Queue, reviewed = 0): Session {
-  return { items: queue.cards, due: queue.due, fresh: queue.new, reviewed };
+  return {
+    items: queue.cards,
+    due: queue.due,
+    fresh: queue.new,
+    waiting: Math.max(0, queue.newTotal - queue.new),
+    reviewed,
+  };
 }
 
 export function advance(session: Session): Session {
   const [current, ...rest] = session.items;
   if (!current) return session;
   return {
+    ...session,
     items: rest,
     due: current.state.new ? session.due : Math.max(0, session.due - 1),
     fresh: current.state.new ? Math.max(0, session.fresh - 1) : session.fresh,

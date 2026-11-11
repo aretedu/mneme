@@ -15,7 +15,7 @@ function setup(response: Response | (() => Response)) {
   const fetchFn = vi.fn().mockImplementation(() =>
     Promise.resolve(typeof response === "function" ? response() : response),
   );
-  return { fetchFn, api: createApi(() => USER, fetchFn) };
+  return { fetchFn, api: createApi(() => USER, fetchFn, () => "Europe/Kyiv") };
 }
 
 function call(fetchFn: ReturnType<typeof vi.fn>, n = 0) {
@@ -32,6 +32,7 @@ describe("createApi", () => {
     expect(req.url).toBe("/api/decks");
     expect(req.method).toBe("GET");
     expect(req.headers["X-User-ID"]).toBe(USER);
+    expect(req.headers["X-Timezone"]).toBe("Europe/Kyiv");
     expect(req.headers["Content-Type"]).toBeUndefined();
   });
 
@@ -82,6 +83,16 @@ describe("createApi", () => {
 
     expect(call(fetchFn, 0)).toMatchObject({ url: `/api/review/queue?deckId=${DECK}&limit=20`, method: "GET" });
     expect(call(fetchFn, 1)).toMatchObject({ url: "/api/review/cards/c1", method: "POST", body: { grade: "hard" } });
+  });
+
+  it("fetches stats for a deck or for everything", async () => {
+    const { fetchFn, api } = setup(() => json(200, { today: {}, retention: null, days: [] }));
+
+    await api.review.stats(DECK, 30);
+    await api.review.stats(null, 7);
+
+    expect(call(fetchFn, 0).url).toBe(`/api/review/stats?days=30&deckId=${DECK}`);
+    expect(call(fetchFn, 1).url).toBe("/api/review/stats?days=7");
   });
 
   it("encodes path segments", async () => {

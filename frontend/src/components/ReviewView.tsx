@@ -24,7 +24,7 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
         setSession(startSession(queue, reviewed));
       } catch (e) {
         onError(e);
-        setSession(startSession({ due: 0, new: 0, cards: [] }, reviewed));
+        setSession(startSession({ due: 0, new: 0, newTotal: 0, cards: [] }, reviewed));
       }
     },
     [api, deckId, onError],
@@ -66,7 +66,8 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.ctrlKey || e.metaKey || e.altKey || !current) return;
-      if (e.target instanceof HTMLButtonElement && (e.key === " " || e.key === "Enter")) return;
+      const ownButton = e.target instanceof HTMLButtonElement && e.target.closest(".review") !== null;
+      if (ownButton && (e.key === " " || e.key === "Enter")) return;
       if (!revealed) {
         if (e.key === " " || e.key === "Enter") {
           e.preventDefault();
@@ -87,10 +88,17 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
   if (!session) return <p className="empty">завантаження…</p>;
 
   if (!current) {
+    const waiting =
+      session.waiting > 0 ? (
+        <p className="muted small">
+          ліміт нових на сьогодні вичерпано, ще {session.waiting} чекають на завтра
+        </p>
+      ) : null;
     if (session.reviewed === 0) {
       return (
         <div className="empty">
           <p>На зараз нічого повторювати.</p>
+          {waiting}
           <button className="ghost" onClick={onEmpty}>
             до карток
           </button>
@@ -101,6 +109,7 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
       <div className="done">
         <p className="done-title">Готово</p>
         <p className="muted">повторено: {session.reviewed}</p>
+        {waiting}
         <button className="primary" onClick={() => void load(session.reviewed)}>
           перевірити ще
         </button>
