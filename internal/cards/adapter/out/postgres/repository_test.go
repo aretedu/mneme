@@ -259,3 +259,98 @@ func TestRepositoryDeleteByEmptyDeck(t *testing.T) {
 
 	require.NoError(t, repo.DeleteByDeck(context.Background(), owner, uuid.NewV7()))
 }
+
+func TestRepositoryImages(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	card := newCard(t, "with image", 0)
+	require.NoError(t, repo.Insert(ctx, card))
+	first := domain.NewImage(uuid.NewV7(), card.ID, owner, "image/jpeg", 40, 30, 100, base)
+	second := domain.NewImage(uuid.NewV7(), card.ID, owner, "image/png", 20, 10, 50, base)
+
+	previous, err := repo.ReplaceImage(ctx, first)
+	require.NoError(t, err)
+	require.Nil(t, previous)
+
+	previous, err = repo.ReplaceImage(ctx, second)
+	require.NoError(t, err)
+	require.Equal(t, first, *previous)
+
+	got, err := repo.Get(ctx, owner, card.ID)
+	require.NoError(t, err)
+	require.Equal(t, second, *got.Image)
+
+	list, err := repo.List(ctx, owner, usecase.ListFilter{})
+	require.NoError(t, err)
+	require.Equal(t, second.ID, list[0].Image.ID)
+
+	keys, err := repo.ImageKeysByDeck(ctx, owner, deck)
+	require.NoError(t, err)
+	require.Equal(t, []string{second.ObjectKey}, keys)
+
+	_, err = repo.RemoveImage(ctx, uuid.NewV7(), card.ID)
+	require.ErrorIs(t, err, domain.ErrImageNotFound)
+	removed, err := repo.RemoveImage(ctx, owner, card.ID)
+	require.NoError(t, err)
+	require.Equal(t, second, removed)
+	_, err = repo.RemoveImage(ctx, owner, card.ID)
+	require.ErrorIs(t, err, domain.ErrImageNotFound)
+}
+
+func TestRepositoryDeletingCardDropsImageRow(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	card := newCard(t, "a", 0)
+	require.NoError(t, repo.Insert(ctx, card))
+	_, err := repo.ReplaceImage(ctx, domain.NewImage(uuid.NewV7(), card.ID, owner, "image/jpeg", 1, 1, 1, base))
+	require.NoError(t, err)
+
+	require.NoError(t, repo.Delete(ctx, owner, card.ID))
+
+	images, err := repo.ImagesOf(ctx, []uuid.UUID{card.ID})
+	require.NoError(t, err)
+	require.Empty(t, images)
+}
+
+func TestRepositoryInsertManyIsAtomic(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	a := newCard(t, "a", 0)
+	image := domain.NewImage(uuid.NewV7(), a.ID, owner, "image/jpeg", 2, 2, 9, base)
+	a.Image = &image
+	b := newCard(t, "b", time.Minute)
+
+	require.NoError(t, repo.InsertMany(ctx, []domain.Card{a, b}))
+
+	cards, err := repo.ListDeck(ctx, deck)
+	require.NoError(t, err)
+	require.Len(t, cards, 2)
+	require.Equal(t, image, *cards[0].Image)
+	require.Nil(t, cards[1].Image)
+
+	c := newCard(t, "c", 2*time.Minute)
+	duplicate := b
+	err = repo.InsertMany(ctx, []domain.Card{c, duplicate})
+	require.Error(t, err)
+	_, err = repo.Get(ctx, owner, c.ID)
+	require.ErrorIs(t, err, domain.ErrNotFound)
+}
+
+func TestRepositoryDeckScopedReads(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	other := uuid.NewV7()
+	a := newCard(t, "a", 0)
+	b := newCardIn(t, uuid.NewV7(), other, "b", time.Minute)
+	require.NoError(t, repo.InsertMany(ctx, []domain.Card{a, b}))
+
+	got, err := repo.GetInDeck(ctx, deck, a.ID)
+	require.NoError(t, err)
+	requireSameCard(t, a, got)
+	_, err = repo.GetInDeck(ctx, other, a.ID)
+	require.ErrorIs(t, err, domain.ErrNotFound)
+
+	counts, err := repo.CountByDecks(ctx, []uuid.UUID{deck, other, uuid.NewV7()})
+	require.NoError(t, err)
+	require.Equal(t, map[uuid.UUID]int{deck: 1, other: 1}, counts)
+}

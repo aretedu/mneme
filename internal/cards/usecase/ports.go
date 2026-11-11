@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"io"
 	"time"
 	"uuid"
 
@@ -18,6 +19,19 @@ type ListFilter struct {
 	DeckID *uuid.UUID
 }
 
+type NewCard struct {
+	Title   string
+	Content string
+	Image   *Picture
+}
+
+type Picture struct {
+	Data        []byte
+	ContentType string
+	Width       int
+	Height      int
+}
+
 type Cards interface {
 	Create(ctx context.Context, userID uuid.UUID, in CardInput) (domain.Card, error)
 	Get(ctx context.Context, userID, id uuid.UUID) (domain.Card, error)
@@ -25,6 +39,9 @@ type Cards interface {
 	Update(ctx context.Context, userID, id uuid.UUID, in CardInput) (domain.Card, error)
 	Delete(ctx context.Context, userID, id uuid.UUID) error
 	DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID) error
+	SetImage(ctx context.Context, userID, cardID uuid.UUID, r io.Reader) (domain.Card, error)
+	RemoveImage(ctx context.Context, userID, cardID uuid.UUID) error
+	OpenImage(ctx context.Context, userID, cardID uuid.UUID) (io.ReadCloser, domain.Image, error)
 }
 
 type Repository interface {
@@ -35,6 +52,25 @@ type Repository interface {
 	Update(ctx context.Context, card domain.Card) error
 	Delete(ctx context.Context, userID, id uuid.UUID) error
 	DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID) error
+	GetInDeck(ctx context.Context, deckID, cardID uuid.UUID) (domain.Card, error)
+	ListDeck(ctx context.Context, deckID uuid.UUID) ([]domain.Card, error)
+	CountByDecks(ctx context.Context, deckIDs []uuid.UUID) (map[uuid.UUID]int, error)
+	ReplaceImage(ctx context.Context, image domain.Image) (*domain.Image, error)
+	RemoveImage(ctx context.Context, userID, cardID uuid.UUID) (domain.Image, error)
+	ImageKeysByDeck(ctx context.Context, userID, deckID uuid.UUID) ([]string, error)
+	ImagesOf(ctx context.Context, cardIDs []uuid.UUID) ([]domain.Image, error)
+	InsertMany(ctx context.Context, cards []domain.Card) error
+}
+
+type Blobs interface {
+	Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) error
+	Get(ctx context.Context, key string) (io.ReadCloser, error)
+	Copy(ctx context.Context, src, dst string) error
+	Delete(ctx context.Context, key string) error
+}
+
+type ImageProcessor interface {
+	Normalize(r io.Reader) (Picture, error)
 }
 
 type Decks interface {

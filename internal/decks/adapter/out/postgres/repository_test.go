@@ -180,10 +180,83 @@ func TestSchemaEnforcesFieldRules(t *testing.T) {
 	repo := newRepository(t)
 	ctx := context.Background()
 	newRaw := func(name string) domain.Deck {
-		return domain.Deck{ID: uuid.NewV7(), UserID: owner, Name: name, CreatedAt: base, UpdatedAt: base}
+		return domain.Deck{ID: uuid.NewV7(), UserID: owner, Name: name, Visibility: domain.Private, CreatedAt: base, UpdatedAt: base}
 	}
 
 	require.Error(t, repo.Insert(ctx, newRaw("")))
 	require.Error(t, repo.Insert(ctx, newRaw(strings.Repeat("я", domain.MaxNameRunes+1))))
 	require.NoError(t, repo.Insert(ctx, newRaw(strings.Repeat("я", domain.MaxNameRunes))))
+}
+
+func TestRepositoryVisibilityAndRegistryQueries(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	public := newDeckOf(t, owner, "Go 100% basics", 0)
+	require.NoError(t, public.SetVisibility(domain.Public, "", base))
+	other := newDeckOf(t, uuid.NewV7(), "Rust_tips", time.Minute)
+	require.NoError(t, other.SetVisibility(domain.Public, "", base.Add(time.Minute)))
+	shared := newDeckOf(t, owner, "Secret", 2*time.Minute)
+	require.NoError(t, shared.SetVisibility(domain.Shared, "shared-token-0123456789", base))
+	private := newDeckOf(t, owner, "Mine", 3*time.Minute)
+	for _, deck := range []domain.Deck{public, other, shared, private} {
+		require.NoError(t, repo.Insert(ctx, deck))
+	}
+
+	got, err := repo.GetPublic(ctx, public.ID)
+	require.NoError(t, err)
+	requireSameDeck(t, public, got)
+	require.Equal(t, domain.Public, got.Visibility)
+	require.True(t, base.Equal(*got.PublishedAt))
+	_, err = repo.GetPublic(ctx, shared.ID)
+	require.ErrorIs(t, err, domain.ErrNotFound)
+	_, err = repo.GetPublic(ctx, private.ID)
+	require.ErrorIs(t, err, domain.ErrNotFound)
+
+	got, err = repo.GetShared(ctx, "shared-token-0123456789")
+	require.NoError(t, err)
+	require.Equal(t, shared.ID, got.ID)
+	_, err = repo.GetShared(ctx, "unknown-token-0123456789")
+	require.ErrorIs(t, err, domain.ErrNotFound)
+
+	all, err := repo.ListPublic(ctx, "", 10, 0)
+	require.NoError(t, err)
+	require.Equal(t, []uuid.UUID{other.ID, public.ID}, []uuid.UUID{all[0].ID, all[1].ID})
+
+	percent, err := repo.ListPublic(ctx, "100%", 10, 0)
+	require.NoError(t, err)
+	require.Len(t, percent, 1)
+	underscore, err := repo.ListPublic(ctx, "R_st", 10, 0)
+	require.NoError(t, err)
+	require.Empty(t, underscore)
+	wildcard, err := repo.ListPublic(ctx, "%", 10, 0)
+	require.NoError(t, err)
+	require.Len(t, wildcard, 1)
+	paged, err := repo.ListPublic(ctx, "", 1, 1)
+	require.NoError(t, err)
+	require.Equal(t, public.ID, paged[0].ID)
+
+	copied, err := domain.NewCopy(uuid.NewV7(), uuid.NewV7(), public, base)
+	require.NoError(t, err)
+	require.NoError(t, repo.Insert(ctx, copied))
+	require.NoError(t, repo.IncrementCopies(ctx, public.ID))
+	got, err = repo.GetPublic(ctx, public.ID)
+	require.NoError(t, err)
+	require.Equal(t, 1, got.Copies)
+	stored, err := repo.Get(ctx, copied.UserID, copied.ID)
+	require.NoError(t, err)
+	require.Equal(t, copied.Origin, stored.Origin)
+
+	require.NoError(t, shared.SetVisibility(domain.Private, "", base))
+	require.NoError(t, repo.Update(ctx, shared))
+	_, err = repo.GetShared(ctx, "shared-token-0123456789")
+	require.ErrorIs(t, err, domain.ErrNotFound)
+}
+
+func TestSchemaKeepsVisibilityConsistent(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	broken := newDeckOf(t, owner, "x", 0)
+	broken.Visibility = domain.Public
+
+	require.Error(t, repo.Insert(ctx, broken))
 }

@@ -9,6 +9,8 @@ packages:
       Cards:
       Repository:
       Decks:
+      Blobs:
+      ImageProcessor:
   github.com/aretedu/mneme-cards/internal/decks/usecase:
     interfaces:
       Decks:
@@ -18,3 +20,15 @@ packages:
       Review:
       Cards:
       Repository:
+  github.com/aretedu/mneme-cards/internal/registry/usecase:
+    interfaces:
+      Registry:
+      Decks:
+      Cards:
+      Authors:
+  github.com/aretedu/mneme-cards/internal/transfer/usecase:
+    interfaces:
+      Transfer:
+      Decks:
+      Cards:
+      Images:

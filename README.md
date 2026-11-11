@@ -1,7 +1,7 @@
 ## mneme-cards
 
-Flashcards with spaced repetition for the mneme platform: decks, cards and SM-2 review.
-One service, three modules. Shared Go code lives in
+Flashcards with spaced repetition for the mneme platform: decks, cards with photos,
+SM-2 review, a deck registry and import/export. One service, five modules. Shared Go code lives in
 [mneme-kit](../kit), the local stack (postgres, gateway, observability) in [mneme-infra](../infra),
 the UI in [mneme-web](../web).
 
@@ -10,7 +10,9 @@ the UI in [mneme-web](../web).
 - `cmd/cards/main.go` — entrypoint, calls `app.Run`
 - `internal/app` — config loading (`config.go`), dependency wiring, middleware chain, run, graceful shutdown (`app.go`)
 - `internal/<module>/module.go` — module constructor, routes and the API other modules may use
-- modules: `decks`, `cards` (every card belongs to one deck), `review` (SM-2 scheduling)
+- modules: `decks` (with visibility), `cards` (every card belongs to one deck, at most one photo),
+  `review` (SM-2 scheduling), `registry` (public and shared decks, copies),
+  `transfer` (import/export; parsers in `internal/transfer/format`)
 - modules never import each other; `internal/app` wires them through consumer-side ports
   (`bridge.go` adapts cards for review) and delete hooks:
   deleting a deck deletes its cards, deleting a card deletes its review state
@@ -47,6 +49,14 @@ state belongs to a user; other users' data behaves as not found.
 | `MNEME_REVIEW_DATABASE_URL` | required |
 | `MNEME_REVIEW_MAX_BODY_BYTES` | `65536` |
 | `MNEME_REVIEW_NEW_CARDS_PER_DAY` | `20` |
+| `MNEME_CARDS_MAX_IMAGE_BYTES` | `10485760` |
+| `MNEME_STORAGE_ENDPOINT` | required, S3 API `host:port` |
+| `MNEME_STORAGE_ACCESS_KEY` / `MNEME_STORAGE_SECRET_KEY` | required |
+| `MNEME_STORAGE_BUCKET` | required, created on start |
+| `MNEME_STORAGE_REGION` | `us-east-1` |
+| `MNEME_STORAGE_USE_TLS` | `false` |
+| `MNEME_USERS_GRPC_TARGET` | required, mneme-users gRPC (author names in the registry) |
+| `MNEME_USERS_TIMEOUT` | `2s` |
 | `MNEME_TELEMETRY_SERVICE_NAME` | `mneme-cards` |
 | `MNEME_TELEMETRY_ENVIRONMENT` | `local` |
 | `MNEME_TELEMETRY_TRACES_ENDPOINT` | empty (traces off) |
@@ -70,6 +80,60 @@ so the URLs may point to one database or to separate ones.
 | `GET` | `/api/review/queue?deckId=&limit=` | due cards (oldest first), then new ones; `limit` 1..100, default 20 |
 | `GET` | `/api/review/stats?deckId=&days=` | per-day reviews, again and new cards, today, retention; `days` 1..365, default 30 |
 | `POST` | `/api/review/cards/{id}` | `{"grade":"again"\|"hard"\|"good"\|"easy"}` → new state |
+| `PUT` `GET` `DELETE` | `/api/cards/{id}/image` | `PUT` takes the raw image (`Content-Type` jpeg, png or webp) |
+| `PUT` | `/api/decks/{id}/visibility` | `{"visibility":"private"\|"shared"\|"public"}` |
+| `POST` | `/api/decks/{id}/share-link` | new link token, the old link stops working |
+| `GET` | `/api/registry/decks?q=&limit=&offset=` | public decks; `limit` ≤ 50, `offset` ≤ 10000 |
+| `GET` | `/api/registry/decks/{id}` | public deck with up to 500 cards |
+| `POST` | `/api/registry/decks/{id}/copy` | copies the deck, its cards and photos to the caller |
+| `GET` | `/api/registry/shared/{token}` (+ `/copy`) | the same for a deck shared by link |
+| `GET` | `/api/registry/{decks/{id},shared/{token}}/cards/{card}/image` | photos of registry decks |
+| `GET` | `/api/registry/authors?id=` | display names of up to 50 users |
+| `POST` | `/api/decks/import?format=&deckId=&name=` | raw file body; `deckId` adds to an existing deck, otherwise a new one |
+| `GET` | `/api/decks/{id}/export?format=` | `csv`, `tsv`, `json`, `yaml` or `zip` (deck.json + photos) |
+
+## photos
+
+One photo per card. Uploads are decoded (JPEG, PNG, WebP; up to 10 MB and 40
+megapixels), rotated by EXIF orientation, scaled to at most 1600 px and
+re-encoded as JPEG (PNG when transparent), so metadata such as GPS never
+leaves the service and the stored bytes are always an image the service
+produced. Files live in an S3 bucket (RustFS locally) under
+`cards/<user>/<image>`; Postgres keeps the key and size. Photos are served
+with `Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`.
+
+## registry
+
+A deck is `private` (default), `shared` (anyone signed in with the link; the
+token is random and can be rotated) or `public` (listed and searchable).
+Copying creates an independent private deck for the caller; the copy keeps
+`origin` (source deck and the original author, carried through copies of
+copies) and the source counts its copies. Other decks behave as not found.
+
+## import and export
+
+`csv`/`tsv`: two columns, question and answer, an optional header row.
+`json`/`yaml`: `{"format":"mneme-deck","version":1,"deck":{"name","description"},"cards":[{"question","answer","image"}]}`.
+`zip`: `deck.json` plus `images/<name>.{jpg,png,webp}`.
+
+Input is treated as hostile:
+
+- size limits before parsing: 2 MiB for text formats, 50 MiB for zip, 5000 cards,
+  5000 characters per field, valid UTF-8 without NUL
+- JSON rejects unknown fields and trailing data; YAML rejects anchors and aliases
+  (billion laughs), any tag beyond plain scalars/maps/lists, merge keys,
+  more than one document, deep nesting and too many nodes
+- zip is never extracted to disk: only `deck.json` and `images/<safe name>` are read,
+  every other entry (paths with `..`, absolute paths, nested archives) is ignored;
+  duplicates, encryption and unknown compression are rejected; each entry is read
+  through a hard size limit regardless of its header, with a compression ratio
+  check and a total extracted size cap
+- images go through the same decode and re-encode as uploads
+- import is all-or-nothing in one transaction; a new deck is removed on failure;
+  at most 2 imports run at once, others wait 5 s and get 429
+- CSV/TSV export prefixes cells starting with `= + - @ tab CR` with `'`
+  so spreadsheets do not run them as formulas
+- export filenames are derived from the deck name with letters and digits only
 
 Scheduling is SM-2: ease starts at 2.5 (min 1.3), good gives 1 → 6 → interval × ease days,
 hard −0.15 ease and ×1.2, easy +0.15 ease and ×1.3, again −0.2 ease, counts a lapse
@@ -98,7 +162,9 @@ Traces, metrics and logs are pushed over OTLP/HTTP when the
   deletion cascade; every log line carries `trace_id` and `span_id`
 - metrics: `http.server.*` by route and status, `db.client.operation.duration`
   by module and query, pgx pool stats, Go runtime, and domain counters
-  `mneme.review.answers{mneme.grade,mneme.new}`, `mneme.{decks,cards}.{created,deleted}`
+  `mneme.review.answers{mneme.grade,mneme.new}`, `mneme.{decks,cards}.{created,deleted}`,
+  `mneme.cards.images_stored`, `mneme.decks.{copied,visibility_changes}`,
+  `mneme.transfer.imports{mneme.format,mneme.outcome}`, `mneme.transfer.exports{mneme.format}`
 
 ## development
 

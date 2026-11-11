@@ -18,6 +18,23 @@ sql:
             go_type:
               import: time
               type: Time
+          - db_type: uuid
+            nullable: true
+            go_type:
+              import: uuid
+              type: UUID
+              pointer: true
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true
+          - db_type: text
+            nullable: true
+            go_type:
+              type: string
+              pointer: true
   - engine: postgresql
     schema: internal/decks/adapter/out/postgres/migrations
     queries: internal/decks/adapter/out/postgres/queries
@@ -36,6 +53,23 @@ sql:
             go_type:
               import: time
               type: Time
+          - db_type: uuid
+            nullable: true
+            go_type:
+              import: uuid
+              type: UUID
+              pointer: true
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true
+          - db_type: text
+            nullable: true
+            go_type:
+              type: string
+              pointer: true
   - engine: postgresql
     schema: internal/review/adapter/out/postgres/migrations
     queries: internal/review/adapter/out/postgres/queries
@@ -54,3 +88,20 @@ sql:
             go_type:
               import: time
               type: Time
+          - db_type: uuid
+            nullable: true
+            go_type:
+              import: uuid
+              type: UUID
+              pointer: true
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true
+          - db_type: text
+            nullable: true
+            go_type:
+              type: string
+              pointer: true

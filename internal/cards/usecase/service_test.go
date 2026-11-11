@@ -37,7 +37,9 @@ func newServiceWith(t *testing.T, now time.Time, decks usecase.Decks) (*usecase.
 	t.Helper()
 
 	repo := mocks.NewMockRepository(t)
-	return usecase.NewService(repo, decks, func() time.Time { return now }), repo
+	repo.EXPECT().ImagesOf(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+	repo.EXPECT().ImageKeysByDeck(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+	return usecase.NewService(repo, decks, mocks.NewMockBlobs(t), mocks.NewMockImageProcessor(t), func() time.Time { return now }), repo
 }
 
 func newService(t *testing.T) (*usecase.Service, *mocks.MockRepository) {

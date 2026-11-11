@@ -57,6 +57,7 @@ func TestNewDeck(t *testing.T) {
 				UserID:      tt.userID,
 				Name:        tt.wantName,
 				Description: tt.wantDescription,
+				Visibility:  domain.Private,
 				CreatedAt:   now,
 				UpdatedAt:   now,
 			}, deck)

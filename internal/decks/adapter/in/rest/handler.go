@@ -27,6 +27,8 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("GET /api/decks/{id}", handle(h.get))
 	mux.Handle("PUT /api/decks/{id}", handle(h.update))
 	mux.Handle("DELETE /api/decks/{id}", handle(h.remove))
+	mux.Handle("PUT /api/decks/{id}/visibility", handle(h.setVisibility))
+	mux.Handle("POST /api/decks/{id}/share-link", handle(h.rotateShareLink))
 }
 
 func handle(fn httpx.HandlerFunc) http.Handler {
@@ -61,7 +63,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	w.Header().Set("Location", "/api/decks/"+deck.ID.String())
-	return httpx.WriteJSON(w, http.StatusCreated, toDeckResponse(deck))
+	return httpx.WriteJSON(w, http.StatusCreated, toDeckResponseWithOrigin(deck))
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) error {
@@ -74,7 +76,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, toDeckResponse(deck))
+	return httpx.WriteJSON(w, http.StatusOK, toDeckResponseWithOrigin(deck))
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) error {
@@ -91,7 +93,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, toDeckResponse(deck))
+	return httpx.WriteJSON(w, http.StatusOK, toDeckResponseWithOrigin(deck))
 }
 
 func (h *Handler) remove(w http.ResponseWriter, r *http.Request) error {
@@ -105,6 +107,38 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) error {
 	}
 	httpx.NoContent(w)
 	return nil
+}
+
+func (h *Handler) setVisibility(w http.ResponseWriter, r *http.Request) error {
+	userID, id, err := target(r)
+	if err != nil {
+		return err
+	}
+	req, err := httpx.DecodeJSON[visibilityRequest](w, r, h.maxBodyBytes)
+	if err != nil {
+		return err
+	}
+	v, err := domain.ParseVisibility(req.Visibility)
+	if err != nil {
+		return err
+	}
+	deck, err := h.decks.SetVisibility(r.Context(), userID, id, v)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, toDeckResponseWithOrigin(deck))
+}
+
+func (h *Handler) rotateShareLink(w http.ResponseWriter, r *http.Request) error {
+	userID, id, err := target(r)
+	if err != nil {
+		return err
+	}
+	deck, err := h.decks.RotateShareLink(r.Context(), userID, id)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, toDeckResponseWithOrigin(deck))
 }
 
 func target(r *http.Request) (userID, id uuid.UUID, err error) {

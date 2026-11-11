@@ -47,7 +47,7 @@ func (q *Queries) DeleteDeck(ctx context.Context, arg DeleteDeckParams) (int64, 
 }
 
 const getDeck = `-- name: GetDeck :one
-SELECT id, user_id, name, description, created_at, updated_at
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies
 FROM decks
 WHERE id = $1 AND user_id = $2
 `
@@ -67,22 +67,97 @@ func (q *Queries) GetDeck(ctx context.Context, arg GetDeckParams) (Deck, error) 
 		&i.Description,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Visibility,
+		&i.ShareToken,
+		&i.PublishedAt,
+		&i.OriginDeckID,
+		&i.OriginAuthorID,
+		&i.Copies,
 	)
 	return i, err
 }
 
+const getPublicDeck = `-- name: GetPublicDeck :one
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies
+FROM decks
+WHERE id = $1 AND visibility = 'public'
+`
+
+func (q *Queries) GetPublicDeck(ctx context.Context, id uuid.UUID) (Deck, error) {
+	row := q.db.QueryRow(ctx, getPublicDeck, id)
+	var i Deck
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Visibility,
+		&i.ShareToken,
+		&i.PublishedAt,
+		&i.OriginDeckID,
+		&i.OriginAuthorID,
+		&i.Copies,
+	)
+	return i, err
+}
+
+const getSharedDeck = `-- name: GetSharedDeck :one
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies
+FROM decks
+WHERE share_token = $1 AND visibility = 'shared'
+`
+
+func (q *Queries) GetSharedDeck(ctx context.Context, shareToken *string) (Deck, error) {
+	row := q.db.QueryRow(ctx, getSharedDeck, shareToken)
+	var i Deck
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Visibility,
+		&i.ShareToken,
+		&i.PublishedAt,
+		&i.OriginDeckID,
+		&i.OriginAuthorID,
+		&i.Copies,
+	)
+	return i, err
+}
+
+const incrementDeckCopies = `-- name: IncrementDeckCopies :exec
+UPDATE decks
+SET copies = copies + 1
+WHERE id = $1
+`
+
+func (q *Queries) IncrementDeckCopies(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, incrementDeckCopies, id)
+	return err
+}
+
 const insertDeck = `-- name: InsertDeck :exec
-INSERT INTO decks (id, user_id, name, description, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO decks (id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type InsertDeckParams struct {
-	ID          uuid.UUID
-	UserID      uuid.UUID
-	Name        string
-	Description string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	Name           string
+	Description    string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	Visibility     string
+	ShareToken     *string
+	PublishedAt    *time.Time
+	OriginDeckID   *uuid.UUID
+	OriginAuthorID *uuid.UUID
+	Copies         int32
 }
 
 func (q *Queries) InsertDeck(ctx context.Context, arg InsertDeckParams) error {
@@ -93,12 +168,18 @@ func (q *Queries) InsertDeck(ctx context.Context, arg InsertDeckParams) error {
 		arg.Description,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.Visibility,
+		arg.ShareToken,
+		arg.PublishedAt,
+		arg.OriginDeckID,
+		arg.OriginAuthorID,
+		arg.Copies,
 	)
 	return err
 }
 
 const listDecks = `-- name: ListDecks :many
-SELECT id, user_id, name, description, created_at, updated_at
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies
 FROM decks
 WHERE user_id = $1
 ORDER BY created_at, id
@@ -120,6 +201,60 @@ func (q *Queries) ListDecks(ctx context.Context, userID uuid.UUID) ([]Deck, erro
 			&i.Description,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Visibility,
+			&i.ShareToken,
+			&i.PublishedAt,
+			&i.OriginDeckID,
+			&i.OriginAuthorID,
+			&i.Copies,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPublicDecks = `-- name: ListPublicDecks :many
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies
+FROM decks
+WHERE visibility = 'public'
+  AND ($1::text = '' OR name ILIKE '%' || $1::text || '%' ESCAPE '\' OR description ILIKE '%' || $1::text || '%' ESCAPE '\')
+ORDER BY published_at DESC, id
+LIMIT $3 OFFSET $2
+`
+
+type ListPublicDecksParams struct {
+	Query     string
+	RowOffset int32
+	RowLimit  int32
+}
+
+func (q *Queries) ListPublicDecks(ctx context.Context, arg ListPublicDecksParams) ([]Deck, error) {
+	rows, err := q.db.Query(ctx, listPublicDecks, arg.Query, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Deck{}
+	for rows.Next() {
+		var i Deck
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Name,
+			&i.Description,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Visibility,
+			&i.ShareToken,
+			&i.PublishedAt,
+			&i.OriginDeckID,
+			&i.OriginAuthorID,
+			&i.Copies,
 		); err != nil {
 			return nil, err
 		}
@@ -133,7 +268,7 @@ func (q *Queries) ListDecks(ctx context.Context, userID uuid.UUID) ([]Deck, erro
 
 const updateDeck = `-- name: UpdateDeck :execrows
 UPDATE decks
-SET name = $3, description = $4, updated_at = $5
+SET name = $3, description = $4, updated_at = $5, visibility = $6, share_token = $7, published_at = $8
 WHERE id = $1 AND user_id = $2
 `
 
@@ -143,6 +278,9 @@ type UpdateDeckParams struct {
 	Name        string
 	Description string
 	UpdatedAt   time.Time
+	Visibility  string
+	ShareToken  *string
+	PublishedAt *time.Time
 }
 
 func (q *Queries) UpdateDeck(ctx context.Context, arg UpdateDeckParams) (int64, error) {
@@ -152,6 +290,9 @@ func (q *Queries) UpdateDeck(ctx context.Context, arg UpdateDeckParams) (int64, 
 		arg.Name,
 		arg.Description,
 		arg.UpdatedAt,
+		arg.Visibility,
+		arg.ShareToken,
+		arg.PublishedAt,
 	)
 	if err != nil {
 		return 0, err

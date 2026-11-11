@@ -12,6 +12,7 @@ import (
 	decksconfig "github.com/aretedu/mneme-cards/internal/decks/config"
 	reviewconfig "github.com/aretedu/mneme-cards/internal/review/config"
 	"github.com/aretedu/mneme-kit/grpcx"
+	"github.com/aretedu/mneme-kit/objectstore"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
 
@@ -22,6 +23,11 @@ func environment(overrides map[string]string) map[string]string {
 		"MNEME_CARDS_DATABASE_URL":  databaseURL,
 		"MNEME_DECKS_DATABASE_URL":  databaseURL,
 		"MNEME_REVIEW_DATABASE_URL": databaseURL,
+		"MNEME_STORAGE_ENDPOINT":    "rustfs:9000",
+		"MNEME_STORAGE_ACCESS_KEY":  "access",
+		"MNEME_STORAGE_SECRET_KEY":  "storage-secret",
+		"MNEME_STORAGE_BUCKET":      "mneme-cards",
+		"MNEME_USERS_GRPC_TARGET":   "users:9090",
 	}
 	for key, value := range overrides {
 		env[key] = value
@@ -44,15 +50,17 @@ func TestLoadConfigDefaults(t *testing.T) {
 			ShutdownTimeout:   10 * time.Second,
 			MaxHeaderBytes:    16384,
 		},
-		GRPC: grpcx.ServerConfig{Addr: ":9090", ShutdownTimeout: 10 * time.Second},
-		Auth: app.AuthConfig{UserIDHeader: "X-User-ID"},
+		GRPC:    grpcx.ServerConfig{Addr: ":9090", ShutdownTimeout: 10 * time.Second},
+		Auth:    app.AuthConfig{UserIDHeader: "X-User-ID"},
+		Storage: objectstore.Config{Endpoint: "rustfs:9000", AccessKey: "access", SecretKey: "storage-secret", Bucket: "mneme-cards", Region: "us-east-1"},
+		Users:   app.UsersConfig{GRPCTarget: "users:9090", Timeout: 2 * time.Second},
 		Telemetry: telemetry.Config{
 			ServiceName:      "mneme-cards",
 			Environment:      "local",
 			TraceSampleRatio: 1,
 			MetricsInterval:  15 * time.Second,
 		},
-		Cards:  cardsconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
+		Cards:  cardsconfig.Config{MaxBodyBytes: 65536, MaxImageBytes: 10485760, DatabaseURL: databaseURL},
 		Decks:  decksconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
 		Review: reviewconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL, NewCardsPerDay: 20},
 	}, cfg)
@@ -95,8 +103,10 @@ func TestLoadConfigOverrides(t *testing.T) {
 			ShutdownTimeout:   5 * time.Second,
 			MaxHeaderBytes:    4096,
 		},
-		GRPC: grpcx.ServerConfig{Addr: ":9090", ShutdownTimeout: 10 * time.Second},
-		Auth: app.AuthConfig{UserIDHeader: "X-Gateway-User"},
+		GRPC:    grpcx.ServerConfig{Addr: ":9090", ShutdownTimeout: 10 * time.Second},
+		Auth:    app.AuthConfig{UserIDHeader: "X-Gateway-User"},
+		Storage: objectstore.Config{Endpoint: "rustfs:9000", AccessKey: "access", SecretKey: "storage-secret", Bucket: "mneme-cards", Region: "us-east-1"},
+		Users:   app.UsersConfig{GRPCTarget: "users:9090", Timeout: 2 * time.Second},
 		Telemetry: telemetry.Config{
 			ServiceName:      "mneme-test",
 			Environment:      "ci",
@@ -106,7 +116,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 			TraceSampleRatio: 0.25,
 			MetricsInterval:  5 * time.Second,
 		},
-		Cards:  cardsconfig.Config{MaxBodyBytes: 2048, DatabaseURL: databaseURL},
+		Cards:  cardsconfig.Config{MaxBodyBytes: 2048, MaxImageBytes: 10485760, DatabaseURL: databaseURL},
 		Decks:  decksconfig.Config{MaxBodyBytes: 1024, DatabaseURL: databaseURL},
 		Review: reviewconfig.Config{MaxBodyBytes: 512, DatabaseURL: databaseURL, NewCardsPerDay: 5},
 	}, cfg)

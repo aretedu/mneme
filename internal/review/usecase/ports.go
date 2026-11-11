@@ -13,6 +13,13 @@ type Card struct {
 	DeckID  uuid.UUID
 	Title   string
 	Content string
+	Image   *CardImage
+}
+
+type CardImage struct {
+	URL    string
+	Width  int
+	Height int
 }
 
 type Item struct {

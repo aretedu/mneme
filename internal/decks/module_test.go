@@ -35,7 +35,7 @@ func newModule(t *testing.T) (*decks.Module, *mocks.MockRepository) {
 	t.Helper()
 
 	repo := mocks.NewMockRepository(t)
-	module, err := decks.NewWith(testConfig, repo, fixedClock)
+	module, err := decks.NewWith(testConfig, repo, fixedClock, func() string { return "token-part-for-tests" })
 	require.NoError(t, err)
 	return module, repo
 }

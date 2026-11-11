@@ -24,11 +24,18 @@ type stateResponse struct {
 }
 
 type itemResponse struct {
-	ID      uuid.UUID     `json:"id"`
-	DeckID  uuid.UUID     `json:"deckId"`
-	Title   string        `json:"title"`
-	Content string        `json:"content"`
-	State   stateResponse `json:"state"`
+	ID      uuid.UUID      `json:"id"`
+	DeckID  uuid.UUID      `json:"deckId"`
+	Title   string         `json:"title"`
+	Content string         `json:"content"`
+	Image   *imageResponse `json:"image"`
+	State   stateResponse  `json:"state"`
+}
+
+type imageResponse struct {
+	URL    string `json:"url"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
 }
 
 type queueResponse struct {
@@ -77,6 +84,7 @@ func toQueueResponse(queue usecase.Queue) queueResponse {
 			DeckID:  item.Card.DeckID,
 			Title:   item.Card.Title,
 			Content: item.Card.Content,
+			Image:   toImageResponse(item.Card.Image),
 			State:   toStateResponse(item.State),
 		})
 	}
@@ -105,4 +113,11 @@ func toStatsResponse(stats usecase.Stats) statsResponse {
 		out.Retention = &retention
 	}
 	return out
+}
+
+func toImageResponse(image *usecase.CardImage) *imageResponse {
+	if image == nil {
+		return nil
+	}
+	return &imageResponse{URL: image.URL, Width: image.Width, Height: image.Height}
 }

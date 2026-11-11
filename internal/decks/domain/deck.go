@@ -17,6 +17,11 @@ type Deck struct {
 	UserID      uuid.UUID
 	Name        string
 	Description string
+	Visibility  Visibility
+	ShareToken  string
+	PublishedAt *time.Time
+	Origin      *Origin
+	Copies      int
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
@@ -37,6 +42,7 @@ func NewDeck(id, userID uuid.UUID, name, description string, now time.Time) (Dec
 		UserID:      userID,
 		Name:        cleanName,
 		Description: cleanDescription,
+		Visibility:  Private,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}, nil

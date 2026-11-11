@@ -2,6 +2,7 @@ package cards
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"time"
 	"uuid"
@@ -18,16 +19,16 @@ type Module struct {
 	rest    *rest.Handler
 }
 
-func New(cfg config.Config, db postgres.Querier, decks usecase.Decks) (*Module, error) {
-	return NewWith(cfg, postgres.NewRepository(db), decks, time.Now)
+func New(cfg config.Config, db postgres.Querier, decks usecase.Decks, blobs usecase.Blobs, images usecase.ImageProcessor) (*Module, error) {
+	return NewWith(cfg, postgres.NewRepository(db), decks, blobs, images, time.Now)
 }
 
-func NewWith(cfg config.Config, repo usecase.Repository, decks usecase.Decks, clock usecase.Clock) (*Module, error) {
+func NewWith(cfg config.Config, repo usecase.Repository, decks usecase.Decks, blobs usecase.Blobs, images usecase.ImageProcessor, clock usecase.Clock) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
 
-	service := usecase.NewService(repo, decks, clock)
+	service := usecase.NewService(repo, decks, blobs, images, clock)
 	return &Module{service: service, rest: rest.NewHandler(service, cfg)}, nil
 }
 
@@ -49,6 +50,34 @@ func (m *Module) Count(ctx context.Context, userID uuid.UUID) (int, error) {
 		return 0, err
 	}
 	return len(cards), nil
+}
+
+func (m *Module) DeckCard(ctx context.Context, deckID, cardID uuid.UUID) (domain.Card, error) {
+	return m.service.DeckCard(ctx, deckID, cardID)
+}
+
+func (m *Module) ListDeck(ctx context.Context, deckID uuid.UUID) ([]domain.Card, error) {
+	return m.service.ListDeck(ctx, deckID)
+}
+
+func (m *Module) CountByDecks(ctx context.Context, deckIDs []uuid.UUID) (map[uuid.UUID]int, error) {
+	return m.service.CountByDecks(ctx, deckIDs)
+}
+
+func (m *Module) OpenDeckImage(ctx context.Context, deckID, cardID uuid.UUID) (io.ReadCloser, domain.Image, error) {
+	return m.service.OpenDeckImage(ctx, deckID, cardID)
+}
+
+func (m *Module) OpenImage(ctx context.Context, userID, cardID uuid.UUID) (io.ReadCloser, domain.Image, error) {
+	return m.service.OpenImage(ctx, userID, cardID)
+}
+
+func (m *Module) CreateMany(ctx context.Context, userID, deckID uuid.UUID, items []usecase.NewCard) (int, error) {
+	return m.service.CreateMany(ctx, userID, deckID, items)
+}
+
+func (m *Module) CopyDeck(ctx context.Context, fromDeckID, toUserID, toDeckID uuid.UUID) (int, error) {
+	return m.service.CopyDeck(ctx, fromDeckID, toUserID, toDeckID)
 }
 
 func (m *Module) DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID) error {

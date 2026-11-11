@@ -36,3 +36,40 @@ WHERE id = $1 AND user_id = $2;
 -- name: DeleteCardsByDeck :exec
 DELETE FROM cards
 WHERE user_id = $1 AND deck_id = $2;
+
+-- name: GetCardInDeck :one
+SELECT id, user_id, title, content, created_at, updated_at, deck_id
+FROM cards
+WHERE id = $1 AND deck_id = $2;
+
+-- name: ListDeckCards :many
+SELECT id, user_id, title, content, created_at, updated_at, deck_id
+FROM cards
+WHERE deck_id = $1
+ORDER BY created_at, id;
+
+-- name: CountDeckCards :many
+SELECT deck_id, count(*) AS cards
+FROM cards
+WHERE deck_id = ANY(sqlc.arg(deck_ids)::uuid[])
+GROUP BY deck_id;
+
+-- name: ListCardImages :many
+SELECT id, card_id, user_id, object_key, content_type, width, height, size_bytes, created_at
+FROM card_images
+WHERE card_id = ANY(sqlc.arg(card_ids)::uuid[]);
+
+-- name: DeleteCardImage :one
+DELETE FROM card_images
+WHERE card_id = $1 AND user_id = $2
+RETURNING id, card_id, user_id, object_key, content_type, width, height, size_bytes, created_at;
+
+-- name: InsertCardImage :exec
+INSERT INTO card_images (id, card_id, user_id, object_key, content_type, width, height, size_bytes, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+
+-- name: ListImageKeysByDeck :many
+SELECT i.object_key
+FROM card_images i
+JOIN cards c ON c.id = i.card_id
+WHERE c.user_id = $1 AND c.deck_id = $2;

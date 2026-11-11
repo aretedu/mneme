@@ -15,6 +15,7 @@ import (
 	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/httpserver"
 	"github.com/aretedu/mneme-kit/logging"
+	"github.com/aretedu/mneme-kit/objectstore"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
 
@@ -29,6 +30,8 @@ type Config struct {
 	GRPC      grpcx.ServerConfig  `envPrefix:"GRPC_"`
 	Auth      AuthConfig          `envPrefix:"AUTH_"`
 	Telemetry telemetry.Config    `envPrefix:"TELEMETRY_"`
+	Storage   objectstore.Config  `envPrefix:"STORAGE_"`
+	Users     UsersConfig         `envPrefix:"USERS_"`
 	Cards     cardsconfig.Config  `envPrefix:"CARDS_"`
 	Decks     decksconfig.Config  `envPrefix:"DECKS_"`
 	Review    reviewconfig.Config `envPrefix:"REVIEW_"`
@@ -37,6 +40,25 @@ type Config struct {
 type LogConfig struct {
 	Level     slog.Level `env:"LEVEL" envDefault:"INFO"`
 	AddSource bool       `env:"ADD_SOURCE" envDefault:"false"`
+}
+
+type UsersConfig struct {
+	GRPCTarget string        `env:"GRPC_TARGET,required,notEmpty"`
+	Timeout    time.Duration `env:"TIMEOUT" envDefault:"2s"`
+}
+
+func (c UsersConfig) Validate() error {
+	var errs []error
+	if strings.TrimSpace(c.GRPCTarget) == "" {
+		errs = append(errs, errors.New("grpc target is required"))
+	}
+	if c.Timeout <= 0 {
+		errs = append(errs, errors.New("timeout must be positive"))
+	}
+	if err := errors.Join(errs...); err != nil {
+		return fmt.Errorf("users config: %w", err)
+	}
+	return nil
 }
 
 type AuthConfig struct {
@@ -73,6 +95,8 @@ func (c Config) Validate() error {
 		c.GRPC.Validate(),
 		c.Auth.Validate(),
 		c.Telemetry.Validate(),
+		c.Storage.Validate(),
+		c.Users.Validate(),
 		c.Cards.Validate(),
 		c.Decks.Validate(),
 		c.Review.Validate(),

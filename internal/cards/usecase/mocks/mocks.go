@@ -6,6 +6,7 @@ package mocks
 
 import (
 	"context"
+	"io"
 	"uuid"
 
 	"github.com/aretedu/mneme-cards/internal/cards/domain"
@@ -393,6 +394,227 @@ func (_c *MockCards_List_Call) RunAndReturn(run func(ctx context.Context, userID
 	return _c
 }
 
+// OpenImage provides a mock function for the type MockCards
+func (_mock *MockCards) OpenImage(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (io.ReadCloser, domain.Image, error) {
+	ret := _mock.Called(ctx, userID, cardID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for OpenImage")
+	}
+
+	var r0 io.ReadCloser
+	var r1 domain.Image
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (io.ReadCloser, domain.Image, error)); ok {
+		return returnFunc(ctx, userID, cardID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) io.ReadCloser); ok {
+		r0 = returnFunc(ctx, userID, cardID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(io.ReadCloser)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) domain.Image); ok {
+		r1 = returnFunc(ctx, userID, cardID)
+	} else {
+		r1 = ret.Get(1).(domain.Image)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r2 = returnFunc(ctx, userID, cardID)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockCards_OpenImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'OpenImage'
+type MockCards_OpenImage_Call struct {
+	*mock.Call
+}
+
+// OpenImage is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - cardID uuid.UUID
+func (_e *MockCards_Expecter) OpenImage(ctx any, userID any, cardID any) *MockCards_OpenImage_Call {
+	return &MockCards_OpenImage_Call{Call: _e.mock.On("OpenImage", ctx, userID, cardID)}
+}
+
+func (_c *MockCards_OpenImage_Call) Run(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID)) *MockCards_OpenImage_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCards_OpenImage_Call) Return(readCloser io.ReadCloser, image domain.Image, err error) *MockCards_OpenImage_Call {
+	_c.Call.Return(readCloser, image, err)
+	return _c
+}
+
+func (_c *MockCards_OpenImage_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (io.ReadCloser, domain.Image, error)) *MockCards_OpenImage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RemoveImage provides a mock function for the type MockCards
+func (_mock *MockCards) RemoveImage(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) error {
+	ret := _mock.Called(ctx, userID, cardID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveImage")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, userID, cardID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCards_RemoveImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveImage'
+type MockCards_RemoveImage_Call struct {
+	*mock.Call
+}
+
+// RemoveImage is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - cardID uuid.UUID
+func (_e *MockCards_Expecter) RemoveImage(ctx any, userID any, cardID any) *MockCards_RemoveImage_Call {
+	return &MockCards_RemoveImage_Call{Call: _e.mock.On("RemoveImage", ctx, userID, cardID)}
+}
+
+func (_c *MockCards_RemoveImage_Call) Run(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID)) *MockCards_RemoveImage_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCards_RemoveImage_Call) Return(err error) *MockCards_RemoveImage_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCards_RemoveImage_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) error) *MockCards_RemoveImage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetImage provides a mock function for the type MockCards
+func (_mock *MockCards) SetImage(ctx context.Context, userID uuid.UUID, cardID uuid.UUID, r io.Reader) (domain.Card, error) {
+	ret := _mock.Called(ctx, userID, cardID, r)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetImage")
+	}
+
+	var r0 domain.Card
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, io.Reader) (domain.Card, error)); ok {
+		return returnFunc(ctx, userID, cardID, r)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, io.Reader) domain.Card); ok {
+		r0 = returnFunc(ctx, userID, cardID, r)
+	} else {
+		r0 = ret.Get(0).(domain.Card)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, io.Reader) error); ok {
+		r1 = returnFunc(ctx, userID, cardID, r)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCards_SetImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetImage'
+type MockCards_SetImage_Call struct {
+	*mock.Call
+}
+
+// SetImage is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - cardID uuid.UUID
+//   - r io.Reader
+func (_e *MockCards_Expecter) SetImage(ctx any, userID any, cardID any, r any) *MockCards_SetImage_Call {
+	return &MockCards_SetImage_Call{Call: _e.mock.On("SetImage", ctx, userID, cardID, r)}
+}
+
+func (_c *MockCards_SetImage_Call) Run(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID, r io.Reader)) *MockCards_SetImage_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 io.Reader
+		if args[3] != nil {
+			arg3 = args[3].(io.Reader)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCards_SetImage_Call) Return(card domain.Card, err error) *MockCards_SetImage_Call {
+	_c.Call.Return(card, err)
+	return _c
+}
+
+func (_c *MockCards_SetImage_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID, r io.Reader) (domain.Card, error)) *MockCards_SetImage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Update provides a mock function for the type MockCards
 func (_mock *MockCards) Update(ctx context.Context, userID uuid.UUID, id uuid.UUID, in usecase.CardInput) (domain.Card, error) {
 	ret := _mock.Called(ctx, userID, id, in)
@@ -505,6 +727,74 @@ type MockRepository_Expecter struct {
 
 func (_m *MockRepository) EXPECT() *MockRepository_Expecter {
 	return &MockRepository_Expecter{mock: &_m.Mock}
+}
+
+// CountByDecks provides a mock function for the type MockRepository
+func (_mock *MockRepository) CountByDecks(ctx context.Context, deckIDs []uuid.UUID) (map[uuid.UUID]int, error) {
+	ret := _mock.Called(ctx, deckIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountByDecks")
+	}
+
+	var r0 map[uuid.UUID]int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) (map[uuid.UUID]int, error)); ok {
+		return returnFunc(ctx, deckIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) map[uuid.UUID]int); ok {
+		r0 = returnFunc(ctx, deckIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[uuid.UUID]int)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, deckIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_CountByDecks_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountByDecks'
+type MockRepository_CountByDecks_Call struct {
+	*mock.Call
+}
+
+// CountByDecks is a helper method to define mock.On call
+//   - ctx context.Context
+//   - deckIDs []uuid.UUID
+func (_e *MockRepository_Expecter) CountByDecks(ctx any, deckIDs any) *MockRepository_CountByDecks_Call {
+	return &MockRepository_CountByDecks_Call{Call: _e.mock.On("CountByDecks", ctx, deckIDs)}
+}
+
+func (_c *MockRepository_CountByDecks_Call) Run(run func(ctx context.Context, deckIDs []uuid.UUID)) *MockRepository_CountByDecks_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_CountByDecks_Call) Return(uUIDToInt map[uuid.UUID]int, err error) *MockRepository_CountByDecks_Call {
+	_c.Call.Return(uUIDToInt, err)
+	return _c
+}
+
+func (_c *MockRepository_CountByDecks_Call) RunAndReturn(run func(ctx context.Context, deckIDs []uuid.UUID) (map[uuid.UUID]int, error)) *MockRepository_CountByDecks_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // Delete provides a mock function for the type MockRepository
@@ -705,6 +995,220 @@ func (_c *MockRepository_Get_Call) RunAndReturn(run func(ctx context.Context, us
 	return _c
 }
 
+// GetInDeck provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetInDeck(ctx context.Context, deckID uuid.UUID, cardID uuid.UUID) (domain.Card, error) {
+	ret := _mock.Called(ctx, deckID, cardID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetInDeck")
+	}
+
+	var r0 domain.Card
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (domain.Card, error)); ok {
+		return returnFunc(ctx, deckID, cardID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) domain.Card); ok {
+		r0 = returnFunc(ctx, deckID, cardID)
+	} else {
+		r0 = ret.Get(0).(domain.Card)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, deckID, cardID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetInDeck_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetInDeck'
+type MockRepository_GetInDeck_Call struct {
+	*mock.Call
+}
+
+// GetInDeck is a helper method to define mock.On call
+//   - ctx context.Context
+//   - deckID uuid.UUID
+//   - cardID uuid.UUID
+func (_e *MockRepository_Expecter) GetInDeck(ctx any, deckID any, cardID any) *MockRepository_GetInDeck_Call {
+	return &MockRepository_GetInDeck_Call{Call: _e.mock.On("GetInDeck", ctx, deckID, cardID)}
+}
+
+func (_c *MockRepository_GetInDeck_Call) Run(run func(ctx context.Context, deckID uuid.UUID, cardID uuid.UUID)) *MockRepository_GetInDeck_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetInDeck_Call) Return(card domain.Card, err error) *MockRepository_GetInDeck_Call {
+	_c.Call.Return(card, err)
+	return _c
+}
+
+func (_c *MockRepository_GetInDeck_Call) RunAndReturn(run func(ctx context.Context, deckID uuid.UUID, cardID uuid.UUID) (domain.Card, error)) *MockRepository_GetInDeck_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ImageKeysByDeck provides a mock function for the type MockRepository
+func (_mock *MockRepository) ImageKeysByDeck(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) ([]string, error) {
+	ret := _mock.Called(ctx, userID, deckID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ImageKeysByDeck")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) ([]string, error)); ok {
+		return returnFunc(ctx, userID, deckID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) []string); ok {
+		r0 = returnFunc(ctx, userID, deckID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, deckID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ImageKeysByDeck_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ImageKeysByDeck'
+type MockRepository_ImageKeysByDeck_Call struct {
+	*mock.Call
+}
+
+// ImageKeysByDeck is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+func (_e *MockRepository_Expecter) ImageKeysByDeck(ctx any, userID any, deckID any) *MockRepository_ImageKeysByDeck_Call {
+	return &MockRepository_ImageKeysByDeck_Call{Call: _e.mock.On("ImageKeysByDeck", ctx, userID, deckID)}
+}
+
+func (_c *MockRepository_ImageKeysByDeck_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID)) *MockRepository_ImageKeysByDeck_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ImageKeysByDeck_Call) Return(strings []string, err error) *MockRepository_ImageKeysByDeck_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockRepository_ImageKeysByDeck_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) ([]string, error)) *MockRepository_ImageKeysByDeck_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ImagesOf provides a mock function for the type MockRepository
+func (_mock *MockRepository) ImagesOf(ctx context.Context, cardIDs []uuid.UUID) ([]domain.Image, error) {
+	ret := _mock.Called(ctx, cardIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ImagesOf")
+	}
+
+	var r0 []domain.Image
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) ([]domain.Image, error)); ok {
+		return returnFunc(ctx, cardIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) []domain.Image); ok {
+		r0 = returnFunc(ctx, cardIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.Image)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, cardIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ImagesOf_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ImagesOf'
+type MockRepository_ImagesOf_Call struct {
+	*mock.Call
+}
+
+// ImagesOf is a helper method to define mock.On call
+//   - ctx context.Context
+//   - cardIDs []uuid.UUID
+func (_e *MockRepository_Expecter) ImagesOf(ctx any, cardIDs any) *MockRepository_ImagesOf_Call {
+	return &MockRepository_ImagesOf_Call{Call: _e.mock.On("ImagesOf", ctx, cardIDs)}
+}
+
+func (_c *MockRepository_ImagesOf_Call) Run(run func(ctx context.Context, cardIDs []uuid.UUID)) *MockRepository_ImagesOf_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ImagesOf_Call) Return(images []domain.Image, err error) *MockRepository_ImagesOf_Call {
+	_c.Call.Return(images, err)
+	return _c
+}
+
+func (_c *MockRepository_ImagesOf_Call) RunAndReturn(run func(ctx context.Context, cardIDs []uuid.UUID) ([]domain.Image, error)) *MockRepository_ImagesOf_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Insert provides a mock function for the type MockRepository
 func (_mock *MockRepository) Insert(ctx context.Context, card domain.Card) error {
 	ret := _mock.Called(ctx, card)
@@ -758,6 +1262,63 @@ func (_c *MockRepository_Insert_Call) Return(err error) *MockRepository_Insert_C
 }
 
 func (_c *MockRepository_Insert_Call) RunAndReturn(run func(ctx context.Context, card domain.Card) error) *MockRepository_Insert_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// InsertMany provides a mock function for the type MockRepository
+func (_mock *MockRepository) InsertMany(ctx context.Context, cards []domain.Card) error {
+	ret := _mock.Called(ctx, cards)
+
+	if len(ret) == 0 {
+		panic("no return value specified for InsertMany")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []domain.Card) error); ok {
+		r0 = returnFunc(ctx, cards)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_InsertMany_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'InsertMany'
+type MockRepository_InsertMany_Call struct {
+	*mock.Call
+}
+
+// InsertMany is a helper method to define mock.On call
+//   - ctx context.Context
+//   - cards []domain.Card
+func (_e *MockRepository_Expecter) InsertMany(ctx any, cards any) *MockRepository_InsertMany_Call {
+	return &MockRepository_InsertMany_Call{Call: _e.mock.On("InsertMany", ctx, cards)}
+}
+
+func (_c *MockRepository_InsertMany_Call) Run(run func(ctx context.Context, cards []domain.Card)) *MockRepository_InsertMany_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []domain.Card
+		if args[1] != nil {
+			arg1 = args[1].([]domain.Card)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_InsertMany_Call) Return(err error) *MockRepository_InsertMany_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_InsertMany_Call) RunAndReturn(run func(ctx context.Context, cards []domain.Card) error) *MockRepository_InsertMany_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -836,6 +1397,74 @@ func (_c *MockRepository_List_Call) RunAndReturn(run func(ctx context.Context, u
 	return _c
 }
 
+// ListDeck provides a mock function for the type MockRepository
+func (_mock *MockRepository) ListDeck(ctx context.Context, deckID uuid.UUID) ([]domain.Card, error) {
+	ret := _mock.Called(ctx, deckID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListDeck")
+	}
+
+	var r0 []domain.Card
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]domain.Card, error)); ok {
+		return returnFunc(ctx, deckID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []domain.Card); ok {
+		r0 = returnFunc(ctx, deckID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.Card)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, deckID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ListDeck_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListDeck'
+type MockRepository_ListDeck_Call struct {
+	*mock.Call
+}
+
+// ListDeck is a helper method to define mock.On call
+//   - ctx context.Context
+//   - deckID uuid.UUID
+func (_e *MockRepository_Expecter) ListDeck(ctx any, deckID any) *MockRepository_ListDeck_Call {
+	return &MockRepository_ListDeck_Call{Call: _e.mock.On("ListDeck", ctx, deckID)}
+}
+
+func (_c *MockRepository_ListDeck_Call) Run(run func(ctx context.Context, deckID uuid.UUID)) *MockRepository_ListDeck_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ListDeck_Call) Return(cards []domain.Card, err error) *MockRepository_ListDeck_Call {
+	_c.Call.Return(cards, err)
+	return _c
+}
+
+func (_c *MockRepository_ListDeck_Call) RunAndReturn(run func(ctx context.Context, deckID uuid.UUID) ([]domain.Card, error)) *MockRepository_ListDeck_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListIDsByDeck provides a mock function for the type MockRepository
 func (_mock *MockRepository) ListIDsByDeck(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) ([]uuid.UUID, error) {
 	ret := _mock.Called(ctx, userID, deckID)
@@ -910,6 +1539,146 @@ func (_c *MockRepository_ListIDsByDeck_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// RemoveImage provides a mock function for the type MockRepository
+func (_mock *MockRepository) RemoveImage(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (domain.Image, error) {
+	ret := _mock.Called(ctx, userID, cardID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveImage")
+	}
+
+	var r0 domain.Image
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (domain.Image, error)); ok {
+		return returnFunc(ctx, userID, cardID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) domain.Image); ok {
+		r0 = returnFunc(ctx, userID, cardID)
+	} else {
+		r0 = ret.Get(0).(domain.Image)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, cardID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_RemoveImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveImage'
+type MockRepository_RemoveImage_Call struct {
+	*mock.Call
+}
+
+// RemoveImage is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - cardID uuid.UUID
+func (_e *MockRepository_Expecter) RemoveImage(ctx any, userID any, cardID any) *MockRepository_RemoveImage_Call {
+	return &MockRepository_RemoveImage_Call{Call: _e.mock.On("RemoveImage", ctx, userID, cardID)}
+}
+
+func (_c *MockRepository_RemoveImage_Call) Run(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID)) *MockRepository_RemoveImage_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_RemoveImage_Call) Return(image domain.Image, err error) *MockRepository_RemoveImage_Call {
+	_c.Call.Return(image, err)
+	return _c
+}
+
+func (_c *MockRepository_RemoveImage_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (domain.Image, error)) *MockRepository_RemoveImage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ReplaceImage provides a mock function for the type MockRepository
+func (_mock *MockRepository) ReplaceImage(ctx context.Context, image domain.Image) (*domain.Image, error) {
+	ret := _mock.Called(ctx, image)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReplaceImage")
+	}
+
+	var r0 *domain.Image
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Image) (*domain.Image, error)); ok {
+		return returnFunc(ctx, image)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Image) *domain.Image); ok {
+		r0 = returnFunc(ctx, image)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*domain.Image)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, domain.Image) error); ok {
+		r1 = returnFunc(ctx, image)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ReplaceImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReplaceImage'
+type MockRepository_ReplaceImage_Call struct {
+	*mock.Call
+}
+
+// ReplaceImage is a helper method to define mock.On call
+//   - ctx context.Context
+//   - image domain.Image
+func (_e *MockRepository_Expecter) ReplaceImage(ctx any, image any) *MockRepository_ReplaceImage_Call {
+	return &MockRepository_ReplaceImage_Call{Call: _e.mock.On("ReplaceImage", ctx, image)}
+}
+
+func (_c *MockRepository_ReplaceImage_Call) Run(run func(ctx context.Context, image domain.Image)) *MockRepository_ReplaceImage_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 domain.Image
+		if args[1] != nil {
+			arg1 = args[1].(domain.Image)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ReplaceImage_Call) Return(image1 *domain.Image, err error) *MockRepository_ReplaceImage_Call {
+	_c.Call.Return(image1, err)
+	return _c
+}
+
+func (_c *MockRepository_ReplaceImage_Call) RunAndReturn(run func(ctx context.Context, image domain.Image) (*domain.Image, error)) *MockRepository_ReplaceImage_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Update provides a mock function for the type MockRepository
 func (_mock *MockRepository) Update(ctx context.Context, card domain.Card) error {
 	ret := _mock.Called(ctx, card)
@@ -963,6 +1732,401 @@ func (_c *MockRepository_Update_Call) Return(err error) *MockRepository_Update_C
 }
 
 func (_c *MockRepository_Update_Call) RunAndReturn(run func(ctx context.Context, card domain.Card) error) *MockRepository_Update_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// NewMockBlobs creates a new instance of MockBlobs. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
+// The first argument is typically a *testing.T value.
+func NewMockBlobs(t interface {
+	mock.TestingT
+	Cleanup(func())
+}) *MockBlobs {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
+	mock := &MockBlobs{}
+	mock.Mock.Test(t)
+
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
+
+	return mock
+}
+
+// MockBlobs is an autogenerated mock type for the Blobs type
+type MockBlobs struct {
+	mock.Mock
+}
+
+type MockBlobs_Expecter struct {
+	mock *mock.Mock
+}
+
+func (_m *MockBlobs) EXPECT() *MockBlobs_Expecter {
+	return &MockBlobs_Expecter{mock: &_m.Mock}
+}
+
+// Copy provides a mock function for the type MockBlobs
+func (_mock *MockBlobs) Copy(ctx context.Context, src string, dst string) error {
+	ret := _mock.Called(ctx, src, dst)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Copy")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) error); ok {
+		r0 = returnFunc(ctx, src, dst)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockBlobs_Copy_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Copy'
+type MockBlobs_Copy_Call struct {
+	*mock.Call
+}
+
+// Copy is a helper method to define mock.On call
+//   - ctx context.Context
+//   - src string
+//   - dst string
+func (_e *MockBlobs_Expecter) Copy(ctx any, src any, dst any) *MockBlobs_Copy_Call {
+	return &MockBlobs_Copy_Call{Call: _e.mock.On("Copy", ctx, src, dst)}
+}
+
+func (_c *MockBlobs_Copy_Call) Run(run func(ctx context.Context, src string, dst string)) *MockBlobs_Copy_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockBlobs_Copy_Call) Return(err error) *MockBlobs_Copy_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockBlobs_Copy_Call) RunAndReturn(run func(ctx context.Context, src string, dst string) error) *MockBlobs_Copy_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Delete provides a mock function for the type MockBlobs
+func (_mock *MockBlobs) Delete(ctx context.Context, key string) error {
+	ret := _mock.Called(ctx, key)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Delete")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) error); ok {
+		r0 = returnFunc(ctx, key)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockBlobs_Delete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Delete'
+type MockBlobs_Delete_Call struct {
+	*mock.Call
+}
+
+// Delete is a helper method to define mock.On call
+//   - ctx context.Context
+//   - key string
+func (_e *MockBlobs_Expecter) Delete(ctx any, key any) *MockBlobs_Delete_Call {
+	return &MockBlobs_Delete_Call{Call: _e.mock.On("Delete", ctx, key)}
+}
+
+func (_c *MockBlobs_Delete_Call) Run(run func(ctx context.Context, key string)) *MockBlobs_Delete_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockBlobs_Delete_Call) Return(err error) *MockBlobs_Delete_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockBlobs_Delete_Call) RunAndReturn(run func(ctx context.Context, key string) error) *MockBlobs_Delete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Get provides a mock function for the type MockBlobs
+func (_mock *MockBlobs) Get(ctx context.Context, key string) (io.ReadCloser, error) {
+	ret := _mock.Called(ctx, key)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Get")
+	}
+
+	var r0 io.ReadCloser
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (io.ReadCloser, error)); ok {
+		return returnFunc(ctx, key)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) io.ReadCloser); ok {
+		r0 = returnFunc(ctx, key)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(io.ReadCloser)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, key)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockBlobs_Get_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Get'
+type MockBlobs_Get_Call struct {
+	*mock.Call
+}
+
+// Get is a helper method to define mock.On call
+//   - ctx context.Context
+//   - key string
+func (_e *MockBlobs_Expecter) Get(ctx any, key any) *MockBlobs_Get_Call {
+	return &MockBlobs_Get_Call{Call: _e.mock.On("Get", ctx, key)}
+}
+
+func (_c *MockBlobs_Get_Call) Run(run func(ctx context.Context, key string)) *MockBlobs_Get_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockBlobs_Get_Call) Return(readCloser io.ReadCloser, err error) *MockBlobs_Get_Call {
+	_c.Call.Return(readCloser, err)
+	return _c
+}
+
+func (_c *MockBlobs_Get_Call) RunAndReturn(run func(ctx context.Context, key string) (io.ReadCloser, error)) *MockBlobs_Get_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Put provides a mock function for the type MockBlobs
+func (_mock *MockBlobs) Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) error {
+	ret := _mock.Called(ctx, key, r, size, contentType)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Put")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, io.Reader, int64, string) error); ok {
+		r0 = returnFunc(ctx, key, r, size, contentType)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockBlobs_Put_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Put'
+type MockBlobs_Put_Call struct {
+	*mock.Call
+}
+
+// Put is a helper method to define mock.On call
+//   - ctx context.Context
+//   - key string
+//   - r io.Reader
+//   - size int64
+//   - contentType string
+func (_e *MockBlobs_Expecter) Put(ctx any, key any, r any, size any, contentType any) *MockBlobs_Put_Call {
+	return &MockBlobs_Put_Call{Call: _e.mock.On("Put", ctx, key, r, size, contentType)}
+}
+
+func (_c *MockBlobs_Put_Call) Run(run func(ctx context.Context, key string, r io.Reader, size int64, contentType string)) *MockBlobs_Put_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 io.Reader
+		if args[2] != nil {
+			arg2 = args[2].(io.Reader)
+		}
+		var arg3 int64
+		if args[3] != nil {
+			arg3 = args[3].(int64)
+		}
+		var arg4 string
+		if args[4] != nil {
+			arg4 = args[4].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockBlobs_Put_Call) Return(err error) *MockBlobs_Put_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockBlobs_Put_Call) RunAndReturn(run func(ctx context.Context, key string, r io.Reader, size int64, contentType string) error) *MockBlobs_Put_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// NewMockImageProcessor creates a new instance of MockImageProcessor. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
+// The first argument is typically a *testing.T value.
+func NewMockImageProcessor(t interface {
+	mock.TestingT
+	Cleanup(func())
+}) *MockImageProcessor {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
+	mock := &MockImageProcessor{}
+	mock.Mock.Test(t)
+
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
+
+	return mock
+}
+
+// MockImageProcessor is an autogenerated mock type for the ImageProcessor type
+type MockImageProcessor struct {
+	mock.Mock
+}
+
+type MockImageProcessor_Expecter struct {
+	mock *mock.Mock
+}
+
+func (_m *MockImageProcessor) EXPECT() *MockImageProcessor_Expecter {
+	return &MockImageProcessor_Expecter{mock: &_m.Mock}
+}
+
+// Normalize provides a mock function for the type MockImageProcessor
+func (_mock *MockImageProcessor) Normalize(r io.Reader) (usecase.Picture, error) {
+	ret := _mock.Called(r)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Normalize")
+	}
+
+	var r0 usecase.Picture
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(io.Reader) (usecase.Picture, error)); ok {
+		return returnFunc(r)
+	}
+	if returnFunc, ok := ret.Get(0).(func(io.Reader) usecase.Picture); ok {
+		r0 = returnFunc(r)
+	} else {
+		r0 = ret.Get(0).(usecase.Picture)
+	}
+	if returnFunc, ok := ret.Get(1).(func(io.Reader) error); ok {
+		r1 = returnFunc(r)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockImageProcessor_Normalize_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Normalize'
+type MockImageProcessor_Normalize_Call struct {
+	*mock.Call
+}
+
+// Normalize is a helper method to define mock.On call
+//   - r io.Reader
+func (_e *MockImageProcessor_Expecter) Normalize(r any) *MockImageProcessor_Normalize_Call {
+	return &MockImageProcessor_Normalize_Call{Call: _e.mock.On("Normalize", r)}
+}
+
+func (_c *MockImageProcessor_Normalize_Call) Run(run func(r io.Reader)) *MockImageProcessor_Normalize_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 io.Reader
+		if args[0] != nil {
+			arg0 = args[0].(io.Reader)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockImageProcessor_Normalize_Call) Return(picture usecase.Picture, err error) *MockImageProcessor_Normalize_Call {
+	_c.Call.Return(picture, err)
+	return _c
+}
+
+func (_c *MockImageProcessor_Normalize_Call) RunAndReturn(run func(r io.Reader) (usecase.Picture, error)) *MockImageProcessor_Normalize_Call {
 	_c.Call.Return(run)
 	return _c
 }

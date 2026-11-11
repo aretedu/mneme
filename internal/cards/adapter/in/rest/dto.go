@@ -19,13 +19,21 @@ func (r cardRequest) input() usecase.CardInput {
 }
 
 type cardResponse struct {
-	ID        uuid.UUID `json:"id"`
-	UserID    uuid.UUID `json:"userId"`
-	DeckID    uuid.UUID `json:"deckId"`
-	Title     string    `json:"title"`
-	Content   string    `json:"content"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	ID        uuid.UUID      `json:"id"`
+	UserID    uuid.UUID      `json:"userId"`
+	DeckID    uuid.UUID      `json:"deckId"`
+	Title     string         `json:"title"`
+	Content   string         `json:"content"`
+	CreatedAt time.Time      `json:"createdAt"`
+	UpdatedAt time.Time      `json:"updatedAt"`
+	Image     *imageResponse `json:"image"`
+}
+
+type imageResponse struct {
+	ID     uuid.UUID `json:"id"`
+	URL    string    `json:"url"`
+	Width  int       `json:"width"`
+	Height int       `json:"height"`
 }
 
 type listResponse struct {
@@ -41,6 +49,19 @@ func toCardResponse(card domain.Card) cardResponse {
 		Content:   card.Content,
 		CreatedAt: card.CreatedAt,
 		UpdatedAt: card.UpdatedAt,
+		Image:     toImageResponse(card),
+	}
+}
+
+func toImageResponse(card domain.Card) *imageResponse {
+	if card.Image == nil {
+		return nil
+	}
+	return &imageResponse{
+		ID:     card.Image.ID,
+		URL:    "/api/cards/" + card.ID.String() + "/image?v=" + card.Image.ID.String(),
+		Width:  card.Image.Width,
+		Height: card.Image.Height,
 	}
 }
 

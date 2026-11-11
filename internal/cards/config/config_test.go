@@ -9,7 +9,7 @@ import (
 )
 
 func TestValidateAcceptsValidConfig(t *testing.T) {
-	err := config.Config{MaxBodyBytes: 1, DatabaseURL: "postgres://localhost/cards"}.Validate()
+	err := config.Config{MaxBodyBytes: 1, MaxImageBytes: 1, DatabaseURL: "postgres://localhost/cards"}.Validate()
 
 	require.NoError(t, err)
 }

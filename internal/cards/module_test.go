@@ -25,7 +25,7 @@ var (
 	testTime   = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	testUser   = uuid.New()
 	testDeck   = uuid.New()
-	testConfig = config.Config{MaxBodyBytes: 1024, DatabaseURL: "postgres://unused"}
+	testConfig = config.Config{MaxBodyBytes: 1024, MaxImageBytes: 1 << 20, DatabaseURL: "postgres://unused"}
 )
 
 func fixedClock() time.Time {
@@ -38,7 +38,7 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockRepository) {
 	repo := mocks.NewMockRepository(t)
 	decks := mocks.NewMockDecks(t)
 	decks.EXPECT().Exists(mock.Anything, testUser, testDeck).Return(true, nil).Maybe()
-	module, err := cards.NewWith(testConfig, repo, decks, fixedClock)
+	module, err := cards.NewWith(testConfig, repo, decks, mocks.NewMockBlobs(t), mocks.NewMockImageProcessor(t), fixedClock)
 	require.NoError(t, err)
 
 	mux := http.NewServeMux()
@@ -62,14 +62,14 @@ func do(mux http.Handler, method, path, body string) *httptest.ResponseRecorder 
 }
 
 func TestNewRejectsInvalidConfig(t *testing.T) {
-	module, err := cards.New(config.Config{}, nil, nil)
+	module, err := cards.New(config.Config{}, nil, nil, nil, nil)
 
 	require.ErrorContains(t, err, "database url is required")
 	require.Nil(t, module)
 }
 
 func TestNewWithRejectsInvalidConfig(t *testing.T) {
-	module, err := cards.NewWith(config.Config{}, mocks.NewMockRepository(t), mocks.NewMockDecks(t), fixedClock)
+	module, err := cards.NewWith(config.Config{}, mocks.NewMockRepository(t), mocks.NewMockDecks(t), mocks.NewMockBlobs(t), mocks.NewMockImageProcessor(t), fixedClock)
 
 	require.Error(t, err)
 	require.Nil(t, module)

@@ -30,6 +30,11 @@ func TestNewReportsDatabaseConnectionError(t *testing.T) {
 		"MNEME_CARDS_DATABASE_URL":  "postgres://%zz",
 		"MNEME_DECKS_DATABASE_URL":  "postgres://%zz",
 		"MNEME_REVIEW_DATABASE_URL": "postgres://%zz",
+		"MNEME_STORAGE_ENDPOINT":    "rustfs:9000",
+		"MNEME_STORAGE_ACCESS_KEY":  "a",
+		"MNEME_STORAGE_SECRET_KEY":  "b",
+		"MNEME_STORAGE_BUCKET":      "mneme-cards",
+		"MNEME_USERS_GRPC_TARGET":   "users:9090",
 	})
 	require.NoError(t, err)
 
@@ -44,6 +49,11 @@ func TestHandlerAppliesMiddleware(t *testing.T) {
 		"MNEME_CARDS_DATABASE_URL":  "postgres://localhost/mneme",
 		"MNEME_DECKS_DATABASE_URL":  "postgres://localhost/mneme",
 		"MNEME_REVIEW_DATABASE_URL": "postgres://localhost/mneme",
+		"MNEME_STORAGE_ENDPOINT":    "rustfs:9000",
+		"MNEME_STORAGE_ACCESS_KEY":  "a",
+		"MNEME_STORAGE_SECRET_KEY":  "b",
+		"MNEME_STORAGE_BUCKET":      "mneme-cards",
+		"MNEME_USERS_GRPC_TARGET":   "users:9090",
 	})
 	require.NoError(t, err)
 	var seen uuid.UUID
@@ -99,6 +109,11 @@ func TestHandlerAccessLogNamesRouteAndUser(t *testing.T) {
 		"MNEME_CARDS_DATABASE_URL":  "postgres://localhost/mneme",
 		"MNEME_DECKS_DATABASE_URL":  "postgres://localhost/mneme",
 		"MNEME_REVIEW_DATABASE_URL": "postgres://localhost/mneme",
+		"MNEME_STORAGE_ENDPOINT":    "rustfs:9000",
+		"MNEME_STORAGE_ACCESS_KEY":  "a",
+		"MNEME_STORAGE_SECRET_KEY":  "b",
+		"MNEME_STORAGE_BUCKET":      "mneme-cards",
+		"MNEME_USERS_GRPC_TARGET":   "users:9090",
 	})
 	require.NoError(t, err)
 	routes := http.NewServeMux()

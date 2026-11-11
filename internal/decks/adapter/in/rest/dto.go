@@ -18,12 +18,26 @@ func (r deckRequest) input() usecase.DeckInput {
 }
 
 type deckResponse struct {
-	ID          uuid.UUID `json:"id"`
-	UserID      uuid.UUID `json:"userId"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+	ID          uuid.UUID       `json:"id"`
+	UserID      uuid.UUID       `json:"userId"`
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	Visibility  string          `json:"visibility"`
+	ShareToken  string          `json:"shareToken,omitempty"`
+	PublishedAt *time.Time      `json:"publishedAt"`
+	Origin      *originResponse `json:"origin"`
+	Copies      int             `json:"copies"`
+	CreatedAt   time.Time       `json:"createdAt"`
+	UpdatedAt   time.Time       `json:"updatedAt"`
+}
+
+type originResponse struct {
+	DeckID   uuid.UUID `json:"deckId"`
+	AuthorID uuid.UUID `json:"authorId"`
+}
+
+type visibilityRequest struct {
+	Visibility string `json:"visibility"`
 }
 
 type listResponse struct {
@@ -36,15 +50,27 @@ func toDeckResponse(deck domain.Deck) deckResponse {
 		UserID:      deck.UserID,
 		Name:        deck.Name,
 		Description: deck.Description,
+		Visibility:  string(deck.Visibility),
+		ShareToken:  deck.ShareToken,
+		PublishedAt: deck.PublishedAt,
+		Copies:      deck.Copies,
 		CreatedAt:   deck.CreatedAt,
 		UpdatedAt:   deck.UpdatedAt,
 	}
 }
 
+func toDeckResponseWithOrigin(deck domain.Deck) deckResponse {
+	out := toDeckResponse(deck)
+	if deck.Origin != nil {
+		out.Origin = &originResponse{DeckID: deck.Origin.DeckID, AuthorID: deck.Origin.AuthorID}
+	}
+	return out
+}
+
 func toListResponse(decks []domain.Deck) listResponse {
 	out := make([]deckResponse, 0, len(decks))
 	for _, deck := range decks {
-		out = append(out, toDeckResponse(deck))
+		out = append(out, toDeckResponseWithOrigin(deck))
 	}
 	return listResponse{Decks: out}
 }

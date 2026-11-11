@@ -17,6 +17,7 @@ type Card struct {
 	Content   string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	Image     *Image
 }
 
 func NewCard(id, userID, deckID uuid.UUID, title, content string, now time.Time) (Card, error) {

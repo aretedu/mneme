@@ -11,10 +11,16 @@ import (
 )
 
 type Deck struct {
-	ID          uuid.UUID
-	UserID      uuid.UUID
-	Name        string
-	Description string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	Name           string
+	Description    string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	Visibility     string
+	ShareToken     *string
+	PublishedAt    *time.Time
+	OriginDeckID   *uuid.UUID
+	OriginAuthorID *uuid.UUID
+	Copies         int32
 }

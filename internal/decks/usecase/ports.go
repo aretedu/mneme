@@ -20,6 +20,8 @@ type Decks interface {
 	Update(ctx context.Context, userID, id uuid.UUID, in DeckInput) (domain.Deck, error)
 	Delete(ctx context.Context, userID, id uuid.UUID) error
 	Exists(ctx context.Context, userID, id uuid.UUID) (bool, error)
+	SetVisibility(ctx context.Context, userID, id uuid.UUID, visibility domain.Visibility) (domain.Deck, error)
+	RotateShareLink(ctx context.Context, userID, id uuid.UUID) (domain.Deck, error)
 }
 
 type Repository interface {
@@ -29,7 +31,13 @@ type Repository interface {
 	Update(ctx context.Context, deck domain.Deck) error
 	Delete(ctx context.Context, userID, id uuid.UUID) error
 	Exists(ctx context.Context, userID, id uuid.UUID) (bool, error)
+	GetPublic(ctx context.Context, id uuid.UUID) (domain.Deck, error)
+	GetShared(ctx context.Context, token string) (domain.Deck, error)
+	ListPublic(ctx context.Context, query string, limit, offset int) ([]domain.Deck, error)
+	IncrementCopies(ctx context.Context, id uuid.UUID) error
 }
+
+type Secrets func() string
 
 type DeleteHook func(ctx context.Context, userID, deckID uuid.UUID) error
 

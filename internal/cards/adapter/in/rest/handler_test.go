@@ -23,8 +23,9 @@ import (
 )
 
 const (
-	maxBodyBytes = 1024
-	timestamp    = "2026-11-03T12:00:00Z"
+	maxBodyBytes  = 1024
+	maxImageBytes = 2048
+	timestamp     = "2026-11-03T12:00:00Z"
 )
 
 var (
@@ -38,7 +39,7 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockCards) {
 
 	cards := mocks.NewMockCards(t)
 	mux := http.NewServeMux()
-	rest.NewHandler(cards, config.Config{MaxBodyBytes: maxBodyBytes}).Routes(mux)
+	rest.NewHandler(cards, config.Config{MaxBodyBytes: maxBodyBytes, MaxImageBytes: maxImageBytes}).Routes(mux)
 	return mux, cards
 }
 
@@ -52,7 +53,7 @@ func newCard(t *testing.T) domain.Card {
 
 func cardJSON(card domain.Card) string {
 	return fmt.Sprintf(
-		`{"id":%q,"userId":%q,"deckId":%q,"title":%q,"content":%q,"createdAt":%q,"updatedAt":%q}`,
+		`{"id":%q,"userId":%q,"deckId":%q,"title":%q,"content":%q,"createdAt":%q,"updatedAt":%q,"image":null}`,
 		card.ID.String(), card.UserID.String(), card.DeckID.String(), card.Title, card.Content, timestamp, timestamp,
 	)
 }

@@ -396,6 +396,156 @@ func (_c *MockDecks_List_Call) RunAndReturn(run func(ctx context.Context, userID
 	return _c
 }
 
+// RotateShareLink provides a mock function for the type MockDecks
+func (_mock *MockDecks) RotateShareLink(ctx context.Context, userID uuid.UUID, id uuid.UUID) (domain.Deck, error) {
+	ret := _mock.Called(ctx, userID, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RotateShareLink")
+	}
+
+	var r0 domain.Deck
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (domain.Deck, error)); ok {
+		return returnFunc(ctx, userID, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) domain.Deck); ok {
+		r0 = returnFunc(ctx, userID, id)
+	} else {
+		r0 = ret.Get(0).(domain.Deck)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDecks_RotateShareLink_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RotateShareLink'
+type MockDecks_RotateShareLink_Call struct {
+	*mock.Call
+}
+
+// RotateShareLink is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - id uuid.UUID
+func (_e *MockDecks_Expecter) RotateShareLink(ctx any, userID any, id any) *MockDecks_RotateShareLink_Call {
+	return &MockDecks_RotateShareLink_Call{Call: _e.mock.On("RotateShareLink", ctx, userID, id)}
+}
+
+func (_c *MockDecks_RotateShareLink_Call) Run(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID)) *MockDecks_RotateShareLink_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDecks_RotateShareLink_Call) Return(deck domain.Deck, err error) *MockDecks_RotateShareLink_Call {
+	_c.Call.Return(deck, err)
+	return _c
+}
+
+func (_c *MockDecks_RotateShareLink_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID) (domain.Deck, error)) *MockDecks_RotateShareLink_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetVisibility provides a mock function for the type MockDecks
+func (_mock *MockDecks) SetVisibility(ctx context.Context, userID uuid.UUID, id uuid.UUID, visibility domain.Visibility) (domain.Deck, error) {
+	ret := _mock.Called(ctx, userID, id, visibility)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetVisibility")
+	}
+
+	var r0 domain.Deck
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, domain.Visibility) (domain.Deck, error)); ok {
+		return returnFunc(ctx, userID, id, visibility)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, domain.Visibility) domain.Deck); ok {
+		r0 = returnFunc(ctx, userID, id, visibility)
+	} else {
+		r0 = ret.Get(0).(domain.Deck)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, domain.Visibility) error); ok {
+		r1 = returnFunc(ctx, userID, id, visibility)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDecks_SetVisibility_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetVisibility'
+type MockDecks_SetVisibility_Call struct {
+	*mock.Call
+}
+
+// SetVisibility is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - id uuid.UUID
+//   - visibility domain.Visibility
+func (_e *MockDecks_Expecter) SetVisibility(ctx any, userID any, id any, visibility any) *MockDecks_SetVisibility_Call {
+	return &MockDecks_SetVisibility_Call{Call: _e.mock.On("SetVisibility", ctx, userID, id, visibility)}
+}
+
+func (_c *MockDecks_SetVisibility_Call) Run(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID, visibility domain.Visibility)) *MockDecks_SetVisibility_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 domain.Visibility
+		if args[3] != nil {
+			arg3 = args[3].(domain.Visibility)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDecks_SetVisibility_Call) Return(deck domain.Deck, err error) *MockDecks_SetVisibility_Call {
+	_c.Call.Return(deck, err)
+	return _c
+}
+
+func (_c *MockDecks_SetVisibility_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID, visibility domain.Visibility) (domain.Deck, error)) *MockDecks_SetVisibility_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Update provides a mock function for the type MockDecks
 func (_mock *MockDecks) Update(ctx context.Context, userID uuid.UUID, id uuid.UUID, in usecase.DeckInput) (domain.Deck, error) {
 	ret := _mock.Called(ctx, userID, id, in)
@@ -717,6 +867,195 @@ func (_c *MockRepository_Get_Call) RunAndReturn(run func(ctx context.Context, us
 	return _c
 }
 
+// GetPublic provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetPublic(ctx context.Context, id uuid.UUID) (domain.Deck, error) {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPublic")
+	}
+
+	var r0 domain.Deck
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (domain.Deck, error)); ok {
+		return returnFunc(ctx, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) domain.Deck); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Get(0).(domain.Deck)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetPublic_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPublic'
+type MockRepository_GetPublic_Call struct {
+	*mock.Call
+}
+
+// GetPublic is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+func (_e *MockRepository_Expecter) GetPublic(ctx any, id any) *MockRepository_GetPublic_Call {
+	return &MockRepository_GetPublic_Call{Call: _e.mock.On("GetPublic", ctx, id)}
+}
+
+func (_c *MockRepository_GetPublic_Call) Run(run func(ctx context.Context, id uuid.UUID)) *MockRepository_GetPublic_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetPublic_Call) Return(deck domain.Deck, err error) *MockRepository_GetPublic_Call {
+	_c.Call.Return(deck, err)
+	return _c
+}
+
+func (_c *MockRepository_GetPublic_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) (domain.Deck, error)) *MockRepository_GetPublic_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetShared provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetShared(ctx context.Context, token string) (domain.Deck, error) {
+	ret := _mock.Called(ctx, token)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetShared")
+	}
+
+	var r0 domain.Deck
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (domain.Deck, error)); ok {
+		return returnFunc(ctx, token)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) domain.Deck); ok {
+		r0 = returnFunc(ctx, token)
+	} else {
+		r0 = ret.Get(0).(domain.Deck)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, token)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetShared_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetShared'
+type MockRepository_GetShared_Call struct {
+	*mock.Call
+}
+
+// GetShared is a helper method to define mock.On call
+//   - ctx context.Context
+//   - token string
+func (_e *MockRepository_Expecter) GetShared(ctx any, token any) *MockRepository_GetShared_Call {
+	return &MockRepository_GetShared_Call{Call: _e.mock.On("GetShared", ctx, token)}
+}
+
+func (_c *MockRepository_GetShared_Call) Run(run func(ctx context.Context, token string)) *MockRepository_GetShared_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetShared_Call) Return(deck domain.Deck, err error) *MockRepository_GetShared_Call {
+	_c.Call.Return(deck, err)
+	return _c
+}
+
+func (_c *MockRepository_GetShared_Call) RunAndReturn(run func(ctx context.Context, token string) (domain.Deck, error)) *MockRepository_GetShared_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// IncrementCopies provides a mock function for the type MockRepository
+func (_mock *MockRepository) IncrementCopies(ctx context.Context, id uuid.UUID) error {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for IncrementCopies")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_IncrementCopies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IncrementCopies'
+type MockRepository_IncrementCopies_Call struct {
+	*mock.Call
+}
+
+// IncrementCopies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+func (_e *MockRepository_Expecter) IncrementCopies(ctx any, id any) *MockRepository_IncrementCopies_Call {
+	return &MockRepository_IncrementCopies_Call{Call: _e.mock.On("IncrementCopies", ctx, id)}
+}
+
+func (_c *MockRepository_IncrementCopies_Call) Run(run func(ctx context.Context, id uuid.UUID)) *MockRepository_IncrementCopies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_IncrementCopies_Call) Return(err error) *MockRepository_IncrementCopies_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_IncrementCopies_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) error) *MockRepository_IncrementCopies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Insert provides a mock function for the type MockRepository
 func (_mock *MockRepository) Insert(ctx context.Context, deck domain.Deck) error {
 	ret := _mock.Called(ctx, deck)
@@ -838,6 +1177,86 @@ func (_c *MockRepository_List_Call) Return(decks []domain.Deck, err error) *Mock
 }
 
 func (_c *MockRepository_List_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) ([]domain.Deck, error)) *MockRepository_List_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListPublic provides a mock function for the type MockRepository
+func (_mock *MockRepository) ListPublic(ctx context.Context, query string, limit int, offset int) ([]domain.Deck, error) {
+	ret := _mock.Called(ctx, query, limit, offset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListPublic")
+	}
+
+	var r0 []domain.Deck
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]domain.Deck, error)); ok {
+		return returnFunc(ctx, query, limit, offset)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []domain.Deck); ok {
+		r0 = returnFunc(ctx, query, limit, offset)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.Deck)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) error); ok {
+		r1 = returnFunc(ctx, query, limit, offset)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ListPublic_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListPublic'
+type MockRepository_ListPublic_Call struct {
+	*mock.Call
+}
+
+// ListPublic is a helper method to define mock.On call
+//   - ctx context.Context
+//   - query string
+//   - limit int
+//   - offset int
+func (_e *MockRepository_Expecter) ListPublic(ctx any, query any, limit any, offset any) *MockRepository_ListPublic_Call {
+	return &MockRepository_ListPublic_Call{Call: _e.mock.On("ListPublic", ctx, query, limit, offset)}
+}
+
+func (_c *MockRepository_ListPublic_Call) Run(run func(ctx context.Context, query string, limit int, offset int)) *MockRepository_ListPublic_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ListPublic_Call) Return(decks []domain.Deck, err error) *MockRepository_ListPublic_Call {
+	_c.Call.Return(decks, err)
+	return _c
+}
+
+func (_c *MockRepository_ListPublic_Call) RunAndReturn(run func(ctx context.Context, query string, limit int, offset int) ([]domain.Deck, error)) *MockRepository_ListPublic_Call {
 	_c.Call.Return(run)
 	return _c
 }

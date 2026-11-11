@@ -2,6 +2,7 @@ package decks
 
 import (
 	"context"
+	"crypto/rand"
 	"net/http"
 	"time"
 	"uuid"
@@ -9,6 +10,7 @@ import (
 	"github.com/aretedu/mneme-cards/internal/decks/adapter/in/rest"
 	"github.com/aretedu/mneme-cards/internal/decks/adapter/out/postgres"
 	"github.com/aretedu/mneme-cards/internal/decks/config"
+	"github.com/aretedu/mneme-cards/internal/decks/domain"
 	"github.com/aretedu/mneme-cards/internal/decks/usecase"
 )
 
@@ -18,15 +20,15 @@ type Module struct {
 }
 
 func New(cfg config.Config, db postgres.Querier) (*Module, error) {
-	return NewWith(cfg, postgres.NewRepository(db), time.Now)
+	return NewWith(cfg, postgres.NewRepository(db), time.Now, rand.Text)
 }
 
-func NewWith(cfg config.Config, repo usecase.Repository, clock usecase.Clock) (*Module, error) {
+func NewWith(cfg config.Config, repo usecase.Repository, clock usecase.Clock, secret usecase.Secrets) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
 
-	service := usecase.NewService(repo, clock)
+	service := usecase.NewService(repo, clock, secret)
 	return &Module{service: service, rest: rest.NewHandler(service, cfg)}, nil
 }
 
@@ -36,6 +38,38 @@ func (m *Module) Routes(mux *http.ServeMux) {
 
 func (m *Module) Exists(ctx context.Context, userID, deckID uuid.UUID) (bool, error) {
 	return m.service.Exists(ctx, userID, deckID)
+}
+
+func (m *Module) Get(ctx context.Context, userID, deckID uuid.UUID) (domain.Deck, error) {
+	return m.service.Get(ctx, userID, deckID)
+}
+
+func (m *Module) Create(ctx context.Context, userID uuid.UUID, name, description string) (domain.Deck, error) {
+	return m.service.Create(ctx, userID, usecase.DeckInput{Name: name, Description: description})
+}
+
+func (m *Module) Delete(ctx context.Context, userID, deckID uuid.UUID) error {
+	return m.service.Delete(ctx, userID, deckID)
+}
+
+func (m *Module) Public(ctx context.Context, deckID uuid.UUID) (domain.Deck, error) {
+	return m.service.Public(ctx, deckID)
+}
+
+func (m *Module) Shared(ctx context.Context, token string) (domain.Deck, error) {
+	return m.service.Shared(ctx, token)
+}
+
+func (m *Module) ListPublic(ctx context.Context, query string, limit, offset int) ([]domain.Deck, error) {
+	return m.service.ListPublic(ctx, query, limit, offset)
+}
+
+func (m *Module) CreateCopy(ctx context.Context, userID uuid.UUID, source domain.Deck) (domain.Deck, error) {
+	return m.service.CreateCopy(ctx, userID, source)
+}
+
+func (m *Module) CountCopy(ctx context.Context, sourceID uuid.UUID) error {
+	return m.service.CountCopy(ctx, sourceID)
 }
 
 func (m *Module) DeleteAllForUser(ctx context.Context, userID uuid.UUID) (int, error) {

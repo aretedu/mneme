@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 	"time"
@@ -28,7 +29,12 @@ func newServiceAt(t *testing.T, now time.Time) (*usecase.Service, *mocks.MockRep
 	t.Helper()
 
 	repo := mocks.NewMockRepository(t)
-	return usecase.NewService(repo, func() time.Time { return now }), repo
+	n := 0
+	secret := func() string {
+		n++
+		return fmt.Sprintf("token-part-%02d", n)
+	}
+	return usecase.NewService(repo, func() time.Time { return now }, secret), repo
 }
 
 func newService(t *testing.T) (*usecase.Service, *mocks.MockRepository) {

@@ -43,5 +43,13 @@ func (r reviewCards) List(ctx context.Context, userID uuid.UUID, deckID *uuid.UU
 }
 
 func toReviewCard(card cardsdomain.Card) reviewusecase.Card {
-	return reviewusecase.Card{ID: card.ID, DeckID: card.DeckID, Title: card.Title, Content: card.Content}
+	out := reviewusecase.Card{ID: card.ID, DeckID: card.DeckID, Title: card.Title, Content: card.Content}
+	if card.Image != nil {
+		out.Image = &reviewusecase.CardImage{
+			URL:    "/api/cards/" + card.ID.String() + "/image?v=" + card.Image.ID.String(),
+			Width:  card.Image.Width,
+			Height: card.Image.Height,
+		}
+	}
+	return out
 }

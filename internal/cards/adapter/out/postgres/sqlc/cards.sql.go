@@ -12,6 +12,38 @@ import (
 	"uuid"
 )
 
+const countDeckCards = `-- name: CountDeckCards :many
+SELECT deck_id, count(*) AS cards
+FROM cards
+WHERE deck_id = ANY($1::uuid[])
+GROUP BY deck_id
+`
+
+type CountDeckCardsRow struct {
+	DeckID uuid.UUID
+	Cards  int64
+}
+
+func (q *Queries) CountDeckCards(ctx context.Context, deckIds []uuid.UUID) ([]CountDeckCardsRow, error) {
+	rows, err := q.db.Query(ctx, countDeckCards, deckIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountDeckCardsRow{}
+	for rows.Next() {
+		var i CountDeckCardsRow
+		if err := rows.Scan(&i.DeckID, &i.Cards); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteCard = `-- name: DeleteCard :execrows
 DELETE FROM cards
 WHERE id = $1 AND user_id = $2
@@ -28,6 +60,34 @@ func (q *Queries) DeleteCard(ctx context.Context, arg DeleteCardParams) (int64, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteCardImage = `-- name: DeleteCardImage :one
+DELETE FROM card_images
+WHERE card_id = $1 AND user_id = $2
+RETURNING id, card_id, user_id, object_key, content_type, width, height, size_bytes, created_at
+`
+
+type DeleteCardImageParams struct {
+	CardID uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) DeleteCardImage(ctx context.Context, arg DeleteCardImageParams) (CardImage, error) {
+	row := q.db.QueryRow(ctx, deleteCardImage, arg.CardID, arg.UserID)
+	var i CardImage
+	err := row.Scan(
+		&i.ID,
+		&i.CardID,
+		&i.UserID,
+		&i.ObjectKey,
+		&i.ContentType,
+		&i.Width,
+		&i.Height,
+		&i.SizeBytes,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const deleteCardsByDeck = `-- name: DeleteCardsByDeck :exec
@@ -71,6 +131,32 @@ func (q *Queries) GetCard(ctx context.Context, arg GetCardParams) (Card, error) 
 	return i, err
 }
 
+const getCardInDeck = `-- name: GetCardInDeck :one
+SELECT id, user_id, title, content, created_at, updated_at, deck_id
+FROM cards
+WHERE id = $1 AND deck_id = $2
+`
+
+type GetCardInDeckParams struct {
+	ID     uuid.UUID
+	DeckID uuid.UUID
+}
+
+func (q *Queries) GetCardInDeck(ctx context.Context, arg GetCardInDeckParams) (Card, error) {
+	row := q.db.QueryRow(ctx, getCardInDeck, arg.ID, arg.DeckID)
+	var i Card
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Title,
+		&i.Content,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeckID,
+	)
+	return i, err
+}
+
 const insertCard = `-- name: InsertCard :exec
 INSERT INTO cards (id, user_id, deck_id, title, content, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -99,6 +185,38 @@ func (q *Queries) InsertCard(ctx context.Context, arg InsertCardParams) error {
 	return err
 }
 
+const insertCardImage = `-- name: InsertCardImage :exec
+INSERT INTO card_images (id, card_id, user_id, object_key, content_type, width, height, size_bytes, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+`
+
+type InsertCardImageParams struct {
+	ID          uuid.UUID
+	CardID      uuid.UUID
+	UserID      uuid.UUID
+	ObjectKey   string
+	ContentType string
+	Width       int32
+	Height      int32
+	SizeBytes   int64
+	CreatedAt   time.Time
+}
+
+func (q *Queries) InsertCardImage(ctx context.Context, arg InsertCardImageParams) error {
+	_, err := q.db.Exec(ctx, insertCardImage,
+		arg.ID,
+		arg.CardID,
+		arg.UserID,
+		arg.ObjectKey,
+		arg.ContentType,
+		arg.Width,
+		arg.Height,
+		arg.SizeBytes,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const listCardIDsByDeck = `-- name: ListCardIDsByDeck :many
 SELECT id
 FROM cards
@@ -123,6 +241,42 @@ func (q *Queries) ListCardIDsByDeck(ctx context.Context, arg ListCardIDsByDeckPa
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCardImages = `-- name: ListCardImages :many
+SELECT id, card_id, user_id, object_key, content_type, width, height, size_bytes, created_at
+FROM card_images
+WHERE card_id = ANY($1::uuid[])
+`
+
+func (q *Queries) ListCardImages(ctx context.Context, cardIds []uuid.UUID) ([]CardImage, error) {
+	rows, err := q.db.Query(ctx, listCardImages, cardIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CardImage{}
+	for rows.Next() {
+		var i CardImage
+		if err := rows.Scan(
+			&i.ID,
+			&i.CardID,
+			&i.UserID,
+			&i.ObjectKey,
+			&i.ContentType,
+			&i.Width,
+			&i.Height,
+			&i.SizeBytes,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -198,6 +352,73 @@ func (q *Queries) ListCardsByDeck(ctx context.Context, arg ListCardsByDeckParams
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDeckCards = `-- name: ListDeckCards :many
+SELECT id, user_id, title, content, created_at, updated_at, deck_id
+FROM cards
+WHERE deck_id = $1
+ORDER BY created_at, id
+`
+
+func (q *Queries) ListDeckCards(ctx context.Context, deckID uuid.UUID) ([]Card, error) {
+	rows, err := q.db.Query(ctx, listDeckCards, deckID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Card{}
+	for rows.Next() {
+		var i Card
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Title,
+			&i.Content,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeckID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listImageKeysByDeck = `-- name: ListImageKeysByDeck :many
+SELECT i.object_key
+FROM card_images i
+JOIN cards c ON c.id = i.card_id
+WHERE c.user_id = $1 AND c.deck_id = $2
+`
+
+type ListImageKeysByDeckParams struct {
+	UserID uuid.UUID
+	DeckID uuid.UUID
+}
+
+func (q *Queries) ListImageKeysByDeck(ctx context.Context, arg ListImageKeysByDeckParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listImageKeysByDeck, arg.UserID, arg.DeckID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var object_key string
+		if err := rows.Scan(&object_key); err != nil {
+			return nil, err
+		}
+		items = append(items, object_key)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

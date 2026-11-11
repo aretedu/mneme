@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"slices"
 	"syscall"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/sync/errgroup"
@@ -17,17 +18,29 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
+	usersv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/users/v1"
 
 	"github.com/aretedu/mneme-cards/internal/cards"
+	"github.com/aretedu/mneme-cards/internal/cards/adapter/out/storage"
 	"github.com/aretedu/mneme-cards/internal/decks"
+	"github.com/aretedu/mneme-cards/internal/registry"
 	"github.com/aretedu/mneme-cards/internal/review"
+	"github.com/aretedu/mneme-cards/internal/transfer"
+	"github.com/aretedu/mneme-cards/internal/transfer/format"
 	"github.com/aretedu/mneme-kit/auth"
 	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/httpserver"
 	"github.com/aretedu/mneme-kit/httpx"
+	"github.com/aretedu/mneme-kit/images"
 	"github.com/aretedu/mneme-kit/logging"
+	"github.com/aretedu/mneme-kit/objectstore"
 	"github.com/aretedu/mneme-kit/postgres"
 	"github.com/aretedu/mneme-kit/telemetry"
+)
+
+const (
+	bucketAttempts = 30
+	bucketWait     = time.Second
 )
 
 type App struct {
@@ -111,11 +124,23 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 		return nil, err
 	}
 
+	store, err := objectstore.New(cfg.Storage)
+	if err != nil {
+		return nil, fmt.Errorf("init object store: %w", err)
+	}
+	if err := store.EnsureBucket(ctx, bucketAttempts, bucketWait); err != nil {
+		return nil, err
+	}
+	slog.InfoContext(ctx, "object store ready", "endpoint", cfg.Storage.Endpoint, "bucket", cfg.Storage.Bucket)
+	imageLimits := images.DefaultLimits()
+	imageLimits.MaxBytes = cfg.Cards.MaxImageBytes
+
 	decksModule, err := decks.New(cfg.Decks, decksPool)
 	if err != nil {
 		return nil, fmt.Errorf("init decks module: %w", err)
 	}
-	cardsModule, err := cards.New(cfg.Cards, cardsPool, decksModule)
+	processor := storage.NewProcessor(imageLimits)
+	cardsModule, err := cards.New(cfg.Cards, cardsPool, decksModule, storage.NewBlobs(store), processor)
 	if err != nil {
 		return nil, fmt.Errorf("init cards module: %w", err)
 	}
@@ -123,15 +148,37 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("init review module: %w", err)
 	}
+	usersConn, err := grpcx.Dial(cfg.Users.GRPCTarget)
+	if err != nil {
+		return nil, fmt.Errorf("connect users: %w", err)
+	}
+	a.onClose(func() { _ = usersConn.Close() })
+	registryModule := registry.New(
+		registryDecks{decks: decksModule},
+		registryCards{cards: cardsModule},
+		registryAuthors{client: usersv1.NewUserServiceClient(usersConn), timeout: cfg.Users.Timeout},
+	)
+
+	transferLimits := format.DefaultLimits()
+	transferLimits.MaxImageBytes = cfg.Cards.MaxImageBytes
+	transferModule := transfer.New(
+		transferDecks{decks: decksModule},
+		transferCards{cards: cardsModule},
+		transferImages{processor: processor},
+		transferLimits,
+	)
+
 	decksModule.OnDelete(cardsModule.DeleteByDeck)
 	cardsModule.OnDelete(reviewModule.Forget)
 
-	slog.InfoContext(ctx, "modules ready", "modules", []string{"decks", "cards", "review"})
+	slog.InfoContext(ctx, "modules ready", "modules", []string{"decks", "cards", "review", "registry", "transfer"})
 
 	mux := http.NewServeMux()
 	decksModule.Routes(mux)
 	cardsModule.Routes(mux)
 	reviewModule.Routes(mux)
+	registryModule.Routes(mux)
+	transferModule.Routes(mux)
 	a.handler = Handler(cfg, mux)
 
 	a.grpc = grpcx.NewServer()
