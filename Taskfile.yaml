@@ -1,0 +1,50 @@
+version: "3"
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  up:
+    desc: Build services and start the whole stack
+    cmds:
+      - docker compose up --build -d
+      - docker compose ps
+
+  down:
+    desc: Stop the stack
+    cmds:
+      - docker compose down
+
+  down:volumes:
+    desc: Stop the stack and delete every volume (databases, metrics, logs, traces, grafana)
+    prompt: This deletes all local data of the stack. Continue?
+    cmds:
+      - docker compose down -v
+
+  ps:
+    desc: Show containers
+    cmds:
+      - docker compose ps
+
+  logs:
+    desc: 'Follow logs, e.g. task logs -- cards gateway'
+    cmds:
+      - docker compose logs -f {{.CLI_ARGS}}
+
+  migrate:cards:
+    desc: Apply migrations of every cards module
+    cmds:
+      - docker compose run --rm cards-decks-migrate
+      - docker compose run --rm cards-cards-migrate
+      - docker compose run --rm cards-review-migrate
+
+  psql:cards:
+    desc: Open psql in the cards database
+    cmds:
+      - docker compose exec postgres psql -U cards -d cards
+
+  psql:
+    desc: Open psql as the postgres superuser
+    cmds:
+      - docker compose exec postgres psql -U postgres

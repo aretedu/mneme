@@ -1,0 +1,156 @@
+name: mneme
+
+x-cards-migrate: &cards-migrate
+  image: migrate/migrate:v4.18.3
+  depends_on:
+    postgres:
+      condition: service_healthy
+  restart: "no"
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
+  cards-decks-migrate:
+    <<: *cards-migrate
+    command: ["-path=/migrations", "-database=postgres://cards:cards@postgres:5432/cards?sslmode=disable&x-migrations-table=decks_schema_migrations", "up"]
+    volumes:
+      - ../cards/internal/decks/adapter/out/postgres/migrations:/migrations:ro
+
+  cards-cards-migrate:
+    <<: *cards-migrate
+    command: ["-path=/migrations", "-database=postgres://cards:cards@postgres:5432/cards?sslmode=disable&x-migrations-table=cards_schema_migrations", "up"]
+    volumes:
+      - ../cards/internal/cards/adapter/out/postgres/migrations:/migrations:ro
+
+  cards-review-migrate:
+    <<: *cards-migrate
+    command: ["-path=/migrations", "-database=postgres://cards:cards@postgres:5432/cards?sslmode=disable&x-migrations-table=review_schema_migrations", "up"]
+    volumes:
+      - ../cards/internal/review/adapter/out/postgres/migrations:/migrations:ro
+
+  cards:
+    build:
+      context: ..
+      dockerfile: cards/Dockerfile
+    image: mneme-cards:local
+    environment:
+      MNEME_CARDS_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
+      MNEME_DECKS_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
+      MNEME_REVIEW_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
+      MNEME_LOG_LEVEL: debug
+      MNEME_TELEMETRY_SERVICE_NAME: mneme-cards
+      MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+      MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
+      MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
+    depends_on:
+      cards-decks-migrate:
+        condition: service_completed_successfully
+      cards-cards-migrate:
+        condition: service_completed_successfully
+      cards-review-migrate:
+        condition: service_completed_successfully
+      victoria-metrics:
+        condition: service_started
+      victoria-logs:
+        condition: service_started
+      victoria-traces:
+        condition: service_started
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  gateway:
+    image: caddy:2.11.6-alpine
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on:
+      - cards
+    restart: unless-stopped
+
+  victoria-metrics:
+    image: victoriametrics/victoria-metrics:v1.155.0
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=30d
+      - -opentelemetry.usePrometheusNaming
+      - -promscrape.config=/etc/victoria-metrics/scrape.yaml
+    volumes:
+      - vmdata:/storage
+      - ./observability/victoria-metrics/scrape.yaml:/etc/victoria-metrics/scrape.yaml:ro
+    ports:
+      - "127.0.0.1:8428:8428"
+    restart: unless-stopped
+
+  victoria-logs:
+    image: victoriametrics/victoria-logs:v1.53.0
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=7d
+    volumes:
+      - vldata:/storage
+    ports:
+      - "127.0.0.1:9428:9428"
+    restart: unless-stopped
+
+  victoria-traces:
+    image: victoriametrics/victoria-traces:v0.12.1
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=7d
+    volumes:
+      - vtdata:/storage
+    ports:
+      - "127.0.0.1:10428:10428"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.2.6
+    environment:
+      GF_PLUGINS_PREINSTALL_SYNC: victoriametrics-logs-datasource
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/cards.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - grafanadata:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - victoria-metrics
+      - victoria-logs
+      - victoria-traces
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  caddydata:
+  vmdata:
+  vldata:
+  vtdata:
+  grafanadata:

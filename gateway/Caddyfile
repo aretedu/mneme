@@ -1,0 +1,20 @@
+{
+	admin :2019
+	metrics
+}
+
+:8000 {
+	log {
+		output stdout
+		format json
+	}
+
+	@cards path /api/cards /api/cards/* /api/decks /api/decks/* /api/review/*
+	handle @cards {
+		reverse_proxy cards:8080
+	}
+
+	handle {
+		respond "not found" 404
+	}
+}
