@@ -6,6 +6,7 @@ package mocks
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"github.com/dev/anki/internal/review/domain"
@@ -195,6 +196,78 @@ func (_c *MockReview_Queue_Call) Return(queue usecase.Queue, err error) *MockRev
 }
 
 func (_c *MockReview_Queue_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, query usecase.QueueQuery) (usecase.Queue, error)) *MockReview_Queue_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Stats provides a mock function for the type MockReview
+func (_mock *MockReview) Stats(ctx context.Context, userID uuid.UUID, query usecase.StatsQuery) (usecase.Stats, error) {
+	ret := _mock.Called(ctx, userID, query)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Stats")
+	}
+
+	var r0 usecase.Stats
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, usecase.StatsQuery) (usecase.Stats, error)); ok {
+		return returnFunc(ctx, userID, query)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, usecase.StatsQuery) usecase.Stats); ok {
+		r0 = returnFunc(ctx, userID, query)
+	} else {
+		r0 = ret.Get(0).(usecase.Stats)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, usecase.StatsQuery) error); ok {
+		r1 = returnFunc(ctx, userID, query)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReview_Stats_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Stats'
+type MockReview_Stats_Call struct {
+	*mock.Call
+}
+
+// Stats is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - query usecase.StatsQuery
+func (_e *MockReview_Expecter) Stats(ctx any, userID any, query any) *MockReview_Stats_Call {
+	return &MockReview_Stats_Call{Call: _e.mock.On("Stats", ctx, userID, query)}
+}
+
+func (_c *MockReview_Stats_Call) Run(run func(ctx context.Context, userID uuid.UUID, query usecase.StatsQuery)) *MockReview_Stats_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 usecase.StatsQuery
+		if args[2] != nil {
+			arg2 = args[2].(usecase.StatsQuery)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReview_Stats_Call) Return(stats usecase.Stats, err error) *MockReview_Stats_Call {
+	_c.Call.Return(stats, err)
+	return _c
+}
+
+func (_c *MockReview_Stats_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, query usecase.StatsQuery) (usecase.Stats, error)) *MockReview_Stats_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -415,6 +488,170 @@ type MockRepository_Expecter struct {
 
 func (_m *MockRepository) EXPECT() *MockRepository_Expecter {
 	return &MockRepository_Expecter{mock: &_m.Mock}
+}
+
+// CountIntroduced provides a mock function for the type MockRepository
+func (_mock *MockRepository) CountIntroduced(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time) (int, error) {
+	ret := _mock.Called(ctx, userID, cardIDs, since)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountIntroduced")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []uuid.UUID, time.Time) (int, error)); ok {
+		return returnFunc(ctx, userID, cardIDs, since)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []uuid.UUID, time.Time) int); ok {
+		r0 = returnFunc(ctx, userID, cardIDs, since)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, []uuid.UUID, time.Time) error); ok {
+		r1 = returnFunc(ctx, userID, cardIDs, since)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_CountIntroduced_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountIntroduced'
+type MockRepository_CountIntroduced_Call struct {
+	*mock.Call
+}
+
+// CountIntroduced is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - cardIDs []uuid.UUID
+//   - since time.Time
+func (_e *MockRepository_Expecter) CountIntroduced(ctx any, userID any, cardIDs any, since any) *MockRepository_CountIntroduced_Call {
+	return &MockRepository_CountIntroduced_Call{Call: _e.mock.On("CountIntroduced", ctx, userID, cardIDs, since)}
+}
+
+func (_c *MockRepository_CountIntroduced_Call) Run(run func(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time)) *MockRepository_CountIntroduced_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 time.Time
+		if args[3] != nil {
+			arg3 = args[3].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_CountIntroduced_Call) Return(n int, err error) *MockRepository_CountIntroduced_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockRepository_CountIntroduced_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time) (int, error)) *MockRepository_CountIntroduced_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Daily provides a mock function for the type MockRepository
+func (_mock *MockRepository) Daily(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time, loc *time.Location) ([]domain.DayStats, error) {
+	ret := _mock.Called(ctx, userID, cardIDs, since, loc)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Daily")
+	}
+
+	var r0 []domain.DayStats
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []uuid.UUID, time.Time, *time.Location) ([]domain.DayStats, error)); ok {
+		return returnFunc(ctx, userID, cardIDs, since, loc)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []uuid.UUID, time.Time, *time.Location) []domain.DayStats); ok {
+		r0 = returnFunc(ctx, userID, cardIDs, since, loc)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.DayStats)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, []uuid.UUID, time.Time, *time.Location) error); ok {
+		r1 = returnFunc(ctx, userID, cardIDs, since, loc)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_Daily_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Daily'
+type MockRepository_Daily_Call struct {
+	*mock.Call
+}
+
+// Daily is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - cardIDs []uuid.UUID
+//   - since time.Time
+//   - loc *time.Location
+func (_e *MockRepository_Expecter) Daily(ctx any, userID any, cardIDs any, since any, loc any) *MockRepository_Daily_Call {
+	return &MockRepository_Daily_Call{Call: _e.mock.On("Daily", ctx, userID, cardIDs, since, loc)}
+}
+
+func (_c *MockRepository_Daily_Call) Run(run func(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time, loc *time.Location)) *MockRepository_Daily_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].([]uuid.UUID)
+		}
+		var arg3 time.Time
+		if args[3] != nil {
+			arg3 = args[3].(time.Time)
+		}
+		var arg4 *time.Location
+		if args[4] != nil {
+			arg4 = args[4].(*time.Location)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_Daily_Call) Return(dayStatss []domain.DayStats, err error) *MockRepository_Daily_Call {
+	_c.Call.Return(dayStatss, err)
+	return _c
+}
+
+func (_c *MockRepository_Daily_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time, loc *time.Location) ([]domain.DayStats, error)) *MockRepository_Daily_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // DeleteByCards provides a mock function for the type MockRepository

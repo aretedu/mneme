@@ -201,3 +201,73 @@ func TestRepositoryDeleteByCardsRemovesLog(t *testing.T) {
 	require.Zero(t, countLog(t, db, owner, gone))
 	require.Equal(t, 1, countLog(t, db, owner, kept))
 }
+
+func at(t *testing.T, repo *postgres.Repository, cardID uuid.UUID, grades []domain.Grade, when ...time.Time) {
+	t.Helper()
+
+	state := domain.NewState(owner, cardID)
+	for i, grade := range grades {
+		before := state
+		require.NoError(t, state.Answer(grade, when[i]))
+		require.NoError(t, record(t, repo, before, state, grade))
+	}
+}
+
+func TestRepositoryCountIntroduced(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	yesterday, today, other := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	at(t, repo, yesterday, []domain.Grade{domain.GradeGood, domain.GradeGood}, base.Add(-24*time.Hour), base.Add(time.Hour))
+	at(t, repo, today, []domain.Grade{domain.GradeAgain, domain.GradeGood}, base.Add(time.Hour), base.Add(2*time.Hour))
+	at(t, repo, other, []domain.Grade{domain.GradeGood}, base.Add(time.Hour))
+
+	n, err := repo.CountIntroduced(ctx, owner, []uuid.UUID{yesterday, today}, base)
+	require.NoError(t, err)
+	require.Equal(t, 1, n)
+
+	n, err = repo.CountIntroduced(ctx, owner, []uuid.UUID{yesterday, today, other}, base)
+	require.NoError(t, err)
+	require.Equal(t, 2, n)
+
+	n, err = repo.CountIntroduced(ctx, uuid.NewV7(), []uuid.UUID{today}, base)
+	require.NoError(t, err)
+	require.Zero(t, n)
+}
+
+func TestRepositoryDailyGroupsByLocalDay(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	kyiv, err := time.LoadLocation("Europe/Kyiv")
+	require.NoError(t, err)
+	first, second := uuid.NewV7(), uuid.NewV7()
+	lateUTC := time.Date(2026, 11, 3, 22, 30, 0, 0, time.UTC)
+	at(t, repo, first, []domain.Grade{domain.GradeGood, domain.GradeAgain}, base, lateUTC)
+	at(t, repo, second, []domain.Grade{domain.GradeEasy}, base)
+
+	utcDays, err := repo.Daily(ctx, owner, nil, base.Add(-48*time.Hour), time.UTC)
+	require.NoError(t, err)
+	require.Len(t, utcDays, 1)
+	require.Equal(t, domain.DayStats{Day: time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC), Reviews: 3, Again: 1, NewCards: 2, MatureReviews: 1, MatureAgain: 1}, utcDays[0])
+
+	kyivDays, err := repo.Daily(ctx, owner, nil, base.Add(-48*time.Hour), kyiv)
+	require.NoError(t, err)
+	require.Len(t, kyivDays, 2)
+	require.True(t, time.Date(2026, 11, 3, 0, 0, 0, 0, kyiv).Equal(kyivDays[0].Day))
+	require.Equal(t, 2, kyivDays[0].Reviews)
+	require.True(t, time.Date(2026, 11, 4, 0, 0, 0, 0, kyiv).Equal(kyivDays[1].Day))
+	require.Equal(t, 1, kyivDays[1].MatureAgain)
+
+	onlySecond, err := repo.Daily(ctx, owner, []uuid.UUID{second}, base.Add(-48*time.Hour), time.UTC)
+	require.NoError(t, err)
+	require.Len(t, onlySecond, 1)
+	require.Equal(t, 1, onlySecond[0].Reviews)
+
+	none, err := repo.Daily(ctx, owner, []uuid.UUID{}, base.Add(-48*time.Hour), time.UTC)
+	require.NoError(t, err)
+	require.Empty(t, none)
+
+	later, err := repo.Daily(ctx, owner, nil, lateUTC, time.UTC)
+	require.NoError(t, err)
+	require.Len(t, later, 1)
+	require.Equal(t, 1, later[0].Reviews)
+}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 	"uuid"
 
 	"github.com/dev/anki/internal/platform/auth"
@@ -17,6 +18,10 @@ import (
 const (
 	DefaultQueueLimit = 20
 	MaxQueueLimit     = 100
+	DefaultStatsDays  = 30
+	MaxStatsDays      = 365
+	TimezoneHeader    = "X-Timezone"
+	maxTimezoneLength = 64
 )
 
 type Handler struct {
@@ -31,6 +36,7 @@ func NewHandler(review usecase.Review, cfg config.Config) *Handler {
 func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("GET /api/review/queue", handle(h.queue))
 	mux.Handle("POST /api/review/cards/{id}", handle(h.answer))
+	mux.Handle("GET /api/review/stats", handle(h.stats))
 }
 
 func handle(fn httpx.HandlerFunc) http.Handler {
@@ -79,26 +85,92 @@ func (h *Handler) answer(w http.ResponseWriter, r *http.Request) error {
 	return httpx.WriteJSON(w, http.StatusOK, toStateResponse(state))
 }
 
+func (h *Handler) stats(w http.ResponseWriter, r *http.Request) error {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
+		return err
+	}
+	query, err := statsQuery(r)
+	if err != nil {
+		return err
+	}
+
+	stats, err := h.review.Stats(r.Context(), userID, query)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, toStatsResponse(stats))
+}
+
 func queueQuery(r *http.Request) (usecase.QueueQuery, error) {
-	values := r.URL.Query()
-	query := usecase.QueueQuery{Limit: DefaultQueueLimit}
-
-	if raw := values.Get("deckId"); raw != "" {
-		deckID, err := uuid.Parse(raw)
-		if err != nil || deckID == uuid.Nil() {
-			return usecase.QueueQuery{}, httpx.NewError(http.StatusBadRequest, "invalid deck id")
-		}
-		query.DeckID = &deckID
+	deckID, err := deckFilter(r)
+	if err != nil {
+		return usecase.QueueQuery{}, err
 	}
-
-	if raw := values.Get("limit"); raw != "" {
-		limit, err := strconv.Atoi(raw)
-		if err != nil || limit < 1 || limit > MaxQueueLimit {
-			return usecase.QueueQuery{}, httpx.NewError(http.StatusBadRequest, fmt.Sprintf("limit must be between 1 and %d", MaxQueueLimit))
-		}
-		query.Limit = limit
+	limit, err := intParam(r, "limit", DefaultQueueLimit, MaxQueueLimit)
+	if err != nil {
+		return usecase.QueueQuery{}, err
 	}
-	return query, nil
+	loc, err := timezone(r)
+	if err != nil {
+		return usecase.QueueQuery{}, err
+	}
+	return usecase.QueueQuery{DeckID: deckID, Limit: limit, Location: loc}, nil
+}
+
+func statsQuery(r *http.Request) (usecase.StatsQuery, error) {
+	deckID, err := deckFilter(r)
+	if err != nil {
+		return usecase.StatsQuery{}, err
+	}
+	days, err := intParam(r, "days", DefaultStatsDays, MaxStatsDays)
+	if err != nil {
+		return usecase.StatsQuery{}, err
+	}
+	loc, err := timezone(r)
+	if err != nil {
+		return usecase.StatsQuery{}, err
+	}
+	return usecase.StatsQuery{DeckID: deckID, Days: days, Location: loc}, nil
+}
+
+func deckFilter(r *http.Request) (*uuid.UUID, error) {
+	raw := r.URL.Query().Get("deckId")
+	if raw == "" {
+		return nil, nil
+	}
+	deckID, err := uuid.Parse(raw)
+	if err != nil || deckID == uuid.Nil() {
+		return nil, httpx.NewError(http.StatusBadRequest, "invalid deck id")
+	}
+	return &deckID, nil
+}
+
+func intParam(r *http.Request, name string, fallback, maxValue int) (int, error) {
+	raw := r.URL.Query().Get(name)
+	if raw == "" {
+		return fallback, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 || n > maxValue {
+		return 0, httpx.NewError(http.StatusBadRequest, fmt.Sprintf("%s must be between 1 and %d", name, maxValue))
+	}
+	return n, nil
+}
+
+func timezone(r *http.Request) (*time.Location, error) {
+	name := r.Header.Get(TimezoneHeader)
+	if name == "" {
+		return time.UTC, nil
+	}
+	if name == "Local" || len(name) > maxTimezoneLength {
+		return nil, httpx.NewError(http.StatusBadRequest, "invalid timezone")
+	}
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		return nil, httpx.NewError(http.StatusBadRequest, "invalid timezone")
+	}
+	return loc, nil
 }
 
 func mapError(err error) *httpx.Error {

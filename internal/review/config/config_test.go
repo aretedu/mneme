@@ -34,3 +34,13 @@ func TestValidateReportsEveryProblem(t *testing.T) {
 	require.ErrorContains(t, err, "max body bytes must be positive")
 	require.ErrorContains(t, err, "database url is required")
 }
+
+func TestValidateRejectsNegativeNewCardsPerDay(t *testing.T) {
+	err := config.Config{MaxBodyBytes: 1, DatabaseURL: "postgres://localhost/review", NewCardsPerDay: -1}.Validate()
+
+	require.ErrorContains(t, err, "new cards per day must not be negative")
+}
+
+func TestValidateAllowsZeroNewCardsPerDay(t *testing.T) {
+	require.NoError(t, config.Config{MaxBodyBytes: 1, DatabaseURL: "postgres://localhost/review"}.Validate())
+}

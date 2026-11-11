@@ -32,9 +32,25 @@ type itemResponse struct {
 }
 
 type queueResponse struct {
-	Due   int            `json:"due"`
-	New   int            `json:"new"`
-	Cards []itemResponse `json:"cards"`
+	Due      int            `json:"due"`
+	New      int            `json:"new"`
+	NewTotal int            `json:"newTotal"`
+	Cards    []itemResponse `json:"cards"`
+}
+
+type dayResponse struct {
+	Date          string `json:"date"`
+	Reviews       int    `json:"reviews"`
+	Again         int    `json:"again"`
+	NewCards      int    `json:"newCards"`
+	MatureReviews int    `json:"matureReviews"`
+	MatureAgain   int    `json:"matureAgain"`
+}
+
+type statsResponse struct {
+	Today     dayResponse   `json:"today"`
+	Retention *float64      `json:"retention"`
+	Days      []dayResponse `json:"days"`
 }
 
 func toStateResponse(state domain.State) stateResponse {
@@ -64,5 +80,29 @@ func toQueueResponse(queue usecase.Queue) queueResponse {
 			State:   toStateResponse(item.State),
 		})
 	}
-	return queueResponse{Due: queue.Due, New: queue.New, Cards: cards}
+	return queueResponse{Due: queue.Due, New: queue.New, NewTotal: queue.NewTotal, Cards: cards}
+}
+
+func toDayResponse(day domain.DayStats) dayResponse {
+	return dayResponse{
+		Date:          day.Day.Format(time.DateOnly),
+		Reviews:       day.Reviews,
+		Again:         day.Again,
+		NewCards:      day.NewCards,
+		MatureReviews: day.MatureReviews,
+		MatureAgain:   day.MatureAgain,
+	}
+}
+
+func toStatsResponse(stats usecase.Stats) statsResponse {
+	days := make([]dayResponse, 0, len(stats.Days))
+	for _, day := range stats.Days {
+		days = append(days, toDayResponse(day))
+	}
+	out := statsResponse{Today: toDayResponse(stats.Today), Days: days}
+	if stats.HasRetention {
+		retention := stats.Retention
+		out.Retention = &retention
+	}
+	return out
 }

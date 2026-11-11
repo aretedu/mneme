@@ -44,6 +44,7 @@ state belongs to a user; other users' data behaves as not found.
 | `ANKI_CARDS_MAX_BODY_BYTES` | `65536` |
 | `ANKI_REVIEW_DATABASE_URL` | required |
 | `ANKI_REVIEW_MAX_BODY_BYTES` | `65536` |
+| `ANKI_REVIEW_NEW_CARDS_PER_DAY` | `20` |
 
 Each module owns its tables and its migrations table (`<module>_schema_migrations`),
 so the URLs may point to one database or to separate ones.
@@ -58,6 +59,7 @@ so the URLs may point to one database or to separate ones.
 | `POST` | `/api/cards` | `{"deckId","title","content"}`, unknown deck → 422 |
 | `GET` `PUT` `DELETE` | `/api/cards/{id}` | `PUT` may move the card to another deck |
 | `GET` | `/api/review/queue?deckId=&limit=` | due cards (oldest first), then new ones; `limit` 1..100, default 20 |
+| `GET` | `/api/review/stats?deckId=&days=` | per-day reviews, again and new cards, today, retention; `days` 1..365, default 30 |
 | `POST` | `/api/review/cards/{id}` | `{"grade":"again"\|"hard"\|"good"\|"easy"}` → new state |
 
 Scheduling is SM-2: ease starts at 2.5 (min 1.3), good gives 1 → 6 → interval × ease days,
@@ -65,6 +67,11 @@ hard −0.15 ease and ×1.2, easy +0.15 ease and ×1.3, again −0.2 ease, count
 and brings the card back in 10 minutes.
 Every answer is also appended to `review_log` (grade, previous and new interval, ease)
 in the same transaction as the state update; deleting a card deletes its history.
+
+"Today" is the day in the `X-Timezone` request header (IANA name, the frontend sends
+the browser's zone; UTC when absent, 400 when unknown). The queue shows at most
+`ANKI_REVIEW_NEW_CARDS_PER_DAY` new cards per day, counted over the cards it is built
+from, and reports the rest as `newTotal`.
 
 ## commands
 

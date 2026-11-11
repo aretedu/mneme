@@ -64,14 +64,15 @@ func TestQueue(t *testing.T) {
 	due := usecase.Card{ID: uuid.New(), DeckID: testDeck, Title: "Q2", Content: "A2"}
 	dueState := domain.NewState(testUser, due.ID)
 	require.NoError(t, dueState.Answer(domain.GradeGood, testTime))
-	review.EXPECT().Queue(mock.Anything, testUser, usecase.QueueQuery{DeckID: &testDeck, Limit: 5}).
+	review.EXPECT().Queue(mock.Anything, testUser, usecase.QueueQuery{DeckID: &testDeck, Limit: 5, Location: time.UTC}).
 		Return(usecase.Queue{
 			Items: []usecase.Item{
 				{Card: due, State: dueState},
 				{Card: fresh, State: domain.NewState(testUser, fresh.ID)},
 			},
-			Due: 1,
-			New: 3,
+			Due:      1,
+			New:      3,
+			NewTotal: 7,
 		}, nil).Once()
 
 	rec := do(mux, http.MethodGet, "/api/review/queue?deckId="+testDeck.String()+"&limit=5", "")
@@ -80,6 +81,7 @@ func TestQueue(t *testing.T) {
 	require.JSONEq(t, fmt.Sprintf(`{
 		"due": 1,
 		"new": 3,
+		"newTotal": 7,
 		"cards": [
 			{"id":%q,"deckId":%q,"title":"Q2","content":"A2","state":{
 				"cardId":%q,"new":false,"ease":2.5,"intervalDays":1,"repetitions":1,"lapses":0,
@@ -93,13 +95,13 @@ func TestQueue(t *testing.T) {
 
 func TestQueueDefaults(t *testing.T) {
 	mux, review := newMux(t)
-	review.EXPECT().Queue(mock.Anything, testUser, usecase.QueueQuery{Limit: rest.DefaultQueueLimit}).
+	review.EXPECT().Queue(mock.Anything, testUser, usecase.QueueQuery{Limit: rest.DefaultQueueLimit, Location: time.UTC}).
 		Return(usecase.Queue{}, nil).Once()
 
 	rec := do(mux, http.MethodGet, "/api/review/queue", "")
 
 	require.Equal(t, http.StatusOK, rec.Code)
-	require.JSONEq(t, `{"due":0,"new":0,"cards":[]}`, rec.Body.String())
+	require.JSONEq(t, `{"due":0,"new":0,"newTotal":0,"cards":[]}`, rec.Body.String())
 }
 
 func TestQueueRejectsInvalidParameters(t *testing.T) {
@@ -122,6 +124,94 @@ func TestQueueRejectsInvalidParameters(t *testing.T) {
 
 			require.Equal(t, http.StatusBadRequest, rec.Code)
 			require.JSONEq(t, errorJSON(tt.message), rec.Body.String())
+		})
+	}
+}
+
+func TestQueueUsesTimezoneHeader(t *testing.T) {
+	mux, review := newMux(t)
+	review.EXPECT().Queue(mock.Anything, testUser, mock.MatchedBy(func(q usecase.QueueQuery) bool {
+		return q.Location.String() == "Europe/Kyiv"
+	})).Return(usecase.Queue{}, nil).Once()
+	req := newRequest(http.MethodGet, "/api/review/queue", "")
+	req.Header.Set(rest.TimezoneHeader, "Europe/Kyiv")
+	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
+	rec := httptest.NewRecorder()
+
+	mux.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+}
+
+func TestInvalidTimezoneIsRejected(t *testing.T) {
+	for _, tz := range []string{"Mars/Olympus", "Local", "../../etc/passwd", strings.Repeat("A", 65)} {
+		for _, path := range []string{"/api/review/queue", "/api/review/stats"} {
+			t.Run(path+" "+tz[:min(len(tz), 16)], func(t *testing.T) {
+				mux, _ := newMux(t)
+				req := newRequest(http.MethodGet, path, "")
+				req.Header.Set(rest.TimezoneHeader, tz)
+				req = req.WithContext(auth.WithUserID(req.Context(), testUser))
+				rec := httptest.NewRecorder()
+
+				mux.ServeHTTP(rec, req)
+
+				require.Equal(t, http.StatusBadRequest, rec.Code)
+				require.JSONEq(t, errorJSON("invalid timezone"), rec.Body.String())
+			})
+		}
+	}
+}
+
+func TestStats(t *testing.T) {
+	mux, review := newMux(t)
+	kyiv, err := time.LoadLocation("Europe/Kyiv")
+	require.NoError(t, err)
+	days := []domain.DayStats{
+		{Day: time.Date(2026, 11, 2, 0, 0, 0, 0, kyiv)},
+		{Day: time.Date(2026, 11, 3, 0, 0, 0, 0, kyiv), Reviews: 5, Again: 1, NewCards: 2, MatureReviews: 3, MatureAgain: 1},
+	}
+	review.EXPECT().Stats(mock.Anything, testUser, mock.MatchedBy(func(q usecase.StatsQuery) bool {
+		return q.Days == 2 && q.DeckID != nil && *q.DeckID == testDeck && q.Location.String() == "Europe/Kyiv"
+	})).Return(usecase.Stats{Days: days, Today: days[1], Retention: 2.0 / 3, HasRetention: true}, nil).Once()
+	req := newRequest(http.MethodGet, "/api/review/stats?days=2&deckId="+testDeck.String(), "")
+	req.Header.Set(rest.TimezoneHeader, "Europe/Kyiv")
+	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
+	rec := httptest.NewRecorder()
+
+	mux.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.JSONEq(t, `{
+		"today": {"date":"2026-11-03","reviews":5,"again":1,"newCards":2,"matureReviews":3,"matureAgain":1},
+		"retention": 0.6666666666666666,
+		"days": [
+			{"date":"2026-11-02","reviews":0,"again":0,"newCards":0,"matureReviews":0,"matureAgain":0},
+			{"date":"2026-11-03","reviews":5,"again":1,"newCards":2,"matureReviews":3,"matureAgain":1}
+		]
+	}`, rec.Body.String())
+}
+
+func TestStatsDefaultsAndNullRetention(t *testing.T) {
+	mux, review := newMux(t)
+	day := domain.DayStats{Day: time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)}
+	review.EXPECT().Stats(mock.Anything, testUser, usecase.StatsQuery{Days: rest.DefaultStatsDays, Location: time.UTC}).
+		Return(usecase.Stats{Days: []domain.DayStats{day}, Today: day}, nil).Once()
+
+	rec := do(mux, http.MethodGet, "/api/review/stats", "")
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), `"retention":null`)
+}
+
+func TestStatsRejectsInvalidDays(t *testing.T) {
+	for _, raw := range []string{"0", "366", "week"} {
+		t.Run(raw, func(t *testing.T) {
+			mux, _ := newMux(t)
+
+			rec := do(mux, http.MethodGet, "/api/review/stats?days="+raw, "")
+
+			require.Equal(t, http.StatusBadRequest, rec.Code)
+			require.JSONEq(t, errorJSON("days must be between 1 and 365"), rec.Body.String())
 		})
 	}
 }
@@ -194,6 +284,7 @@ func TestRequestsWithoutUserAreUnauthorized(t *testing.T) {
 	}{
 		{http.MethodGet, "/api/review/queue"},
 		{http.MethodPost, "/api/review/cards/" + uuid.New().String()},
+		{http.MethodGet, "/api/review/stats"},
 	}
 
 	for _, tt := range tests {

@@ -30,3 +30,26 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
 -- name: DeleteReviewLogByCards :exec
 DELETE FROM review_log
 WHERE user_id = $1 AND card_id = ANY(sqlc.arg(card_ids)::uuid[]);
+
+-- name: CountIntroducedSince :one
+SELECT count(*)
+FROM review_log
+WHERE user_id = $1
+  AND was_new
+  AND reviewed_at >= sqlc.arg(since)
+  AND card_id = ANY(sqlc.arg(card_ids)::uuid[]);
+
+-- name: DailyReviewStats :many
+SELECT
+    to_char(reviewed_at AT TIME ZONE sqlc.arg(time_zone)::text, 'YYYY-MM-DD')::text AS day,
+    count(*) AS reviews,
+    count(*) FILTER (WHERE grade = 1) AS again,
+    count(*) FILTER (WHERE was_new) AS new_cards,
+    count(*) FILTER (WHERE NOT was_new) AS mature_reviews,
+    count(*) FILTER (WHERE NOT was_new AND grade = 1) AS mature_again
+FROM review_log
+WHERE user_id = $1
+  AND reviewed_at >= sqlc.arg(since)
+  AND (sqlc.narg(card_ids)::uuid[] IS NULL OR card_id = ANY(sqlc.narg(card_ids)::uuid[]))
+GROUP BY 1
+ORDER BY 1;

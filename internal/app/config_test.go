@@ -45,7 +45,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 		Auth:   app.AuthConfig{UserIDHeader: "X-User-ID"},
 		Cards:  cardsconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
 		Decks:  decksconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
-		Review: reviewconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
+		Review: reviewconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL, NewCardsPerDay: 20},
 	}, cfg)
 }
 
@@ -64,6 +64,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 		"ANKI_CARDS_MAX_BODY_BYTES":     "2048",
 		"ANKI_DECKS_MAX_BODY_BYTES":     "1024",
 		"ANKI_REVIEW_MAX_BODY_BYTES":    "512",
+		"ANKI_REVIEW_NEW_CARDS_PER_DAY": "5",
 	}))
 
 	require.NoError(t, err)
@@ -81,7 +82,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 		Auth:   app.AuthConfig{UserIDHeader: "X-Gateway-User"},
 		Cards:  cardsconfig.Config{MaxBodyBytes: 2048, DatabaseURL: databaseURL},
 		Decks:  decksconfig.Config{MaxBodyBytes: 1024, DatabaseURL: databaseURL},
-		Review: reviewconfig.Config{MaxBodyBytes: 512, DatabaseURL: databaseURL},
+		Review: reviewconfig.Config{MaxBodyBytes: 512, DatabaseURL: databaseURL, NewCardsPerDay: 5},
 	}, cfg)
 }
 
@@ -163,6 +164,7 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 		{key: "ANKI_CARDS_MAX_BODY_BYTES", raw: "0", message: "cards config: max body bytes must be positive"},
 		{key: "ANKI_DECKS_MAX_BODY_BYTES", raw: "0", message: "decks config: max body bytes must be positive"},
 		{key: "ANKI_REVIEW_MAX_BODY_BYTES", raw: "0", message: "review config: max body bytes must be positive"},
+		{key: "ANKI_REVIEW_NEW_CARDS_PER_DAY", raw: "-1", message: "review config: new cards per day must not be negative"},
 		{key: "ANKI_HTTP_MAX_HEADER_BYTES", raw: "0", message: "max header bytes must be positive"},
 		{key: "ANKI_AUTH_USER_ID_HEADER", raw: " ", message: "user id header is required"},
 	}

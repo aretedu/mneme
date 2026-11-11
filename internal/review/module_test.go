@@ -23,7 +23,7 @@ import (
 var (
 	testTime   = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	testUser   = uuid.New()
-	testConfig = config.Config{MaxBodyBytes: 1024, DatabaseURL: "postgres://unused"}
+	testConfig = config.Config{MaxBodyBytes: 1024, DatabaseURL: "postgres://unused", NewCardsPerDay: 20}
 )
 
 func TestNewRejectsInvalidConfig(t *testing.T) {

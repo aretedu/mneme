@@ -12,6 +12,92 @@ import (
 	"uuid"
 )
 
+const countIntroducedSince = `-- name: CountIntroducedSince :one
+SELECT count(*)
+FROM review_log
+WHERE user_id = $1
+  AND was_new
+  AND reviewed_at >= $2
+  AND card_id = ANY($3::uuid[])
+`
+
+type CountIntroducedSinceParams struct {
+	UserID  uuid.UUID
+	Since   time.Time
+	CardIds []uuid.UUID
+}
+
+func (q *Queries) CountIntroducedSince(ctx context.Context, arg CountIntroducedSinceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countIntroducedSince, arg.UserID, arg.Since, arg.CardIds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const dailyReviewStats = `-- name: DailyReviewStats :many
+SELECT
+    to_char(reviewed_at AT TIME ZONE $2::text, 'YYYY-MM-DD')::text AS day,
+    count(*) AS reviews,
+    count(*) FILTER (WHERE grade = 1) AS again,
+    count(*) FILTER (WHERE was_new) AS new_cards,
+    count(*) FILTER (WHERE NOT was_new) AS mature_reviews,
+    count(*) FILTER (WHERE NOT was_new AND grade = 1) AS mature_again
+FROM review_log
+WHERE user_id = $1
+  AND reviewed_at >= $3
+  AND ($4::uuid[] IS NULL OR card_id = ANY($4::uuid[]))
+GROUP BY 1
+ORDER BY 1
+`
+
+type DailyReviewStatsParams struct {
+	UserID   uuid.UUID
+	TimeZone string
+	Since    time.Time
+	CardIds  []uuid.UUID
+}
+
+type DailyReviewStatsRow struct {
+	Day           string
+	Reviews       int64
+	Again         int64
+	NewCards      int64
+	MatureReviews int64
+	MatureAgain   int64
+}
+
+func (q *Queries) DailyReviewStats(ctx context.Context, arg DailyReviewStatsParams) ([]DailyReviewStatsRow, error) {
+	rows, err := q.db.Query(ctx, dailyReviewStats,
+		arg.UserID,
+		arg.TimeZone,
+		arg.Since,
+		arg.CardIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DailyReviewStatsRow{}
+	for rows.Next() {
+		var i DailyReviewStatsRow
+		if err := rows.Scan(
+			&i.Day,
+			&i.Reviews,
+			&i.Again,
+			&i.NewCards,
+			&i.MatureReviews,
+			&i.MatureAgain,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteReviewLogByCards = `-- name: DeleteReviewLogByCards :exec
 DELETE FROM review_log
 WHERE user_id = $1 AND card_id = ANY($2::uuid[])

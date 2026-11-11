@@ -22,6 +22,8 @@ var (
 	errBoom  = errors.New("boom")
 )
 
+const newPerDay = 3
+
 type fixture struct {
 	svc   *usecase.Service
 	repo  *mocks.MockRepository
@@ -33,7 +35,7 @@ func newFixture(t *testing.T) fixture {
 
 	repo := mocks.NewMockRepository(t)
 	cards := mocks.NewMockCards(t)
-	svc := usecase.NewService(repo, cards, func() time.Time { return testTime })
+	svc := usecase.NewService(repo, cards, func() time.Time { return testTime }, newPerDay)
 	return fixture{svc: svc, repo: repo, cards: cards}
 }
 
@@ -77,12 +79,14 @@ func TestQueueOrdersDueByDateThenNewByCardOrder(t *testing.T) {
 		stateDueAt(notYet, testTime.Add(time.Second)),
 		stateDueAt(dueEarly, testTime.Add(-time.Hour)),
 	}, nil).Once()
+	f.repo.EXPECT().CountIntroduced(ctx, testUser, ids(all...), testTime.Truncate(24*time.Hour)).Return(0, nil).Once()
 
 	queue, err := f.svc.Queue(ctx, testUser, usecase.QueueQuery{DeckID: &testDeck, Limit: 10})
 
 	require.NoError(t, err)
 	require.Equal(t, 2, queue.Due)
 	require.Equal(t, 2, queue.New)
+	require.Equal(t, 2, queue.NewTotal)
 	require.Equal(t, []usecase.Card{dueEarly, dueLate, newA, newB}, itemCards(queue.Items))
 	require.True(t, queue.Items[2].State.IsNew())
 	require.Equal(t, domain.InitialEase, queue.Items[2].State.Ease)
@@ -95,6 +99,7 @@ func TestQueueRespectsLimitButCountsEverything(t *testing.T) {
 	due, fresh := newCard("due"), newCard("fresh")
 	f.cards.EXPECT().List(ctx, testUser, (*uuid.UUID)(nil)).Return([]usecase.Card{fresh, due}, nil).Once()
 	f.repo.EXPECT().ListByCards(ctx, testUser, mock.Anything).Return([]domain.State{stateDueAt(due, testTime)}, nil).Once()
+	f.repo.EXPECT().CountIntroduced(ctx, testUser, mock.Anything, mock.Anything).Return(0, nil).Once()
 
 	queue, err := f.svc.Queue(ctx, testUser, usecase.QueueQuery{Limit: 1})
 
@@ -274,5 +279,133 @@ func TestForget(t *testing.T) {
 		f.repo.EXPECT().DeleteByCards(ctx, testUser, mock.Anything).Return(errBoom).Once()
 
 		require.ErrorIs(t, f.svc.Forget(ctx, testUser, []uuid.UUID{uuid.New()}), errBoom)
+	})
+}
+
+func TestQueueLimitsNewCardsPerDay(t *testing.T) {
+	ctx := context.Background()
+	kyiv, err := time.LoadLocation("Europe/Kyiv")
+	require.NoError(t, err)
+	tests := []struct {
+		name       string
+		introduced int
+		wantNew    int
+	}{
+		{name: "nothing introduced yet", introduced: 0, wantNew: 3},
+		{name: "some introduced", introduced: 2, wantNew: 1},
+		{name: "limit reached", introduced: 3, wantNew: 0},
+		{name: "over the limit", introduced: 5, wantNew: 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			all := []usecase.Card{newCard("a"), newCard("b"), newCard("c"), newCard("d"), newCard("e")}
+			f.cards.EXPECT().List(ctx, testUser, &testDeck).Return(all, nil).Once()
+			f.repo.EXPECT().ListByCards(ctx, testUser, mock.Anything).Return(nil, nil).Once()
+			startOfKyivDay := time.Date(2026, 11, 3, 0, 0, 0, 0, kyiv)
+			f.repo.EXPECT().CountIntroduced(ctx, testUser, ids(all...), mock.MatchedBy(startOfKyivDay.Equal)).
+				Return(tt.introduced, nil).Once()
+
+			queue, err := f.svc.Queue(ctx, testUser, usecase.QueueQuery{DeckID: &testDeck, Limit: 10, Location: kyiv})
+
+			require.NoError(t, err)
+			require.Equal(t, tt.wantNew, queue.New)
+			require.Equal(t, 5, queue.NewTotal)
+			require.Equal(t, all[:tt.wantNew], itemCards(queue.Items))
+		})
+	}
+}
+
+func TestQueueWithoutNewCardsSkipsIntroducedCount(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	due := newCard("due")
+	f.cards.EXPECT().List(ctx, testUser, (*uuid.UUID)(nil)).Return([]usecase.Card{due}, nil).Once()
+	f.repo.EXPECT().ListByCards(ctx, testUser, mock.Anything).Return([]domain.State{stateDueAt(due, testTime)}, nil).Once()
+
+	queue, err := f.svc.Queue(ctx, testUser, usecase.QueueQuery{Limit: 10})
+
+	require.NoError(t, err)
+	require.Equal(t, 1, queue.Due)
+}
+
+func TestQueueIntroducedCountFailure(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	f.cards.EXPECT().List(ctx, testUser, (*uuid.UUID)(nil)).Return([]usecase.Card{newCard("a")}, nil).Once()
+	f.repo.EXPECT().ListByCards(ctx, testUser, mock.Anything).Return(nil, nil).Once()
+	f.repo.EXPECT().CountIntroduced(ctx, testUser, mock.Anything, mock.Anything).Return(0, errBoom).Once()
+
+	_, err := f.svc.Queue(ctx, testUser, usecase.QueueQuery{Limit: 10})
+
+	require.ErrorIs(t, err, errBoom)
+}
+
+func TestStatsFillsMissingDays(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	day := func(d int) time.Time { return time.Date(2026, 11, d, 0, 0, 0, 0, time.UTC) }
+	f.repo.EXPECT().Daily(ctx, testUser, []uuid.UUID(nil), day(1), time.UTC).Return([]domain.DayStats{
+		{Day: day(1), Reviews: 4, Again: 1, NewCards: 2, MatureReviews: 2, MatureAgain: 1},
+		{Day: day(3), Reviews: 3, MatureReviews: 3},
+	}, nil).Once()
+
+	stats, err := f.svc.Stats(ctx, testUser, usecase.StatsQuery{Days: 3})
+
+	require.NoError(t, err)
+	require.Equal(t, []domain.DayStats{
+		{Day: day(1), Reviews: 4, Again: 1, NewCards: 2, MatureReviews: 2, MatureAgain: 1},
+		{Day: day(2)},
+		{Day: day(3), Reviews: 3, MatureReviews: 3},
+	}, stats.Days)
+	require.Equal(t, stats.Days[2], stats.Today)
+	require.True(t, stats.HasRetention)
+	require.InDelta(t, 0.8, stats.Retention, 1e-9)
+}
+
+func TestStatsUsesTimezoneAndDeckCards(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	kyiv, err := time.LoadLocation("Europe/Kyiv")
+	require.NoError(t, err)
+	cards := []usecase.Card{newCard("a"), newCard("b")}
+	since := time.Date(2026, 10, 28, 0, 0, 0, 0, kyiv)
+	f.cards.EXPECT().List(ctx, testUser, &testDeck).Return(cards, nil).Once()
+	f.repo.EXPECT().Daily(ctx, testUser, ids(cards...), mock.MatchedBy(since.Equal), kyiv).Return(nil, nil).Once()
+
+	stats, err := f.svc.Stats(ctx, testUser, usecase.StatsQuery{DeckID: &testDeck, Days: 7, Location: kyiv})
+
+	require.NoError(t, err)
+	require.Len(t, stats.Days, 7)
+	require.True(t, time.Date(2026, 11, 3, 0, 0, 0, 0, kyiv).Equal(stats.Today.Day))
+	require.False(t, stats.HasRetention)
+}
+
+func TestStatsFailures(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("days", func(t *testing.T) {
+		_, err := newFixture(t).svc.Stats(ctx, testUser, usecase.StatsQuery{Days: 0})
+
+		require.ErrorIs(t, err, domain.ErrInvalid)
+	})
+
+	t.Run("cards", func(t *testing.T) {
+		f := newFixture(t)
+		f.cards.EXPECT().List(ctx, testUser, &testDeck).Return(nil, errBoom).Once()
+
+		_, err := f.svc.Stats(ctx, testUser, usecase.StatsQuery{DeckID: &testDeck, Days: 1})
+
+		require.ErrorIs(t, err, errBoom)
+	})
+
+	t.Run("repository", func(t *testing.T) {
+		f := newFixture(t)
+		f.repo.EXPECT().Daily(ctx, testUser, mock.Anything, mock.Anything, mock.Anything).Return(nil, errBoom).Once()
+
+		_, err := f.svc.Stats(ctx, testUser, usecase.StatsQuery{Days: 1})
+
+		require.ErrorIs(t, err, errBoom)
 	})
 }

@@ -26,7 +26,7 @@ func NewWith(cfg config.Config, repo usecase.Repository, cards usecase.Cards, cl
 		return nil, err
 	}
 
-	service := usecase.NewService(repo, cards, clock)
+	service := usecase.NewService(repo, cards, clock, cfg.NewCardsPerDay)
 	return &Module{service: service, rest: rest.NewHandler(service, cfg)}, nil
 }
 

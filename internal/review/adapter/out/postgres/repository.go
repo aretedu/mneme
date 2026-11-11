@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -94,6 +95,46 @@ func (r *Repository) DeleteByCards(ctx context.Context, userID uuid.UUID, cardID
 		}
 		return nil
 	})
+}
+
+func (r *Repository) CountIntroduced(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time) (int, error) {
+	n, err := r.queries.CountIntroducedSince(ctx, dbgen.CountIntroducedSinceParams{UserID: userID, Since: since, CardIds: cardIDs})
+	if err != nil {
+		return 0, fmt.Errorf("count introduced cards: %w", err)
+	}
+	return int(n), nil
+}
+
+func (r *Repository) Daily(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time, loc *time.Location) ([]domain.DayStats, error) {
+	if cardIDs != nil && len(cardIDs) == 0 {
+		return []domain.DayStats{}, nil
+	}
+	rows, err := r.queries.DailyReviewStats(ctx, dbgen.DailyReviewStatsParams{
+		UserID:   userID,
+		TimeZone: loc.String(),
+		Since:    since,
+		CardIds:  cardIDs,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("select daily review stats: %w", err)
+	}
+
+	days := make([]domain.DayStats, 0, len(rows))
+	for _, row := range rows {
+		day, err := time.ParseInLocation(time.DateOnly, row.Day, loc)
+		if err != nil {
+			return nil, fmt.Errorf("parse review day %q: %w", row.Day, err)
+		}
+		days = append(days, domain.DayStats{
+			Day:           day,
+			Reviews:       int(row.Reviews),
+			Again:         int(row.Again),
+			NewCards:      int(row.NewCards),
+			MatureReviews: int(row.MatureReviews),
+			MatureAgain:   int(row.MatureAgain),
+		})
+	}
+	return days, nil
 }
 
 func (r *Repository) inTx(ctx context.Context, fn func(q *dbgen.Queries) error) error {
