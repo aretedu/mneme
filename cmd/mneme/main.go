@@ -10,7 +10,7 @@ import (
 
 func main() {
 	if err := app.Run(context.Background()); err != nil {
-		slog.Error("anki stopped", "err", err)
+		slog.Error("mneme stopped", "err", err)
 		os.Exit(1)
 	}
 }
