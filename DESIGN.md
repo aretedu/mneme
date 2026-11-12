@@ -34,7 +34,29 @@ No warm cream, no second accent. Silver appears only as edges and lines, never a
 - Meta information is spaced items (`.meta`), not strings joined with `·`.
 - No arrows stapled to links, no all-caps labels.
 
+## Ground
+
+- Wide screens get liquid silver at the left and right edges (`body::before`, a static SVG
+  turbulence drifting over 140s), masked out of the central 1040px band where content sits.
+  Below that width the ground is plain frost. A 5% paper grain (`body::after`) sits under everything.
+- Nothing decorative ever goes inside the content band: no filler text, shapes or icons.
+
+## Colour in type
+
+- Display headings (`.brand`, `.section-title`, `.done-title`, stat values) use `--metal-text`.
+- Review counters are spruce. Running text stays graphite and pencil.
+
+## Layout
+
+- From 1080px the deck list moves into a 232px sticky side column (`main.with-decks`);
+  the view keeps its reading width beside it.
+- The library is a shelf of deck stacks; edge count (`data-thickness`) grows with card count.
+
 ## Motion
 
-Only motion that answers an action (reveal of the answer, hover states) plus the slow
-drift of the wordmark texture. `prefers-reduced-motion` turns all of it off.
+- Review: the card flips in 3D (520ms, `cubic-bezier(0.2, 0, 0, 1)`), flies left for
+  "знову"/"важко" and right for "добре"/"легко" (280ms), and the next one is drawn from the
+  pile behind it. A riffle plays when a session starts or on "перемішати" (900ms).
+- Fades run on `.face`, never on `.flashcard`: opacity on a 3D container flattens it.
+- Buttons press to `scale: 0.96` over 150ms. Hover effects sit behind `@media (hover: hover)`.
+- `prefers-reduced-motion` turns all of it off; the shuffle is skipped in JS.

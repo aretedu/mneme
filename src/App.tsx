@@ -197,7 +197,7 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
         <AccountMenu user={user} onSignOut={onSignOut} onDelete={onDelete} />
       </header>
 
-      <main>
+      <main className={!token && view !== "library" && !loading ? "with-decks" : undefined}>
         {error && (
           <div className="notice" role="alert">
             <span>{error}</span>

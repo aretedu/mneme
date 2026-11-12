@@ -78,9 +78,9 @@ export function LibraryView({ api, onCopied }: Props) {
       ) : decks.length === 0 ? (
         <p className="empty">{query ? "Нічого не знайдено." : "Поки що ніхто не опублікував колод."}</p>
       ) : (
-        <ul className="cards">
+        <ul className="shelf">
           {decks.map((deck) => (
-            <li key={deck.id} className="card">
+            <li key={deck.id} className="shelf-item" data-thickness={thickness(deck.cards)}>
               <button className="card-body library-item" onClick={() => setOpen(deck.id)}>
                 <h3>{deck.name}</h3>
                 {deck.description && <p>{deck.description}</p>}
@@ -180,4 +180,12 @@ export function DeckPreview({ load, copy, onBack, onCopied }: PreviewProps) {
       )}
     </section>
   );
+}
+
+// How thick a deck looks on the shelf: a few stacked edges that grow with the card count.
+function thickness(cards: number): number {
+  if (cards <= 1) return 0;
+  if (cards < 20) return 1;
+  if (cards < 100) return 2;
+  return 3;
 }
