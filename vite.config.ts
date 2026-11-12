@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -5,6 +6,9 @@ const apiTarget = process.env.MNEME_API ?? "http://localhost";
 
 export default defineConfig({
   plugins: [react()],
+  test: {
+    include: ["src/**/*.test.ts"],
+  },
   server: {
     port: 5173,
     proxy: {
