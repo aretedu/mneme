@@ -74,6 +74,51 @@ into `.env` and `task up`.
 Working on the UI with hot reload: `task dev` in `../web` proxies to the gateway;
 set `MNEME_PUBLIC_ORIGIN=http://localhost:5173` so sign-in returns to Vite.
 
+## CI
+
+Reusable workflows for every repo live in `.github/workflows`; a repo calls
+one with its own values, pinned to the moving tag `ci-v1`:
+
+| workflow | for | jobs |
+| --- | --- | --- |
+| `go.yml` | cards, users, kit | `lint` (`task lint`, `go mod tidy -diff`), `test` (`task test:race`), `integration` (`task test:integration` against a postgres service, only with `postgres-database`), `image` (only with `image`) |
+| `proto.yml` | contracts | `buf` (lint, format, breaking), `generated` (`buf generate` leaves no diff, `go build`) |
+| `web.yml` | web | `build` (typecheck, tests, build) |
+
+```yaml
+# .github/workflows/ci.yml of mneme-users
+name: ci
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  ci:
+    uses: aretedu/mneme-infra/.github/workflows/go.yml@ci-v1
+    with:
+      postgres-database: users
+      image: mneme-users
+    secrets: inherit
+```
+
+- the postgres service gets the database, role and password `postgres-database`,
+  so the defaults of `task test:integration` (`<name>:<name>@localhost:5432/<name>`)
+  work unchanged
+- private `aretedu` modules are read with the org secret `GO_PRIVATE_TOKEN`
+  (fine-grained token or app token, contents read on the mneme repos); the
+  `image` job passes it to the build as the secret `go_private_token`
+- images go to `ghcr.io/aretedu/<image>` only on a push to the default branch or
+  a `v*` tag; pull requests just build. The caller has to grant `packages: write`
+- the repo must allow access from other org repos: Settings → Actions → General →
+  Access → "Accessible from repositories in the aretedu organization"
+- releasing the templates: change, then move the tag
+  (`git tag -f ci-v1 && git push -f origin ci-v1`); a breaking change gets
+  `ci-v2`, and the `@ci-v1` refs to `go-setup` inside the workflows move with it
+
 ## notes
 
 - images of Go services are built with the parent folder as context, because
