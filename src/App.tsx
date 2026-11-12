@@ -210,7 +210,7 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
         {token ? (
           <>
             <button className="link back" onClick={leaveShared}>
-              ← мої колоди
+              до моїх колод
             </button>
             <DeckPreview
               load={loadShared}

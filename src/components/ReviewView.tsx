@@ -119,11 +119,18 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
 
   return (
     <section className="review">
-      <div className="review-head muted small">
-        <span>
-          до повторення <b>{session.due}</b> · нових <b>{session.fresh}</b>
-        </span>
-        {last && <span>попередня: {last}</span>}
+      <div className="review-head">
+        <dl className="counters">
+          <div className="counter">
+            <dt>до повторення</dt>
+            <dd>{session.due}</dd>
+          </div>
+          <div className="counter">
+            <dt>нових</dt>
+            <dd>{session.fresh}</dd>
+          </div>
+        </dl>
+        {last && <span className="muted small">попередня: {last}</span>}
       </div>
 
       <button
@@ -153,7 +160,7 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
         {GRADES.map(({ grade, label, key }) => (
           <button
             key={grade}
-            className={grade === "good" ? "primary" : "ghost"}
+            className={grade === "good" ? "primary" : grade === "again" ? "ghost again" : "ghost"}
             onClick={() => void answer(grade)}
             disabled={!revealed || busy}
           >

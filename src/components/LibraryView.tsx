@@ -84,9 +84,11 @@ export function LibraryView({ api, onCopied }: Props) {
               <button className="card-body library-item" onClick={() => setOpen(deck.id)}>
                 <h3>{deck.name}</h3>
                 {deck.description && <p>{deck.description}</p>}
-                <span className="muted small">
-                  {deck.author?.displayName ?? "невідомий автор"} · карток: {deck.cards} · копій: {deck.copies}
-                  {deck.origin && ` · на основі колоди ${deck.origin.author?.displayName ?? "іншого автора"}`}
+                <span className="meta">
+                  <span>{deck.author?.displayName ?? "невідомий автор"}</span>
+                  <span>карток: {deck.cards}</span>
+                  <span>копій: {deck.copies}</span>
+                  {deck.origin && <span>на основі колоди {deck.origin.author?.displayName ?? "іншого автора"}</span>}
                 </span>
               </button>
             </li>
@@ -140,7 +142,7 @@ export function DeckPreview({ load, copy, onBack, onCopied }: PreviewProps) {
     <section className="stack">
       {onBack && (
         <button className="link back" onClick={onBack}>
-          ← бібліотека
+          до бібліотеки
         </button>
       )}
       {error && <p className="form-error">{error}</p>}
@@ -152,10 +154,10 @@ export function DeckPreview({ load, copy, onBack, onCopied }: PreviewProps) {
             <div>
               <h2 className="section-title">{deck.name}</h2>
               {deck.description && <p className="muted">{deck.description}</p>}
-              <p className="muted small">
-                автор: {deck.author?.displayName ?? "невідомий"}
-                {deck.origin && ` · на основі колоди ${deck.origin.author?.displayName ?? "іншого автора"}`} · карток:{" "}
-                {deck.cards}
+              <p className="meta">
+                <span>автор: {deck.author?.displayName ?? "невідомий"}</span>
+                {deck.origin && <span>на основі колоди {deck.origin.author?.displayName ?? "іншого автора"}</span>}
+                <span>карток: {deck.cards}</span>
               </p>
             </div>
             <button className="primary" disabled={busy} onClick={() => void doCopy()}>

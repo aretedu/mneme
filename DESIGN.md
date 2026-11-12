@@ -1,0 +1,40 @@
+# mneme design: graphite and silver
+
+A restrained study tool. Cool, quiet surfaces; silver as a material, not a colour;
+one deep green for actions. The one loud moment is the liquid-silver wordmark on the
+sign-in screen. Everything else stays disciplined.
+
+## Colour (tokens in `src/styles.css`)
+
+| token | light | dark | role |
+|---|---|---|---|
+| `--frost` | `#ECEEEF` | `#15191B` | page ground |
+| `--paper` | `#F7F8F8` | `#1D2225` | surfaces: fields, the review card, menus |
+| `--graphite` | `#1E2427` | `#E3E7E9` | text |
+| `--pencil` | `#5B6469` | `#8F989D` | secondary text (AA on frost and paper) |
+| `--rule` / `--rule-strong` | `#D3D8DB` / `#B9C0C4` | `#2C3337` / `#434C51` | hairlines, control borders |
+| `--spruce` | `#004643` | `#5FB3A9` | primary action, chart, focus |
+| `--signal` | `#A3302A` | `#D9746C` | "знову", errors, destructive links |
+| `--metal` / `--metal-line` | gradients | gradients | silver edges: review card, active deck, active tab, avatar ring |
+
+No warm cream, no second accent. Silver appears only as edges and lines, never as fills or text.
+
+## Type
+
+- **Alumni Sans** (`--display`, condensed): the wordmark, big numbers (review counters, stats),
+  the question on the review card, section titles. Never for running text or controls.
+  Its `%` glyph is poor: set units in `--sans` (`.tile-unit`).
+- **Golos Text** (`--sans`): everything else. 15px body, 13px secondary, 16px/500 list titles.
+- Both are self-hosted via `@fontsource-variable/*` and cover Cyrillic.
+
+## Shape and structure
+
+- Radius 6px everywhere (3px for small inner details); no pills except the avatar.
+- Lists are hairline-separated rows, not cards. The only card is the review index card.
+- Meta information is spaced items (`.meta`), not strings joined with `·`.
+- No arrows stapled to links, no all-caps labels.
+
+## Motion
+
+Only motion that answers an action (reveal of the answer, hover states) plus the slow
+drift of the wordmark texture. `prefers-reduced-motion` turns all of it off.

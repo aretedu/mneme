@@ -43,9 +43,6 @@ export function StatsView({ api, deckId, deckName, onError }: Props) {
         >
           ця колода
         </button>
-        <span className="muted" aria-hidden>
-          ·
-        </span>
         <button
           role="radio"
           aria-checked={scope === "all"}
@@ -76,7 +73,16 @@ function Tile({ label, value }: { label: string; value: string }) {
   return (
     <div className="tile">
       <span className="tile-label">{label}</span>
-      <span className="tile-value">{value}</span>
+      <span className="tile-value">
+        {value.endsWith("%") ? (
+          <>
+            {value.slice(0, -1)}
+            <span className="tile-unit">%</span>
+          </>
+        ) : (
+          value
+        )}
+      </span>
     </div>
   );
 }
@@ -91,11 +97,11 @@ function ReviewsChart({ days }: { days: DayStats[] }) {
   return (
     <figure className="chart">
       <figcaption className="chart-title">
-        повторення по днях{" "}
+        <span>повторення по днях</span>
         <span className="muted" aria-live="polite">
           {current
-            ? `· ${dayLabel(current.date)}: ${current.reviews}, знову ${current.again}, нових ${current.newCards}`
-            : `· всього ${total}`}
+            ? `${dayLabel(current.date)}: ${current.reviews}, знову ${current.again}, нових ${current.newCards}`
+            : `всього ${total}`}
         </span>
       </figcaption>
 
