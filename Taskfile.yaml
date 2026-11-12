@@ -59,3 +59,13 @@ tasks:
     desc: Open psql as the postgres superuser
     cmds:
       - docker compose exec postgres psql -U postgres
+
+  github:rulesets:
+    desc: 'Create or update the rulesets of github/rulesets in every repo of github/repos.json (needs gh, jq), e.g. task github:rulesets -- mneme-kit'
+    cmds:
+      - ./github/apply-rulesets.sh {{.CLI_ARGS}}
+
+  github:rulesets:dry:
+    desc: Print the rulesets that github:rulesets would send
+    cmds:
+      - ./github/apply-rulesets.sh --dry-run {{.CLI_ARGS}}

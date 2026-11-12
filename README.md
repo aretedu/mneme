@@ -119,6 +119,25 @@ jobs:
   (`git tag -f ci-v1 && git push -f origin ci-v1`); a breaking change gets
   `ci-v2`, and the `@ci-v1` refs to `go-setup` inside the workflows move with it
 
+## GitHub rulesets
+
+`github/rulesets/*.json` are applied to every repo in `github/repos.json`
+through the REST API (`gh` and `jq` needed, admin rights on the repos):
+
+```
+task github:rulesets:dry            # print what would be sent
+task github:rulesets                # create or update by name
+task github:rulesets -- mneme-kit   # only some repos
+```
+
+- `main`: no deletion, no force push, linear history, changes through a pull
+  request (no approvals required, threads resolved, squash or rebase) with the
+  repo's checks from `repos.json` green; org admins may bypass
+- `release-tags`: `v*` tags can not be moved or deleted (`ci-v*` tags are not
+  matched, they move on purpose)
+- rulesets on private repos need a paid plan of the org (Team); on Free they are
+  only enforced for public repos
+
 ## notes
 
 - images of Go services are built with the parent folder as context, because
