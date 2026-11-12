@@ -10,12 +10,22 @@ import { ReviewView } from "./components/ReviewView";
 import { StatsView } from "./components/StatsView";
 import { DeckPreview, LibraryView } from "./components/LibraryView";
 import { sharedToken } from "./lib/files";
+import { GridBackground } from "./components/GridBackground";
 
 type View = "cards" | "review" | "stats" | "library";
 
 type Session = { state: "loading" } | { state: "signed-out" } | { state: "signed-in"; user: User };
 
 export function App() {
+  return (
+    <>
+      <GridBackground />
+      <Screens />
+    </>
+  );
+}
+
+function Screens() {
   const [session, setSession] = useState<Session>({ state: "loading" });
   const [authError] = useState(() => authErrorMessage(window.location.search));
   const api = useMemo(() => createApi(() => setSession({ state: "signed-out" })), []);

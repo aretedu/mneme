@@ -25,9 +25,6 @@ export function SignIn({ error }: Props) {
   );
 }
 
-// The one loud moment of the UI: the wordmark filled with slowly drifting
-// liquid silver. The texture is SVG turbulence banded into black/white flows,
-// clipped to the letters; the drift is a CSS transform, so reduced motion stops it.
 function LiquidWordmark() {
   return (
     <svg className="wordmark" viewBox="0 0 520 200" role="img" aria-label="mneme">
@@ -39,9 +36,9 @@ function LiquidWordmark() {
             values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1"
           />
           <feComponentTransfer>
-            <feFuncR type="table" tableValues="0.08 0.95 0.35 0.98 0.12 0.88 0.4" />
-            <feFuncG type="table" tableValues="0.09 0.96 0.37 0.99 0.13 0.9 0.42" />
-            <feFuncB type="table" tableValues="0.1 0.97 0.4 1 0.15 0.92 0.45" />
+            <feFuncR type="table" tableValues="0.08 0.95 0.35 0.98 0.12 0.88 0.4 0.02 0.9 0.3" />
+            <feFuncG type="table" tableValues="0.09 0.96 0.37 0.99 0.13 0.9 0.42 0.52 0.92 0.32" />
+            <feFuncB type="table" tableValues="0.1 0.97 0.4 1 0.15 0.92 0.45 0.36 0.94 0.35" />
           </feComponentTransfer>
           <feGaussianBlur stdDeviation="1.2" />
         </filter>
