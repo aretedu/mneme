@@ -1,8 +1,26 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Api, Grade } from "../lib/api";
-import { GRADES, advance, formatInterval, gradeForKey, startSession, type Session } from "../lib/review";
+import {
+  GRADES,
+  advance,
+  formatInterval,
+  gradeForKey,
+  pileDepth,
+  sessionProgress,
+  shuffleSession,
+  startSession,
+  type Session,
+} from "../lib/review";
 
 const BATCH = 20;
+const EXIT_MS = 280;
+const SHUFFLE_MS = 900;
+
+// "again" and "hard" send the card back to the left pile, "good" and "easy" to the right.
+const EXIT_SIDE: Record<Grade, "left" | "right"> = { again: "left", hard: "left", good: "right", easy: "right" };
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 type Props = {
   api: Api;
@@ -16,24 +34,50 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<string | null>(null);
+  const [exit, setExit] = useState<"left" | "right" | null>(null);
+  const [shuffling, setShuffling] = useState(false);
+  const shuffleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const frontRef = useRef<HTMLButtonElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+
+  // Turning the card moves focus to the side now facing the reader, so keyboard
+  // users never sit on a hidden face.
+  const flip = (reveal: boolean) => {
+    if (busy) return;
+    const from = reveal ? frontRef.current : backRef.current;
+    const hadFocus = from !== null && document.activeElement === from;
+    setRevealed(reveal);
+    if (hadFocus) requestAnimationFrame(() => (reveal ? backRef : frontRef).current?.focus({ preventScroll: true }));
+  };
+
+  const playShuffle = useCallback(() => {
+    if (reducedMotion()) return;
+    clearTimeout(shuffleTimer.current);
+    setShuffling(true);
+    shuffleTimer.current = setTimeout(() => setShuffling(false), SHUFFLE_MS);
+  }, []);
+
+  useEffect(() => () => clearTimeout(shuffleTimer.current), []);
 
   const load = useCallback(
     async (reviewed: number) => {
       try {
         const queue = await api.review.queue(deckId, BATCH);
         setSession(startSession(queue, reviewed));
+        if (queue.cards.length > 1) playShuffle();
       } catch (e) {
         onError(e);
         setSession(startSession({ due: 0, new: 0, newTotal: 0, cards: [] }, reviewed));
       }
     },
-    [api, deckId, onError],
+    [api, deckId, onError, playShuffle],
   );
 
   useEffect(() => {
     setSession(null);
     setRevealed(false);
     setLast(null);
+    setExit(null);
     void load(0);
   }, [load]);
 
@@ -41,10 +85,11 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
 
   const answer = useCallback(
     async (grade: Grade) => {
-      if (!session || !current || busy) return;
+      if (!session || !current || busy || shuffling) return;
       setBusy(true);
+      setExit(EXIT_SIDE[grade]);
       try {
-        const state = await api.review.answer(current.id, grade);
+        const [state] = await Promise.all([api.review.answer(current.id, grade), wait(reducedMotion() ? 0 : EXIT_MS)]);
         setLast(formatInterval(state.intervalDays));
         const next = advance(session);
         setRevealed(false);
@@ -56,16 +101,24 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
       } catch (e) {
         onError(e);
       } finally {
+        setExit(null);
         setBusy(false);
       }
     },
-    [api, busy, current, load, onError, session],
+    [api, busy, current, load, onError, session, shuffling],
   );
+
+  const shuffle = () => {
+    if (!session || busy) return;
+    setRevealed(false);
+    setSession(shuffleSession(session));
+    playShuffle();
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.ctrlKey || e.metaKey || e.altKey || !current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || !current || shuffling) return;
       const ownButton = e.target instanceof HTMLButtonElement && e.target.closest(".review") !== null;
       if (ownButton && (e.key === " " || e.key === "Enter")) return;
       if (!revealed) {
@@ -83,7 +136,7 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [revealed, answer, current]);
+  }, [revealed, answer, current, shuffling]);
 
   if (!session) return <p className="empty">завантаження…</p>;
 
@@ -117,6 +170,10 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
     );
   }
 
+  const depth = pileDepth(session.items.length);
+  const progress = sessionProgress(session);
+  const cardClass = ["flashcard", revealed && "flipped", exit && `exit-${exit}`].filter(Boolean).join(" ");
+
   return (
     <section className="review">
       <div className="review-head">
@@ -130,33 +187,80 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
             <dd>{session.fresh}</dd>
           </div>
         </dl>
-        {last && <span className="muted small">попередня: {last}</span>}
+        <div className="review-tools">
+          {last && <span className="muted small">попередня: {last}</span>}
+          <button className="link" onClick={shuffle} disabled={busy || shuffling || session.items.length < 2}>
+            перемішати
+          </button>
+        </div>
       </div>
 
-      <button
-        className={revealed ? "flash revealed" : "flash"}
-        onClick={() => setRevealed((r) => !r)}
-        aria-label={revealed ? "сховати відповідь" : "показати відповідь"}
+      <div
+        className="progress"
+        role="progressbar"
+        aria-label="прогрес сесії"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progress * 100)}
       >
-        {current.state.new && <span className="badge">нова</span>}
-        {current.image && (
-          <img
-            className="flash-image"
-            src={current.image.url}
-            alt=""
-            width={current.image.width}
-            height={current.image.height}
-          />
-        )}
-        <span className="flash-title">{current.title}</span>
-        {revealed ? (
-          <span className="flash-content">{current.content}</span>
-        ) : (
-          <span className="hint">натисніть або пробіл</span>
-        )}
-      </button>
+        <span style={{ width: `${progress * 100}%` }} />
+      </div>
 
-      <div className={revealed ? "answers" : "answers hidden"}>
+      <div className="table">
+        {Array.from({ length: depth }, (_, i) => (
+          <span key={i} className="pile-card" style={{ "--d": i + 1 } as CSSProperties} aria-hidden />
+        ))}
+
+        {shuffling ? (
+          <div className="riffle" aria-label="колода перемішується">
+            {Array.from({ length: 6 }, (_, i) => (
+              <span
+                key={i}
+                className="riffle-card"
+                style={{ "--i": i, "--side": i % 2 === 0 ? -1 : 1 } as CSSProperties}
+                aria-hidden
+              />
+            ))}
+          </div>
+        ) : (
+          <div key={current.id} className={cardClass}>
+            <button
+              ref={frontRef}
+              className="face front"
+              onClick={() => flip(true)}
+              aria-hidden={revealed}
+              tabIndex={revealed ? -1 : 0}
+              aria-label={`${current.title}. Показати відповідь`}
+            >
+              {current.state.new && <span className="badge">нова</span>}
+              {current.image && (
+                <img
+                  className="flash-image"
+                  src={current.image.url}
+                  alt=""
+                  width={current.image.width}
+                  height={current.image.height}
+                />
+              )}
+              <span className="flash-title">{current.title}</span>
+              <span className="hint">натисніть або пробіл</span>
+            </button>
+            <button
+              ref={backRef}
+              className="face reverse"
+              onClick={() => flip(false)}
+              aria-hidden={!revealed}
+              tabIndex={revealed ? 0 : -1}
+              aria-label="сховати відповідь"
+            >
+              <span className="flash-title flash-title-small">{current.title}</span>
+              <span className="flash-content">{current.content}</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className={revealed && !exit ? "answers" : "answers hidden"}>
         {GRADES.map(({ grade, label, key }) => (
           <button
             key={grade}

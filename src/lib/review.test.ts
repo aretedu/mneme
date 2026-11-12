@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QueueItem } from "./api";
-import { advance, formatInterval, gradeForKey, startSession } from "./review";
+import { advance, formatInterval, gradeForKey, pileDepth, sessionProgress, shuffleSession, startSession } from "./review";
 
 const item = (id: string, isNew: boolean): QueueItem => ({
   id,
@@ -72,5 +72,30 @@ describe("formatInterval", () => {
     [800, "через 2.2 р"],
   ])("%d -> %s", (days, text) => {
     expect(formatInterval(days)).toBe(text);
+  });
+});
+
+describe("shuffle", () => {
+  it("keeps the same cards and counters", () => {
+    const session = startSession({ due: 4, new: 0, newTotal: 0, cards: ["a", "b", "c", "d"].map((id) => item(id, false)) });
+    let n = 0;
+    const shuffled = shuffleSession(session, () => [0.9, 0.1, 0.5][n++ % 3]!);
+    expect(shuffled.items.map((i) => i.id).sort()).toEqual(["a", "b", "c", "d"]);
+    expect(shuffled.items.map((i) => i.id)).not.toEqual(["a", "b", "c", "d"]);
+    expect(shuffled.due).toBe(4);
+    expect(session.items.map((i) => i.id)).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
+describe("progress", () => {
+  it("is the answered share of the session", () => {
+    const session = startSession({ due: 3, new: 1, newTotal: 1, cards: [item("a", false)] });
+    expect(sessionProgress(session)).toBe(0);
+    expect(sessionProgress(advance(session))).toBe(0.25);
+    expect(sessionProgress(startSession({ due: 0, new: 0, newTotal: 0, cards: [] }))).toBe(0);
+  });
+
+  it("draws at most three cards behind the current one", () => {
+    expect([0, 1, 2, 4, 40].map(pileDepth)).toEqual([0, 0, 1, 3, 3]);
   });
 });

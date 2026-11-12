@@ -48,3 +48,25 @@ export function formatInterval(days: number): string {
   if (days < 365) return `через ${Math.round(days / 30)} міс`;
   return `через ${(days / 365).toFixed(1).replace(/\.0$/, "")} р`;
 }
+
+// Shuffles the cards still waiting in the session. Order inside one batch does not
+// change scheduling: every card is already due, so this only breaks rote sequence.
+export function shuffleSession(session: Session, random: () => number = Math.random): Session {
+  const items = session.items.slice();
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [items[i], items[j]] = [items[j]!, items[i]!];
+  }
+  return { ...session, items };
+}
+
+// Share of the session already answered, 0..1; due and fresh count what is left.
+export function sessionProgress(session: Session): number {
+  const total = session.reviewed + session.due + session.fresh;
+  return total === 0 ? 0 : session.reviewed / total;
+}
+
+// How many cards to draw behind the current one: the visible thickness of the pile.
+export function pileDepth(remaining: number): number {
+  return Math.max(0, Math.min(3, remaining - 1));
+}
