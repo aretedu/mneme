@@ -16,7 +16,6 @@ const BATCH = 20;
 const EXIT_MS = 280;
 const SHUFFLE_MS = 900;
 
-// "again" and "hard" send the card back to the left pile, "good" and "easy" to the right.
 const EXIT_SIDE: Record<Grade, "left" | "right"> = { again: "left", hard: "left", good: "right", easy: "right" };
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -40,8 +39,6 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
   const frontRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
 
-  // Turning the card moves focus to the side now facing the reader, so keyboard
-  // users never sit on a hidden face.
   const flip = (reveal: boolean) => {
     if (busy) return;
     const from = reveal ? frontRef.current : backRef.current;
