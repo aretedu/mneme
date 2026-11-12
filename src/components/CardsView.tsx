@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import type { Api, Card, Deck } from "../lib/api";
+import { AnimatePresence, motion } from "motion/react";
 import { CardForm, type ImageChange } from "./CardForm";
+import { DrumItem, TiltSurface } from "./Drum";
+
+const ENTER = { opacity: 0, y: -12, filter: "blur(4px)" };
+const SHOWN = { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.3, ease: "easeOut" as const } };
+const LEAVE = { opacity: 0, scale: 0.96, filter: "blur(4px)", transition: { duration: 0.15, ease: "easeOut" as const } };
 
 type Props = {
   api: Api;
@@ -96,10 +102,12 @@ export function CardsView({ api, deckId, decks, onError }: Props) {
         <p className="empty">У колоді поки порожньо. Додайте першу картку вище.</p>
       )}
 
-      <ul className="cards">
+      <ul className="drum-list">
+        <AnimatePresence initial={false} mode="popLayout">
         {visible.map((card) =>
           editing === card.id ? (
-            <li key={card.id} className="card editing">
+            <motion.li key={card.id} layout="position" className="drum-row" initial={ENTER} animate={SHOWN} exit={LEAVE}>
+              <div className="card-tile editing">
               <CardForm
                 deckId={card.deckId}
                 decks={decks}
@@ -118,9 +126,12 @@ export function CardsView({ api, deckId, decks, onError }: Props) {
                   setEditing(null);
                 }}
               />
-            </li>
+              </div>
+            </motion.li>
           ) : (
-            <li key={card.id} className="card">
+            <motion.li key={card.id} layout="position" className="drum-row" initial={ENTER} animate={SHOWN} exit={LEAVE}>
+              <DrumItem>
+              <TiltSurface className="card-tile">
               {card.image && <img className="card-thumb" src={card.image.url} alt="" loading="lazy" />}
               <div className="card-body">
                 <h3>{card.title}</h3>
@@ -147,9 +158,12 @@ export function CardsView({ api, deckId, decks, onError }: Props) {
                   </>
                 )}
               </div>
-            </li>
+              </TiltSurface>
+              </DrumItem>
+            </motion.li>
           ),
         )}
+        </AnimatePresence>
       </ul>
     </section>
   );

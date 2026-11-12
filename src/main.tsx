@@ -4,6 +4,9 @@ import { App } from "./App";
 import "@fontsource-variable/alumni-sans";
 import "@fontsource-variable/golos-text";
 import "./styles.css";
+import { startSmoothScroll } from "./lib/smoothScroll";
+
+startSmoothScroll();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

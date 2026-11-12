@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Api, RegistryDeck, RegistryDetail } from "../lib/api";
+import { DrumItem, TiltSurface } from "./Drum";
 
 const PAGE = 20;
 
@@ -80,7 +81,9 @@ export function LibraryView({ api, onCopied }: Props) {
       ) : (
         <ul className="shelf">
           {decks.map((deck) => (
-            <li key={deck.id} className="shelf-item" data-thickness={thickness(deck.cards)}>
+            <li key={deck.id} className="shelf-cell">
+              <TiltSurface className="shelf-item">
+              <div className="shelf-stack" data-thickness={thickness(deck.cards)}>
               <button className="card-body library-item" onClick={() => setOpen(deck.id)}>
                 <h3>{deck.name}</h3>
                 {deck.description && <p>{deck.description}</p>}
@@ -91,6 +94,8 @@ export function LibraryView({ api, onCopied }: Props) {
                   {deck.origin && <span>на основі колоди {deck.origin.author?.displayName ?? "іншого автора"}</span>}
                 </span>
               </button>
+            </div>
+              </TiltSurface>
             </li>
           ))}
         </ul>
@@ -164,14 +169,18 @@ export function DeckPreview({ load, copy, onBack, onCopied }: PreviewProps) {
               {busy ? "…" : "скопіювати собі"}
             </button>
           </div>
-          <ul className="cards">
+          <ul className="drum-list">
             {deck.cardList.map((card) => (
-              <li key={card.id} className="card">
-                {card.image && <img className="card-thumb" src={card.image.url} alt="" loading="lazy" />}
-                <div className="card-body">
-                  <h3>{card.title}</h3>
-                  <p>{card.content}</p>
-                </div>
+              <li key={card.id} className="drum-row">
+                <DrumItem>
+                  <TiltSurface className="card-tile">
+                    {card.image && <img className="card-thumb" src={card.image.url} alt="" loading="lazy" />}
+                    <div className="card-body">
+                      <h3>{card.title}</h3>
+                      <p>{card.content}</p>
+                    </div>
+                  </TiltSurface>
+                </DrumItem>
               </li>
             ))}
           </ul>
@@ -182,7 +191,6 @@ export function DeckPreview({ load, copy, onBack, onCopied }: PreviewProps) {
   );
 }
 
-// How thick a deck looks on the shelf: a few stacked edges that grow with the card count.
 function thickness(cards: number): number {
   if (cards <= 1) return 0;
   if (cards < 20) return 1;
