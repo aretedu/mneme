@@ -23,4 +23,14 @@ type Deck struct {
 	OriginDeckID   *uuid.UUID
 	OriginAuthorID *uuid.UUID
 	Copies         int32
+	FolderID       *uuid.UUID
+}
+
+type Folder struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	ParentID  *uuid.UUID
+	Name      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }

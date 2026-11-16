@@ -11,6 +11,7 @@ import (
 
 	cardsconfig "github.com/aretedu/mneme-cards/internal/cards/config"
 	decksconfig "github.com/aretedu/mneme-cards/internal/decks/config"
+	pluginsconfig "github.com/aretedu/mneme-cards/internal/plugins/config"
 	reviewconfig "github.com/aretedu/mneme-cards/internal/review/config"
 	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/httpserver"
@@ -24,16 +25,17 @@ const (
 )
 
 type Config struct {
-	Log       LogConfig           `envPrefix:"LOG_"`
-	HTTP      HTTPConfig          `envPrefix:"HTTP_"`
-	GRPC      grpcx.ServerConfig  `envPrefix:"GRPC_"`
-	Auth      AuthConfig          `envPrefix:"AUTH_"`
-	Telemetry telemetry.Config    `envPrefix:"TELEMETRY_"`
-	Drive     DriveConfig         `envPrefix:"DRIVE_"`
-	Users     UsersConfig         `envPrefix:"USERS_"`
-	Cards     cardsconfig.Config  `envPrefix:"CARDS_"`
-	Decks     decksconfig.Config  `envPrefix:"DECKS_"`
-	Review    reviewconfig.Config `envPrefix:"REVIEW_"`
+	Log       LogConfig            `envPrefix:"LOG_"`
+	HTTP      HTTPConfig           `envPrefix:"HTTP_"`
+	GRPC      grpcx.ServerConfig   `envPrefix:"GRPC_"`
+	Auth      AuthConfig           `envPrefix:"AUTH_"`
+	Telemetry telemetry.Config     `envPrefix:"TELEMETRY_"`
+	Drive     DriveConfig          `envPrefix:"DRIVE_"`
+	Users     UsersConfig          `envPrefix:"USERS_"`
+	Cards     cardsconfig.Config   `envPrefix:"CARDS_"`
+	Decks     decksconfig.Config   `envPrefix:"DECKS_"`
+	Plugins   pluginsconfig.Config `envPrefix:"PLUGINS_"`
+	Review    reviewconfig.Config  `envPrefix:"REVIEW_"`
 }
 
 type LogConfig struct {
@@ -117,6 +119,7 @@ func (c Config) Validate() error {
 		c.Users.Validate(),
 		c.Cards.Validate(),
 		c.Decks.Validate(),
+		c.Plugins.Validate(),
 		c.Review.Validate(),
 	)
 }

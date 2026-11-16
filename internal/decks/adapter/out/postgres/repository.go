@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	dbgen "github.com/aretedu/mneme-cards/internal/decks/adapter/out/postgres/sqlc"
 	"github.com/aretedu/mneme-cards/internal/decks/domain"
@@ -35,6 +37,7 @@ func (r *Repository) Insert(ctx context.Context, deck domain.Deck) error {
 		ShareToken:  optional(deck.ShareToken),
 		PublishedAt: deck.PublishedAt,
 		Copies:      int32(deck.Copies),
+		FolderID:    deck.FolderID,
 	}
 	if deck.Origin != nil {
 		params.OriginDeckID = &deck.Origin.DeckID
@@ -174,6 +177,7 @@ func toDomain(row dbgen.Deck) domain.Deck {
 		Description: row.Description,
 		Visibility:  domain.Visibility(row.Visibility),
 		Copies:      int(row.Copies),
+		FolderID:    row.FolderID,
 		CreatedAt:   row.CreatedAt.UTC(),
 		UpdatedAt:   row.UpdatedAt.UTC(),
 	}
@@ -188,4 +192,74 @@ func toDomain(row dbgen.Deck) domain.Deck {
 		deck.Origin = &domain.Origin{DeckID: *row.OriginDeckID, AuthorID: *row.OriginAuthorID}
 	}
 	return deck
+}
+
+func (r *Repository) MoveDeck(ctx context.Context, userID, deckID uuid.UUID, folderID *uuid.UUID, at time.Time) error {
+	n, err := r.queries.MoveDeck(ctx, dbgen.MoveDeckParams{ID: deckID, UserID: userID, FolderID: folderID, UpdatedAt: at})
+	if err != nil {
+		return fmt.Errorf("move deck: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repository) ListFolders(ctx context.Context, userID uuid.UUID) ([]domain.Folder, error) {
+	rows, err := r.queries.ListFolders(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("select folders: %w", err)
+	}
+	out := make([]domain.Folder, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, domain.Folder{ID: row.ID, UserID: row.UserID, ParentID: row.ParentID, Name: row.Name, CreatedAt: row.CreatedAt.UTC(), UpdatedAt: row.UpdatedAt.UTC()})
+	}
+	return out, nil
+}
+
+func (r *Repository) InsertFolder(ctx context.Context, f domain.Folder) error {
+	if err := r.queries.InsertFolder(ctx, dbgen.InsertFolderParams{ID: f.ID, UserID: f.UserID, ParentID: f.ParentID, Name: f.Name, CreatedAt: f.CreatedAt, UpdatedAt: f.UpdatedAt}); err != nil {
+		return fmt.Errorf("insert folder: %w", err)
+	}
+	return nil
+}
+
+func (r *Repository) UpdateFolder(ctx context.Context, f domain.Folder) error {
+	n, err := r.queries.UpdateFolder(ctx, dbgen.UpdateFolderParams{ID: f.ID, UserID: f.UserID, ParentID: f.ParentID, Name: f.Name, UpdatedAt: f.UpdatedAt})
+	if err != nil {
+		return fmt.Errorf("update folder: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrFolderNotFound
+	}
+	return nil
+}
+
+func (r *Repository) DeleteFolder(ctx context.Context, userID, id uuid.UUID) error {
+	empty, err := r.queries.FolderIsEmpty(ctx, dbgen.FolderIsEmptyParams{ID: id, UserID: userID})
+	if err != nil {
+		return fmt.Errorf("check folder: %w", err)
+	}
+	if !empty {
+		return domain.ErrFolderNotEmpty
+	}
+	n, err := r.queries.DeleteFolder(ctx, dbgen.DeleteFolderParams{ID: id, UserID: userID})
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23503" {
+		return domain.ErrFolderNotEmpty
+	}
+	if err != nil {
+		return fmt.Errorf("delete folder: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrFolderNotFound
+	}
+	return nil
+}
+
+func (r *Repository) DeleteUserFolders(ctx context.Context, userID uuid.UUID) (int, error) {
+	n, err := r.queries.DeleteUserFolders(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("delete folders: %w", err)
+	}
+	return int(n), nil
 }

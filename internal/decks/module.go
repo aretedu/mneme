@@ -86,6 +86,9 @@ func (m *Module) DeleteAllForUser(ctx context.Context, userID uuid.UUID) (int, e
 			return 0, err
 		}
 	}
+	if _, err := m.service.DeleteUserFolders(ctx, userID); err != nil {
+		return 0, err
+	}
 	return len(decks), nil
 }
 

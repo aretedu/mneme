@@ -172,15 +172,19 @@ type registryPlugins struct {
 
 var _ registry.Plugins = registryPlugins{}
 
-func (r registryPlugins) Published() []registry.Plugin {
-	list := r.plugins.List()
+func (r registryPlugins) Published(ctx context.Context, userID uuid.UUID, query string) ([]registry.Plugin, error) {
+	list, err := r.plugins.Listing(ctx, userID, query)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]registry.Plugin, 0, len(list))
-	for _, p := range list {
+	for _, l := range list {
+		p := l.Manifest
 		placements := make([]string, 0, len(p.Placements))
 		for _, pl := range p.Placements {
 			placements = append(placements, string(pl))
 		}
-		out = append(out, registry.Plugin{ID: p.ID, Version: p.Version, Name: p.Name, Description: p.Description, Author: p.Author, Builtin: p.Builtin, Placements: placements})
+		out = append(out, registry.Plugin{ID: p.ID, Version: p.Version, Name: p.Name, Description: p.Description, Author: p.Author, Builtin: p.Builtin, Placements: placements, Installed: l.Installed})
 	}
-	return out
+	return out, nil
 }

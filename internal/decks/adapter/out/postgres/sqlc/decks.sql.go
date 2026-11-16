@@ -46,8 +46,56 @@ func (q *Queries) DeleteDeck(ctx context.Context, arg DeleteDeckParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const deleteFolder = `-- name: DeleteFolder :execrows
+DELETE FROM folders
+WHERE id = $1 AND user_id = $2
+`
+
+type DeleteFolderParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) DeleteFolder(ctx context.Context, arg DeleteFolderParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteFolder, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteUserFolders = `-- name: DeleteUserFolders :execrows
+DELETE FROM folders
+WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserFolders(ctx context.Context, userID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserFolders, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const folderIsEmpty = `-- name: FolderIsEmpty :one
+SELECT (NOT EXISTS (SELECT 1 FROM folders f WHERE f.parent_id = $1::uuid AND f.user_id = $2)
+   AND NOT EXISTS (SELECT 1 FROM decks d WHERE d.folder_id = $1::uuid AND d.user_id = $2))::bool AS empty
+`
+
+type FolderIsEmptyParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) FolderIsEmpty(ctx context.Context, arg FolderIsEmptyParams) (bool, error) {
+	row := q.db.QueryRow(ctx, folderIsEmpty, arg.ID, arg.UserID)
+	var empty bool
+	err := row.Scan(&empty)
+	return empty, err
+}
+
 const getDeck = `-- name: GetDeck :one
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
 FROM decks
 WHERE id = $1 AND user_id = $2
 `
@@ -73,12 +121,13 @@ func (q *Queries) GetDeck(ctx context.Context, arg GetDeckParams) (Deck, error) 
 		&i.OriginDeckID,
 		&i.OriginAuthorID,
 		&i.Copies,
+		&i.FolderID,
 	)
 	return i, err
 }
 
 const getPublicDeck = `-- name: GetPublicDeck :one
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
 FROM decks
 WHERE id = $1 AND visibility = 'public'
 `
@@ -99,12 +148,13 @@ func (q *Queries) GetPublicDeck(ctx context.Context, id uuid.UUID) (Deck, error)
 		&i.OriginDeckID,
 		&i.OriginAuthorID,
 		&i.Copies,
+		&i.FolderID,
 	)
 	return i, err
 }
 
 const getSharedDeck = `-- name: GetSharedDeck :one
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
 FROM decks
 WHERE share_token = $1 AND visibility = 'shared'
 `
@@ -125,6 +175,7 @@ func (q *Queries) GetSharedDeck(ctx context.Context, shareToken *string) (Deck, 
 		&i.OriginDeckID,
 		&i.OriginAuthorID,
 		&i.Copies,
+		&i.FolderID,
 	)
 	return i, err
 }
@@ -141,8 +192,8 @@ func (q *Queries) IncrementDeckCopies(ctx context.Context, id uuid.UUID) error {
 }
 
 const insertDeck = `-- name: InsertDeck :exec
-INSERT INTO decks (id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+INSERT INTO decks (id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 `
 
 type InsertDeckParams struct {
@@ -158,6 +209,7 @@ type InsertDeckParams struct {
 	OriginDeckID   *uuid.UUID
 	OriginAuthorID *uuid.UUID
 	Copies         int32
+	FolderID       *uuid.UUID
 }
 
 func (q *Queries) InsertDeck(ctx context.Context, arg InsertDeckParams) error {
@@ -174,12 +226,39 @@ func (q *Queries) InsertDeck(ctx context.Context, arg InsertDeckParams) error {
 		arg.OriginDeckID,
 		arg.OriginAuthorID,
 		arg.Copies,
+		arg.FolderID,
+	)
+	return err
+}
+
+const insertFolder = `-- name: InsertFolder :exec
+INSERT INTO folders (id, user_id, parent_id, name, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertFolderParams struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	ParentID  *uuid.UUID
+	Name      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (q *Queries) InsertFolder(ctx context.Context, arg InsertFolderParams) error {
+	_, err := q.db.Exec(ctx, insertFolder,
+		arg.ID,
+		arg.UserID,
+		arg.ParentID,
+		arg.Name,
+		arg.CreatedAt,
+		arg.UpdatedAt,
 	)
 	return err
 }
 
 const listDecks = `-- name: ListDecks :many
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
 FROM decks
 WHERE user_id = $1
 ORDER BY created_at, id
@@ -207,6 +286,41 @@ func (q *Queries) ListDecks(ctx context.Context, userID uuid.UUID) ([]Deck, erro
 			&i.OriginDeckID,
 			&i.OriginAuthorID,
 			&i.Copies,
+			&i.FolderID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFolders = `-- name: ListFolders :many
+SELECT id, user_id, parent_id, name, created_at, updated_at
+FROM folders
+WHERE user_id = $1
+ORDER BY name, id
+`
+
+func (q *Queries) ListFolders(ctx context.Context, userID uuid.UUID) ([]Folder, error) {
+	rows, err := q.db.Query(ctx, listFolders, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Folder{}
+	for rows.Next() {
+		var i Folder
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ParentID,
+			&i.Name,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -219,7 +333,7 @@ func (q *Queries) ListDecks(ctx context.Context, userID uuid.UUID) ([]Deck, erro
 }
 
 const listPublicDecks = `-- name: ListPublicDecks :many
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
 FROM decks
 WHERE visibility = 'public'
   AND ($1::text = '' OR name ILIKE '%' || $1::text || '%' ESCAPE '\' OR description ILIKE '%' || $1::text || '%' ESCAPE '\')
@@ -255,6 +369,7 @@ func (q *Queries) ListPublicDecks(ctx context.Context, arg ListPublicDecksParams
 			&i.OriginDeckID,
 			&i.OriginAuthorID,
 			&i.Copies,
+			&i.FolderID,
 		); err != nil {
 			return nil, err
 		}
@@ -264,6 +379,32 @@ func (q *Queries) ListPublicDecks(ctx context.Context, arg ListPublicDecksParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const moveDeck = `-- name: MoveDeck :execrows
+UPDATE decks
+SET folder_id = $3, updated_at = $4
+WHERE id = $1 AND user_id = $2
+`
+
+type MoveDeckParams struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	FolderID  *uuid.UUID
+	UpdatedAt time.Time
+}
+
+func (q *Queries) MoveDeck(ctx context.Context, arg MoveDeckParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveDeck,
+		arg.ID,
+		arg.UserID,
+		arg.FolderID,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateDeck = `-- name: UpdateDeck :execrows
@@ -293,6 +434,34 @@ func (q *Queries) UpdateDeck(ctx context.Context, arg UpdateDeckParams) (int64, 
 		arg.Visibility,
 		arg.ShareToken,
 		arg.PublishedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateFolder = `-- name: UpdateFolder :execrows
+UPDATE folders
+SET parent_id = $3, name = $4, updated_at = $5
+WHERE id = $1 AND user_id = $2
+`
+
+type UpdateFolderParams struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	ParentID  *uuid.UUID
+	Name      string
+	UpdatedAt time.Time
+}
+
+func (q *Queries) UpdateFolder(ctx context.Context, arg UpdateFolderParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateFolder,
+		arg.ID,
+		arg.UserID,
+		arg.ParentID,
+		arg.Name,
+		arg.UpdatedAt,
 	)
 	if err != nil {
 		return 0, err

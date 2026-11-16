@@ -130,7 +130,11 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	imageLimits := images.DefaultLimits()
 	imageLimits.MaxBytes = cfg.Cards.MaxImageBytes
 
-	pluginsModule, err := plugins.New()
+	pluginsPool, err := a.connect(ctx, "plugins", cfg.Plugins.DatabaseURL)
+	if err != nil {
+		return nil, err
+	}
+	pluginsModule, err := plugins.New(pluginsPool)
 	if err != nil {
 		return nil, fmt.Errorf("init plugins module: %w", err)
 	}
@@ -184,7 +188,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	a.handler = Handler(cfg, mux)
 
 	a.grpc = grpcx.NewServer()
-	cardsv1.RegisterUserDataServiceServer(a.grpc, userData{decks: decksModule, cards: cardsModule})
+	cardsv1.RegisterUserDataServiceServer(a.grpc, userData{decks: decksModule, cards: cardsModule, plugins: pluginsModule})
 	cardsModule.RegisterGRPC(a.grpc)
 	cardsv1.RegisterDeckContentServiceServer(a.grpc, deckContent{decks: decksModule, cards: cardsModule})
 	healthpb.RegisterHealthServer(a.grpc, health.NewServer())

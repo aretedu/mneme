@@ -24,6 +24,7 @@ type pluginResponse struct {
 	Author      string   `json:"author"`
 	Builtin     bool     `json:"builtin"`
 	Placements  []string `json:"placements"`
+	Installed   bool     `json:"installed"`
 }
 
 func (h *PluginsHandler) Routes(mux *http.ServeMux) {
@@ -31,13 +32,17 @@ func (h *PluginsHandler) Routes(mux *http.ServeMux) {
 }
 
 func (h *PluginsHandler) list(w http.ResponseWriter, r *http.Request) error {
-	if _, err := auth.RequireUserID(r.Context()); err != nil {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
 		return err
 	}
-	list := h.plugins.Published()
+	list, err := h.plugins.Published(r.Context(), userID, r.URL.Query().Get("q"))
+	if err != nil {
+		return err
+	}
 	out := make([]pluginResponse, 0, len(list))
 	for _, p := range list {
-		out = append(out, pluginResponse{ID: p.ID, Version: p.Version, Name: p.Name, Description: p.Description, Author: p.Author, Builtin: p.Builtin, Placements: p.Placements})
+		out = append(out, pluginResponse{ID: p.ID, Version: p.Version, Name: p.Name, Description: p.Description, Author: p.Author, Builtin: p.Builtin, Placements: p.Placements, Installed: p.Installed})
 	}
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"plugins": out})
 }

@@ -10,10 +10,11 @@ import (
 	"github.com/aretedu/mneme-cards/internal/cards/domain"
 	"github.com/aretedu/mneme-cards/internal/content"
 	"github.com/aretedu/mneme-cards/internal/plugins"
+	"github.com/aretedu/mneme-cards/internal/plugins/builtin"
 )
 
 func TestRichCard(t *testing.T) {
-	reg, err := plugins.New()
+	reg, err := plugins.NewWith(builtin.Manifests(), nil)
 	require.NoError(t, err)
 	now := time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC)
 	front := content.Document{Blocks: []content.BlockNode{{Type: content.BlockParagraph, Content: []content.Node{

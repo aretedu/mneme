@@ -71,7 +71,11 @@ so the URLs may point to one database or to separate ones.
 | --- | --- | --- |
 | `GET` `POST` | `/api/decks` | `{"name","description"}` |
 | `GET` `PUT` `DELETE` | `/api/decks/{id}` | delete removes the deck's cards and their review states |
-| `GET` | `/api/plugins` | plugin manifests with parameter schemas |
+| `GET` | `/api/plugins?q=` | plugin manifests with parameter schemas and `installed` for the caller |
+| `PUT` | `/api/plugins/{id}/installed` | `{"installed":bool}`; built-ins are installed until removed |
+| `GET` `POST` | `/api/folders` | deck folders, `{"name","parentId"}`, nested up to 6 levels |
+| `PUT` `DELETE` | `/api/folders/{id}` | rename or move (no cycles); only an empty folder can be deleted (409) |
+| `PUT` | `/api/decks/{id}/folder` | `{"folderId"}` or `null` for the root |
 | `GET` | `/api/cards?deckId=` | `deckId` is optional |
 | `POST` | `/api/cards` | `{"deckId","title","content"}` or `{"deckId","front","back"}` documents, unknown deck → 422 |
 | `GET` `PUT` `DELETE` | `/api/cards/{id}` | `PUT` may move the card to another deck |
@@ -124,7 +128,10 @@ plugin language will target. Built-ins:
 | `cloze` | inline | `answer`, `hint`: hidden on the front during review |
 | `voice` | block | `voice` (`voice:<id>` or `character:<uuid>`), `text`, `autoplay` |
 
-`GET /api/registry/plugins` lists published plugins. `mneme.cards.v1.DeckContentService`
+`GET /api/registry/plugins?q=` lists published plugins with the caller's
+install state; installs live in the plugins module (`user_plugins`). The editor
+offers installed plugins only, while documents are validated against every
+available plugin, so copied decks keep working. `mneme.cards.v1.DeckContentService`
 gives audio the spoken text of every side (math is read by its `speak`
 text, code is skipped, cloze is read in full) and the voice of the side's
 `voice` block.

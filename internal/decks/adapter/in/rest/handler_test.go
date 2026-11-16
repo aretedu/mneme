@@ -46,7 +46,7 @@ func newDeck(t *testing.T) domain.Deck {
 
 func deckJSON(deck domain.Deck) string {
 	return fmt.Sprintf(
-		`{"id":%q,"userId":%q,"name":%q,"description":%q,"visibility":"private","publishedAt":null,"origin":null,"copies":0,"createdAt":%q,"updatedAt":%q}`,
+		`{"id":%q,"userId":%q,"name":%q,"description":%q,"visibility":"private","publishedAt":null,"origin":null,"copies":0,"folderId":null,"createdAt":%q,"updatedAt":%q}`,
 		deck.ID.String(), deck.UserID.String(), deck.Name, deck.Description, timestamp, timestamp,
 	)
 }

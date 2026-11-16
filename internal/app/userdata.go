@@ -19,10 +19,15 @@ type cardCounter interface {
 	Count(ctx context.Context, userID uuid.UUID) (int, error)
 }
 
+type pluginForgetter interface {
+	DeleteUser(ctx context.Context, userID uuid.UUID) error
+}
+
 type userData struct {
 	cardsv1.UnimplementedUserDataServiceServer
-	decks deckRemover
-	cards cardCounter
+	decks   deckRemover
+	cards   cardCounter
+	plugins pluginForgetter
 }
 
 func (u userData) DeleteUserData(ctx context.Context, req *cardsv1.DeleteUserDataRequest) (*cardsv1.DeleteUserDataResponse, error) {
@@ -37,6 +42,11 @@ func (u userData) DeleteUserData(ctx context.Context, req *cardsv1.DeleteUserDat
 	decks, err := u.decks.DeleteAllForUser(ctx, userID)
 	if err != nil {
 		return nil, err
+	}
+	if u.plugins != nil {
+		if err := u.plugins.DeleteUser(ctx, userID); err != nil {
+			return nil, err
+		}
 	}
 	slog.InfoContext(ctx, "user data deleted", "user_id", userID.String(), "decks", decks, "cards", cards)
 	return &cardsv1.DeleteUserDataResponse{Decks: int64(decks), Cards: int64(cards)}, nil

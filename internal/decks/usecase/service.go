@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 	"uuid"
@@ -201,4 +202,77 @@ func (s *Service) CountCopy(ctx context.Context, sourceID uuid.UUID) error {
 	}
 	decksCopied.Add(ctx, 1)
 	return nil
+}
+
+const maxFolders = 500
+
+func (s *Service) MoveDeck(ctx context.Context, userID, id uuid.UUID, folderID *uuid.UUID) (domain.Deck, error) {
+	if folderID != nil {
+		folders, err := s.repo.ListFolders(ctx, userID)
+		if err != nil {
+			return domain.Deck{}, err
+		}
+		if !slices.ContainsFunc(folders, func(f domain.Folder) bool { return f.ID == *folderID }) {
+			return domain.Deck{}, domain.ErrFolderNotFound
+		}
+	}
+	if err := s.repo.MoveDeck(ctx, userID, id, folderID, s.now()); err != nil {
+		return domain.Deck{}, err
+	}
+	return s.repo.Get(ctx, userID, id)
+}
+
+func (s *Service) ListFolders(ctx context.Context, userID uuid.UUID) ([]domain.Folder, error) {
+	return s.repo.ListFolders(ctx, userID)
+}
+
+func (s *Service) CreateFolder(ctx context.Context, userID uuid.UUID, name string, parentID *uuid.UUID) (domain.Folder, error) {
+	folders, err := s.repo.ListFolders(ctx, userID)
+	if err != nil {
+		return domain.Folder{}, err
+	}
+	if len(folders) >= maxFolders {
+		return domain.Folder{}, &domain.ValidationError{Message: "too many folders"}
+	}
+	folder, err := domain.NewFolder(uuid.NewV7(), userID, name, parentID, s.now())
+	if err != nil {
+		return domain.Folder{}, err
+	}
+	if err := domain.CheckPlacement(folders, folder.ID, parentID); err != nil {
+		return domain.Folder{}, err
+	}
+	if err := s.repo.InsertFolder(ctx, folder); err != nil {
+		return domain.Folder{}, err
+	}
+	return folder, nil
+}
+
+func (s *Service) UpdateFolder(ctx context.Context, userID, id uuid.UUID, name string, parentID *uuid.UUID) (domain.Folder, error) {
+	folders, err := s.repo.ListFolders(ctx, userID)
+	if err != nil {
+		return domain.Folder{}, err
+	}
+	i := slices.IndexFunc(folders, func(f domain.Folder) bool { return f.ID == id })
+	if i < 0 {
+		return domain.Folder{}, domain.ErrFolderNotFound
+	}
+	folder := folders[i]
+	if err := folder.Edit(name, parentID, s.now()); err != nil {
+		return domain.Folder{}, err
+	}
+	if err := domain.CheckPlacement(folders, id, parentID); err != nil {
+		return domain.Folder{}, err
+	}
+	if err := s.repo.UpdateFolder(ctx, folder); err != nil {
+		return domain.Folder{}, err
+	}
+	return folder, nil
+}
+
+func (s *Service) DeleteFolder(ctx context.Context, userID, id uuid.UUID) error {
+	return s.repo.DeleteFolder(ctx, userID, id)
+}
+
+func (s *Service) DeleteUserFolders(ctx context.Context, userID uuid.UUID) (int, error) {
+	return s.repo.DeleteUserFolders(ctx, userID)
 }

@@ -1,19 +1,23 @@
 package plugins_test
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
+	"time"
+	"uuid"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/aretedu/mneme-cards/internal/content"
 	"github.com/aretedu/mneme-cards/internal/plugins"
+	"github.com/aretedu/mneme-cards/internal/plugins/builtin"
 	"github.com/aretedu/mneme-cards/internal/plugins/domain"
 )
 
 func registry(t *testing.T) *plugins.Module {
 	t.Helper()
-	m, err := plugins.New()
+	m, err := plugins.NewWith(builtin.Manifests(), nil)
 	require.NoError(t, err)
 	return m
 }
@@ -138,9 +142,52 @@ func TestFromText(t *testing.T) {
 }
 
 func TestManifestValidation(t *testing.T) {
-	_, err := plugins.NewWith([]domain.Manifest{{ID: "X", Version: 0}})
+	_, err := plugins.NewWith([]domain.Manifest{{ID: "X", Version: 0}}, nil)
 	require.Error(t, err)
 	ok := domain.Manifest{ID: "dup", Version: 1, Placements: []content.Placement{content.Block}}
-	_, err = plugins.NewWith([]domain.Manifest{ok, ok})
+	_, err = plugins.NewWith([]domain.Manifest{ok, ok}, nil)
 	require.ErrorContains(t, err, "twice")
+}
+
+type memoryStore struct {
+	choices map[string]bool
+}
+
+func (m *memoryStore) Choices(context.Context, uuid.UUID) (map[string]bool, error) {
+	return m.choices, nil
+}
+
+func (m *memoryStore) Set(_ context.Context, _ uuid.UUID, id string, installed bool, _ time.Time) error {
+	m.choices[id] = installed
+	return nil
+}
+
+func (m *memoryStore) DeleteUser(context.Context, uuid.UUID) error {
+	clear(m.choices)
+	return nil
+}
+
+func TestInstalls(t *testing.T) {
+	store := &memoryStore{choices: map[string]bool{}}
+	m, err := plugins.NewWith(builtin.Manifests(), store)
+	require.NoError(t, err)
+	ctx := context.Background()
+	user := uuid.NewV7()
+
+	listed, err := m.Listing(ctx, user, "")
+	require.NoError(t, err)
+	for _, l := range listed {
+		require.True(t, l.Installed, l.Manifest.ID)
+	}
+
+	require.NoError(t, m.SetInstalled(ctx, user, "code", false))
+	require.ErrorIs(t, m.SetInstalled(ctx, user, "iframe", true), plugins.ErrUnknown)
+	listed, err = m.Listing(ctx, user, "КОД")
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	require.False(t, listed[0].Installed)
+
+	listed, err = m.Listing(ctx, user, "формула")
+	require.NoError(t, err)
+	require.Equal(t, "math", listed[0].Manifest.ID)
 }

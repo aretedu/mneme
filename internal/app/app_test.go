@@ -27,11 +27,12 @@ func TestNewRejectsInvalidConfigBeforeConnecting(t *testing.T) {
 
 func TestNewReportsDatabaseConnectionError(t *testing.T) {
 	cfg, err := app.LoadConfig(map[string]string{
-		"MNEME_CARDS_DATABASE_URL":  "postgres://%zz",
-		"MNEME_DECKS_DATABASE_URL":  "postgres://%zz",
-		"MNEME_REVIEW_DATABASE_URL": "postgres://%zz",
-		"MNEME_DRIVE_GRPC_TARGET":   "drive:9090",
-		"MNEME_USERS_GRPC_TARGET":   "users:9090",
+		"MNEME_CARDS_DATABASE_URL":   "postgres://%zz",
+		"MNEME_DECKS_DATABASE_URL":   "postgres://%zz",
+		"MNEME_PLUGINS_DATABASE_URL": "postgres://%zz",
+		"MNEME_REVIEW_DATABASE_URL":  "postgres://%zz",
+		"MNEME_DRIVE_GRPC_TARGET":    "drive:9090",
+		"MNEME_USERS_GRPC_TARGET":    "users:9090",
 	})
 	require.NoError(t, err)
 
@@ -43,11 +44,12 @@ func TestNewReportsDatabaseConnectionError(t *testing.T) {
 
 func TestHandlerAppliesMiddleware(t *testing.T) {
 	cfg, err := app.LoadConfig(map[string]string{
-		"MNEME_CARDS_DATABASE_URL":  "postgres://localhost/mneme",
-		"MNEME_DECKS_DATABASE_URL":  "postgres://localhost/mneme",
-		"MNEME_REVIEW_DATABASE_URL": "postgres://localhost/mneme",
-		"MNEME_DRIVE_GRPC_TARGET":   "drive:9090",
-		"MNEME_USERS_GRPC_TARGET":   "users:9090",
+		"MNEME_CARDS_DATABASE_URL":   "postgres://localhost/mneme",
+		"MNEME_DECKS_DATABASE_URL":   "postgres://localhost/mneme",
+		"MNEME_PLUGINS_DATABASE_URL": "postgres://localhost/mneme",
+		"MNEME_REVIEW_DATABASE_URL":  "postgres://localhost/mneme",
+		"MNEME_DRIVE_GRPC_TARGET":    "drive:9090",
+		"MNEME_USERS_GRPC_TARGET":    "users:9090",
 	})
 	require.NoError(t, err)
 	var seen uuid.UUID
@@ -100,11 +102,12 @@ func TestHandlerAccessLogNamesRouteAndUser(t *testing.T) {
 	slog.SetDefault(logging.New(&buf, logging.Config{}))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 	cfg, err := app.LoadConfig(map[string]string{
-		"MNEME_CARDS_DATABASE_URL":  "postgres://localhost/mneme",
-		"MNEME_DECKS_DATABASE_URL":  "postgres://localhost/mneme",
-		"MNEME_REVIEW_DATABASE_URL": "postgres://localhost/mneme",
-		"MNEME_DRIVE_GRPC_TARGET":   "drive:9090",
-		"MNEME_USERS_GRPC_TARGET":   "users:9090",
+		"MNEME_CARDS_DATABASE_URL":   "postgres://localhost/mneme",
+		"MNEME_DECKS_DATABASE_URL":   "postgres://localhost/mneme",
+		"MNEME_PLUGINS_DATABASE_URL": "postgres://localhost/mneme",
+		"MNEME_REVIEW_DATABASE_URL":  "postgres://localhost/mneme",
+		"MNEME_DRIVE_GRPC_TARGET":    "drive:9090",
+		"MNEME_USERS_GRPC_TARGET":    "users:9090",
 	})
 	require.NoError(t, err)
 	routes := http.NewServeMux()

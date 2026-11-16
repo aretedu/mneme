@@ -27,6 +27,7 @@ type deckResponse struct {
 	PublishedAt *time.Time      `json:"publishedAt"`
 	Origin      *originResponse `json:"origin"`
 	Copies      int             `json:"copies"`
+	FolderID    *uuid.UUID      `json:"folderId"`
 	CreatedAt   time.Time       `json:"createdAt"`
 	UpdatedAt   time.Time       `json:"updatedAt"`
 }
@@ -54,6 +55,7 @@ func toDeckResponse(deck domain.Deck) deckResponse {
 		ShareToken:  deck.ShareToken,
 		PublishedAt: deck.PublishedAt,
 		Copies:      deck.Copies,
+		FolderID:    deck.FolderID,
 		CreatedAt:   deck.CreatedAt,
 		UpdatedAt:   deck.UpdatedAt,
 	}
@@ -73,4 +75,25 @@ func toListResponse(decks []domain.Deck) listResponse {
 		out = append(out, toDeckResponseWithOrigin(deck))
 	}
 	return listResponse{Decks: out}
+}
+
+type folderRequest struct {
+	Name     string     `json:"name"`
+	ParentID *uuid.UUID `json:"parentId"`
+}
+
+type moveRequest struct {
+	FolderID *uuid.UUID `json:"folderId"`
+}
+
+type folderResponse struct {
+	ID        uuid.UUID  `json:"id"`
+	ParentID  *uuid.UUID `json:"parentId"`
+	Name      string     `json:"name"`
+	CreatedAt time.Time  `json:"createdAt"`
+	UpdatedAt time.Time  `json:"updatedAt"`
+}
+
+func toFolderResponse(f domain.Folder) folderResponse {
+	return folderResponse{ID: f.ID, ParentID: f.ParentID, Name: f.Name, CreatedAt: f.CreatedAt, UpdatedAt: f.UpdatedAt}
 }

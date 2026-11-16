@@ -6,6 +6,7 @@ package mocks
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"github.com/aretedu/mneme-cards/internal/decks/domain"
@@ -121,6 +122,84 @@ func (_c *MockDecks_Create_Call) RunAndReturn(run func(ctx context.Context, user
 	return _c
 }
 
+// CreateFolder provides a mock function for the type MockDecks
+func (_mock *MockDecks) CreateFolder(ctx context.Context, userID uuid.UUID, name string, parentID *uuid.UUID) (domain.Folder, error) {
+	ret := _mock.Called(ctx, userID, name, parentID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateFolder")
+	}
+
+	var r0 domain.Folder
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, *uuid.UUID) (domain.Folder, error)); ok {
+		return returnFunc(ctx, userID, name, parentID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, *uuid.UUID) domain.Folder); ok {
+		r0 = returnFunc(ctx, userID, name, parentID)
+	} else {
+		r0 = ret.Get(0).(domain.Folder)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string, *uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, name, parentID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDecks_CreateFolder_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateFolder'
+type MockDecks_CreateFolder_Call struct {
+	*mock.Call
+}
+
+// CreateFolder is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - name string
+//   - parentID *uuid.UUID
+func (_e *MockDecks_Expecter) CreateFolder(ctx any, userID any, name any, parentID any) *MockDecks_CreateFolder_Call {
+	return &MockDecks_CreateFolder_Call{Call: _e.mock.On("CreateFolder", ctx, userID, name, parentID)}
+}
+
+func (_c *MockDecks_CreateFolder_Call) Run(run func(ctx context.Context, userID uuid.UUID, name string, parentID *uuid.UUID)) *MockDecks_CreateFolder_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 *uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(*uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDecks_CreateFolder_Call) Return(folder domain.Folder, err error) *MockDecks_CreateFolder_Call {
+	_c.Call.Return(folder, err)
+	return _c
+}
+
+func (_c *MockDecks_CreateFolder_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, name string, parentID *uuid.UUID) (domain.Folder, error)) *MockDecks_CreateFolder_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Delete provides a mock function for the type MockDecks
 func (_mock *MockDecks) Delete(ctx context.Context, userID uuid.UUID, id uuid.UUID) error {
 	ret := _mock.Called(ctx, userID, id)
@@ -180,6 +259,69 @@ func (_c *MockDecks_Delete_Call) Return(err error) *MockDecks_Delete_Call {
 }
 
 func (_c *MockDecks_Delete_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID) error) *MockDecks_Delete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteFolder provides a mock function for the type MockDecks
+func (_mock *MockDecks) DeleteFolder(ctx context.Context, userID uuid.UUID, id uuid.UUID) error {
+	ret := _mock.Called(ctx, userID, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteFolder")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, userID, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockDecks_DeleteFolder_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteFolder'
+type MockDecks_DeleteFolder_Call struct {
+	*mock.Call
+}
+
+// DeleteFolder is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - id uuid.UUID
+func (_e *MockDecks_Expecter) DeleteFolder(ctx any, userID any, id any) *MockDecks_DeleteFolder_Call {
+	return &MockDecks_DeleteFolder_Call{Call: _e.mock.On("DeleteFolder", ctx, userID, id)}
+}
+
+func (_c *MockDecks_DeleteFolder_Call) Run(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID)) *MockDecks_DeleteFolder_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDecks_DeleteFolder_Call) Return(err error) *MockDecks_DeleteFolder_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockDecks_DeleteFolder_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID) error) *MockDecks_DeleteFolder_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -392,6 +534,152 @@ func (_c *MockDecks_List_Call) Return(decks []domain.Deck, err error) *MockDecks
 }
 
 func (_c *MockDecks_List_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) ([]domain.Deck, error)) *MockDecks_List_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListFolders provides a mock function for the type MockDecks
+func (_mock *MockDecks) ListFolders(ctx context.Context, userID uuid.UUID) ([]domain.Folder, error) {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListFolders")
+	}
+
+	var r0 []domain.Folder
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]domain.Folder, error)); ok {
+		return returnFunc(ctx, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []domain.Folder); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.Folder)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDecks_ListFolders_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListFolders'
+type MockDecks_ListFolders_Call struct {
+	*mock.Call
+}
+
+// ListFolders is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+func (_e *MockDecks_Expecter) ListFolders(ctx any, userID any) *MockDecks_ListFolders_Call {
+	return &MockDecks_ListFolders_Call{Call: _e.mock.On("ListFolders", ctx, userID)}
+}
+
+func (_c *MockDecks_ListFolders_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockDecks_ListFolders_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDecks_ListFolders_Call) Return(folders []domain.Folder, err error) *MockDecks_ListFolders_Call {
+	_c.Call.Return(folders, err)
+	return _c
+}
+
+func (_c *MockDecks_ListFolders_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) ([]domain.Folder, error)) *MockDecks_ListFolders_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// MoveDeck provides a mock function for the type MockDecks
+func (_mock *MockDecks) MoveDeck(ctx context.Context, userID uuid.UUID, id uuid.UUID, folderID *uuid.UUID) (domain.Deck, error) {
+	ret := _mock.Called(ctx, userID, id, folderID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for MoveDeck")
+	}
+
+	var r0 domain.Deck
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID) (domain.Deck, error)); ok {
+		return returnFunc(ctx, userID, id, folderID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID) domain.Deck); ok {
+		r0 = returnFunc(ctx, userID, id, folderID)
+	} else {
+		r0 = ret.Get(0).(domain.Deck)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, id, folderID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDecks_MoveDeck_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MoveDeck'
+type MockDecks_MoveDeck_Call struct {
+	*mock.Call
+}
+
+// MoveDeck is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - id uuid.UUID
+//   - folderID *uuid.UUID
+func (_e *MockDecks_Expecter) MoveDeck(ctx any, userID any, id any, folderID any) *MockDecks_MoveDeck_Call {
+	return &MockDecks_MoveDeck_Call{Call: _e.mock.On("MoveDeck", ctx, userID, id, folderID)}
+}
+
+func (_c *MockDecks_MoveDeck_Call) Run(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID, folderID *uuid.UUID)) *MockDecks_MoveDeck_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(*uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDecks_MoveDeck_Call) Return(deck domain.Deck, err error) *MockDecks_MoveDeck_Call {
+	_c.Call.Return(deck, err)
+	return _c
+}
+
+func (_c *MockDecks_MoveDeck_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID, folderID *uuid.UUID) (domain.Deck, error)) *MockDecks_MoveDeck_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -624,6 +912,90 @@ func (_c *MockDecks_Update_Call) RunAndReturn(run func(ctx context.Context, user
 	return _c
 }
 
+// UpdateFolder provides a mock function for the type MockDecks
+func (_mock *MockDecks) UpdateFolder(ctx context.Context, userID uuid.UUID, id uuid.UUID, name string, parentID *uuid.UUID) (domain.Folder, error) {
+	ret := _mock.Called(ctx, userID, id, name, parentID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateFolder")
+	}
+
+	var r0 domain.Folder
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string, *uuid.UUID) (domain.Folder, error)); ok {
+		return returnFunc(ctx, userID, id, name, parentID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string, *uuid.UUID) domain.Folder); ok {
+		r0 = returnFunc(ctx, userID, id, name, parentID)
+	} else {
+		r0 = ret.Get(0).(domain.Folder)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, string, *uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, id, name, parentID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDecks_UpdateFolder_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateFolder'
+type MockDecks_UpdateFolder_Call struct {
+	*mock.Call
+}
+
+// UpdateFolder is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - id uuid.UUID
+//   - name string
+//   - parentID *uuid.UUID
+func (_e *MockDecks_Expecter) UpdateFolder(ctx any, userID any, id any, name any, parentID any) *MockDecks_UpdateFolder_Call {
+	return &MockDecks_UpdateFolder_Call{Call: _e.mock.On("UpdateFolder", ctx, userID, id, name, parentID)}
+}
+
+func (_c *MockDecks_UpdateFolder_Call) Run(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID, name string, parentID *uuid.UUID)) *MockDecks_UpdateFolder_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		var arg4 *uuid.UUID
+		if args[4] != nil {
+			arg4 = args[4].(*uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDecks_UpdateFolder_Call) Return(folder domain.Folder, err error) *MockDecks_UpdateFolder_Call {
+	_c.Call.Return(folder, err)
+	return _c
+}
+
+func (_c *MockDecks_UpdateFolder_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID, name string, parentID *uuid.UUID) (domain.Folder, error)) *MockDecks_UpdateFolder_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // NewMockRepository creates a new instance of MockRepository. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
 // The first argument is typically a *testing.T value.
 func NewMockRepository(t interface {
@@ -719,6 +1091,135 @@ func (_c *MockRepository_Delete_Call) Return(err error) *MockRepository_Delete_C
 }
 
 func (_c *MockRepository_Delete_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID) error) *MockRepository_Delete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteFolder provides a mock function for the type MockRepository
+func (_mock *MockRepository) DeleteFolder(ctx context.Context, userID uuid.UUID, id uuid.UUID) error {
+	ret := _mock.Called(ctx, userID, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteFolder")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, userID, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_DeleteFolder_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteFolder'
+type MockRepository_DeleteFolder_Call struct {
+	*mock.Call
+}
+
+// DeleteFolder is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - id uuid.UUID
+func (_e *MockRepository_Expecter) DeleteFolder(ctx any, userID any, id any) *MockRepository_DeleteFolder_Call {
+	return &MockRepository_DeleteFolder_Call{Call: _e.mock.On("DeleteFolder", ctx, userID, id)}
+}
+
+func (_c *MockRepository_DeleteFolder_Call) Run(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID)) *MockRepository_DeleteFolder_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_DeleteFolder_Call) Return(err error) *MockRepository_DeleteFolder_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_DeleteFolder_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID) error) *MockRepository_DeleteFolder_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// DeleteUserFolders provides a mock function for the type MockRepository
+func (_mock *MockRepository) DeleteUserFolders(ctx context.Context, userID uuid.UUID) (int, error) {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteUserFolders")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (int, error)); ok {
+		return returnFunc(ctx, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) int); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_DeleteUserFolders_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteUserFolders'
+type MockRepository_DeleteUserFolders_Call struct {
+	*mock.Call
+}
+
+// DeleteUserFolders is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+func (_e *MockRepository_Expecter) DeleteUserFolders(ctx any, userID any) *MockRepository_DeleteUserFolders_Call {
+	return &MockRepository_DeleteUserFolders_Call{Call: _e.mock.On("DeleteUserFolders", ctx, userID)}
+}
+
+func (_c *MockRepository_DeleteUserFolders_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockRepository_DeleteUserFolders_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_DeleteUserFolders_Call) Return(n int, err error) *MockRepository_DeleteUserFolders_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockRepository_DeleteUserFolders_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) (int, error)) *MockRepository_DeleteUserFolders_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1113,6 +1614,63 @@ func (_c *MockRepository_Insert_Call) RunAndReturn(run func(ctx context.Context,
 	return _c
 }
 
+// InsertFolder provides a mock function for the type MockRepository
+func (_mock *MockRepository) InsertFolder(ctx context.Context, f domain.Folder) error {
+	ret := _mock.Called(ctx, f)
+
+	if len(ret) == 0 {
+		panic("no return value specified for InsertFolder")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Folder) error); ok {
+		r0 = returnFunc(ctx, f)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_InsertFolder_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'InsertFolder'
+type MockRepository_InsertFolder_Call struct {
+	*mock.Call
+}
+
+// InsertFolder is a helper method to define mock.On call
+//   - ctx context.Context
+//   - f domain.Folder
+func (_e *MockRepository_Expecter) InsertFolder(ctx any, f any) *MockRepository_InsertFolder_Call {
+	return &MockRepository_InsertFolder_Call{Call: _e.mock.On("InsertFolder", ctx, f)}
+}
+
+func (_c *MockRepository_InsertFolder_Call) Run(run func(ctx context.Context, f domain.Folder)) *MockRepository_InsertFolder_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 domain.Folder
+		if args[1] != nil {
+			arg1 = args[1].(domain.Folder)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_InsertFolder_Call) Return(err error) *MockRepository_InsertFolder_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_InsertFolder_Call) RunAndReturn(run func(ctx context.Context, f domain.Folder) error) *MockRepository_InsertFolder_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // List provides a mock function for the type MockRepository
 func (_mock *MockRepository) List(ctx context.Context, userID uuid.UUID) ([]domain.Deck, error) {
 	ret := _mock.Called(ctx, userID)
@@ -1177,6 +1735,74 @@ func (_c *MockRepository_List_Call) Return(decks []domain.Deck, err error) *Mock
 }
 
 func (_c *MockRepository_List_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) ([]domain.Deck, error)) *MockRepository_List_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListFolders provides a mock function for the type MockRepository
+func (_mock *MockRepository) ListFolders(ctx context.Context, userID uuid.UUID) ([]domain.Folder, error) {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListFolders")
+	}
+
+	var r0 []domain.Folder
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]domain.Folder, error)); ok {
+		return returnFunc(ctx, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []domain.Folder); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.Folder)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ListFolders_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListFolders'
+type MockRepository_ListFolders_Call struct {
+	*mock.Call
+}
+
+// ListFolders is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+func (_e *MockRepository_Expecter) ListFolders(ctx any, userID any) *MockRepository_ListFolders_Call {
+	return &MockRepository_ListFolders_Call{Call: _e.mock.On("ListFolders", ctx, userID)}
+}
+
+func (_c *MockRepository_ListFolders_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockRepository_ListFolders_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ListFolders_Call) Return(folders []domain.Folder, err error) *MockRepository_ListFolders_Call {
+	_c.Call.Return(folders, err)
+	return _c
+}
+
+func (_c *MockRepository_ListFolders_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) ([]domain.Folder, error)) *MockRepository_ListFolders_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1261,6 +1887,81 @@ func (_c *MockRepository_ListPublic_Call) RunAndReturn(run func(ctx context.Cont
 	return _c
 }
 
+// MoveDeck provides a mock function for the type MockRepository
+func (_mock *MockRepository) MoveDeck(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, folderID *uuid.UUID, at time.Time) error {
+	ret := _mock.Called(ctx, userID, deckID, folderID, at)
+
+	if len(ret) == 0 {
+		panic("no return value specified for MoveDeck")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID, time.Time) error); ok {
+		r0 = returnFunc(ctx, userID, deckID, folderID, at)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_MoveDeck_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MoveDeck'
+type MockRepository_MoveDeck_Call struct {
+	*mock.Call
+}
+
+// MoveDeck is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - folderID *uuid.UUID
+//   - at time.Time
+func (_e *MockRepository_Expecter) MoveDeck(ctx any, userID any, deckID any, folderID any, at any) *MockRepository_MoveDeck_Call {
+	return &MockRepository_MoveDeck_Call{Call: _e.mock.On("MoveDeck", ctx, userID, deckID, folderID, at)}
+}
+
+func (_c *MockRepository_MoveDeck_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, folderID *uuid.UUID, at time.Time)) *MockRepository_MoveDeck_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *uuid.UUID
+		if args[3] != nil {
+			arg3 = args[3].(*uuid.UUID)
+		}
+		var arg4 time.Time
+		if args[4] != nil {
+			arg4 = args[4].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_MoveDeck_Call) Return(err error) *MockRepository_MoveDeck_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_MoveDeck_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, folderID *uuid.UUID, at time.Time) error) *MockRepository_MoveDeck_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Update provides a mock function for the type MockRepository
 func (_mock *MockRepository) Update(ctx context.Context, deck domain.Deck) error {
 	ret := _mock.Called(ctx, deck)
@@ -1314,6 +2015,63 @@ func (_c *MockRepository_Update_Call) Return(err error) *MockRepository_Update_C
 }
 
 func (_c *MockRepository_Update_Call) RunAndReturn(run func(ctx context.Context, deck domain.Deck) error) *MockRepository_Update_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateFolder provides a mock function for the type MockRepository
+func (_mock *MockRepository) UpdateFolder(ctx context.Context, f domain.Folder) error {
+	ret := _mock.Called(ctx, f)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateFolder")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Folder) error); ok {
+		r0 = returnFunc(ctx, f)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_UpdateFolder_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateFolder'
+type MockRepository_UpdateFolder_Call struct {
+	*mock.Call
+}
+
+// UpdateFolder is a helper method to define mock.On call
+//   - ctx context.Context
+//   - f domain.Folder
+func (_e *MockRepository_Expecter) UpdateFolder(ctx any, f any) *MockRepository_UpdateFolder_Call {
+	return &MockRepository_UpdateFolder_Call{Call: _e.mock.On("UpdateFolder", ctx, f)}
+}
+
+func (_c *MockRepository_UpdateFolder_Call) Run(run func(ctx context.Context, f domain.Folder)) *MockRepository_UpdateFolder_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 domain.Folder
+		if args[1] != nil {
+			arg1 = args[1].(domain.Folder)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_UpdateFolder_Call) Return(err error) *MockRepository_UpdateFolder_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_UpdateFolder_Call) RunAndReturn(run func(ctx context.Context, f domain.Folder) error) *MockRepository_UpdateFolder_Call {
 	_c.Call.Return(run)
 	return _c
 }

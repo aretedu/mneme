@@ -130,8 +130,9 @@ type Plugin struct {
 	Author      string
 	Builtin     bool
 	Placements  []string
+	Installed   bool
 }
 
 type Plugins interface {
-	Published() []Plugin
+	Published(ctx context.Context, userID uuid.UUID, query string) ([]Plugin, error)
 }

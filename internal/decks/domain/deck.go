@@ -22,6 +22,7 @@ type Deck struct {
 	PublishedAt *time.Time
 	Origin      *Origin
 	Copies      int
+	FolderID    *uuid.UUID
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }

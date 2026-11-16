@@ -10,6 +10,7 @@ import (
 	"github.com/aretedu/mneme-cards/internal/app"
 	cardsconfig "github.com/aretedu/mneme-cards/internal/cards/config"
 	decksconfig "github.com/aretedu/mneme-cards/internal/decks/config"
+	pluginsconfig "github.com/aretedu/mneme-cards/internal/plugins/config"
 	reviewconfig "github.com/aretedu/mneme-cards/internal/review/config"
 	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/telemetry"
@@ -19,11 +20,12 @@ const databaseURL = "postgres://user:secret@localhost:5432/mneme"
 
 func environment(overrides map[string]string) map[string]string {
 	env := map[string]string{
-		"MNEME_CARDS_DATABASE_URL":  databaseURL,
-		"MNEME_DECKS_DATABASE_URL":  databaseURL,
-		"MNEME_REVIEW_DATABASE_URL": databaseURL,
-		"MNEME_DRIVE_GRPC_TARGET":   "drive:9090",
-		"MNEME_USERS_GRPC_TARGET":   "users:9090",
+		"MNEME_CARDS_DATABASE_URL":   databaseURL,
+		"MNEME_DECKS_DATABASE_URL":   databaseURL,
+		"MNEME_PLUGINS_DATABASE_URL": databaseURL,
+		"MNEME_REVIEW_DATABASE_URL":  databaseURL,
+		"MNEME_DRIVE_GRPC_TARGET":    "drive:9090",
+		"MNEME_USERS_GRPC_TARGET":    "users:9090",
 	}
 	for key, value := range overrides {
 		env[key] = value
@@ -56,9 +58,10 @@ func TestLoadConfigDefaults(t *testing.T) {
 			TraceSampleRatio: 1,
 			MetricsInterval:  15 * time.Second,
 		},
-		Cards:  cardsconfig.Config{MaxBodyBytes: 65536, MaxImageBytes: 10485760, DatabaseURL: databaseURL},
-		Decks:  decksconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
-		Review: reviewconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL, NewCardsPerDay: 20},
+		Cards:   cardsconfig.Config{MaxBodyBytes: 65536, MaxImageBytes: 10485760, DatabaseURL: databaseURL},
+		Decks:   decksconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
+		Plugins: pluginsconfig.Config{DatabaseURL: databaseURL},
+		Review:  reviewconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL, NewCardsPerDay: 20},
 	}, cfg)
 }
 
@@ -112,9 +115,10 @@ func TestLoadConfigOverrides(t *testing.T) {
 			TraceSampleRatio: 0.25,
 			MetricsInterval:  5 * time.Second,
 		},
-		Cards:  cardsconfig.Config{MaxBodyBytes: 2048, MaxImageBytes: 10485760, DatabaseURL: databaseURL},
-		Decks:  decksconfig.Config{MaxBodyBytes: 1024, DatabaseURL: databaseURL},
-		Review: reviewconfig.Config{MaxBodyBytes: 512, DatabaseURL: databaseURL, NewCardsPerDay: 5},
+		Cards:   cardsconfig.Config{MaxBodyBytes: 2048, MaxImageBytes: 10485760, DatabaseURL: databaseURL},
+		Decks:   decksconfig.Config{MaxBodyBytes: 1024, DatabaseURL: databaseURL},
+		Plugins: pluginsconfig.Config{DatabaseURL: databaseURL},
+		Review:  reviewconfig.Config{MaxBodyBytes: 512, DatabaseURL: databaseURL, NewCardsPerDay: 5},
 	}, cfg)
 }
 

@@ -22,6 +22,11 @@ type Decks interface {
 	Exists(ctx context.Context, userID, id uuid.UUID) (bool, error)
 	SetVisibility(ctx context.Context, userID, id uuid.UUID, visibility domain.Visibility) (domain.Deck, error)
 	RotateShareLink(ctx context.Context, userID, id uuid.UUID) (domain.Deck, error)
+	MoveDeck(ctx context.Context, userID, id uuid.UUID, folderID *uuid.UUID) (domain.Deck, error)
+	ListFolders(ctx context.Context, userID uuid.UUID) ([]domain.Folder, error)
+	CreateFolder(ctx context.Context, userID uuid.UUID, name string, parentID *uuid.UUID) (domain.Folder, error)
+	UpdateFolder(ctx context.Context, userID, id uuid.UUID, name string, parentID *uuid.UUID) (domain.Folder, error)
+	DeleteFolder(ctx context.Context, userID, id uuid.UUID) error
 }
 
 type Repository interface {
@@ -35,6 +40,12 @@ type Repository interface {
 	GetShared(ctx context.Context, token string) (domain.Deck, error)
 	ListPublic(ctx context.Context, query string, limit, offset int) ([]domain.Deck, error)
 	IncrementCopies(ctx context.Context, id uuid.UUID) error
+	MoveDeck(ctx context.Context, userID, deckID uuid.UUID, folderID *uuid.UUID, at time.Time) error
+	ListFolders(ctx context.Context, userID uuid.UUID) ([]domain.Folder, error)
+	InsertFolder(ctx context.Context, f domain.Folder) error
+	UpdateFolder(ctx context.Context, f domain.Folder) error
+	DeleteFolder(ctx context.Context, userID, id uuid.UUID) error
+	DeleteUserFolders(ctx context.Context, userID uuid.UUID) (int, error)
 }
 
 type Secrets func() string
