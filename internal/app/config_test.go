@@ -18,6 +18,7 @@ func environment(overrides map[string]string) map[string]string {
 		"MNEME_IDENTITY_GOOGLE_CLIENT_SECRET": "very-secret",
 		"MNEME_CARDS_GRPC_TARGET":             "cards:9090",
 		"MNEME_DRIVE_GRPC_TARGET":             "drive:9090",
+		"MNEME_AUDIO_GRPC_TARGET":             "audio:9090",
 	}
 	for k, v := range overrides {
 		env[k] = v

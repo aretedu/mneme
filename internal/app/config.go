@@ -30,6 +30,7 @@ type Config struct {
 	Telemetry telemetry.Config      `envPrefix:"TELEMETRY_"`
 	Cards     CardsConfig           `envPrefix:"CARDS_"`
 	Drive     DriveConfig           `envPrefix:"DRIVE_"`
+	Audio     DriveConfig           `envPrefix:"AUDIO_"`
 	Accounts  accountsconfig.Config `envPrefix:"ACCOUNTS_"`
 	Identity  identityconfig.Config `envPrefix:"IDENTITY_"`
 }
@@ -62,7 +63,7 @@ func (c DriveConfig) Validate() error {
 		errs = append(errs, errors.New("timeout must be positive"))
 	}
 	if err := errors.Join(errs...); err != nil {
-		return fmt.Errorf("drive config: %w", err)
+		return fmt.Errorf("client config: %w", err)
 	}
 	return nil
 }
@@ -99,6 +100,7 @@ func (c Config) Validate() error {
 		c.Telemetry.Validate(),
 		c.Cards.Validate(),
 		c.Drive.Validate(),
+		c.Audio.Validate(),
 		c.Accounts.Validate(),
 		c.Identity.Validate(),
 	)

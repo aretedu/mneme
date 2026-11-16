@@ -22,6 +22,7 @@ tasks:
       MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: '{{.MNEME_IDENTITY_GOOGLE_CLIENT_SECRET | default "mneme-local-secret"}}'
       MNEME_CARDS_GRPC_TARGET: '{{.MNEME_CARDS_GRPC_TARGET | default "127.0.0.1:9091"}}'
       MNEME_DRIVE_GRPC_TARGET: '{{.MNEME_DRIVE_GRPC_TARGET | default "127.0.0.1:9093"}}'
+      MNEME_AUDIO_GRPC_TARGET: '{{.MNEME_AUDIO_GRPC_TARGET | default "127.0.0.1:9094"}}'
     cmds:
       - go run ./cmd/users
 

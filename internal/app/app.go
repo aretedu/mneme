@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
+	audiov1 "github.com/aretedu/mneme-contracts/gen/go/mneme/audio/v1"
 	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
 	drivev1 "github.com/aretedu/mneme-contracts/gen/go/mneme/drive/v1"
 	"github.com/aretedu/mneme-kit/auth"
@@ -64,6 +65,7 @@ func Run(ctx context.Context) error {
 		"google_issuer", cfg.Identity.GoogleIssuer,
 		"cards_grpc", cfg.Cards.GRPCTarget,
 		"drive_grpc", cfg.Drive.GRPCTarget,
+		"audio_grpc", cfg.Audio.GRPCTarget,
 	)
 
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
@@ -117,6 +119,12 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	}
 	a.onClose(func() { _ = driveConn.Close() })
 
+	audioConn, err := grpcx.Dial(cfg.Audio.GRPCTarget)
+	if err != nil {
+		return nil, fmt.Errorf("connect audio: %w", err)
+	}
+	a.onClose(func() { _ = audioConn.Close() })
+
 	accountsModule, err := accounts.New(cfg.Accounts, accountsPool)
 	if err != nil {
 		return nil, fmt.Errorf("init accounts module: %w", err)
@@ -126,6 +134,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 		return nil, fmt.Errorf("init identity module: %w", err)
 	}
 	accountsModule.OnDelete(cardsData{client: cardsv1.NewUserDataServiceClient(cardsConn), timeout: cfg.Cards.Timeout}.Delete)
+	accountsModule.OnDelete(audioData{client: audiov1.NewUserDataServiceClient(audioConn), timeout: cfg.Audio.Timeout}.Delete)
 	accountsModule.OnDelete(driveData{client: drivev1.NewUserDataServiceClient(driveConn), timeout: cfg.Drive.Timeout}.Delete)
 	accountsModule.OnDelete(identityModule.Forget)
 	slog.InfoContext(ctx, "modules ready", "modules", []string{"accounts", "identity"})
