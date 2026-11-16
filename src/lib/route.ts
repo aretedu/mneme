@@ -5,6 +5,7 @@ export type RegistrySection = "decks" | "plugins" | "characters";
 export type LibrarySection = "files" | "characters" | "plugins";
 
 export type Route =
+  | { page: "home" }
   | { page: "decks"; folder: string | null }
   | { page: "deck"; deck: string; tab: DeckTab }
   | { page: "registry"; section: RegistrySection; q: string }
@@ -28,11 +29,14 @@ export function parseRoute(pathname: string, search = ""): Route {
     return { page: "library", section: (m[1] as LibrarySection | undefined) ?? "files" };
   }
   if ((m = /^\/shared\/([A-Za-z0-9_-]{20,128})$/.exec(path))) return { page: "shared", token: m[1]! };
-  return { page: "decks", folder: null };
+  if (path === "/decks") return { page: "decks", folder: null };
+  return { page: "home" };
 }
 
 export function formatRoute(route: Route): string {
   switch (route.page) {
+    case "home":
+      return "/";
     case "decks":
       return route.folder ? `/decks/f/${route.folder}` : "/decks";
     case "deck":

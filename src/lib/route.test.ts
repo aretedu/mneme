@@ -5,7 +5,7 @@ const DECK = "0195f4d2-8b1e-7c3a-9f00-0000000000d1";
 
 describe("routes", () => {
   it.each<[string, string, Route]>([
-    ["/", "", { page: "decks", folder: null }],
+    ["/", "", { page: "home" }],
     ["/decks/", "", { page: "decks", folder: null }],
     [`/decks/f/${DECK.toUpperCase()}`, "", { page: "decks", folder: DECK }],
     [`/deck/${DECK}`, "", { page: "deck", deck: DECK, tab: "cards" }],
@@ -14,14 +14,15 @@ describe("routes", () => {
     ["/registry/characters", "", { page: "registry", section: "characters", q: "" }],
     ["/library/plugins", "", { page: "library", section: "plugins" }],
     ["/shared/abcdefghijklmnopqrstu", "", { page: "shared", token: "abcdefghijklmnopqrstu" }],
-    ["/deck/not-an-id", "", { page: "decks", folder: null }],
-    ["/anything", "", { page: "decks", folder: null }],
+    ["/deck/not-an-id", "", { page: "home" }],
+    ["/anything", "", { page: "home" }],
   ])("parses %s%s", (path, search, route) => {
     expect(parseRoute(path, search)).toEqual(route);
   });
 
   it("formats and parses back", () => {
     const routes: Route[] = [
+      { page: "home" },
       { page: "decks", folder: null },
       { page: "decks", folder: DECK },
       { page: "deck", deck: DECK, tab: "cards" },

@@ -9,6 +9,7 @@ import { RegistryPage } from "./components/RegistryPage";
 import { LibraryPage } from "./components/LibraryPage";
 import { DeckBrowser } from "./components/DeckBrowser";
 import { DeckPage } from "./components/DeckPage";
+import { HomePage } from "./components/HomePage";
 import { Sky } from "./components/Sky";
 import { Segmented } from "./components/Segmented";
 
@@ -135,7 +136,7 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
 
   const updateDeck = (deck: Deck) => setDecks((prev) => prev.map((d) => (d.id === deck.id ? deck : d)));
 
-  const top: Top | null = route.page === "registry" ? "registry" : route.page === "library" ? "library" : route.page === "shared" ? null : "decks";
+  const top: Top | null = route.page === "registry" ? "registry" : route.page === "library" ? "library" : route.page === "decks" || route.page === "deck" ? "decks" : null;
   const deck = route.page === "deck" ? decks.find((d) => d.id === route.deck) : undefined;
 
   const loadShared = useCallback(() => api.registry.shared(route.page === "shared" ? route.token : ""), [api, route]);
@@ -144,7 +145,7 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
   return (
     <div className="shell">
       <header className="top">
-        <a className="brand" {...linkProps({ page: "decks", folder: null })}>
+        <a className="brand" {...linkProps({ page: "home" })}>
           mneme
         </a>
         <Segmented
@@ -162,7 +163,7 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
         <AccountMenu user={user} onSignOut={onSignOut} onDelete={onDelete} />
       </header>
 
-      <main>
+      <main className={route.page === "home" ? "bare" : undefined}>
         {error && (
           <div className="notice" role="alert">
             <span>{error}</span>
@@ -185,6 +186,8 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
           <LibraryPage api={api} section={route.section} onChanged={() => undefined} />
         ) : loading ? (
           <p className="empty">завантаження…</p>
+        ) : route.page === "home" ? (
+          <HomePage api={api} user={user} decks={decks} />
         ) : route.page === "deck" ? (
           deck ? (
             <DeckPage

@@ -133,15 +133,11 @@ button:disabled { cursor: not-allowed; }
   min-height: 86vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 8px; text-align: center;
 }
-.sign-in-title { margin: 0; line-height: 0; }
-.wordmark { width: min(520px, 92vw); height: auto; display: block; }
-.wordmark-text { font: 700 210px var(--display); letter-spacing: -0.01em; }
-.wordmark-metal { animation: drift 38s ease-in-out infinite alternate; }
-@keyframes drift {
-  from { transform: translate(0, 0); }
-  to { transform: translate(420px, -40px); }
+.sign-in-title {
+  margin: 0; font: 700 clamp(88px, 22vw, 168px)/0.95 var(--display); letter-spacing: -0.02em;
+  color: #fff; text-shadow: 0 4px 28px rgb(20 70 140 / 0.35), 0 1px 0 rgb(255 255 255 / 0.6);
 }
-.sign-in-lead { margin: 4px 0 0; color: var(--pencil); font-size: 17px; }
+.sign-in-lead { margin: 8px 0 0; color: #fff; font-size: 18px; font-weight: 500; text-shadow: 0 1px 10px rgb(20 70 140 / 0.45); }
 .sign-in .notice { margin: 16px 0 0; }
 .google { display: inline-block; margin-top: 28px; text-decoration: none; padding: 11px 22px; }
 
@@ -987,3 +983,52 @@ a.brand { text-decoration: none; }
 
 .top .account { margin-left: auto; }
 @media (max-width: 520px) { .top .segmented { order: 3; flex-basis: 100%; } }
+
+main.bare { background: none; border: 0; box-shadow: none; padding: 0; }
+.home { display: flex; flex-direction: column; gap: 20px; }
+.home-greeting {
+  margin: 4px 0 0; font: 700 clamp(30px, 6vw, 44px)/1.05 var(--display); letter-spacing: -0.01em;
+  color: #fff; text-shadow: 0 2px 16px rgb(20 70 140 / 0.35);
+}
+.home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; }
+.home-panel {
+  display: flex; flex-direction: column; gap: 16px; min-width: 0;
+  background: var(--paper); border: 4px solid var(--panel-border); border-radius: 26px;
+  box-shadow: var(--panel-shadow); padding: 22px;
+}
+.home-panel h2 { margin: 0; font: 650 20px/1.2 var(--display); }
+.home-panel p { margin: 4px 0 0; }
+.home-panel > .row { margin-top: auto; }
+.home-cards { grid-column: span 2; }
+.home-panel-head { display: flex; gap: 14px; align-items: flex-start; }
+.home-icon {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px;
+  color: var(--accent-deep); background: var(--accent-wash); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7);
+}
+.home-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.home-stat { display: flex; flex-direction: column-reverse; gap: 2px; padding: 12px 14px; border-radius: 16px; background: var(--accent-wash); min-width: 0; }
+.home-stat dt { font-size: 12px; color: var(--pencil); overflow-wrap: anywhere; }
+.home-stat dd { margin: 0; font: 650 26px/1.1 var(--display); }
+.home-recent { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.home-recent li { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 12px; transition: background .15s; }
+.home-recent li:hover { background: var(--accent-wash); }
+.home-recent li > a:first-child { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; color: inherit; text-decoration: none; font-weight: 500; }
+.home-recent li > a:first-child span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-recent .link { font-size: 13px; text-decoration: none; }
+.panel-link { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.home-panel .usage-used { font-size: 30px; }
+.home-panel.soon { background: rgb(255 255 255 / 0.55); border-color: rgb(255 255 255 / 0.6); box-shadow: 0 10px 30px -18px rgb(20 70 140 / 0.45); }
+.home-panel.soon .home-icon { color: var(--pencil); background: rgb(255 255 255 / 0.6); }
+.soon-badge {
+  margin-top: auto; align-self: flex-start; font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
+  padding: 4px 10px; border-radius: 999px; color: var(--pencil); background: rgb(255 255 255 / 0.7);
+}
+@media (prefers-color-scheme: dark) {
+  .home-panel.soon { background: rgb(20 32 52 / 0.55); border-color: rgb(255 255 255 / 0.12); }
+  .home-panel.soon .home-icon, .soon-badge { background: rgb(255 255 255 / 0.08); }
+}
+@media (max-width: 620px) {
+  .home-cards { grid-column: auto; }
+  .home-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-panel { padding: 18px; border-width: 3px; border-radius: 22px; }
+}
