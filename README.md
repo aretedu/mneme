@@ -12,7 +12,6 @@ Shared Go code of mneme services. Only infrastructure, no product logic.
 | `telemetry` | OpenTelemetry setup: traces, metrics, logs over OTLP/HTTP, each off when its endpoint is empty |
 | `grpcx` | gRPC server and client with tracing and health |
 | `images` | safe image normalization: decode JPEG/PNG/WebP with size and pixel limits, EXIF orientation, resize, re-encode without metadata |
-| `objectstore` | S3-compatible object storage client (bucket bootstrap, put/get/copy/delete) |
 
 ```
 task test / task test:race / task lint
