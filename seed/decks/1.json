@@ -1,0 +1,245 @@
+{
+  "format": "mneme-deck",
+  "version": 1,
+  "deck": {
+    "name": "Алгебра: основні формули",
+    "description": "Формули, які варто знати напам'ять."
+  },
+  "cards": [
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Квадрат суми "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "(a+b)^2",
+                  "speak": "а плюс бе в квадраті"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "a^2 + 2ab + b^2",
+              "speak": "а квадрат плюс два а бе плюс бе квадрат"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Різниця квадратів "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "a^2 - b^2",
+                  "speak": "а квадрат мінус бе квадрат"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "(a-b)(a+b)",
+              "speak": "а мінус бе на а плюс бе"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Площа круга радіуса "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "r",
+                  "speak": "ер"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "S = \\pi r^2",
+              "speak": "ес дорівнює пі ер квадрат"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Теорема Піфагора для катетів "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "a, b",
+                  "speak": "а, бе"
+                }
+              },
+              {
+                "type": "text",
+                "text": " і гіпотенузи "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "c",
+                  "speak": "це"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "a^2 + b^2 = c^2",
+              "speak": "а квадрат плюс бе квадрат дорівнює це квадрат"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Корені рівняння "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "ax^2 + bx + c = 0",
+                  "speak": "а ікс квадрат плюс бе ікс плюс це дорівнює нулю"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "x_{1,2} = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
+              "speak": "ікс дорівнює мінус бе плюс-мінус корінь з дискримінанта, поділене на два а"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Дискримінант квадратного рівняння позначають "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "D",
+                  "hint": "літера"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "D = b^2 - 4ac",
+              "speak": "де дорівнює бе квадрат мінус чотири а це"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

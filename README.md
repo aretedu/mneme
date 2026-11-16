@@ -21,6 +21,7 @@ task down
 task logs -- users gateway
 task psql:cards / task psql:users / task psql:drive / task psql:audio
 task down:volumes
+task seed       # demo decks and characters in the registry, author "mneme"
 ```
 
 Then open http://localhost: the gateway serves the built UI and the API on one origin.

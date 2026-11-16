@@ -33,7 +33,7 @@
 		reverse_proxy users:8080
 	}
 
-	@cards path /api/cards /api/cards/* /api/decks /api/decks/* /api/review/* /api/registry/*
+	@cards path /api/cards /api/cards/* /api/decks /api/decks/* /api/folders /api/folders/* /api/plugins /api/plugins/* /api/review/* /api/registry/*
 	handle @cards {
 		import signed_in
 		reverse_proxy cards:8080
@@ -77,7 +77,7 @@
 		encode zstd gzip
 		header {
 			Cache-Control no-cache
-			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		}
 		try_files {path} /index.html
 		file_server

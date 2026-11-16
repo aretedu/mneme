@@ -32,12 +32,21 @@ tasks:
     cmds:
       - docker compose logs -f {{.CLI_ARGS}}
 
+  seed:
+    desc: Publish demo decks and characters in the registry as the demo author "mneme" (safe to run again)
+    vars:
+      SEED_USER: '{{.MNEME_SEED_USER | default "01900000-0000-7000-8000-00000000d3e0"}}'
+    cmds:
+      - docker compose exec -T postgres psql -U users -d users -v ON_ERROR_STOP=1 -q -c "INSERT INTO users (id, display_name, avatar_url, created_at, updated_at) VALUES ('{{.SEED_USER}}', 'mneme', '', now(), now()) ON CONFLICT (id) DO NOTHING"
+      - MNEME_SEED_USER={{.SEED_USER}} docker compose run --rm --no-deps seed
+
   migrate:cards:
     desc: Apply migrations of every cards module
     cmds:
       - docker compose run --rm cards-decks-migrate
       - docker compose run --rm cards-cards-migrate
       - docker compose run --rm cards-review-migrate
+      - docker compose run --rm cards-plugins-migrate
 
   migrate:users:
     desc: Apply migrations of every users module

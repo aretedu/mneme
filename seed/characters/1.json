@@ -1,0 +1,10 @@
+{
+  "name": "Бабуся",
+  "voice": "uk-tetiana",
+  "params": {
+    "speed": 0.85,
+    "pitch": -1,
+    "pause": 0.5,
+    "expressiveness": 1
+  }
+}

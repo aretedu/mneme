@@ -1,0 +1,306 @@
+{
+  "format": "mneme-deck",
+  "version": 1,
+  "deck": {
+    "name": "Столиці Європи",
+    "description": "Географія з пропусками."
+  },
+  "cards": [
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Столиця Франції — "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "Париж",
+                  "hint": "місто"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Париж"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Столиця Німеччини — "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "Берлін",
+                  "hint": "місто"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Берлін"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Столиця Польщі — "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "Варшава",
+                  "hint": "місто"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Варшава"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Столиця Італії — "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "Рим",
+                  "hint": "місто"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Рим"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Столиця Іспанії — "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "Мадрид",
+                  "hint": "місто"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Мадрид"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Столиця Чехії — "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "Прага",
+                  "hint": "місто"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Прага"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Столиця Португалії — "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "Лісабон",
+                  "hint": "місто"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Лісабон"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Столиця Норвегії — "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "Осло",
+                  "hint": "місто"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Осло"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

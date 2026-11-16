@@ -1,0 +1,158 @@
+{
+  "format": "mneme-deck",
+  "version": 1,
+  "deck": {
+    "name": "Go: основи",
+    "description": "Синтаксис і стандартна бібліотека Go."
+  },
+  "cards": [
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Як оголосити змінну зі значенням 1 коротким записом?"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "go",
+              "code": "x := 1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Цикл від 0 до 9"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "go",
+              "code": "for i := 0; i < 10; i++ {\n\tfmt.Println(i)\n}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Як перевірити помилку після виклику функції?"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "go",
+              "code": "v, err := parse(input)\nif err != nil {\n\treturn fmt.Errorf(\"parse: %w\", err)\n}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Як запустити функцію в окремій горутині?"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "go",
+              "code": "go work(ctx)"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Ключове слово для відкладеного виклику — "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "defer"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "go",
+              "code": "f, err := os.Open(name)\nif err != nil {\n\treturn err\n}\ndefer f.Close()"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

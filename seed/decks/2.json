@@ -1,0 +1,378 @@
+{
+  "format": "mneme-deck",
+  "version": 1,
+  "deck": {
+    "name": "Англійська: тварини",
+    "description": "Слова з озвучкою носієм мови."
+  },
+  "cards": [
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "cat"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:en-kristin",
+              "autoplay": true
+            }
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "кіт"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:uk-tetiana",
+              "autoplay": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "dog"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:en-kristin",
+              "autoplay": true
+            }
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "собака"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:uk-tetiana",
+              "autoplay": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "fox"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:en-kristin",
+              "autoplay": true
+            }
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "лисиця"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:uk-tetiana",
+              "autoplay": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "owl"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:en-kristin",
+              "autoplay": true
+            }
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "сова"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:uk-tetiana",
+              "autoplay": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "horse"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:en-kristin",
+              "autoplay": true
+            }
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "кінь"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:uk-tetiana",
+              "autoplay": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "bear"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:en-kristin",
+              "autoplay": true
+            }
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "ведмідь"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:uk-tetiana",
+              "autoplay": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "rabbit"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:en-kristin",
+              "autoplay": true
+            }
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "кролик"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:uk-tetiana",
+              "autoplay": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "squirrel"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:en-kristin",
+              "autoplay": true
+            }
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "білка"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "voice",
+            "version": 1,
+            "params": {
+              "voice": "voice:uk-tetiana",
+              "autoplay": false
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

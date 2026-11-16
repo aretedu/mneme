@@ -55,6 +55,12 @@ services:
     volumes:
       - ../cards/internal/review/adapter/out/postgres/migrations:/migrations:ro
 
+  cards-plugins-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://cards:cards@postgres:5432/cards?sslmode=disable&x-migrations-table=plugins_schema_migrations", "up"]
+    volumes:
+      - ../cards/internal/plugins/adapter/out/postgres/migrations:/migrations:ro
+
   users-accounts-migrate:
     <<: *migrate
     command: ["-path=/migrations", "-database=postgres://users:users@postgres:5432/users?sslmode=disable&x-migrations-table=accounts_schema_migrations", "up"]
@@ -156,6 +162,7 @@ services:
       MNEME_CARDS_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
       MNEME_DECKS_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
       MNEME_REVIEW_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
+      MNEME_PLUGINS_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
       MNEME_DRIVE_GRPC_TARGET: drive:9090
       MNEME_USERS_GRPC_TARGET: users:9090
       MNEME_LOG_LEVEL: debug
@@ -169,6 +176,8 @@ services:
       cards-cards-migrate:
         condition: service_completed_successfully
       cards-review-migrate:
+        condition: service_completed_successfully
+      cards-plugins-migrate:
         condition: service_completed_successfully
       drive:
         condition: service_started
@@ -263,6 +272,16 @@ services:
         limits:
           memory: ${MNEME_AUDIO_MEMORY:-1536m}
     restart: unless-stopped
+
+  seed:
+    image: curlimages/curl:8.11.1
+    profiles: [tools]
+    entrypoint: ["sh", "/seed/seed.sh", "${MNEME_SEED_USER:-01900000-0000-7000-8000-00000000d3e0}", "/seed"]
+    volumes:
+      - ./seed:/seed:ro
+    depends_on:
+      - cards
+      - audio
 
   rustfs:
     image: rustfs/rustfs:1.0.3
