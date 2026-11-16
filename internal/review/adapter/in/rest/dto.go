@@ -4,6 +4,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/aretedu/mneme-cards/internal/content"
 	"github.com/aretedu/mneme-cards/internal/review/domain"
 	"github.com/aretedu/mneme-cards/internal/review/usecase"
 )
@@ -24,12 +25,14 @@ type stateResponse struct {
 }
 
 type itemResponse struct {
-	ID      uuid.UUID      `json:"id"`
-	DeckID  uuid.UUID      `json:"deckId"`
-	Title   string         `json:"title"`
-	Content string         `json:"content"`
-	Image   *imageResponse `json:"image"`
-	State   stateResponse  `json:"state"`
+	ID      uuid.UUID        `json:"id"`
+	DeckID  uuid.UUID        `json:"deckId"`
+	Title   string           `json:"title"`
+	Content string           `json:"content"`
+	Front   content.Document `json:"front"`
+	Back    content.Document `json:"back"`
+	Image   *imageResponse   `json:"image"`
+	State   stateResponse    `json:"state"`
 }
 
 type imageResponse struct {
@@ -84,6 +87,8 @@ func toQueueResponse(queue usecase.Queue) queueResponse {
 			DeckID:  item.Card.DeckID,
 			Title:   item.Card.Title,
 			Content: item.Card.Content,
+			Front:   item.Card.Front,
+			Back:    item.Card.Back,
 			Image:   toImageResponse(item.Card.Image),
 			State:   toStateResponse(item.State),
 		})

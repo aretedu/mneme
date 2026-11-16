@@ -31,7 +31,7 @@ func newImageFixture(t *testing.T) imageFixture {
 	files := mocks.NewMockFiles(t)
 	images := mocks.NewMockImageProcessor(t)
 	decks := mocks.NewMockDecks(t)
-	svc := usecase.NewService(repo, decks, files, images, func() time.Time { return testTime })
+	svc := usecase.NewService(repo, decks, files, images, func() time.Time { return testTime }, testPlugins(t))
 	return imageFixture{svc: svc, repo: repo, files: files, images: images, decks: decks}
 }
 

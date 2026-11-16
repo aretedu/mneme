@@ -24,6 +24,7 @@ import (
 	"github.com/aretedu/mneme-cards/internal/cards/adapter/out/drive"
 	"github.com/aretedu/mneme-cards/internal/cards/adapter/out/processor"
 	"github.com/aretedu/mneme-cards/internal/decks"
+	"github.com/aretedu/mneme-cards/internal/plugins"
 	"github.com/aretedu/mneme-cards/internal/registry"
 	"github.com/aretedu/mneme-cards/internal/review"
 	"github.com/aretedu/mneme-cards/internal/transfer"
@@ -129,12 +130,17 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	imageLimits := images.DefaultLimits()
 	imageLimits.MaxBytes = cfg.Cards.MaxImageBytes
 
+	pluginsModule, err := plugins.New()
+	if err != nil {
+		return nil, fmt.Errorf("init plugins module: %w", err)
+	}
+
 	decksModule, err := decks.New(cfg.Decks, decksPool)
 	if err != nil {
 		return nil, fmt.Errorf("init decks module: %w", err)
 	}
 	imageProcessor := processor.NewProcessor(imageLimits)
-	cardsModule, err := cards.New(cfg.Cards, cardsPool, decksModule, files, imageProcessor)
+	cardsModule, err := cards.New(cfg.Cards, cardsPool, decksModule, files, imageProcessor, pluginsModule)
 	if err != nil {
 		return nil, fmt.Errorf("init cards module: %w", err)
 	}
@@ -151,6 +157,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 		registryDecks{decks: decksModule},
 		registryCards{cards: cardsModule},
 		registryAuthors{client: usersv1.NewUserServiceClient(usersConn), timeout: cfg.Users.Timeout},
+		registryPlugins{plugins: pluginsModule},
 	)
 
 	transferLimits := format.DefaultLimits()
@@ -165,9 +172,10 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	decksModule.OnDelete(cardsModule.DeleteByDeck)
 	cardsModule.OnDelete(reviewModule.Forget)
 
-	slog.InfoContext(ctx, "modules ready", "modules", []string{"decks", "cards", "review", "registry", "transfer"})
+	slog.InfoContext(ctx, "modules ready", "modules", []string{"plugins", "decks", "cards", "review", "registry", "transfer"})
 
 	mux := http.NewServeMux()
+	pluginsModule.Routes(mux)
 	decksModule.Routes(mux)
 	cardsModule.Routes(mux)
 	reviewModule.Routes(mux)
@@ -178,6 +186,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	a.grpc = grpcx.NewServer()
 	cardsv1.RegisterUserDataServiceServer(a.grpc, userData{decks: decksModule, cards: cardsModule})
 	cardsModule.RegisterGRPC(a.grpc)
+	cardsv1.RegisterDeckContentServiceServer(a.grpc, deckContent{decks: decksModule, cards: cardsModule})
 	healthpb.RegisterHealthServer(a.grpc, health.NewServer())
 	return a, nil
 }

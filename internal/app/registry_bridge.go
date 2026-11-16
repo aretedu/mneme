@@ -12,6 +12,7 @@ import (
 	cardsdomain "github.com/aretedu/mneme-cards/internal/cards/domain"
 	"github.com/aretedu/mneme-cards/internal/decks"
 	decksdomain "github.com/aretedu/mneme-cards/internal/decks/domain"
+	"github.com/aretedu/mneme-cards/internal/plugins"
 	registry "github.com/aretedu/mneme-cards/internal/registry/usecase"
 	usersv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/users/v1"
 )
@@ -104,7 +105,7 @@ func (r registryCards) List(ctx context.Context, deckID uuid.UUID) ([]registry.C
 	}
 	out := make([]registry.Card, 0, len(list))
 	for _, card := range list {
-		item := registry.Card{ID: card.ID, Title: card.Title, Content: card.Content}
+		item := registry.Card{ID: card.ID, Title: card.Title, Content: card.Content, Front: card.Front, Back: card.Back}
 		if card.Image != nil {
 			item.Image = &registry.Image{ID: card.Image.ID, Width: card.Image.Width, Height: card.Image.Height}
 		}
@@ -163,4 +164,23 @@ func (r registryAuthors) Lookup(ctx context.Context, ids []uuid.UUID) (map[uuid.
 		out[id] = registry.Author{ID: id, DisplayName: user.GetDisplayName(), AvatarURL: user.GetAvatarUrl()}
 	}
 	return out, nil
+}
+
+type registryPlugins struct {
+	plugins *plugins.Module
+}
+
+var _ registry.Plugins = registryPlugins{}
+
+func (r registryPlugins) Published() []registry.Plugin {
+	list := r.plugins.List()
+	out := make([]registry.Plugin, 0, len(list))
+	for _, p := range list {
+		placements := make([]string, 0, len(p.Placements))
+		for _, pl := range p.Placements {
+			placements = append(placements, string(pl))
+		}
+		out = append(out, registry.Plugin{ID: p.ID, Version: p.Version, Name: p.Name, Description: p.Description, Author: p.Author, Builtin: p.Builtin, Placements: placements})
+	}
+	return out
 }

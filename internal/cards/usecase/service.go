@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/aretedu/mneme-cards/internal/cards/domain"
+	"github.com/aretedu/mneme-cards/internal/content"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
 
@@ -31,13 +32,30 @@ type Service struct {
 	files       Files
 	images      ImageProcessor
 	clock       Clock
+	plugins     content.Plugins
 	deleteHooks []DeleteHook
 }
 
 var _ Cards = (*Service)(nil)
 
-func NewService(repo Repository, decks Decks, files Files, images ImageProcessor, clock Clock) *Service {
-	return &Service{repo: repo, decks: decks, files: files, images: images, clock: clock}
+func NewService(repo Repository, decks Decks, files Files, images ImageProcessor, clock Clock, plugins content.Plugins) *Service {
+	return &Service{repo: repo, decks: decks, files: files, images: images, clock: clock, plugins: plugins}
+}
+
+func (s *Service) build(id, userID, deckID uuid.UUID, title, body string, front, back *content.Document, now time.Time) (domain.Card, error) {
+	in := CardInput{Title: title, Content: body, Front: front, Back: back}
+	if !in.Rich() {
+		return domain.NewCard(id, userID, deckID, title, body, now)
+	}
+	return domain.NewRichCard(id, userID, deckID, in.Sides(), s.plugins, now)
+}
+
+func (s *Service) edit(card *domain.Card, deckID uuid.UUID, title, body string, front, back *content.Document, now time.Time) error {
+	in := CardInput{Title: title, Content: body, Front: front, Back: back}
+	if !in.Rich() {
+		return card.Edit(deckID, title, body, now)
+	}
+	return card.EditRich(deckID, in.Sides(), s.plugins, now)
 }
 
 func (s *Service) OnDelete(hook DeleteHook) {
@@ -49,7 +67,7 @@ func (s *Service) now() time.Time {
 }
 
 func (s *Service) Create(ctx context.Context, userID uuid.UUID, in CardInput) (domain.Card, error) {
-	card, err := domain.NewCard(uuid.NewV7(), userID, in.DeckID, in.Title, in.Content, s.now())
+	card, err := s.build(uuid.NewV7(), userID, in.DeckID, in.Title, in.Content, in.Front, in.Back, s.now())
 	if err != nil {
 		return domain.Card{}, err
 	}
@@ -87,7 +105,7 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, in CardInput
 	}
 	previousDeck := card.DeckID
 
-	if err := card.Edit(in.DeckID, in.Title, in.Content, s.now()); err != nil {
+	if err := s.edit(&card, in.DeckID, in.Title, in.Content, in.Front, in.Back, s.now()); err != nil {
 		return domain.Card{}, err
 	}
 	if card.DeckID != previousDeck {
@@ -280,7 +298,7 @@ func (s *Service) CreateMany(ctx context.Context, userID, deckID uuid.UUID, item
 	now := s.now()
 	cards := make([]domain.Card, 0, len(items))
 	for i, item := range items {
-		card, err := domain.NewCard(uuid.NewV7(), userID, deckID, item.Title, item.Content, now.Add(time.Duration(i)*time.Microsecond))
+		card, err := s.build(uuid.NewV7(), userID, deckID, item.Title, item.Content, item.Front, item.Back, now.Add(time.Duration(i)*time.Microsecond))
 		if err != nil {
 			return 0, &domain.ValidationError{Message: fmt.Sprintf("card %d: %s", i+1, err.Error())}
 		}
@@ -354,7 +372,7 @@ func (s *Service) ApplyDeck(ctx context.Context, userID, deckID uuid.UUID, chang
 			return err
 		}
 		card := byID[edit.ID]
-		if err := card.Edit(deckID, edit.Title, edit.Content, now); err != nil {
+		if err := s.edit(&card, deckID, edit.Title, edit.Content, edit.Front, edit.Back, now); err != nil {
 			return err
 		}
 		updates = append(updates, card)
@@ -364,7 +382,7 @@ func (s *Service) ApplyDeck(ctx context.Context, userID, deckID uuid.UUID, chang
 		if item.Image != nil {
 			return &domain.ValidationError{Message: "new cards cannot carry photos here"}
 		}
-		card, err := domain.NewCard(uuid.NewV7(), userID, deckID, item.Title, item.Content, now.Add(time.Duration(i)*time.Microsecond))
+		card, err := s.build(uuid.NewV7(), userID, deckID, item.Title, item.Content, item.Front, item.Back, now.Add(time.Duration(i)*time.Microsecond))
 		if err != nil {
 			return err
 		}
@@ -408,7 +426,8 @@ func (s *Service) CopyDeck(ctx context.Context, fromDeckID, toUserID, toDeckID u
 		}
 	}()
 	for i, card := range source {
-		copied, err := domain.NewCard(uuid.NewV7(), toUserID, toDeckID, card.Title, card.Content, now.Add(time.Duration(i)*time.Microsecond))
+		front, back := card.Front, card.Back
+		copied, err := s.build(uuid.NewV7(), toUserID, toDeckID, card.Title, card.Content, &front, &back, now.Add(time.Duration(i)*time.Microsecond))
 		if err != nil {
 			return 0, err
 		}

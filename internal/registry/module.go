@@ -8,13 +8,15 @@ import (
 )
 
 type Module struct {
-	rest *rest.Handler
+	rest    *rest.Handler
+	plugins *rest.PluginsHandler
 }
 
-func New(decks usecase.Decks, cards usecase.Cards, authors usecase.Authors) *Module {
-	return &Module{rest: rest.NewHandler(usecase.NewService(decks, cards, authors))}
+func New(decks usecase.Decks, cards usecase.Cards, authors usecase.Authors, plugins usecase.Plugins) *Module {
+	return &Module{rest: rest.NewHandler(usecase.NewService(decks, cards, authors)), plugins: rest.NewPluginsHandler(plugins)}
 }
 
 func (m *Module) Routes(mux *http.ServeMux) {
 	m.rest.Routes(mux)
+	m.plugins.Routes(mux)
 }

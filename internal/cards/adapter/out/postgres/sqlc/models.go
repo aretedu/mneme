@@ -18,6 +18,8 @@ type Card struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	DeckID    uuid.UUID
+	Front     []byte
+	Back      []byte
 }
 
 type CardImage struct {

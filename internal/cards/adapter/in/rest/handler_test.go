@@ -1,6 +1,7 @@
 package rest_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -19,6 +20,7 @@ import (
 	"github.com/aretedu/mneme-cards/internal/cards/domain"
 	"github.com/aretedu/mneme-cards/internal/cards/usecase"
 	"github.com/aretedu/mneme-cards/internal/cards/usecase/mocks"
+	"github.com/aretedu/mneme-cards/internal/content"
 	"github.com/aretedu/mneme-kit/auth"
 )
 
@@ -53,9 +55,17 @@ func newCard(t *testing.T) domain.Card {
 
 func cardJSON(card domain.Card) string {
 	return fmt.Sprintf(
-		`{"id":%q,"userId":%q,"deckId":%q,"title":%q,"content":%q,"createdAt":%q,"updatedAt":%q,"image":null}`,
-		card.ID.String(), card.UserID.String(), card.DeckID.String(), card.Title, card.Content, timestamp, timestamp,
+		`{"id":%q,"userId":%q,"deckId":%q,"title":%q,"content":%q,"front":%s,"back":%s,"createdAt":%q,"updatedAt":%q,"image":null}`,
+		card.ID.String(), card.UserID.String(), card.DeckID.String(), card.Title, card.Content, documentJSON(card.Front), documentJSON(card.Back), timestamp, timestamp,
 	)
+}
+
+func documentJSON(doc content.Document) string {
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		panic(err)
+	}
+	return string(raw)
 }
 
 func errorJSON(message string) string {

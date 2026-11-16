@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/aretedu/mneme-cards/internal/content"
 )
 
 const (
@@ -45,10 +47,12 @@ func DefaultLimits() Limits {
 }
 
 type Card struct {
-	ID       string `json:"id,omitempty" yaml:"id,omitempty"`
-	Question string `json:"question" yaml:"question"`
-	Answer   string `json:"answer" yaml:"answer"`
-	Image    string `json:"image,omitempty" yaml:"image,omitempty"`
+	ID       string            `json:"id,omitempty" yaml:"id,omitempty"`
+	Question string            `json:"question,omitempty" yaml:"question,omitempty"`
+	Answer   string            `json:"answer,omitempty" yaml:"answer,omitempty"`
+	Front    *content.Document `json:"front,omitempty" yaml:"front,omitempty"`
+	Back     *content.Document `json:"back,omitempty" yaml:"back,omitempty"`
+	Image    string            `json:"image,omitempty" yaml:"image,omitempty"`
 }
 
 type Deck struct {
@@ -123,19 +127,9 @@ func Validate(doc Document, limits Limits, allowImages bool) (Document, error) {
 	cards := make([]Card, 0, len(doc.Cards))
 	for i, card := range doc.Cards {
 		row := i + 1
-		question, okQ := cleanText(card.Question)
-		answer, okA := cleanText(card.Answer)
-		switch {
-		case !okQ || !okA:
-			add("card %d: not valid text", row)
-		case question == "":
-			add("card %d: question is empty", row)
-		case answer == "":
-			add("card %d: answer is empty", row)
-		case utf8.RuneCountInString(question) > MaxFieldRunes:
-			add("card %d: question is longer than %d characters", row, MaxFieldRunes)
-		case utf8.RuneCountInString(answer) > MaxFieldRunes:
-			add("card %d: answer is longer than %d characters", row, MaxFieldRunes)
+		question, answer, problem := sides(card)
+		if problem != "" {
+			add("card %d: %s", row, problem)
 		}
 		image := strings.TrimSpace(card.Image)
 		if image != "" {
@@ -145,7 +139,7 @@ func Validate(doc Document, limits Limits, allowImages bool) (Document, error) {
 				add("card %d: image must be a file in the images folder of the archive", row)
 			}
 		}
-		cards = append(cards, Card{Question: question, Answer: answer, Image: image})
+		cards = append(cards, Card{Question: question, Answer: answer, Front: card.Front, Back: card.Back, Image: image})
 	}
 
 	if len(problems) > 0 {
@@ -157,6 +151,24 @@ func Validate(doc Document, limits Limits, allowImages bool) (Document, error) {
 		Deck:    Deck{Name: name, Description: description},
 		Cards:   cards,
 	}, nil
+}
+
+func sides(card Card) (string, string, string) {
+	question, okQ := cleanText(card.Question)
+	answer, okA := cleanText(card.Answer)
+	switch {
+	case !okQ || !okA:
+		return "", "", "not valid text"
+	case question == "" && card.Front == nil:
+		return "", "", "question is empty"
+	case answer == "" && card.Back == nil:
+		return "", "", "answer is empty"
+	case utf8.RuneCountInString(question) > MaxFieldRunes:
+		return "", "", fmt.Sprintf("question is longer than %d characters", MaxFieldRunes)
+	case utf8.RuneCountInString(answer) > MaxFieldRunes:
+		return "", "", fmt.Sprintf("answer is longer than %d characters", MaxFieldRunes)
+	}
+	return question, answer, ""
 }
 
 func checkHeader(doc Document) error {

@@ -6,6 +6,8 @@ import (
 	"io"
 	"time"
 	"uuid"
+
+	"github.com/aretedu/mneme-cards/internal/content"
 )
 
 var (
@@ -54,6 +56,8 @@ type Card struct {
 	ID      uuid.UUID
 	Title   string
 	Content string
+	Front   content.Document
+	Back    content.Document
 	Image   *Image
 }
 
@@ -116,4 +120,18 @@ type Registry interface {
 	PublicImage(ctx context.Context, deckID, cardID uuid.UUID) (io.ReadCloser, ImageInfo, error)
 	SharedImage(ctx context.Context, token string, cardID uuid.UUID) (io.ReadCloser, ImageInfo, error)
 	Authors(ctx context.Context, ids []uuid.UUID) ([]Author, error)
+}
+
+type Plugin struct {
+	ID          string
+	Version     int
+	Name        string
+	Description string
+	Author      string
+	Builtin     bool
+	Placements  []string
+}
+
+type Plugins interface {
+	Published() []Plugin
 }

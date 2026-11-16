@@ -6,27 +6,32 @@ import (
 
 	"github.com/aretedu/mneme-cards/internal/cards/domain"
 	"github.com/aretedu/mneme-cards/internal/cards/usecase"
+	"github.com/aretedu/mneme-cards/internal/content"
 )
 
 type cardRequest struct {
-	DeckID  uuid.UUID `json:"deckId"`
-	Title   string    `json:"title"`
-	Content string    `json:"content"`
+	DeckID  uuid.UUID         `json:"deckId"`
+	Title   string            `json:"title"`
+	Content string            `json:"content"`
+	Front   *content.Document `json:"front"`
+	Back    *content.Document `json:"back"`
 }
 
 func (r cardRequest) input() usecase.CardInput {
-	return usecase.CardInput{DeckID: r.DeckID, Title: r.Title, Content: r.Content}
+	return usecase.CardInput{DeckID: r.DeckID, Title: r.Title, Content: r.Content, Front: r.Front, Back: r.Back}
 }
 
 type cardResponse struct {
-	ID        uuid.UUID      `json:"id"`
-	UserID    uuid.UUID      `json:"userId"`
-	DeckID    uuid.UUID      `json:"deckId"`
-	Title     string         `json:"title"`
-	Content   string         `json:"content"`
-	CreatedAt time.Time      `json:"createdAt"`
-	UpdatedAt time.Time      `json:"updatedAt"`
-	Image     *imageResponse `json:"image"`
+	ID        uuid.UUID        `json:"id"`
+	UserID    uuid.UUID        `json:"userId"`
+	DeckID    uuid.UUID        `json:"deckId"`
+	Title     string           `json:"title"`
+	Content   string           `json:"content"`
+	Front     content.Document `json:"front"`
+	Back      content.Document `json:"back"`
+	CreatedAt time.Time        `json:"createdAt"`
+	UpdatedAt time.Time        `json:"updatedAt"`
+	Image     *imageResponse   `json:"image"`
 }
 
 type imageResponse struct {
@@ -47,6 +52,8 @@ func toCardResponse(card domain.Card) cardResponse {
 		DeckID:    card.DeckID,
 		Title:     card.Title,
 		Content:   card.Content,
+		Front:     card.Front,
+		Back:      card.Back,
 		CreatedAt: card.CreatedAt,
 		UpdatedAt: card.UpdatedAt,
 		Image:     toImageResponse(card),

@@ -70,7 +70,7 @@ func (t transferCards) List(ctx context.Context, userID, deckID uuid.UUID) ([]tr
 	}
 	out := make([]transfer.Card, 0, len(list))
 	for _, card := range list {
-		item := transfer.Card{ID: card.ID, Title: card.Title, Content: card.Content}
+		item := transfer.Card{ID: card.ID, Title: card.Title, Content: card.Content, Front: card.Front, Back: card.Back}
 		if card.Image != nil {
 			item.ImageType = card.Image.ContentType
 			item.ImageFile = card.Image.FileID
@@ -83,7 +83,7 @@ func (t transferCards) List(ctx context.Context, userID, deckID uuid.UUID) ([]tr
 func (t transferCards) CreateMany(ctx context.Context, userID, deckID uuid.UUID, items []transfer.NewCard) (int, error) {
 	converted := make([]cardsusecase.NewCard, 0, len(items))
 	for _, item := range items {
-		card := cardsusecase.NewCard{Title: item.Title, Content: item.Content}
+		card := cardsusecase.NewCard{Title: item.Title, Content: item.Content, Front: item.Front, Back: item.Back}
 		if item.Image != nil {
 			card.Image = &cardsusecase.Picture{Data: item.Image.Data, ContentType: item.Image.ContentType, Width: item.Image.Width, Height: item.Image.Height}
 		}
@@ -99,10 +99,10 @@ func (t transferCards) CreateMany(ctx context.Context, userID, deckID uuid.UUID,
 func (t transferCards) Apply(ctx context.Context, userID, deckID uuid.UUID, changes transfer.Changes) error {
 	converted := cardsusecase.DeckChanges{Delete: changes.Delete, DropImages: changes.DropImages}
 	for _, item := range changes.Create {
-		converted.Create = append(converted.Create, cardsusecase.NewCard{Title: item.Title, Content: item.Content})
+		converted.Create = append(converted.Create, cardsusecase.NewCard{Title: item.Title, Content: item.Content, Front: item.Front, Back: item.Back})
 	}
 	for _, item := range changes.Update {
-		converted.Update = append(converted.Update, cardsusecase.CardEdit{ID: item.ID, Title: item.Title, Content: item.Content})
+		converted.Update = append(converted.Update, cardsusecase.CardEdit{ID: item.ID, Title: item.Title, Content: item.Content, Front: item.Front, Back: item.Back})
 	}
 	err := t.cards.ApplyDeck(ctx, userID, deckID, converted)
 	if validation, ok := errors.AsType[*cardsdomain.ValidationError](err); ok {

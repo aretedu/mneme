@@ -5,12 +5,16 @@ import (
 	"strings"
 	"unicode/utf8"
 	"uuid"
+
+	"github.com/aretedu/mneme-cards/internal/content"
 )
 
 type EditCard struct {
 	ID       uuid.UUID
 	Question string
 	Answer   string
+	Front    *content.Document
+	Back     *content.Document
 	Image    uuid.UUID
 }
 
@@ -50,21 +54,11 @@ func ValidateEdit(doc Document, limits Limits) (Edit, error) {
 	for i, card := range doc.Cards {
 		row := i + 1
 		item := EditCard{}
-		question, okQ := cleanText(card.Question)
-		answer, okA := cleanText(card.Answer)
-		switch {
-		case !okQ || !okA:
-			add("card %d: not valid text", row)
-		case question == "":
-			add("card %d: question is empty", row)
-		case answer == "":
-			add("card %d: answer is empty", row)
-		case utf8.RuneCountInString(question) > MaxFieldRunes:
-			add("card %d: question is longer than %d characters", row, MaxFieldRunes)
-		case utf8.RuneCountInString(answer) > MaxFieldRunes:
-			add("card %d: answer is longer than %d characters", row, MaxFieldRunes)
+		question, answer, problem := sides(card)
+		if problem != "" {
+			add("card %d: %s", row, problem)
 		}
-		item.Question, item.Answer = question, answer
+		item.Question, item.Answer, item.Front, item.Back = question, answer, card.Front, card.Back
 
 		if raw := strings.TrimSpace(card.ID); raw != "" {
 			id, err := uuid.Parse(raw)

@@ -5,6 +5,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/aretedu/mneme-cards/internal/content"
 	"github.com/aretedu/mneme-cards/internal/review/domain"
 )
 
@@ -13,6 +14,8 @@ type Card struct {
 	DeckID  uuid.UUID
 	Title   string
 	Content string
+	Front   content.Document
+	Back    content.Document
 	Image   *CardImage
 }
 

@@ -15,6 +15,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/aretedu/mneme-cards/internal/content"
 	"github.com/aretedu/mneme-cards/internal/transfer/format"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
@@ -118,6 +119,9 @@ func (s *Service) Export(ctx context.Context, userID, deckID uuid.UUID, f Format
 	var pictures []format.ArchiveImage
 	for i, card := range cards {
 		item := format.Card{Question: card.Title, Answer: card.Content}
+		if f != CSV && f != TSV {
+			item.Front, item.Back = richOnly(card.Front), richOnly(card.Back)
+		}
 		if f == ZIP && card.ImageType != "" {
 			item.Image = fmt.Sprintf("images/%04d.%s", i+1, extension(card.ImageType))
 			cardID := card.ID
@@ -190,7 +194,7 @@ func (s *Service) prepare(doc format.Document, images map[string][]byte) ([]NewC
 	var problems []string
 	items := make([]NewCard, 0, len(doc.Cards))
 	for i, card := range doc.Cards {
-		item := NewCard{Title: card.Question, Content: card.Answer}
+		item := NewCard{Title: card.Question, Content: card.Answer, Front: card.Front, Back: card.Back}
 		if card.Image != "" {
 			picture, done := normalized[card.Image]
 			if !done {
@@ -234,6 +238,13 @@ func (s *Service) target(ctx context.Context, userID uuid.UUID, doc format.Docum
 		return Deck{}, false, fmt.Errorf("create deck: %w", err)
 	}
 	return deck, true, nil
+}
+
+func richOnly(doc content.Document) *content.Document {
+	if content.IsPlain(doc) {
+		return nil
+	}
+	return &doc
 }
 
 func extension(contentType string) string {

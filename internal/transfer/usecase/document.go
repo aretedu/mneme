@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/aretedu/mneme-cards/internal/content"
 	"github.com/aretedu/mneme-cards/internal/transfer/format"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
@@ -103,7 +104,17 @@ func (s *Service) current(ctx context.Context, userID, deckID uuid.UUID) (deckSt
 		Cards:   make([]format.Card, 0, len(cards)),
 	}
 	for _, card := range cards {
-		item := format.Card{ID: card.ID.String(), Question: card.Title, Answer: card.Content}
+		item := format.Card{ID: card.ID.String()}
+		if front := richOnly(card.Front); front != nil {
+			item.Front = front
+		} else {
+			item.Question = card.Title
+		}
+		if back := richOnly(card.Back); back != nil {
+			item.Back = back
+		} else {
+			item.Answer = card.Content
+		}
 		if card.ImageFile != uuid.Nil() {
 			item.Image = card.ImageFile.String()
 		}
@@ -134,7 +145,7 @@ func diff(state deckState, edit format.Edit) (Plan, Changes, error) {
 	for i, item := range edit.Cards {
 		row := i + 1
 		if item.ID == uuid.Nil() {
-			changes.Create = append(changes.Create, NewCard{Title: item.Question, Content: item.Answer})
+			changes.Create = append(changes.Create, NewCard{Title: item.Question, Content: item.Answer, Front: item.Front, Back: item.Back})
 			continue
 		}
 		card, ok := byID[item.ID]
@@ -151,8 +162,8 @@ func diff(state deckState, edit format.Edit) (Plan, Changes, error) {
 			problems = append(problems, fmt.Sprintf("card %d: the photo cannot be changed here; keep its id or remove the line to drop it", row))
 			continue
 		}
-		if item.Question != card.Title || item.Answer != card.Content {
-			changes.Update = append(changes.Update, CardEdit{ID: card.ID, Title: item.Question, Content: item.Answer})
+		if sideChanged(item.Question, item.Front, card.Title, card.Front) || sideChanged(item.Answer, item.Back, card.Content, card.Back) {
+			changes.Update = append(changes.Update, CardEdit{ID: card.ID, Title: item.Question, Content: item.Answer, Front: item.Front, Back: item.Back})
 		} else if item.Image == card.ImageFile {
 			plan.Unchanged++
 		}
@@ -170,4 +181,11 @@ func diff(state deckState, edit format.Edit) (Plan, Changes, error) {
 	plan.Updated = len(changes.Update)
 	plan.ImagesRemoved = len(changes.DropImages)
 	return plan, changes, nil
+}
+
+func sideChanged(text string, doc *content.Document, currentText string, current content.Document) bool {
+	if doc != nil {
+		return !content.Equal(*doc, current)
+	}
+	return !content.IsPlain(current) || text != currentText
 }

@@ -10,7 +10,7 @@ the UI in [mneme-web](../web).
 - `cmd/cards/main.go` — entrypoint, calls `app.Run`
 - `internal/app` — config loading (`config.go`), dependency wiring, middleware chain, run, graceful shutdown (`app.go`)
 - `internal/<module>/module.go` — module constructor, routes and the API other modules may use
-- modules: `decks` (with visibility), `cards` (every card belongs to one deck, at most one photo),
+- modules: `plugins` (card extensions), `decks` (with visibility), `cards` (every card belongs to one deck, at most one photo),
   `review` (SM-2 scheduling), `registry` (public and shared decks, copies),
   `transfer` (import/export; parsers in `internal/transfer/format`)
 - modules never import each other; `internal/app` wires them through consumer-side ports
@@ -71,8 +71,9 @@ so the URLs may point to one database or to separate ones.
 | --- | --- | --- |
 | `GET` `POST` | `/api/decks` | `{"name","description"}` |
 | `GET` `PUT` `DELETE` | `/api/decks/{id}` | delete removes the deck's cards and their review states |
+| `GET` | `/api/plugins` | plugin manifests with parameter schemas |
 | `GET` | `/api/cards?deckId=` | `deckId` is optional |
-| `POST` | `/api/cards` | `{"deckId","title","content"}`, unknown deck → 422 |
+| `POST` | `/api/cards` | `{"deckId","title","content"}` or `{"deckId","front","back"}` documents, unknown deck → 422 |
 | `GET` `PUT` `DELETE` | `/api/cards/{id}` | `PUT` may move the card to another deck |
 | `GET` | `/api/review/queue?deckId=&limit=` | due cards (oldest first), then new ones; `limit` 1..100, default 20 |
 | `GET` | `/api/review/stats?deckId=&days=` | per-day reviews, again and new cards, today, retention; `days` 1..365, default 30 |
@@ -95,6 +96,38 @@ so the URLs may point to one database or to separate ones.
 gRPC on `MNEME_GRPC_ADDR`: `mneme.cards.v1.UserDataService` (account deletion) and
 `mneme.drive.v1.FileOwnerService` (drive asks to drop references to photos a user
 deletes in the library).
+
+## card content and plugins
+
+Each side of a card is a document: `{"blocks":[...]}` with `paragraph`
+blocks (a list of `text` and inline `plugin` nodes) and block-level `plugin`
+nodes. A plugin node is `{"type":"plugin","plugin":"math","version":1,"params":{...}}`.
+`internal/content` holds the document model and its validation (limits on
+blocks, nodes, text and size; unknown fields are rejected); `title` and
+`content` stay as plain-text projections for CSV, the registry list and
+search. Cards created with `title`/`content` only get one paragraph per line.
+
+A plugin is a manifest in `internal/plugins`: id, version, name, description,
+author, where it may be placed (inline, block) and a parameter schema
+(`string`, `text`, `integer`, `number`, `boolean`, `enum`, with required,
+default, length, range, enum values and pattern). The server validates every
+node against its schema and rejects unknown parameters, so clients build
+their editors from `GET /api/plugins`. Built-in plugins add server hooks for
+plain text, spoken text and voice; rendering happens on the client as a pure
+function of the parameters, which is the contract a future user-written
+plugin language will target. Built-ins:
+
+| plugin | placement | params |
+| --- | --- | --- |
+| `math` | inline, block | `latex` (no `\href`, `\url`, macros, includes), `speak` |
+| `code` | block | `language` (enum), `code` |
+| `cloze` | inline | `answer`, `hint`: hidden on the front during review |
+| `voice` | block | `voice` (`voice:<id>` or `character:<uuid>`), `text`, `autoplay` |
+
+`GET /api/registry/plugins` lists published plugins. `mneme.cards.v1.DeckContentService`
+gives audio the spoken text of every side (math is read by its `speak`
+text, code is skipped, cloze is read in full) and the voice of the side's
+`voice` block.
 
 ## photos
 

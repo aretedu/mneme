@@ -7,12 +7,30 @@ import (
 	"uuid"
 
 	"github.com/aretedu/mneme-cards/internal/cards/domain"
+	"github.com/aretedu/mneme-cards/internal/content"
 )
 
 type CardInput struct {
 	DeckID  uuid.UUID
 	Title   string
 	Content string
+	Front   *content.Document
+	Back    *content.Document
+}
+
+func (in CardInput) Rich() bool {
+	return in.Front != nil || in.Back != nil
+}
+
+func (in CardInput) Sides() domain.Sides {
+	sides := domain.Sides{Front: content.FromText(in.Title), Back: content.FromText(in.Content)}
+	if in.Front != nil {
+		sides.Front = *in.Front
+	}
+	if in.Back != nil {
+		sides.Back = *in.Back
+	}
+	return sides
 }
 
 type ListFilter struct {
@@ -22,6 +40,8 @@ type ListFilter struct {
 type NewCard struct {
 	Title   string
 	Content string
+	Front   *content.Document
+	Back    *content.Document
 	Image   *Picture
 }
 
@@ -29,6 +49,8 @@ type CardEdit struct {
 	ID      uuid.UUID
 	Title   string
 	Content string
+	Front   *content.Document
+	Back    *content.Document
 }
 
 type DeckChanges struct {

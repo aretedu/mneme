@@ -137,7 +137,7 @@ func (q *Queries) DeleteImagesByFiles(ctx context.Context, arg DeleteImagesByFil
 }
 
 const getCard = `-- name: GetCard :one
-SELECT id, user_id, title, content, created_at, updated_at, deck_id
+SELECT id, user_id, title, content, created_at, updated_at, deck_id, front, back
 FROM cards
 WHERE id = $1 AND user_id = $2
 `
@@ -158,12 +158,14 @@ func (q *Queries) GetCard(ctx context.Context, arg GetCardParams) (Card, error) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeckID,
+		&i.Front,
+		&i.Back,
 	)
 	return i, err
 }
 
 const getCardInDeck = `-- name: GetCardInDeck :one
-SELECT id, user_id, title, content, created_at, updated_at, deck_id
+SELECT id, user_id, title, content, created_at, updated_at, deck_id, front, back
 FROM cards
 WHERE id = $1 AND deck_id = $2
 `
@@ -184,13 +186,15 @@ func (q *Queries) GetCardInDeck(ctx context.Context, arg GetCardInDeckParams) (C
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeckID,
+		&i.Front,
+		&i.Back,
 	)
 	return i, err
 }
 
 const insertCard = `-- name: InsertCard :exec
-INSERT INTO cards (id, user_id, deck_id, title, content, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO cards (id, user_id, deck_id, title, content, created_at, updated_at, front, back)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type InsertCardParams struct {
@@ -201,6 +205,8 @@ type InsertCardParams struct {
 	Content   string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	Front     []byte
+	Back      []byte
 }
 
 func (q *Queries) InsertCard(ctx context.Context, arg InsertCardParams) error {
@@ -212,6 +218,8 @@ func (q *Queries) InsertCard(ctx context.Context, arg InsertCardParams) error {
 		arg.Content,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.Front,
+		arg.Back,
 	)
 	return err
 }
@@ -316,7 +324,7 @@ func (q *Queries) ListCardImages(ctx context.Context, cardIds []uuid.UUID) ([]Ca
 }
 
 const listCards = `-- name: ListCards :many
-SELECT id, user_id, title, content, created_at, updated_at, deck_id
+SELECT id, user_id, title, content, created_at, updated_at, deck_id, front, back
 FROM cards
 WHERE user_id = $1
 ORDER BY created_at, id
@@ -339,6 +347,8 @@ func (q *Queries) ListCards(ctx context.Context, userID uuid.UUID) ([]Card, erro
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeckID,
+			&i.Front,
+			&i.Back,
 		); err != nil {
 			return nil, err
 		}
@@ -351,7 +361,7 @@ func (q *Queries) ListCards(ctx context.Context, userID uuid.UUID) ([]Card, erro
 }
 
 const listCardsByDeck = `-- name: ListCardsByDeck :many
-SELECT id, user_id, title, content, created_at, updated_at, deck_id
+SELECT id, user_id, title, content, created_at, updated_at, deck_id, front, back
 FROM cards
 WHERE user_id = $1 AND deck_id = $2
 ORDER BY created_at, id
@@ -379,6 +389,8 @@ func (q *Queries) ListCardsByDeck(ctx context.Context, arg ListCardsByDeckParams
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeckID,
+			&i.Front,
+			&i.Back,
 		); err != nil {
 			return nil, err
 		}
@@ -391,7 +403,7 @@ func (q *Queries) ListCardsByDeck(ctx context.Context, arg ListCardsByDeckParams
 }
 
 const listDeckCards = `-- name: ListDeckCards :many
-SELECT id, user_id, title, content, created_at, updated_at, deck_id
+SELECT id, user_id, title, content, created_at, updated_at, deck_id, front, back
 FROM cards
 WHERE deck_id = $1
 ORDER BY created_at, id
@@ -414,6 +426,8 @@ func (q *Queries) ListDeckCards(ctx context.Context, deckID uuid.UUID) ([]Card, 
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeckID,
+			&i.Front,
+			&i.Back,
 		); err != nil {
 			return nil, err
 		}
@@ -459,7 +473,7 @@ func (q *Queries) ListImageFilesByDeck(ctx context.Context, arg ListImageFilesBy
 
 const updateCard = `-- name: UpdateCard :execrows
 UPDATE cards
-SET deck_id = $3, title = $4, content = $5, updated_at = $6
+SET deck_id = $3, title = $4, content = $5, updated_at = $6, front = $7, back = $8
 WHERE id = $1 AND user_id = $2
 `
 
@@ -470,6 +484,8 @@ type UpdateCardParams struct {
 	Title     string
 	Content   string
 	UpdatedAt time.Time
+	Front     []byte
+	Back      []byte
 }
 
 func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (int64, error) {
@@ -480,6 +496,8 @@ func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (int64, 
 		arg.Title,
 		arg.Content,
 		arg.UpdatedAt,
+		arg.Front,
+		arg.Back,
 	)
 	if err != nil {
 		return 0, err

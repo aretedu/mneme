@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/aretedu/mneme-cards/internal/content"
 	"github.com/aretedu/mneme-cards/internal/registry/usecase"
 	"github.com/aretedu/mneme-kit/auth"
 	"github.com/aretedu/mneme-kit/httpx"
@@ -69,10 +70,12 @@ type imageResponse struct {
 }
 
 type cardResponse struct {
-	ID      uuid.UUID      `json:"id"`
-	Title   string         `json:"title"`
-	Content string         `json:"content"`
-	Image   *imageResponse `json:"image"`
+	ID      uuid.UUID        `json:"id"`
+	Title   string           `json:"title"`
+	Content string           `json:"content"`
+	Front   content.Document `json:"front"`
+	Back    content.Document `json:"back"`
+	Image   *imageResponse   `json:"image"`
 }
 
 type detailResponse struct {
@@ -290,7 +293,7 @@ func toSummary(s usecase.Summary) summaryResponse {
 func toDetail(d usecase.Detail, base string) detailResponse {
 	cards := make([]cardResponse, 0, len(d.Cards))
 	for _, c := range d.Cards {
-		card := cardResponse{ID: c.ID, Title: c.Title, Content: c.Content}
+		card := cardResponse{ID: c.ID, Title: c.Title, Content: c.Content, Front: c.Front, Back: c.Back}
 		if c.Image != nil {
 			card.Image = &imageResponse{
 				URL:    base + "/cards/" + c.ID.String() + "/image?v=" + c.Image.ID.String(),

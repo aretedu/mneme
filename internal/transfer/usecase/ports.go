@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 	"uuid"
+
+	"github.com/aretedu/mneme-cards/internal/content"
 )
 
 var (
@@ -46,6 +48,8 @@ type Card struct {
 	ID        uuid.UUID
 	Title     string
 	Content   string
+	Front     content.Document
+	Back      content.Document
 	ImageType string
 	ImageFile uuid.UUID
 }
@@ -54,6 +58,8 @@ type CardEdit struct {
 	ID      uuid.UUID
 	Title   string
 	Content string
+	Front   *content.Document
+	Back    *content.Document
 }
 
 type Changes struct {
@@ -97,6 +103,8 @@ type Picture struct {
 type NewCard struct {
 	Title   string
 	Content string
+	Front   *content.Document
+	Back    *content.Document
 	Image   *Picture
 }
 

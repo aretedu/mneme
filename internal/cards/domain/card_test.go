@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/aretedu/mneme-cards/internal/cards/domain"
+	"github.com/aretedu/mneme-cards/internal/content"
 )
 
 var now = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
@@ -61,6 +62,8 @@ func TestNewCard(t *testing.T) {
 				DeckID:    tt.deckID,
 				Title:     tt.wantTitle,
 				Content:   tt.wantContent,
+				Front:     content.FromText(tt.wantTitle),
+				Back:      content.FromText(tt.wantContent),
 				CreatedAt: now,
 				UpdatedAt: now,
 			}, card)

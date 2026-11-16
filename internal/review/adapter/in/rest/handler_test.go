@@ -83,10 +83,10 @@ func TestQueue(t *testing.T) {
 		"new": 3,
 		"newTotal": 7,
 		"cards": [
-			{"id":%q,"deckId":%q,"title":"Q2","content":"A2","image":null,"state":{
+			{"id":%q,"deckId":%q,"title":"Q2","content":"A2","front":{"blocks":[]},"back":{"blocks":[]},"image":null,"state":{
 				"cardId":%q,"new":false,"ease":2.5,"intervalDays":1,"repetitions":1,"lapses":0,
 				"dueAt":"2026-11-04T12:00:00Z","reviewedAt":"2026-11-03T12:00:00Z"}},
-			{"id":%q,"deckId":%q,"title":"Q1","content":"A1","image":null,"state":{
+			{"id":%q,"deckId":%q,"title":"Q1","content":"A1","front":{"blocks":[]},"back":{"blocks":[]},"image":null,"state":{
 				"cardId":%q,"new":true,"ease":2.5,"intervalDays":0,"repetitions":0,"lapses":0,
 				"dueAt":null,"reviewedAt":null}}
 		]
