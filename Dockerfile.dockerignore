@@ -1,0 +1,15 @@
+**
+!kit/go.mod
+!kit/go.sum
+!kit/**/*.go
+!contracts/go.mod
+!contracts/go.sum
+!contracts/gen/**
+!audio/go.mod
+!audio/go.sum
+!audio/cmd/**
+!audio/internal/**
+!audio/scripts/**
+**/*_test.go
+**/mocks
+**/testdb

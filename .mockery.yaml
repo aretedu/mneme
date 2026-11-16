@@ -1,0 +1,23 @@
+template: testify
+dir: "{{.InterfaceDir}}/mocks"
+filename: mocks.go
+pkgname: mocks
+structname: "Mock{{.InterfaceName}}"
+packages:
+  github.com/aretedu/mneme-audio/internal/speech/usecase:
+    interfaces:
+      Engine:
+      Phonemizer:
+      Encoder:
+      Files:
+      Repository:
+      Speaker:
+  github.com/aretedu/mneme-audio/internal/lessons/usecase:
+    interfaces:
+      Decks:
+      Speech:
+      Stream:
+      Encoder:
+      Files:
+      Repository:
+      Jobs:
