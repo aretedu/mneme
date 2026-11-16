@@ -39,6 +39,12 @@
 		reverse_proxy cards:8080
 	}
 
+	@drive path /api/drive/*
+	handle @drive {
+		import signed_in
+		reverse_proxy drive:8080
+	}
+
 	handle /api/* {
 		respond "not found" 404
 	}
@@ -65,7 +71,7 @@
 		encode zstd gzip
 		header {
 			Cache-Control no-cache
-			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		}
 		try_files {path} /index.html
 		file_server

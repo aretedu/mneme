@@ -9,6 +9,7 @@ mneme/
   contracts/   gRPC contracts
   cards/       cards service
   users/       users service (accounts, sign-in, sessions)
+  drive/       drive service (files, quotas, the only S3 client)
   web/         UI
   go.work      local workspace, outside every repo
 ```
@@ -17,7 +18,7 @@ mneme/
 task up         # build and start everything
 task down
 task logs -- users gateway
-task psql:cards / task psql:users
+task psql:cards / task psql:users / task psql:drive
 task down:volumes
 ```
 
@@ -27,17 +28,18 @@ Then open http://localhost: the gateway serves the built UI and the API on one o
 | --- | --- | --- |
 | gateway (Caddy) | http://localhost | the UI (built from `../web` into the gateway image) and the only entry to the services |
 | mock OIDC | http://oidc.localhost:8090 | stands in for Google: any user name, claims as JSON |
-| postgres | localhost:5432 | one database and role per service (`cards`/`cards`, `users`/`users`), superuser `postgres` |
+| postgres | localhost:5432 | one database and role per service (`cards`, `users`, `drive`, password = name), superuser `postgres`; `postgres-provision` creates missing ones on every start, so a new service works on an old volume |
 | VictoriaMetrics | http://localhost:8428/vmui | OTLP metrics from services, scrapes the gateway and the Victoria backends |
 | VictoriaLogs | http://localhost:9428/select/vmui | OTLP logs |
 | VictoriaTraces | http://localhost:10428 | OTLP traces from services and the gateway, read through Grafana |
-| RustFS | console http://localhost:9001 | S3 storage for card photos (`rustfs:9000` inside the network), keys from `MNEME_STORAGE_*` in `.env` |
+| RustFS | console http://localhost:9001 | S3 storage, used only by drive (bucket `mneme-drive`, `rustfs:9000` inside the network), keys from `MNEME_STORAGE_*` in `.env` |
 | Grafana | http://localhost:3000 | anonymous admin, dashboards `mneme-cards` and `mneme-users` |
 
 ## gateway
 
 - `/auth/google/{login,callback}`, `/auth/logout`, `/auth/status` → users, public
-- `/api/users/*` → users, `/api/{cards,decks,review}*` → cards, both behind
+- `/api/users/*` → users, `/api/{cards,decks,review,registry}*` → cards,
+  `/api/drive/*` → drive, all behind
   `forward_auth` to users' `/auth/session`: the session cookie is checked,
   writes from a foreign `Origin` are refused, and the user id is passed on as
   `X-User-ID`; a client-sent `X-User-ID` is always stripped first

@@ -45,6 +45,16 @@ tasks:
       - docker compose run --rm users-accounts-migrate
       - docker compose run --rm users-identity-migrate
 
+  migrate:drive:
+    desc: Apply migrations of drive
+    cmds:
+      - docker compose run --rm drive-files-migrate
+
+  psql:drive:
+    desc: Open psql in the drive database
+    cmds:
+      - docker compose exec postgres psql -U drive -d drive
+
   psql:users:
     desc: Open psql in the users database
     cmds:

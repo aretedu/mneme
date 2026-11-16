@@ -3,8 +3,8 @@ name: mneme
 x-migrate: &migrate
   image: migrate/migrate:v4.18.3
   depends_on:
-    postgres:
-      condition: service_healthy
+    postgres-provision:
+      condition: service_completed_successfully
   restart: "no"
 
 services:
@@ -24,6 +24,18 @@ services:
       timeout: 3s
       retries: 30
       start_period: 5s
+
+  postgres-provision:
+    image: postgres:18-alpine
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-h", "postgres", "-U", "postgres", "-d", "postgres", "-f", "/provision.sql"]
+    environment:
+      PGPASSWORD: postgres
+    volumes:
+      - ./postgres/provision.sql:/provision.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
 
   cards-decks-migrate:
     <<: *migrate
@@ -55,6 +67,12 @@ services:
     volumes:
       - ../users/internal/identity/adapter/out/postgres/migrations:/migrations:ro
 
+  drive-files-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://drive:drive@postgres:5432/drive?sslmode=disable&x-migrations-table=files_schema_migrations", "up"]
+    volumes:
+      - ../drive/internal/files/adapter/out/postgres/migrations:/migrations:ro
+
   oidc:
     image: ghcr.io/navikt/mock-oauth2-server:3.0.1
     environment:
@@ -82,6 +100,7 @@ services:
       MNEME_IDENTITY_GOOGLE_CLIENT_ID: ${MNEME_GOOGLE_CLIENT_ID:-mneme-local}
       MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: ${MNEME_GOOGLE_CLIENT_SECRET:-mneme-local-secret}
       MNEME_CARDS_GRPC_TARGET: cards:9090
+      MNEME_DRIVE_GRPC_TARGET: drive:9090
       MNEME_LOG_LEVEL: debug
       MNEME_TELEMETRY_SERVICE_NAME: mneme-users
       MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
@@ -97,6 +116,8 @@ services:
       oidc:
         condition: service_started
       cards:
+        condition: service_started
+      drive:
         condition: service_started
       victoria-metrics:
         condition: service_started
@@ -120,10 +141,7 @@ services:
       MNEME_CARDS_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
       MNEME_DECKS_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
       MNEME_REVIEW_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
-      MNEME_STORAGE_ENDPOINT: rustfs:9000
-      MNEME_STORAGE_ACCESS_KEY: ${MNEME_STORAGE_ACCESS_KEY:-mneme-local}
-      MNEME_STORAGE_SECRET_KEY: ${MNEME_STORAGE_SECRET_KEY:-mneme-local-secret}
-      MNEME_STORAGE_BUCKET: mneme-cards
+      MNEME_DRIVE_GRPC_TARGET: drive:9090
       MNEME_USERS_GRPC_TARGET: users:9090
       MNEME_LOG_LEVEL: debug
       MNEME_TELEMETRY_SERVICE_NAME: mneme-cards
@@ -136,6 +154,42 @@ services:
       cards-cards-migrate:
         condition: service_completed_successfully
       cards-review-migrate:
+        condition: service_completed_successfully
+      drive:
+        condition: service_started
+      victoria-metrics:
+        condition: service_started
+      victoria-logs:
+        condition: service_started
+      victoria-traces:
+        condition: service_started
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  drive:
+    build:
+      context: ..
+      dockerfile: drive/Dockerfile
+    image: mneme-drive:local
+    environment:
+      MNEME_FILES_DATABASE_URL: postgres://drive:drive@postgres:5432/drive?sslmode=disable
+      MNEME_FILES_DEFAULT_QUOTA_BYTES: ${MNEME_DRIVE_DEFAULT_QUOTA_BYTES:-134217728}
+      MNEME_STORAGE_ENDPOINT: rustfs:9000
+      MNEME_STORAGE_ACCESS_KEY: ${MNEME_STORAGE_ACCESS_KEY:-mneme-local}
+      MNEME_STORAGE_SECRET_KEY: ${MNEME_STORAGE_SECRET_KEY:-mneme-local-secret}
+      MNEME_STORAGE_BUCKET: mneme-drive
+      MNEME_OWNERS_GRPC_TARGETS: cards=cards:9090
+      MNEME_LOG_LEVEL: debug
+      MNEME_TELEMETRY_SERVICE_NAME: mneme-drive
+      MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+      MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
+      MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
+    depends_on:
+      drive-files-migrate:
         condition: service_completed_successfully
       rustfs:
         condition: service_started
@@ -182,6 +236,7 @@ services:
       - caddydata:/data
     depends_on:
       - cards
+      - drive
       - users
     restart: unless-stopped
 
