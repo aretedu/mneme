@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import type { Api, RegistryDeck, RegistryDetail } from "../lib/api";
+import type { Api, PluginManifest, RegistryDeck, RegistryDetail } from "../lib/api";
 import { DrumItem, TiltSurface } from "./Drum";
+import { DocView } from "./DocView";
 
 const PAGE = 20;
 
@@ -74,6 +75,7 @@ export function RegistryView({ api, onCopied }: Props) {
         />
       </div>
       {error && <p className="form-error">{error}</p>}
+      {!query && <PluginShelf api={api} />}
       {loading && decks.length === 0 ? (
         <p className="empty">завантаження…</p>
       ) : decks.length === 0 ? (
@@ -176,8 +178,8 @@ export function DeckPreview({ load, copy, onBack, onCopied }: PreviewProps) {
                   <TiltSurface className="card-tile">
                     {card.image && <img className="card-thumb" src={card.image.url} alt="" loading="lazy" />}
                     <div className="card-body">
-                      <h3>{card.title}</h3>
-                      <p>{card.content}</p>
+                      <DocView doc={card.front} className="doc-front" />
+                      <DocView doc={card.back} className="doc-back" />
                     </div>
                   </TiltSurface>
                 </DrumItem>
@@ -196,4 +198,38 @@ function thickness(cards: number): number {
   if (cards < 20) return 1;
   if (cards < 100) return 2;
   return 3;
+}
+
+function PluginShelf({ api }: { api: Api }) {
+  const [plugins, setPlugins] = useState<PluginManifest[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    api.plugins
+      .published()
+      .then((list) => !cancelled && setPlugins(list))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
+  if (plugins.length === 0) return null;
+  return (
+    <div className="plugin-shelf">
+      <h3 className="small muted">плагіни для карток</h3>
+      <ul>
+        {plugins.map((p) => (
+          <li key={p.id} className="plugin-card">
+            <strong>{p.name}</strong>
+            <span className="muted small">{p.description}</span>
+            <span className="meta">
+              <span>{p.author}</span>
+              <span>v{p.version}</span>
+              <span>{p.placements.map((x) => (x === "inline" ? "у тексті" : "блоком")).join(", ")}</span>
+              {p.builtin && <span>вбудований</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }

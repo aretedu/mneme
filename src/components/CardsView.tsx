@@ -3,6 +3,7 @@ import type { Api, Card, Deck } from "../lib/api";
 import { AnimatePresence, motion } from "motion/react";
 import { CardForm, type ImageChange } from "./CardForm";
 import { DrumItem, TiltSurface } from "./Drum";
+import { DocView } from "./DocView";
 
 const ENTER = { opacity: 0, y: -12, filter: "blur(4px)" };
 const SHOWN = { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.3, ease: "easeOut" as const } };
@@ -74,6 +75,7 @@ export function CardsView({ api, deckId, decks, onError }: Props) {
     <section className="stack">
       <CardForm
         key={deckId}
+        api={api}
         deckId={deckId}
         submitLabel="додати"
         onSubmit={async (input, image) => {
@@ -109,9 +111,10 @@ export function CardsView({ api, deckId, decks, onError }: Props) {
             <motion.li key={card.id} layout="position" className="drum-row" initial={ENTER} animate={SHOWN} exit={LEAVE}>
               <div className="card-tile editing">
               <CardForm
+                api={api}
                 deckId={card.deckId}
                 decks={decks}
-                initial={{ title: card.title, content: card.content, image: card.image }}
+                initial={{ front: card.front, back: card.back, image: card.image }}
                 submitLabel="зберегти"
                 autoFocus
                 onCancel={() => setEditing(null)}
@@ -134,8 +137,8 @@ export function CardsView({ api, deckId, decks, onError }: Props) {
               <TiltSurface className="card-tile">
               {card.image && <img className="card-thumb" src={card.image.url} alt="" loading="lazy" />}
               <div className="card-body">
-                <h3>{card.title}</h3>
-                <p>{card.content}</p>
+                <DocView doc={card.front} className="doc-front" speech={{ api, subject: `cards/${card.id}/front` }} />
+                <DocView doc={card.back} className="doc-back" speech={{ api, subject: `cards/${card.id}/back` }} />
               </div>
               <div className="card-actions">
                 {confirming === card.id ? (

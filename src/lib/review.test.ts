@@ -7,6 +7,8 @@ const item = (id: string, isNew: boolean): QueueItem => ({
   deckId: "d",
   title: id,
   content: "",
+  front: { blocks: [] },
+  back: { blocks: [] },
   image: null,
   state: {
     cardId: id,

@@ -11,8 +11,12 @@ import { StatsView } from "./components/StatsView";
 import { DeckPreview, RegistryView } from "./components/RegistryView";
 import { LibraryView } from "./components/LibraryView";
 import { DocumentEditor } from "./components/DocumentEditor";
+import { AudioPanel } from "./components/AudioPanel";
+import type { MainPanel } from "./components/DeckBar";
 import { sharedToken } from "./lib/files";
-import { GridBackground } from "./components/GridBackground";
+import { Sky } from "./components/Sky";
+import { Segmented } from "./components/Segmented";
+import { LiquidGlass } from "./components/LiquidGlass";
 
 type View = "cards" | "review" | "stats" | "registry" | "library";
 
@@ -21,7 +25,7 @@ type Session = { state: "loading" } | { state: "signed-out" } | { state: "signed
 export function App() {
   return (
     <>
-      <GridBackground />
+      <Sky />
       <Screens />
     </>
   );
@@ -92,7 +96,7 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
   const [authors, setAuthors] = useState<Record<string, Author>>({});
   const [decks, setDecks] = useState<Deck[]>([]);
   const [deckId, setDeckId] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [panel, setPanel] = useState<MainPanel>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -103,7 +107,7 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
   const select = useCallback(
     (id: string | null) => {
       setDeckId(id);
-      setEditing(false);
+      setPanel(null);
       saveSelectedDeck(userId, id);
     },
     [userId],
@@ -164,7 +168,7 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
 
   const go = (next: View) => {
     setView(next);
-    setEditing(false);
+    setPanel(null);
   };
 
   const updateDeck = (deck: Deck) => setDecks((prev) => prev.map((d) => (d.id === deck.id ? deck : d)));
@@ -199,27 +203,22 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
     <div className="shell">
       <header className="top">
         <span className="brand">mneme</span>
-        <nav className="tabs">
-          <button className={view === "cards" ? "tab active" : "tab"} onClick={() => go("cards")}>
-            картки
+        <Segmented
+          label="розділи"
+          items={[
+            { id: "cards", label: "картки" },
+            { id: "review", label: "повторення" },
+            { id: "stats", label: "статистика" },
+            { id: "registry", label: "реєстр" },
+          ]}
+          active={view === "library" ? null : view}
+          onSelect={go}
+        />
+        <LiquidGlass className={view === "library" ? "library-tab active" : "library-tab"} radius={999} bezel={14} strength={30}>
+          <button className="library-button" aria-current={view === "library" ? "page" : undefined} onClick={() => go("library")}>
+            бібліотека
           </button>
-          <button className={view === "review" ? "tab active" : "tab"} onClick={() => go("review")}>
-            повторення
-          </button>
-          <button className={view === "stats" ? "tab active" : "tab"} onClick={() => go("stats")}>
-            статистика
-          </button>
-          <button className={view === "registry" ? "tab active" : "tab"} onClick={() => go("registry")}>
-            реєстр
-          </button>
-        </nav>
-        <button
-          className={view === "library" ? "tab library-tab active" : "tab library-tab"}
-          aria-current={view === "library" ? "page" : undefined}
-          onClick={() => go("library")}
-        >
-          бібліотека
-        </button>
+        </LiquidGlass>
         <AccountMenu user={user} onSignOut={onSignOut} onDelete={onDelete} />
       </header>
 
@@ -263,10 +262,10 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
               })()}
               onDeckChange={updateDeck}
               onImported={(id) => void openDeck(id).catch(report)}
-              editing={editing}
-              onEdit={(on) => {
-                setEditing(on);
-                if (on) setView("cards");
+              panel={panel}
+              onPanel={(next) => {
+                setPanel(next);
+                if (next) setView("cards");
               }}
               decks={decks}
               selected={deckId}
@@ -277,12 +276,14 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
             />
             {!deckId ? (
               <p className="empty">Створіть першу колоду, щоб додавати картки.</p>
-            ) : editing && decks.some((d) => d.id === deckId) ? (
+            ) : panel === "audio" && decks.some((d) => d.id === deckId) ? (
+              <AudioPanel key={deckId} api={api} deck={decks.find((d) => d.id === deckId)!} onClose={() => setPanel(null)} />
+            ) : panel === "json" && decks.some((d) => d.id === deckId) ? (
               <DocumentEditor
                 key={deckId}
                 api={api}
                 deck={decks.find((d) => d.id === deckId)!}
-                onClose={() => setEditing(false)}
+                onClose={() => setPanel(null)}
                 onApplied={() => {
                   void api.decks.list().then(setDecks).catch(report);
                   setCardsVersion((v) => v + 1);

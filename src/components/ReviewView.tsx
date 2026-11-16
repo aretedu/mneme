@@ -11,6 +11,8 @@ import {
   startSession,
   type Session,
 } from "../lib/review";
+import { spokenText, voiceBlock } from "../lib/content";
+import { DocView, SpeakButton } from "./DocView";
 
 const BATCH = 20;
 const EXIT_MS = 280;
@@ -239,7 +241,7 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
                   height={current.image.height}
                 />
               )}
-              <span className="flash-title">{current.title}</span>
+              <DocView doc={current.front} reveal={false} className="flash-title" />
               <span className="hint">натисніть або пробіл</span>
             </button>
             <button
@@ -250,12 +252,14 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
               tabIndex={revealed ? 0 : -1}
               aria-label="сховати відповідь"
             >
-              <span className="flash-title flash-title-small">{current.title}</span>
-              <span className="flash-content">{current.content}</span>
+              <DocView doc={current.front} className="flash-title flash-title-small" />
+              <DocView doc={current.back} className="flash-content" />
             </button>
           </div>
         )}
       </div>
+
+      {!shuffling && <ReviewSpeech api={api} item={current} revealed={revealed} />}
 
       <div className={revealed && !exit ? "answers" : "answers hidden"}>
         {GRADES.map(({ grade, label, key }) => (
@@ -270,5 +274,25 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
         ))}
       </div>
     </section>
+  );
+}
+
+function ReviewSpeech({ api, item, revealed }: { api: Api; item: { id: string; front: import("../lib/api").Doc; back: import("../lib/api").Doc }; revealed: boolean }) {
+  const side = revealed ? "back" : "front";
+  const doc = revealed ? item.back : item.front;
+  const voice = voiceBlock(doc);
+  if (!voice) return null;
+  return (
+    <div className="review-speech">
+      <SpeakButton
+        key={`${item.id}:${side}`}
+        api={api}
+        text={voice.text || spokenText(doc)}
+        voice={voice.voice}
+        subject={`cards/${item.id}/${side}`}
+        autoplay={voice.autoplay}
+        label={revealed ? "озвучити відповідь" : "озвучити питання"}
+      />
+    </div>
   );
 }

@@ -14,6 +14,115 @@ export type Deck = {
   updatedAt: string;
 };
 
+export type Params = Record<string, unknown>;
+
+export type InlineNode =
+  | { type: "text"; text: string }
+  | { type: "plugin"; plugin: string; version: number; params: Params };
+
+export type BlockNode =
+  | { type: "paragraph"; content: InlineNode[] }
+  | { type: "plugin"; plugin: string; version: number; params: Params };
+
+export type Doc = { blocks: BlockNode[] };
+
+export type FieldType = "string" | "text" | "integer" | "number" | "boolean" | "enum";
+
+export type PluginField = {
+  name: string;
+  type: FieldType;
+  label: string;
+  hint?: string;
+  required?: boolean;
+  default?: unknown;
+  maxLength?: number;
+  min?: number;
+  max?: number;
+  values?: string[];
+  labels?: string[];
+  pattern?: string;
+  keepSpaces?: boolean;
+  widget?: string;
+};
+
+export type Placement = "inline" | "block";
+
+export type PluginManifest = {
+  id: string;
+  version: number;
+  name: string;
+  description: string;
+  author: string;
+  builtin: boolean;
+  placements: Placement[];
+  fields?: PluginField[];
+};
+
+export type Voice = {
+  id: string;
+  name: string;
+  language: string;
+  gender: string;
+  license: string;
+  attribution?: string;
+  source: string;
+};
+
+export type VoiceParams = {
+  speed: number;
+  pitch: number;
+  pause: number;
+  expressiveness: number;
+};
+
+export type Character = {
+  id: string;
+  name: string;
+  voice: string;
+  params: VoiceParams;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Clip = {
+  id: string;
+  fileId: string;
+  url: string;
+  voice: string;
+  text: string;
+  durationMs: number;
+  size: number;
+};
+
+export type LessonStep = { say?: "front" | "back"; pause?: number; voice?: string; repeat?: number };
+
+export type LessonScript = {
+  title: string;
+  order: "deck" | "shuffle" | "reverse";
+  limit: number;
+  repeat: number;
+  gap: number;
+  front?: string;
+  back?: string;
+  steps: LessonStep[];
+};
+
+export type AudioJob = {
+  id: string;
+  kind: "lesson" | "bundle";
+  deckId: string;
+  title: string;
+  status: "queued" | "running" | "done" | "failed" | "canceled";
+  progress: number;
+  fileId: string | null;
+  url?: string;
+  clips: number;
+  durationMs: number;
+  error?: string;
+  createdAt: string;
+  finishedAt: string | null;
+};
+
 export type CardImage = {
   id?: string;
   url: string;
@@ -32,6 +141,8 @@ export type Card = {
   deckId: string;
   title: string;
   content: string;
+  front: Doc;
+  back: Doc;
   createdAt: string;
   updatedAt: string;
   image: CardImage | null;
@@ -39,8 +150,10 @@ export type Card = {
 
 export type CardInput = {
   deckId: string;
-  title: string;
-  content: string;
+  title?: string;
+  content?: string;
+  front?: Doc;
+  back?: Doc;
 };
 
 export type Grade = "again" | "hard" | "good" | "easy";
@@ -61,6 +174,8 @@ export type QueueItem = {
   deckId: string;
   title: string;
   content: string;
+  front: Doc;
+  back: Doc;
   image: CardImage | null;
   state: ReviewState;
 };
@@ -122,6 +237,8 @@ export type RegistryCard = {
   id: string;
   title: string;
   content: string;
+  front: Doc;
+  back: Doc;
   image: CardImage | null;
 };
 
@@ -335,6 +452,31 @@ export function createApi(
       },
       contentUrl: (fileId: string) => `/api/drive/files/${id(fileId)}/content`,
       remove: (fileId: string) => request<DriveDeleted>("DELETE", `/drive/files/${id(fileId)}`),
+    },
+    plugins: {
+      list: async () => (await request<{ plugins: PluginManifest[] }>("GET", "/plugins")).plugins,
+      published: async () => (await request<{ plugins: PluginManifest[] }>("GET", "/registry/plugins")).plugins,
+    },
+    audio: {
+      voices: () => request<{ voices: Voice[]; defaults: Record<string, string> }>("GET", "/audio/voices"),
+      characters: async () => (await request<{ characters: Character[] }>("GET", "/audio/characters")).characters,
+      createCharacter: (input: { name: string; voice: string; params: VoiceParams }) =>
+        request<Character>("POST", "/audio/characters", input),
+      updateCharacter: (characterId: string, input: { name: string; voice: string; params: VoiceParams }) =>
+        request<Character>("PUT", `/audio/characters/${id(characterId)}`, input),
+      removeCharacter: (characterId: string) => request<void>("DELETE", `/audio/characters/${id(characterId)}`),
+      speak: (input: { text: string; voice?: string; params?: Partial<VoiceParams>; subject?: string }) =>
+        request<{ clip: Clip; cached: boolean }>("POST", "/audio/speech", input),
+      preview: async (input: { text: string; voice?: string; params?: Partial<VoiceParams> }) => {
+        const res = await exchange("POST", "/api/audio/preview", input);
+        return res.blob();
+      },
+      jobs: async () => (await request<{ jobs: AudioJob[] }>("GET", "/audio/jobs")).jobs,
+      job: (jobId: string) => request<AudioJob>("GET", `/audio/jobs/${id(jobId)}`),
+      removeJob: (jobId: string) => request<void>("DELETE", `/audio/jobs/${id(jobId)}`),
+      bundle: (deckId: string, bundle: { front?: string; back?: string }) =>
+        request<AudioJob>("POST", "/audio/bundles", { deckId, bundle }),
+      lesson: (deckId: string, script: LessonScript) => request<AudioJob>("POST", "/audio/lessons", { deckId, script }),
     },
     review: {
       queue: (deckId: string, limit: number) =>

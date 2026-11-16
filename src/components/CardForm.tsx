@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import type { CardImage, CardInput, Deck } from "../lib/api";
+import type { Api, CardImage, CardInput, Deck, Doc } from "../lib/api";
+import { emptyDoc, hasVisible, isPlainDoc, plainText } from "../lib/content";
 import { IMAGE_TYPES, imageProblem } from "../lib/files";
+import { usePlugins } from "../lib/plugins";
+import { SideEditor } from "./SideEditor";
 
 export type ImageChange = { kind: "keep" } | { kind: "set"; file: File } | { kind: "remove" };
 
 type Props = {
+  api: Api;
   deckId: string;
-  initial?: { title: string; content: string; image?: CardImage | null };
+  initial?: { front: Doc; back: Doc; image?: CardImage | null };
   decks?: Deck[];
   submitLabel: string;
   onSubmit: (input: CardInput, image: ImageChange) => Promise<void>;
@@ -14,9 +18,11 @@ type Props = {
   autoFocus?: boolean;
 };
 
-export function CardForm({ deckId, initial, decks, submitLabel, onSubmit, onCancel, autoFocus }: Props) {
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [content, setContent] = useState(initial?.content ?? "");
+export function CardForm({ api, deckId, initial, decks, submitLabel, onSubmit, onCancel, autoFocus }: Props) {
+  const plugins = usePlugins(api);
+  const [front, setFront] = useState<Doc>(initial?.front ?? emptyDoc());
+  const [back, setBack] = useState<Doc>(initial?.back ?? emptyDoc());
+  const [generation, setGeneration] = useState(0);
   const [targetDeck, setTargetDeck] = useState(deckId);
   const [image, setImage] = useState<ImageChange>({ kind: "keep" });
   const [preview, setPreview] = useState<string | null>(null);
@@ -35,7 +41,7 @@ export function CardForm({ deckId, initial, decks, submitLabel, onSubmit, onCanc
   }, [image]);
 
   const shownImage = image.kind === "set" ? preview : image.kind === "remove" ? null : (initial?.image?.url ?? null);
-  const canSubmit = title.trim() !== "" && content.trim() !== "" && !busy;
+  const canSubmit = hasVisible(front) && hasVisible(back) && !busy;
 
   const pick = (file: File | undefined) => {
     if (!file) return;
@@ -54,10 +60,15 @@ export function CardForm({ deckId, initial, decks, submitLabel, onSubmit, onCanc
     setBusy(true);
     setError(null);
     try {
-      await onSubmit({ deckId: targetDeck, title, content }, image);
+      const input: CardInput =
+        isPlainDoc(front) && isPlainDoc(back)
+          ? { deckId: targetDeck, title: plainText(front), content: plainText(back) }
+          : { deckId: targetDeck, front, back };
+      await onSubmit(input, image);
       if (!initial) {
-        setTitle("");
-        setContent("");
+        setFront(emptyDoc());
+        setBack(emptyDoc());
+        setGeneration((g) => g + 1);
         setImage({ kind: "keep" });
         if (fileInput.current) fileInput.current.value = "";
       }
@@ -77,22 +88,10 @@ export function CardForm({ deckId, initial, decks, submitLabel, onSubmit, onCanc
         if (e.key === "Escape" && onCancel) onCancel();
       }}
     >
-      <input
-        className="field title-field"
-        placeholder="питання"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        autoFocus={autoFocus}
-        maxLength={5000}
-      />
-      <textarea
-        className="field"
-        placeholder="відповідь"
-        rows={3}
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
-        maxLength={5000}
-      />
+      <div className="side-label small muted">питання</div>
+      <SideEditor key={`f${generation}`} api={api} doc={front} plugins={plugins} placeholder="питання" onChange={setFront} autoFocus={autoFocus} />
+      <div className="side-label small muted">відповідь</div>
+      <SideEditor key={`b${generation}`} api={api} doc={back} plugins={plugins} placeholder="відповідь" onChange={setBack} />
       {shownImage && (
         <div className="image-field">
           <img className="thumb" src={shownImage} alt="фото картки" />
