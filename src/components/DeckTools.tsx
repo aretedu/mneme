@@ -5,7 +5,7 @@ import { baseName, formatOf, shareLink } from "../lib/files";
 const VISIBILITY: { value: Visibility; label: string; hint: string }[] = [
   { value: "private", label: "приватна", hint: "бачите лише ви" },
   { value: "shared", label: "за посиланням", hint: "бачать ті, кому ви дали посилання" },
-  { value: "public", label: "публічна", hint: "є в бібліотеці, будь-хто може скопіювати" },
+  { value: "public", label: "публічна", hint: "є в реєстрі, будь-хто може скопіювати" },
 ];
 
 const EXPORTS: { format: TransferFormat; label: string }[] = [

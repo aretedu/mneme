@@ -138,6 +138,51 @@ export type Imported = {
   created: boolean;
 };
 
+export type DriveUsage = {
+  usedBytes: number;
+  quotaBytes: number;
+  files: number;
+};
+
+export type DriveFile = {
+  id: string;
+  service: string;
+  name: string;
+  contentType: string;
+  size: number;
+  createdAt: string;
+};
+
+export type DriveSort = "recent" | "size";
+
+export type DriveDeleted = {
+  files: number;
+  freedBytes: number;
+  usage: DriveUsage;
+};
+
+export type DeckDocument = {
+  text: string;
+  version: string;
+};
+
+export type DocumentPlan = {
+  renamed: boolean;
+  descriptionChanged: boolean;
+  created: number;
+  updated: number;
+  deleted: { id: string; question: string }[];
+  imagesRemoved: number;
+  unchanged: number;
+};
+
+export type DocumentApplied = {
+  plan: DocumentPlan;
+  document: DeckDocument;
+};
+
+export const STORAGE_FULL = "Бібліотека заповнена. Видаліть непотрібні файли в бібліотеці, щоб звільнити місце.";
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -167,8 +212,10 @@ export function createApi(
   fetchFn: Fetch = (...a) => fetch(...a),
   getTimezone: () => string = browserTimezone,
 ) {
-  async function send<T>(method: string, url: string, body?: unknown, raw?: { data: Blob; type: string }): Promise<T> {
-    const headers: Record<string, string> = { "X-Timezone": getTimezone() };
+  type Raw = { data: Blob | string; type: string };
+
+  async function exchange(method: string, url: string, body?: unknown, raw?: Raw, extra?: Record<string, string>): Promise<Response> {
+    const headers: Record<string, string> = { "X-Timezone": getTimezone(), ...extra };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (raw) headers["Content-Type"] = raw.type;
 
@@ -183,20 +230,27 @@ export function createApi(
     } catch {
       throw new ApiError(0, "сервер недоступний");
     }
-
     if (res.status === 401) onUnauthorized();
-    if (res.status === 204) return undefined as T;
-
-    const data: unknown = await res.json().catch(() => null);
     if (!res.ok) {
+      const data: unknown = await res.json().catch(() => null);
       const message =
-        data && typeof data === "object" && "error" in data && typeof data.error === "string"
-          ? data.error
-          : `помилка ${res.status}`;
+        res.status === 507
+          ? STORAGE_FULL
+          : data && typeof data === "object" && "error" in data && typeof data.error === "string"
+            ? data.error
+            : `помилка ${res.status}`;
       throw new ApiError(res.status, message);
     }
-    return data as T;
+    return res;
   }
+
+  async function send<T>(method: string, url: string, body?: unknown, raw?: Raw, extra?: Record<string, string>): Promise<T> {
+    const res = await exchange(method, url, body, raw, extra);
+    if (res.status === 204) return undefined as T;
+    return (await res.json().catch(() => null)) as T;
+  }
+
+  const jsonText = (text: string): Raw => ({ data: text, type: "application/json" });
 
   const request = <T>(method: string, path: string, body?: unknown) => send<T>(method, `/api${path}`, body);
 
@@ -221,6 +275,22 @@ export function createApi(
         request<Deck>("PUT", `/decks/${id(deckId)}/visibility`, { visibility }),
       rotateShareLink: (deckId: string) => request<Deck>("POST", `/decks/${id(deckId)}/share-link`),
       exportUrl: (deckId: string, format: TransferFormat) => `/api/decks/${id(deckId)}/export?format=${format}`,
+      document: async (deckId: string): Promise<DeckDocument> => {
+        const res = await exchange("GET", `/api/decks/${id(deckId)}/document`);
+        return { text: await res.text(), version: res.headers.get("ETag") ?? "" };
+      },
+      planDocument: (deckId: string, doc: DeckDocument) =>
+        send<DocumentPlan>("POST", `/api/decks/${id(deckId)}/document/plan`, undefined, jsonText(doc.text), { "If-Match": doc.version }),
+      applyDocument: async (deckId: string, doc: DeckDocument): Promise<DocumentApplied> => {
+        const applied = await send<{ plan: DocumentPlan; document: unknown; version: string }>(
+          "PUT",
+          `/api/decks/${id(deckId)}/document`,
+          undefined,
+          jsonText(doc.text),
+          { "If-Match": doc.version },
+        );
+        return { plan: applied.plan, document: { text: JSON.stringify(applied.document, null, 2) + "\n", version: applied.version } };
+      },
       importFile: (file: Blob, format: TransferFormat, options: { deckId?: string; name?: string } = {}) => {
         const params = new URLSearchParams({ format });
         if (options.deckId) params.set("deckId", options.deckId);
@@ -256,6 +326,15 @@ export function createApi(
         ids.forEach((authorId) => params.append("id", authorId));
         return (await request<{ authors: Author[] }>("GET", `/registry/authors?${params}`)).authors;
       },
+    },
+    drive: {
+      usage: () => request<DriveUsage>("GET", "/drive/usage"),
+      files: (sort: DriveSort, limit: number, offset: number) => {
+        const params = new URLSearchParams({ sort, limit: String(limit), offset: String(offset) });
+        return request<DriveFile[]>("GET", `/drive/files?${params}`);
+      },
+      contentUrl: (fileId: string) => `/api/drive/files/${id(fileId)}/content`,
+      remove: (fileId: string) => request<DriveDeleted>("DELETE", `/drive/files/${id(fileId)}`),
     },
     review: {
       queue: (deckId: string, limit: number) =>

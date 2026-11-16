@@ -199,4 +199,53 @@ describe("createApi", () => {
   it("builds the sign-in url with a return path", () => {
     expect(signInUrl("/decks?x=1")).toBe("/auth/google/login?return_to=%2Fdecks%3Fx%3D1");
   });
+
+  it("talks to the library", async () => {
+    const { fetchFn, api } = setup(() => json(200, []));
+
+    await api.drive.files("size", 21, 40);
+    await api.drive.usage();
+    await api.drive.remove("f1");
+
+    expect(call(fetchFn, 0).url).toBe("/api/drive/files?sort=size&limit=21&offset=40");
+    expect(call(fetchFn, 1).url).toBe("/api/drive/usage");
+    expect(call(fetchFn, 2)).toMatchObject({ url: "/api/drive/files/f1", method: "DELETE" });
+    expect(api.drive.contentUrl("a/b")).toBe("/api/drive/files/a%2Fb/content");
+  });
+
+  it("explains a full library", async () => {
+    const { api } = setup(json(507, { error: "your library is full" }));
+
+    await expect(api.cards.setImage("c1", new Blob(["x"], { type: "image/png" }))).rejects.toMatchObject({ status: 507, message: expect.stringContaining("Бібліотека заповнена") });
+  });
+
+  it("reads and applies the deck document with its version", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('{"cards":[]}', { status: 200, headers: { ETag: '"v1"' } }))
+      .mockResolvedValueOnce(json(200, { renamed: true, descriptionChanged: false, created: 0, updated: 0, deleted: [], imagesRemoved: 0, unchanged: 0 }))
+      .mockResolvedValueOnce(json(200, { plan: { renamed: true }, document: { cards: [] }, version: '"v2"' }));
+    const api = createApi(vi.fn(), fetchFn, () => "UTC");
+
+    const doc = await api.decks.document(DECK);
+    expect(doc).toEqual({ text: '{"cards":[]}', version: '"v1"' });
+    await api.decks.planDocument(DECK, { text: '{"x":1}', version: doc.version });
+    const applied = await api.decks.applyDocument(DECK, { text: '{"x":1}', version: doc.version });
+
+    const [planUrl, planInit] = fetchFn.mock.calls[1]!;
+    expect(planUrl).toBe(`/api/decks/${DECK}/document/plan`);
+    expect(planInit.method).toBe("POST");
+    expect(planInit.body).toBe('{"x":1}');
+    expect(planInit.headers["If-Match"]).toBe('"v1"');
+    expect(planInit.headers["Content-Type"]).toBe("application/json");
+    expect(fetchFn.mock.calls[2]![1].method).toBe("PUT");
+    expect(applied.document).toEqual({ text: '{\n  "cards": []\n}\n', version: '"v2"' });
+  });
+
+  it("keeps the server message for a stale document", async () => {
+    const { api } = setup(json(412, { error: "the deck changed" }));
+
+    await expect(api.decks.applyDocument(DECK, { text: "{}", version: '"v"' })).rejects.toEqual(new ApiError(412, "the deck changed"));
+  });
 });
+

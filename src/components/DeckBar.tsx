@@ -7,6 +7,8 @@ type Props = {
   originAuthor: Author | null;
   onDeckChange: (deck: Deck) => void;
   onImported: (deckId: string) => void;
+  editing: boolean;
+  onEdit: (on: boolean) => void;
   decks: Deck[];
   selected: string | null;
   onSelect: (id: string) => void;
@@ -19,7 +21,7 @@ type Mode = "idle" | "create" | "rename" | "confirm" | "share" | "files";
 
 const VISIBILITY_LABEL = { private: "", shared: "за посиланням", public: "публічна" } as const;
 
-export function DeckBar({ api, originAuthor, onDeckChange, onImported, decks, selected, onSelect, onCreate, onRename, onDelete }: Props) {
+export function DeckBar({ api, originAuthor, onDeckChange, onImported, editing, onEdit, decks, selected, onSelect, onCreate, onRename, onDelete }: Props) {
   const [mode, setMode] = useState<Mode>("idle");
   const current = decks.find((d) => d.id === selected) ?? null;
 
@@ -94,6 +96,9 @@ export function DeckBar({ api, originAuthor, onDeckChange, onImported, decks, se
               </button>
               <button className={mode === "files" ? "link active" : "link"} onClick={() => setMode(mode === "files" ? "idle" : "files")}>
                 файли
+              </button>
+              <button className={editing ? "link active" : "link"} onClick={() => onEdit(!editing)}>
+                json
               </button>
             </>
           )}

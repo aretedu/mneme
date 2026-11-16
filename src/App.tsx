@@ -8,11 +8,13 @@ import { CardsView } from "./components/CardsView";
 import { DeckBar } from "./components/DeckBar";
 import { ReviewView } from "./components/ReviewView";
 import { StatsView } from "./components/StatsView";
-import { DeckPreview, LibraryView } from "./components/LibraryView";
+import { DeckPreview, RegistryView } from "./components/RegistryView";
+import { LibraryView } from "./components/LibraryView";
+import { DocumentEditor } from "./components/DocumentEditor";
 import { sharedToken } from "./lib/files";
 import { GridBackground } from "./components/GridBackground";
 
-type View = "cards" | "review" | "stats" | "library";
+type View = "cards" | "review" | "stats" | "registry" | "library";
 
 type Session = { state: "loading" } | { state: "signed-out" } | { state: "signed-in"; user: User };
 
@@ -90,6 +92,7 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
   const [authors, setAuthors] = useState<Record<string, Author>>({});
   const [decks, setDecks] = useState<Deck[]>([]);
   const [deckId, setDeckId] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -100,6 +103,7 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
   const select = useCallback(
     (id: string | null) => {
       setDeckId(id);
+      setEditing(false);
       saveSelectedDeck(userId, id);
     },
     [userId],
@@ -158,6 +162,11 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
     window.history.replaceState(null, "", "/");
   };
 
+  const go = (next: View) => {
+    setView(next);
+    setEditing(false);
+  };
+
   const updateDeck = (deck: Deck) => setDecks((prev) => prev.map((d) => (d.id === deck.id ? deck : d)));
 
   const loadShared = useCallback(() => api.registry.shared(token ?? ""), [api, token]);
@@ -191,23 +200,30 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
       <header className="top">
         <span className="brand">mneme</span>
         <nav className="tabs">
-          <button className={view === "cards" ? "tab active" : "tab"} onClick={() => setView("cards")}>
+          <button className={view === "cards" ? "tab active" : "tab"} onClick={() => go("cards")}>
             картки
           </button>
-          <button className={view === "review" ? "tab active" : "tab"} onClick={() => setView("review")}>
+          <button className={view === "review" ? "tab active" : "tab"} onClick={() => go("review")}>
             повторення
           </button>
-          <button className={view === "stats" ? "tab active" : "tab"} onClick={() => setView("stats")}>
+          <button className={view === "stats" ? "tab active" : "tab"} onClick={() => go("stats")}>
             статистика
           </button>
-          <button className={view === "library" ? "tab active" : "tab"} onClick={() => setView("library")}>
-            бібліотека
+          <button className={view === "registry" ? "tab active" : "tab"} onClick={() => go("registry")}>
+            реєстр
           </button>
         </nav>
+        <button
+          className={view === "library" ? "tab library-tab active" : "tab library-tab"}
+          aria-current={view === "library" ? "page" : undefined}
+          onClick={() => go("library")}
+        >
+          бібліотека
+        </button>
         <AccountMenu user={user} onSignOut={onSignOut} onDelete={onDelete} />
       </header>
 
-      <main className={!token && view !== "library" && !loading ? "with-decks" : undefined}>
+      <main className={!token && view !== "library" && view !== "registry" && !loading ? "with-decks" : undefined}>
         {error && (
           <div className="notice" role="alert">
             <span>{error}</span>
@@ -231,8 +247,10 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
               }}
             />
           </>
+        ) : view === "registry" ? (
+          <RegistryView api={api} onCopied={(id) => void openDeck(id).catch(report)} />
         ) : view === "library" ? (
-          <LibraryView api={api} onCopied={(id) => void openDeck(id).catch(report)} />
+          <LibraryView api={api} onChanged={() => setCardsVersion((v) => v + 1)} />
         ) : loading ? (
           <p className="empty">завантаження…</p>
         ) : (
@@ -245,6 +263,11 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
               })()}
               onDeckChange={updateDeck}
               onImported={(id) => void openDeck(id).catch(report)}
+              editing={editing}
+              onEdit={(on) => {
+                setEditing(on);
+                if (on) setView("cards");
+              }}
               decks={decks}
               selected={deckId}
               onSelect={select}
@@ -254,6 +277,17 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
             />
             {!deckId ? (
               <p className="empty">Створіть першу колоду, щоб додавати картки.</p>
+            ) : editing && decks.some((d) => d.id === deckId) ? (
+              <DocumentEditor
+                key={deckId}
+                api={api}
+                deck={decks.find((d) => d.id === deckId)!}
+                onClose={() => setEditing(false)}
+                onApplied={() => {
+                  void api.decks.list().then(setDecks).catch(report);
+                  setCardsVersion((v) => v + 1);
+                }}
+              />
             ) : view === "cards" ? (
               <CardsView key={`${deckId}:${cardsVersion}`} api={api} deckId={deckId} decks={decks} onError={report} />
             ) : view === "review" ? (

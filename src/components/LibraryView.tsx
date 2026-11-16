@@ -1,105 +1,101 @@
-import { useEffect, useState } from "react";
-import type { Api, RegistryDeck, RegistryDetail } from "../lib/api";
-import { DrumItem, TiltSurface } from "./Drum";
+import { useCallback, useEffect, useState } from "react";
+import type { Api, DriveFile, DriveSort, DriveUsage } from "../lib/api";
+import { fileDate, formatBytes, kindOf, serviceLabel, usageLevel, usageShare } from "../lib/library";
 
-const PAGE = 20;
+const PAGE = 30;
+
+const SORTS: { value: DriveSort; label: string }[] = [
+  { value: "recent", label: "нові" },
+  { value: "size", label: "найбільші" },
+];
 
 type Props = {
   api: Api;
-  onCopied: (deckId: string) => void;
+  onChanged?: () => void;
 };
 
-export function LibraryView({ api, onCopied }: Props) {
-  const [query, setQuery] = useState("");
-  const [decks, setDecks] = useState<RegistryDeck[]>([]);
+export function LibraryView({ api, onChanged }: Props) {
+  const [sort, setSort] = useState<DriveSort>("recent");
+  const [usage, setUsage] = useState<DriveUsage | null>(null);
+  const [files, setFiles] = useState<DriveFile[]>([]);
   const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+
+  const report = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
 
   useEffect(() => {
     let cancelled = false;
-    const timer = setTimeout(async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const page = await api.registry.browse(query.trim(), PAGE + 1, 0);
+    setLoading(true);
+    setError(null);
+    Promise.all([api.drive.usage(), api.drive.files(sort, PAGE + 1, 0)])
+      .then(([u, page]) => {
         if (cancelled) return;
-        setDecks(page.slice(0, PAGE));
+        setUsage(u);
+        setFiles(page.slice(0, PAGE));
         setMore(page.length > PAGE);
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }, 250);
+      })
+      .catch((e) => !cancelled && report(e))
+      .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
-      clearTimeout(timer);
     };
-  }, [api, query]);
+  }, [api, sort]);
 
   const loadMore = async () => {
     try {
-      const page = await api.registry.browse(query.trim(), PAGE + 1, decks.length);
-      setDecks((prev) => [...prev, ...page.slice(0, PAGE)]);
+      const page = await api.drive.files(sort, PAGE + 1, files.length);
+      setFiles((prev) => [...prev, ...page.slice(0, PAGE)]);
       setMore(page.length > PAGE);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      report(e);
     }
   };
 
-  if (open) {
-    return (
-      <DeckPreview
-        load={() => api.registry.deck(open)}
-        copy={() => api.registry.copy(open)}
-        onBack={() => setOpen(null)}
-        onCopied={onCopied}
-      />
-    );
-  }
+  const remove = useCallback(
+    async (file: DriveFile) => {
+      const deleted = await api.drive.remove(file.id);
+      setFiles((prev) => prev.filter((f) => f.id !== file.id));
+      setUsage(deleted.usage);
+      onChanged?.();
+    },
+    [api, onChanged],
+  );
 
   return (
-    <section className="stack">
+    <section className="stack library">
       <div className="list-head">
         <h2 className="section-title">бібліотека</h2>
-        <input
-          className="field search"
-          placeholder="пошук"
-          value={query}
-          maxLength={100}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label="пошук колод"
-        />
+        <div className="choices-inline" role="radiogroup" aria-label="сортування">
+          {SORTS.map((s) => (
+            <button
+              key={s.value}
+              role="radio"
+              aria-checked={sort === s.value}
+              className={sort === s.value ? "link active" : "link"}
+              onClick={() => setSort(s.value)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {usage && <UsageMeter usage={usage} />}
       {error && <p className="form-error">{error}</p>}
-      {loading && decks.length === 0 ? (
+
+      {loading && files.length === 0 ? (
         <p className="empty">завантаження…</p>
-      ) : decks.length === 0 ? (
-        <p className="empty">{query ? "Нічого не знайдено." : "Поки що ніхто не опублікував колод."}</p>
+      ) : files.length === 0 ? (
+        <p className="empty">Тут з'являться ваші файли: фото карток, а згодом і озвучка.</p>
       ) : (
-        <ul className="shelf">
-          {decks.map((deck) => (
-            <li key={deck.id} className="shelf-cell">
-              <TiltSurface className="shelf-item">
-              <div className="shelf-stack" data-thickness={thickness(deck.cards)}>
-              <button className="card-body library-item" onClick={() => setOpen(deck.id)}>
-                <h3>{deck.name}</h3>
-                {deck.description && <p>{deck.description}</p>}
-                <span className="meta">
-                  <span>{deck.author?.displayName ?? "невідомий автор"}</span>
-                  <span>карток: {deck.cards}</span>
-                  <span>копій: {deck.copies}</span>
-                  {deck.origin && <span>на основі колоди {deck.origin.author?.displayName ?? "іншого автора"}</span>}
-                </span>
-              </button>
-            </div>
-              </TiltSurface>
-            </li>
+        <ul className="files">
+          {files.map((file) => (
+            <FileRow key={file.id} file={file} src={api.drive.contentUrl(file.id)} onRemove={remove} />
           ))}
         </ul>
       )}
+
       {more && (
         <button className="ghost" onClick={() => void loadMore()}>
           ще
@@ -109,34 +105,57 @@ export function LibraryView({ api, onCopied }: Props) {
   );
 }
 
-type PreviewProps = {
-  load: () => Promise<RegistryDetail>;
-  copy: () => Promise<{ deckId: string; cards: number }>;
-  onBack?: () => void;
-  onCopied: (deckId: string) => void;
+function UsageMeter({ usage }: { usage: DriveUsage }) {
+  const share = usageShare(usage.usedBytes, usage.quotaBytes);
+  const level = usageLevel(usage.usedBytes, usage.quotaBytes);
+  const percent = Math.round(share * 100);
+
+  return (
+    <div className={`usage ${level}`}>
+      <div className="usage-numbers">
+        <span className="usage-used">{formatBytes(usage.usedBytes)}</span>
+        <span className="muted">з {formatBytes(usage.quotaBytes)}</span>
+        <span className="muted small usage-files">файлів: {usage.files}</span>
+      </div>
+      <div
+        className="usage-track"
+        role="meter"
+        aria-label="зайнято місця"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        aria-valuetext={`${formatBytes(usage.usedBytes)} з ${formatBytes(usage.quotaBytes)}`}
+      >
+        <div className="usage-fill" style={{ width: `${Math.max(share * 100, usage.usedBytes > 0 ? 1 : 0)}%` }} />
+      </div>
+      {level === "full" ? (
+        <p className="form-error">Місце закінчилось: нові фото не збережуться, доки ви не видалите щось непотрібне.</p>
+      ) : level === "warn" ? (
+        <p className="muted small">Місце майже закінчилось. Відсортуйте за розміром, щоб знайти найбільші файли.</p>
+      ) : (
+        <p className="muted small">Безкоштовно доступно {formatBytes(usage.quotaBytes)} на людину.</p>
+      )}
+    </div>
+  );
+}
+
+type RowProps = {
+  file: DriveFile;
+  src: string;
+  onRemove: (file: DriveFile) => Promise<void>;
 };
 
-export function DeckPreview({ load, copy, onBack, onCopied }: PreviewProps) {
-  const [deck, setDeck] = useState<RegistryDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
+function FileRow({ file, src, onRemove }: RowProps) {
+  const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const kind = kindOf(file.contentType);
 
-  useEffect(() => {
-    let cancelled = false;
-    load()
-      .then((d) => !cancelled && setDeck(d))
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
-    return () => {
-      cancelled = true;
-    };
-  }, [load]);
-
-  const doCopy = async () => {
+  const remove = async () => {
     setBusy(true);
     setError(null);
     try {
-      const copied = await copy();
-      onCopied(copied.deckId);
+      await onRemove(file);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setBusy(false);
@@ -144,56 +163,41 @@ export function DeckPreview({ load, copy, onBack, onCopied }: PreviewProps) {
   };
 
   return (
-    <section className="stack">
-      {onBack && (
-        <button className="link back" onClick={onBack}>
-          до бібліотеки
-        </button>
-      )}
-      {error && <p className="form-error">{error}</p>}
-      {!deck ? (
-        !error && <p className="empty">завантаження…</p>
+    <li className="file-row">
+      {kind === "image" ? (
+        <a href={src} target="_blank" rel="noopener" className="file-preview" aria-label={`відкрити ${file.name}`}>
+          <img src={src} alt="" loading="lazy" />
+        </a>
       ) : (
-        <>
-          <div className="preview-head">
-            <div>
-              <h2 className="section-title">{deck.name}</h2>
-              {deck.description && <p className="muted">{deck.description}</p>}
-              <p className="meta">
-                <span>автор: {deck.author?.displayName ?? "невідомий"}</span>
-                {deck.origin && <span>на основі колоди {deck.origin.author?.displayName ?? "іншого автора"}</span>}
-                <span>карток: {deck.cards}</span>
-              </p>
-            </div>
-            <button className="primary" disabled={busy} onClick={() => void doCopy()}>
-              {busy ? "…" : "скопіювати собі"}
-            </button>
-          </div>
-          <ul className="drum-list">
-            {deck.cardList.map((card) => (
-              <li key={card.id} className="drum-row">
-                <DrumItem>
-                  <TiltSurface className="card-tile">
-                    {card.image && <img className="card-thumb" src={card.image.url} alt="" loading="lazy" />}
-                    <div className="card-body">
-                      <h3>{card.title}</h3>
-                      <p>{card.content}</p>
-                    </div>
-                  </TiltSurface>
-                </DrumItem>
-              </li>
-            ))}
-          </ul>
-          {deck.truncated && <p className="muted small">показано перші {deck.cardList.length} карток</p>}
-        </>
+        <span className="file-preview file-generic">{kind === "audio" ? "аудіо" : "файл"}</span>
       )}
-    </section>
+      <div className="file-body">
+        <p className="file-name">{file.name}</p>
+        <p className="meta">
+          <span>{serviceLabel(file.service)}</span>
+          <span>{formatBytes(file.size)}</span>
+          <span>{fileDate(file.createdAt)}</span>
+        </p>
+        {kind === "audio" && <audio className="file-audio" controls preload="none" src={src} />}
+        {error && <p className="form-error">{error}</p>}
+      </div>
+      <div className="file-actions">
+        {confirm ? (
+          <>
+            <span className="muted small">{file.service === "cards" ? "фото зникне з картки" : "видалити назавжди?"}</span>
+            <button className="link danger" disabled={busy} onClick={() => void remove()}>
+              {busy ? "…" : "видалити"}
+            </button>
+            <button className="link" disabled={busy} onClick={() => setConfirm(false)}>
+              ні
+            </button>
+          </>
+        ) : (
+          <button className="link" onClick={() => setConfirm(true)}>
+            видалити
+          </button>
+        )}
+      </div>
+    </li>
   );
-}
-
-function thickness(cards: number): number {
-  if (cards <= 1) return 0;
-  if (cards < 20) return 1;
-  if (cards < 100) return 2;
-  return 3;
 }
