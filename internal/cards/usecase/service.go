@@ -1,7 +1,6 @@
 package usecase
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -29,7 +28,7 @@ var (
 type Service struct {
 	repo        Repository
 	decks       Decks
-	blobs       Blobs
+	files       Files
 	images      ImageProcessor
 	clock       Clock
 	deleteHooks []DeleteHook
@@ -37,8 +36,8 @@ type Service struct {
 
 var _ Cards = (*Service)(nil)
 
-func NewService(repo Repository, decks Decks, blobs Blobs, images ImageProcessor, clock Clock) *Service {
-	return &Service{repo: repo, decks: decks, blobs: blobs, images: images, clock: clock}
+func NewService(repo Repository, decks Decks, files Files, images ImageProcessor, clock Clock) *Service {
+	return &Service{repo: repo, decks: decks, files: files, images: images, clock: clock}
 }
 
 func (s *Service) OnDelete(hook DeleteHook) {
@@ -114,11 +113,13 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	if err := s.repo.Delete(ctx, userID, id); err != nil {
 		return fmt.Errorf("delete card %s: %w", id, err)
 	}
+	var files []uuid.UUID
 	for _, image := range images {
 		if image.UserID == userID {
-			s.dropBlob(ctx, image.ObjectKey)
+			files = append(files, image.FileID)
 		}
 	}
+	s.dropFiles(ctx, userID, files)
 	cardsDeleted.Add(ctx, 1, metric.WithAttributes(attribute.Bool("mneme.with_deck", false)))
 	slog.InfoContext(ctx, "card deleted", "card_id", id.String())
 	return nil
@@ -138,16 +139,14 @@ func (s *Service) DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID) (e
 	if err := s.runDeleteHooks(ctx, userID, ids); err != nil {
 		return err
 	}
-	keys, err := s.repo.ImageKeysByDeck(ctx, userID, deckID)
+	files, err := s.repo.ImageFilesByDeck(ctx, userID, deckID)
 	if err != nil {
-		return fmt.Errorf("list image keys of deck %s: %w", deckID, err)
+		return fmt.Errorf("list image files of deck %s: %w", deckID, err)
 	}
 	if err := s.repo.DeleteByDeck(ctx, userID, deckID); err != nil {
 		return fmt.Errorf("delete cards of deck %s: %w", deckID, err)
 	}
-	for _, key := range keys {
-		s.dropBlob(ctx, key)
-	}
+	s.dropFiles(ctx, userID, files)
 	span.SetAttributes(attribute.Int("mneme.cards", len(ids)))
 	cardsDeleted.Add(ctx, int64(len(ids)), metric.WithAttributes(attribute.Bool("mneme.with_deck", true)))
 	slog.InfoContext(ctx, "deck cards deleted", "deck_id", deckID.String(), "cards", len(ids))
@@ -186,18 +185,18 @@ func (s *Service) SetImage(ctx context.Context, userID, cardID uuid.UUID, r io.R
 	if err != nil {
 		return domain.Card{}, err
 	}
-	image, err := s.storeImage(ctx, userID, cardID, picture)
+	image, err := s.storeImage(ctx, userID, card, picture)
 	if err != nil {
 		return domain.Card{}, err
 	}
 
 	previous, err := s.repo.ReplaceImage(ctx, image)
 	if err != nil {
-		s.dropBlob(ctx, image.ObjectKey)
+		s.dropFiles(ctx, userID, []uuid.UUID{image.FileID})
 		return domain.Card{}, fmt.Errorf("save image of card %s: %w", cardID, err)
 	}
 	if previous != nil {
-		s.dropBlob(ctx, previous.ObjectKey)
+		s.dropFiles(ctx, userID, []uuid.UUID{previous.FileID})
 	}
 	imagesStored.Add(ctx, 1)
 	card.Image = &image
@@ -212,8 +211,20 @@ func (s *Service) RemoveImage(ctx context.Context, userID, cardID uuid.UUID) err
 	if err != nil {
 		return fmt.Errorf("remove image of card %s: %w", cardID, err)
 	}
-	s.dropBlob(ctx, image.ObjectKey)
+	s.dropFiles(ctx, userID, []uuid.UUID{image.FileID})
 	return nil
+}
+
+func (s *Service) ReleaseFiles(ctx context.Context, userID uuid.UUID, fileIDs []uuid.UUID) (int, error) {
+	if len(fileIDs) == 0 {
+		return 0, nil
+	}
+	released, err := s.repo.ReleaseFiles(ctx, userID, fileIDs)
+	if err != nil {
+		return 0, err
+	}
+	slog.InfoContext(ctx, "card images released", "files", len(fileIDs), "released", released)
+	return released, nil
 }
 
 func (s *Service) OpenImage(ctx context.Context, userID, cardID uuid.UUID) (io.ReadCloser, domain.Image, error) {
@@ -276,23 +287,21 @@ func (s *Service) CreateMany(ctx context.Context, userID, deckID uuid.UUID, item
 		cards = append(cards, card)
 	}
 
-	var stored []string
+	var stored []uuid.UUID
 	defer func() {
 		if err != nil {
-			for _, key := range stored {
-				s.dropBlob(context.WithoutCancel(ctx), key)
-			}
+			s.dropFiles(context.WithoutCancel(ctx), userID, stored)
 		}
 	}()
 	for i, item := range items {
 		if item.Image == nil {
 			continue
 		}
-		image, err := s.storeImage(ctx, userID, cards[i].ID, *item.Image)
+		image, err := s.storeImage(ctx, userID, cards[i], *item.Image)
 		if err != nil {
 			return 0, err
 		}
-		stored = append(stored, image.ObjectKey)
+		stored = append(stored, image.FileID)
 		cards[i].Image = &image
 	}
 
@@ -301,6 +310,85 @@ func (s *Service) CreateMany(ctx context.Context, userID, deckID uuid.UUID, item
 	}
 	cardsCreated.Add(ctx, int64(len(cards)))
 	return len(cards), nil
+}
+
+func (s *Service) ApplyDeck(ctx context.Context, userID, deckID uuid.UUID, changes DeckChanges) (err error) {
+	ctx, span := tracer.Start(ctx, "cards.ApplyDeck", trace.WithAttributes(
+		attribute.String("mneme.deck_id", deckID.String()),
+		attribute.Int("mneme.created", len(changes.Create)),
+		attribute.Int("mneme.updated", len(changes.Update)),
+		attribute.Int("mneme.deleted", len(changes.Delete)),
+	))
+	defer func() { telemetry.End(span, err) }()
+
+	if err := s.requireDeck(ctx, userID, deckID); err != nil {
+		return err
+	}
+	current, err := s.repo.List(ctx, userID, ListFilter{DeckID: &deckID})
+	if err != nil {
+		return fmt.Errorf("list cards of deck %s: %w", deckID, err)
+	}
+	byID := make(map[uuid.UUID]domain.Card, len(current))
+	for _, card := range current {
+		byID[card.ID] = card
+	}
+	inDeck := func(ids ...uuid.UUID) error {
+		for _, id := range ids {
+			if _, ok := byID[id]; !ok {
+				return &domain.ValidationError{Message: fmt.Sprintf("card %s is not in this deck", id)}
+			}
+		}
+		return nil
+	}
+	if err := inDeck(changes.Delete...); err != nil {
+		return err
+	}
+	if err := inDeck(changes.DropImages...); err != nil {
+		return err
+	}
+
+	now := s.now()
+	updates := make([]domain.Card, 0, len(changes.Update))
+	for _, edit := range changes.Update {
+		if err := inDeck(edit.ID); err != nil {
+			return err
+		}
+		card := byID[edit.ID]
+		if err := card.Edit(deckID, edit.Title, edit.Content, now); err != nil {
+			return err
+		}
+		updates = append(updates, card)
+	}
+	inserts := make([]domain.Card, 0, len(changes.Create))
+	for i, item := range changes.Create {
+		if item.Image != nil {
+			return &domain.ValidationError{Message: "new cards cannot carry photos here"}
+		}
+		card, err := domain.NewCard(uuid.NewV7(), userID, deckID, item.Title, item.Content, now.Add(time.Duration(i)*time.Microsecond))
+		if err != nil {
+			return err
+		}
+		inserts = append(inserts, card)
+	}
+
+	if len(changes.Delete) > 0 {
+		if err := s.runDeleteHooks(ctx, userID, changes.Delete); err != nil {
+			return err
+		}
+	}
+	files, err := s.repo.ApplyDeck(ctx, userID, inserts, updates, changes.Delete, changes.DropImages)
+	if err != nil {
+		return fmt.Errorf("apply changes to deck %s: %w", deckID, err)
+	}
+	s.dropFiles(ctx, userID, files)
+	if len(inserts) > 0 {
+		cardsCreated.Add(ctx, int64(len(inserts)))
+	}
+	if len(changes.Delete) > 0 {
+		cardsDeleted.Add(ctx, int64(len(changes.Delete)), metric.WithAttributes(attribute.Bool("mneme.with_deck", false)))
+	}
+	slog.InfoContext(ctx, "deck changes applied", "deck_id", deckID.String(), "created", len(inserts), "updated", len(updates), "deleted", len(changes.Delete), "images_dropped", len(files))
+	return nil
 }
 
 func (s *Service) CopyDeck(ctx context.Context, fromDeckID, toUserID, toDeckID uuid.UUID) (_ int, err error) {
@@ -313,12 +401,10 @@ func (s *Service) CopyDeck(ctx context.Context, fromDeckID, toUserID, toDeckID u
 	}
 	now := s.now()
 	copies := make([]domain.Card, 0, len(source))
-	var stored []string
+	var stored []uuid.UUID
 	defer func() {
 		if err != nil {
-			for _, key := range stored {
-				s.dropBlob(context.WithoutCancel(ctx), key)
-			}
+			s.dropFiles(context.WithoutCancel(ctx), toUserID, stored)
 		}
 	}()
 	for i, card := range source {
@@ -327,11 +413,12 @@ func (s *Service) CopyDeck(ctx context.Context, fromDeckID, toUserID, toDeckID u
 			return 0, err
 		}
 		if card.Image != nil {
-			image := domain.NewImage(uuid.NewV7(), copied.ID, toUserID, card.Image.ContentType, card.Image.Width, card.Image.Height, card.Image.Size, now)
-			if err := s.blobs.Copy(ctx, card.Image.ObjectKey, image.ObjectKey); err != nil {
+			fileID, err := s.files.Copy(ctx, card.Image.UserID, card.Image.FileID, toUserID, imageName(copied))
+			if err != nil {
 				return 0, fmt.Errorf("copy image of card %s: %w", card.ID, err)
 			}
-			stored = append(stored, image.ObjectKey)
+			image := domain.NewImage(uuid.NewV7(), copied.ID, toUserID, fileID, card.Image.ContentType, card.Image.Width, card.Image.Height, card.Image.Size, now)
+			stored = append(stored, fileID)
 			copied.Image = &image
 		}
 		copies = append(copies, copied)
@@ -343,27 +430,34 @@ func (s *Service) CopyDeck(ctx context.Context, fromDeckID, toUserID, toDeckID u
 	return len(copies), nil
 }
 
-func (s *Service) storeImage(ctx context.Context, userID, cardID uuid.UUID, picture Picture) (domain.Image, error) {
-	image := domain.NewImage(uuid.NewV7(), cardID, userID, picture.ContentType, picture.Width, picture.Height, int64(len(picture.Data)), s.now())
-	if err := s.blobs.Put(ctx, image.ObjectKey, bytes.NewReader(picture.Data), image.Size, image.ContentType); err != nil {
+func (s *Service) storeImage(ctx context.Context, userID uuid.UUID, card domain.Card, picture Picture) (domain.Image, error) {
+	fileID, err := s.files.Store(ctx, userID, imageName(card), picture)
+	if err != nil {
 		return domain.Image{}, fmt.Errorf("store image: %w", err)
 	}
-	return image, nil
+	return domain.NewImage(uuid.NewV7(), card.ID, userID, fileID, picture.ContentType, picture.Width, picture.Height, int64(len(picture.Data)), s.now()), nil
+}
+
+func imageName(card domain.Card) string {
+	return card.Title
 }
 
 func (s *Service) open(ctx context.Context, card domain.Card) (io.ReadCloser, domain.Image, error) {
 	if card.Image == nil {
 		return nil, domain.Image{}, domain.ErrImageNotFound
 	}
-	body, err := s.blobs.Get(ctx, card.Image.ObjectKey)
+	body, err := s.files.Open(ctx, card.Image.UserID, card.Image.FileID)
 	if err != nil {
 		return nil, domain.Image{}, fmt.Errorf("open image of card %s: %w", card.ID, err)
 	}
 	return body, *card.Image, nil
 }
 
-func (s *Service) dropBlob(ctx context.Context, key string) {
-	if err := s.blobs.Delete(ctx, key); err != nil {
-		slog.WarnContext(ctx, "image object left behind", "key", key, "err", err)
+func (s *Service) dropFiles(ctx context.Context, userID uuid.UUID, fileIDs []uuid.UUID) {
+	if len(fileIDs) == 0 {
+		return
+	}
+	if err := s.files.Delete(ctx, userID, fileIDs); err != nil {
+		slog.WarnContext(ctx, "image files left behind", "user_id", userID.String(), "files", len(fileIDs), "err", err)
 	}
 }

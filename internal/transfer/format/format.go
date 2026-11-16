@@ -45,6 +45,7 @@ func DefaultLimits() Limits {
 }
 
 type Card struct {
+	ID       string `json:"id,omitempty" yaml:"id,omitempty"`
 	Question string `json:"question" yaml:"question"`
 	Answer   string `json:"answer" yaml:"answer"`
 	Image    string `json:"image,omitempty" yaml:"image,omitempty"`

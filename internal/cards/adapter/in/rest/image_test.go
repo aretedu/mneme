@@ -29,7 +29,7 @@ func imageRequest(method, path, contentType string, body io.Reader) *http.Reques
 func TestPutImage(t *testing.T) {
 	mux, cards := newMux(t)
 	card := newCard(t)
-	image := domain.NewImage(uuid.New(), card.ID, testUser, "image/jpeg", 40, 30, 100, testTime)
+	image := domain.NewImage(uuid.New(), card.ID, testUser, uuid.NewV7(), "image/jpeg", 40, 30, 100, testTime)
 	withImage := card
 	withImage.Image = &image
 	cards.EXPECT().SetImage(mock.Anything, testUser, card.ID, mock.Anything).
@@ -98,7 +98,7 @@ func TestPutImageDomainErrors(t *testing.T) {
 func TestGetImageServesSafely(t *testing.T) {
 	mux, cards := newMux(t)
 	id := uuid.New()
-	image := domain.NewImage(uuid.New(), id, testUser, "image/png", 4, 3, 5, testTime)
+	image := domain.NewImage(uuid.New(), id, testUser, uuid.NewV7(), "image/png", 4, 3, 5, testTime)
 	cards.EXPECT().OpenImage(mock.Anything, testUser, id).Return(io.NopCloser(strings.NewReader("12345-and-more")), image, nil).Once()
 	rec := httptest.NewRecorder()
 

@@ -25,6 +25,19 @@ type NewCard struct {
 	Image   *Picture
 }
 
+type CardEdit struct {
+	ID      uuid.UUID
+	Title   string
+	Content string
+}
+
+type DeckChanges struct {
+	Create     []NewCard
+	Update     []CardEdit
+	Delete     []uuid.UUID
+	DropImages []uuid.UUID
+}
+
 type Picture struct {
 	Data        []byte
 	ContentType string
@@ -42,6 +55,8 @@ type Cards interface {
 	SetImage(ctx context.Context, userID, cardID uuid.UUID, r io.Reader) (domain.Card, error)
 	RemoveImage(ctx context.Context, userID, cardID uuid.UUID) error
 	OpenImage(ctx context.Context, userID, cardID uuid.UUID) (io.ReadCloser, domain.Image, error)
+	ReleaseFiles(ctx context.Context, userID uuid.UUID, fileIDs []uuid.UUID) (int, error)
+	ApplyDeck(ctx context.Context, userID, deckID uuid.UUID, changes DeckChanges) error
 }
 
 type Repository interface {
@@ -57,16 +72,18 @@ type Repository interface {
 	CountByDecks(ctx context.Context, deckIDs []uuid.UUID) (map[uuid.UUID]int, error)
 	ReplaceImage(ctx context.Context, image domain.Image) (*domain.Image, error)
 	RemoveImage(ctx context.Context, userID, cardID uuid.UUID) (domain.Image, error)
-	ImageKeysByDeck(ctx context.Context, userID, deckID uuid.UUID) ([]string, error)
+	ImageFilesByDeck(ctx context.Context, userID, deckID uuid.UUID) ([]uuid.UUID, error)
+	ReleaseFiles(ctx context.Context, userID uuid.UUID, fileIDs []uuid.UUID) (int, error)
 	ImagesOf(ctx context.Context, cardIDs []uuid.UUID) ([]domain.Image, error)
 	InsertMany(ctx context.Context, cards []domain.Card) error
+	ApplyDeck(ctx context.Context, userID uuid.UUID, inserts, updates []domain.Card, deletes, dropImages []uuid.UUID) ([]uuid.UUID, error)
 }
 
-type Blobs interface {
-	Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) error
-	Get(ctx context.Context, key string) (io.ReadCloser, error)
-	Copy(ctx context.Context, src, dst string) error
-	Delete(ctx context.Context, key string) error
+type Files interface {
+	Store(ctx context.Context, ownerID uuid.UUID, name string, picture Picture) (uuid.UUID, error)
+	Open(ctx context.Context, ownerID, fileID uuid.UUID) (io.ReadCloser, error)
+	Copy(ctx context.Context, ownerID, fileID, newOwnerID uuid.UUID, name string) (uuid.UUID, error)
+	Delete(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID) error
 }
 
 type ImageProcessor interface {

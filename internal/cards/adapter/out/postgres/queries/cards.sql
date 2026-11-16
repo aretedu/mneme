@@ -55,21 +55,26 @@ WHERE deck_id = ANY(sqlc.arg(deck_ids)::uuid[])
 GROUP BY deck_id;
 
 -- name: ListCardImages :many
-SELECT id, card_id, user_id, object_key, content_type, width, height, size_bytes, created_at
+SELECT id, card_id, user_id, content_type, width, height, size_bytes, created_at, file_id
 FROM card_images
 WHERE card_id = ANY(sqlc.arg(card_ids)::uuid[]);
 
 -- name: DeleteCardImage :one
 DELETE FROM card_images
 WHERE card_id = $1 AND user_id = $2
-RETURNING id, card_id, user_id, object_key, content_type, width, height, size_bytes, created_at;
+RETURNING id, card_id, user_id, content_type, width, height, size_bytes, created_at, file_id;
 
 -- name: InsertCardImage :exec
-INSERT INTO card_images (id, card_id, user_id, object_key, content_type, width, height, size_bytes, created_at)
+INSERT INTO card_images (id, card_id, user_id, content_type, width, height, size_bytes, created_at, file_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
 
--- name: ListImageKeysByDeck :many
-SELECT i.object_key
+-- name: ListImageFilesByDeck :many
+SELECT i.file_id
 FROM card_images i
 JOIN cards c ON c.id = i.card_id
 WHERE c.user_id = $1 AND c.deck_id = $2;
+
+-- name: DeleteImagesByFiles :many
+DELETE FROM card_images
+WHERE user_id = $1 AND file_id = ANY(sqlc.arg(file_ids)::uuid[])
+RETURNING file_id;

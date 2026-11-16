@@ -212,6 +212,9 @@ func mapError(err error) *httpx.Error {
 	if errors.Is(err, domain.ErrImageNotFound) {
 		return httpx.NewError(http.StatusNotFound, domain.ErrImageNotFound.Error())
 	}
+	if errors.Is(err, domain.ErrStorageFull) {
+		return httpx.NewError(http.StatusInsufficientStorage, domain.ErrStorageFull.Error())
+	}
 	if rejected, ok := errors.AsType[*domain.ImageError](err); ok {
 		return httpx.NewError(http.StatusUnprocessableEntity, rejected.Message)
 	}

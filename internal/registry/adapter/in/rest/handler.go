@@ -309,6 +309,8 @@ func mapError(err error) *httpx.Error {
 		return httpx.NewError(http.StatusNotFound, usecase.ErrNotFound.Error())
 	case errors.Is(err, usecase.ErrImageNotFound):
 		return httpx.NewError(http.StatusNotFound, usecase.ErrImageNotFound.Error())
+	case errors.Is(err, usecase.ErrStorageFull):
+		return httpx.NewError(http.StatusInsufficientStorage, usecase.ErrStorageFull.Error())
 	}
 	if validation, ok := errors.AsType[*usecase.ValidationError](err); ok {
 		return httpx.NewError(http.StatusBadRequest, validation.Message)

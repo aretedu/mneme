@@ -48,6 +48,10 @@ func (m *Module) Create(ctx context.Context, userID uuid.UUID, name, description
 	return m.service.Create(ctx, userID, usecase.DeckInput{Name: name, Description: description})
 }
 
+func (m *Module) Update(ctx context.Context, userID, deckID uuid.UUID, name, description string) (domain.Deck, error) {
+	return m.service.Update(ctx, userID, deckID, usecase.DeckInput{Name: name, Description: description})
+}
+
 func (m *Module) Delete(ctx context.Context, userID, deckID uuid.UUID) error {
 	return m.service.Delete(ctx, userID, deckID)
 }

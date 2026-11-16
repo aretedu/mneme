@@ -65,7 +65,7 @@ func (q *Queries) DeleteCard(ctx context.Context, arg DeleteCardParams) (int64, 
 const deleteCardImage = `-- name: DeleteCardImage :one
 DELETE FROM card_images
 WHERE card_id = $1 AND user_id = $2
-RETURNING id, card_id, user_id, object_key, content_type, width, height, size_bytes, created_at
+RETURNING id, card_id, user_id, content_type, width, height, size_bytes, created_at, file_id
 `
 
 type DeleteCardImageParams struct {
@@ -80,12 +80,12 @@ func (q *Queries) DeleteCardImage(ctx context.Context, arg DeleteCardImageParams
 		&i.ID,
 		&i.CardID,
 		&i.UserID,
-		&i.ObjectKey,
 		&i.ContentType,
 		&i.Width,
 		&i.Height,
 		&i.SizeBytes,
 		&i.CreatedAt,
+		&i.FileID,
 	)
 	return i, err
 }
@@ -103,6 +103,37 @@ type DeleteCardsByDeckParams struct {
 func (q *Queries) DeleteCardsByDeck(ctx context.Context, arg DeleteCardsByDeckParams) error {
 	_, err := q.db.Exec(ctx, deleteCardsByDeck, arg.UserID, arg.DeckID)
 	return err
+}
+
+const deleteImagesByFiles = `-- name: DeleteImagesByFiles :many
+DELETE FROM card_images
+WHERE user_id = $1 AND file_id = ANY($2::uuid[])
+RETURNING file_id
+`
+
+type DeleteImagesByFilesParams struct {
+	UserID  uuid.UUID
+	FileIds []uuid.UUID
+}
+
+func (q *Queries) DeleteImagesByFiles(ctx context.Context, arg DeleteImagesByFilesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteImagesByFiles, arg.UserID, arg.FileIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var file_id uuid.UUID
+		if err := rows.Scan(&file_id); err != nil {
+			return nil, err
+		}
+		items = append(items, file_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getCard = `-- name: GetCard :one
@@ -186,7 +217,7 @@ func (q *Queries) InsertCard(ctx context.Context, arg InsertCardParams) error {
 }
 
 const insertCardImage = `-- name: InsertCardImage :exec
-INSERT INTO card_images (id, card_id, user_id, object_key, content_type, width, height, size_bytes, created_at)
+INSERT INTO card_images (id, card_id, user_id, content_type, width, height, size_bytes, created_at, file_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
@@ -194,12 +225,12 @@ type InsertCardImageParams struct {
 	ID          uuid.UUID
 	CardID      uuid.UUID
 	UserID      uuid.UUID
-	ObjectKey   string
 	ContentType string
 	Width       int32
 	Height      int32
 	SizeBytes   int64
 	CreatedAt   time.Time
+	FileID      uuid.UUID
 }
 
 func (q *Queries) InsertCardImage(ctx context.Context, arg InsertCardImageParams) error {
@@ -207,12 +238,12 @@ func (q *Queries) InsertCardImage(ctx context.Context, arg InsertCardImageParams
 		arg.ID,
 		arg.CardID,
 		arg.UserID,
-		arg.ObjectKey,
 		arg.ContentType,
 		arg.Width,
 		arg.Height,
 		arg.SizeBytes,
 		arg.CreatedAt,
+		arg.FileID,
 	)
 	return err
 }
@@ -249,7 +280,7 @@ func (q *Queries) ListCardIDsByDeck(ctx context.Context, arg ListCardIDsByDeckPa
 }
 
 const listCardImages = `-- name: ListCardImages :many
-SELECT id, card_id, user_id, object_key, content_type, width, height, size_bytes, created_at
+SELECT id, card_id, user_id, content_type, width, height, size_bytes, created_at, file_id
 FROM card_images
 WHERE card_id = ANY($1::uuid[])
 `
@@ -267,12 +298,12 @@ func (q *Queries) ListCardImages(ctx context.Context, cardIds []uuid.UUID) ([]Ca
 			&i.ID,
 			&i.CardID,
 			&i.UserID,
-			&i.ObjectKey,
 			&i.ContentType,
 			&i.Width,
 			&i.Height,
 			&i.SizeBytes,
 			&i.CreatedAt,
+			&i.FileID,
 		); err != nil {
 			return nil, err
 		}
@@ -394,31 +425,31 @@ func (q *Queries) ListDeckCards(ctx context.Context, deckID uuid.UUID) ([]Card, 
 	return items, nil
 }
 
-const listImageKeysByDeck = `-- name: ListImageKeysByDeck :many
-SELECT i.object_key
+const listImageFilesByDeck = `-- name: ListImageFilesByDeck :many
+SELECT i.file_id
 FROM card_images i
 JOIN cards c ON c.id = i.card_id
 WHERE c.user_id = $1 AND c.deck_id = $2
 `
 
-type ListImageKeysByDeckParams struct {
+type ListImageFilesByDeckParams struct {
 	UserID uuid.UUID
 	DeckID uuid.UUID
 }
 
-func (q *Queries) ListImageKeysByDeck(ctx context.Context, arg ListImageKeysByDeckParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, listImageKeysByDeck, arg.UserID, arg.DeckID)
+func (q *Queries) ListImageFilesByDeck(ctx context.Context, arg ListImageFilesByDeckParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listImageFilesByDeck, arg.UserID, arg.DeckID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var object_key string
-		if err := rows.Scan(&object_key); err != nil {
+		var file_id uuid.UUID
+		if err := rows.Scan(&file_id); err != nil {
 			return nil, err
 		}
-		items = append(items, object_key)
+		items = append(items, file_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

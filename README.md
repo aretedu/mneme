@@ -50,11 +50,8 @@ state belongs to a user; other users' data behaves as not found.
 | `MNEME_REVIEW_MAX_BODY_BYTES` | `65536` |
 | `MNEME_REVIEW_NEW_CARDS_PER_DAY` | `20` |
 | `MNEME_CARDS_MAX_IMAGE_BYTES` | `10485760` |
-| `MNEME_STORAGE_ENDPOINT` | required, S3 API `host:port` |
-| `MNEME_STORAGE_ACCESS_KEY` / `MNEME_STORAGE_SECRET_KEY` | required |
-| `MNEME_STORAGE_BUCKET` | required, created on start |
-| `MNEME_STORAGE_REGION` | `us-east-1` |
-| `MNEME_STORAGE_USE_TLS` | `false` |
+| `MNEME_DRIVE_GRPC_TARGET` | required, mneme-drive gRPC (photo files) |
+| `MNEME_DRIVE_TIMEOUT` | `30s` |
 | `MNEME_USERS_GRPC_TARGET` | required, mneme-users gRPC (author names in the registry) |
 | `MNEME_USERS_TIMEOUT` | `2s` |
 | `MNEME_TELEMETRY_SERVICE_NAME` | `mneme-cards` |
@@ -91,6 +88,13 @@ so the URLs may point to one database or to separate ones.
 | `GET` | `/api/registry/authors?id=` | display names of up to 50 users |
 | `POST` | `/api/decks/import?format=&deckId=&name=` | raw file body; `deckId` adds to an existing deck, otherwise a new one |
 | `GET` | `/api/decks/{id}/export?format=` | `csv`, `tsv`, `json`, `yaml` or `zip` (deck.json + photos) |
+| `GET` | `/api/decks/{id}/document` | the deck as an editable JSON document, `ETag` = its version |
+| `POST` | `/api/decks/{id}/document/plan` | `If-Match` + edited document → what would change |
+| `PUT` | `/api/decks/{id}/document` | `If-Match` + edited document → applies it, returns the plan and the new document |
+
+gRPC on `MNEME_GRPC_ADDR`: `mneme.cards.v1.UserDataService` (account deletion) and
+`mneme.drive.v1.FileOwnerService` (drive asks to drop references to photos a user
+deletes in the library).
 
 ## photos
 
@@ -98,9 +102,11 @@ One photo per card. Uploads are decoded (JPEG, PNG, WebP; up to 10 MB and 40
 megapixels), rotated by EXIF orientation, scaled to at most 1600 px and
 re-encoded as JPEG (PNG when transparent), so metadata such as GPS never
 leaves the service and the stored bytes are always an image the service
-produced. Files live in an S3 bucket (RustFS locally) under
-`cards/<user>/<image>`; Postgres keeps the key and size. Photos are served
-with `Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`.
+produced. The bytes live in [mneme-drive](../drive) and count against the
+user's library quota (a full library is `507`); Postgres keeps the drive file
+id, size and dimensions. A copied deck copies the files into the new owner's
+library. Photos are served with `Content-Security-Policy: default-src 'none'; sandbox`
+and `nosniff`.
 
 ## registry
 
@@ -109,6 +115,19 @@ token is random and can be rotated) or `public` (listed and searchable).
 Copying creates an independent private deck for the caller; the copy keeps
 `origin` (source deck and the original author, carried through copies of
 copies) and the source counts its copies. Other decks behave as not found.
+
+## deck document
+
+The editor shows a deck as the JSON export format with card ids:
+`{"format":"mneme-deck","version":1,"deck":{"name","description"},"cards":[{"id","question","answer","image"}]}`.
+The document is the whole deck: a card without `id` is created, a card with an
+`id` is updated when its text changed, a card missing from the document is
+deleted together with its review progress, and a removed `image` drops the
+photo. Photos cannot be added or swapped in the document. `plan` shows the
+changes before `PUT` applies them; both need the `ETag` from `GET` in
+`If-Match`, so edits made elsewhere meanwhile are never overwritten (`412`).
+Card changes are applied in one transaction. The same input limits as JSON
+import apply.
 
 ## import and export
 

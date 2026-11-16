@@ -9,7 +9,7 @@ packages:
       Cards:
       Repository:
       Decks:
-      Blobs:
+      Files:
       ImageProcessor:
   github.com/aretedu/mneme-cards/internal/decks/usecase:
     interfaces:

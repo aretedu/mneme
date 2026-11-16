@@ -7,11 +7,15 @@ import (
 	"time"
 	"uuid"
 
+	"google.golang.org/grpc"
+
+	grpcadapter "github.com/aretedu/mneme-cards/internal/cards/adapter/in/grpc"
 	"github.com/aretedu/mneme-cards/internal/cards/adapter/in/rest"
 	"github.com/aretedu/mneme-cards/internal/cards/adapter/out/postgres"
 	"github.com/aretedu/mneme-cards/internal/cards/config"
 	"github.com/aretedu/mneme-cards/internal/cards/domain"
 	"github.com/aretedu/mneme-cards/internal/cards/usecase"
+	drivev1 "github.com/aretedu/mneme-contracts/gen/go/mneme/drive/v1"
 )
 
 type Module struct {
@@ -19,16 +23,16 @@ type Module struct {
 	rest    *rest.Handler
 }
 
-func New(cfg config.Config, db postgres.Querier, decks usecase.Decks, blobs usecase.Blobs, images usecase.ImageProcessor) (*Module, error) {
-	return NewWith(cfg, postgres.NewRepository(db), decks, blobs, images, time.Now)
+func New(cfg config.Config, db postgres.Querier, decks usecase.Decks, files usecase.Files, images usecase.ImageProcessor) (*Module, error) {
+	return NewWith(cfg, postgres.NewRepository(db), decks, files, images, time.Now)
 }
 
-func NewWith(cfg config.Config, repo usecase.Repository, decks usecase.Decks, blobs usecase.Blobs, images usecase.ImageProcessor, clock usecase.Clock) (*Module, error) {
+func NewWith(cfg config.Config, repo usecase.Repository, decks usecase.Decks, files usecase.Files, images usecase.ImageProcessor, clock usecase.Clock) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
 
-	service := usecase.NewService(repo, decks, blobs, images, clock)
+	service := usecase.NewService(repo, decks, files, images, clock)
 	return &Module{service: service, rest: rest.NewHandler(service, cfg)}, nil
 }
 
@@ -76,12 +80,24 @@ func (m *Module) CreateMany(ctx context.Context, userID, deckID uuid.UUID, items
 	return m.service.CreateMany(ctx, userID, deckID, items)
 }
 
+func (m *Module) ApplyDeck(ctx context.Context, userID, deckID uuid.UUID, changes usecase.DeckChanges) error {
+	return m.service.ApplyDeck(ctx, userID, deckID, changes)
+}
+
 func (m *Module) CopyDeck(ctx context.Context, fromDeckID, toUserID, toDeckID uuid.UUID) (int, error) {
 	return m.service.CopyDeck(ctx, fromDeckID, toUserID, toDeckID)
 }
 
 func (m *Module) DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID) error {
 	return m.service.DeleteByDeck(ctx, userID, deckID)
+}
+
+func (m *Module) ReleaseFiles(ctx context.Context, userID uuid.UUID, fileIDs []uuid.UUID) (int, error) {
+	return m.service.ReleaseFiles(ctx, userID, fileIDs)
+}
+
+func (m *Module) RegisterGRPC(srv grpc.ServiceRegistrar) {
+	drivev1.RegisterFileOwnerServiceServer(srv, grpcadapter.NewFileOwner(m.service))
 }
 
 func (m *Module) OnDelete(hook func(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) error) {

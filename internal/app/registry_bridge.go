@@ -118,7 +118,11 @@ func (r registryCards) Count(ctx context.Context, deckIDs []uuid.UUID) (map[uuid
 }
 
 func (r registryCards) Copy(ctx context.Context, fromDeckID, toUserID, toDeckID uuid.UUID) (int, error) {
-	return r.cards.CopyDeck(ctx, fromDeckID, toUserID, toDeckID)
+	count, err := r.cards.CopyDeck(ctx, fromDeckID, toUserID, toDeckID)
+	if errors.Is(err, cardsdomain.ErrStorageFull) {
+		return 0, fmt.Errorf("%w: %w", registry.ErrStorageFull, err)
+	}
+	return count, err
 }
 
 func (r registryCards) OpenImage(ctx context.Context, deckID, cardID uuid.UUID) (io.ReadCloser, registry.ImageInfo, error) {

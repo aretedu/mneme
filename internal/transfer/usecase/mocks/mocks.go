@@ -262,6 +262,90 @@ func (_c *MockDecks_Get_Call) RunAndReturn(run func(ctx context.Context, userID 
 	return _c
 }
 
+// Update provides a mock function for the type MockDecks
+func (_mock *MockDecks) Update(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, name string, description string) (usecase.Deck, error) {
+	ret := _mock.Called(ctx, userID, deckID, name, description)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Update")
+	}
+
+	var r0 usecase.Deck
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string, string) (usecase.Deck, error)); ok {
+		return returnFunc(ctx, userID, deckID, name, description)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, string, string) usecase.Deck); ok {
+		r0 = returnFunc(ctx, userID, deckID, name, description)
+	} else {
+		r0 = ret.Get(0).(usecase.Deck)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, string, string) error); ok {
+		r1 = returnFunc(ctx, userID, deckID, name, description)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDecks_Update_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Update'
+type MockDecks_Update_Call struct {
+	*mock.Call
+}
+
+// Update is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - name string
+//   - description string
+func (_e *MockDecks_Expecter) Update(ctx any, userID any, deckID any, name any, description any) *MockDecks_Update_Call {
+	return &MockDecks_Update_Call{Call: _e.mock.On("Update", ctx, userID, deckID, name, description)}
+}
+
+func (_c *MockDecks_Update_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, name string, description string)) *MockDecks_Update_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		var arg4 string
+		if args[4] != nil {
+			arg4 = args[4].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDecks_Update_Call) Return(deck usecase.Deck, err error) *MockDecks_Update_Call {
+	_c.Call.Return(deck, err)
+	return _c
+}
+
+func (_c *MockDecks_Update_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, name string, description string) (usecase.Deck, error)) *MockDecks_Update_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // NewMockCards creates a new instance of MockCards. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
 // The first argument is typically a *testing.T value.
 func NewMockCards(t interface {
@@ -296,6 +380,75 @@ type MockCards_Expecter struct {
 
 func (_m *MockCards) EXPECT() *MockCards_Expecter {
 	return &MockCards_Expecter{mock: &_m.Mock}
+}
+
+// Apply provides a mock function for the type MockCards
+func (_mock *MockCards) Apply(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, changes usecase.Changes) error {
+	ret := _mock.Called(ctx, userID, deckID, changes)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Apply")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, usecase.Changes) error); ok {
+		r0 = returnFunc(ctx, userID, deckID, changes)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCards_Apply_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Apply'
+type MockCards_Apply_Call struct {
+	*mock.Call
+}
+
+// Apply is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - changes usecase.Changes
+func (_e *MockCards_Expecter) Apply(ctx any, userID any, deckID any, changes any) *MockCards_Apply_Call {
+	return &MockCards_Apply_Call{Call: _e.mock.On("Apply", ctx, userID, deckID, changes)}
+}
+
+func (_c *MockCards_Apply_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, changes usecase.Changes)) *MockCards_Apply_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 usecase.Changes
+		if args[3] != nil {
+			arg3 = args[3].(usecase.Changes)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCards_Apply_Call) Return(err error) *MockCards_Apply_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCards_Apply_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, changes usecase.Changes) error) *MockCards_Apply_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // CreateMany provides a mock function for the type MockCards
@@ -656,6 +809,168 @@ func (_m *MockTransfer) EXPECT() *MockTransfer_Expecter {
 	return &MockTransfer_Expecter{mock: &_m.Mock}
 }
 
+// ApplyDocument provides a mock function for the type MockTransfer
+func (_mock *MockTransfer) ApplyDocument(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, raw []byte, version string) (usecase.Plan, usecase.Document, error) {
+	ret := _mock.Called(ctx, userID, deckID, raw, version)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ApplyDocument")
+	}
+
+	var r0 usecase.Plan
+	var r1 usecase.Document
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, []byte, string) (usecase.Plan, usecase.Document, error)); ok {
+		return returnFunc(ctx, userID, deckID, raw, version)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, []byte, string) usecase.Plan); ok {
+		r0 = returnFunc(ctx, userID, deckID, raw, version)
+	} else {
+		r0 = ret.Get(0).(usecase.Plan)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, []byte, string) usecase.Document); ok {
+		r1 = returnFunc(ctx, userID, deckID, raw, version)
+	} else {
+		r1 = ret.Get(1).(usecase.Document)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, uuid.UUID, uuid.UUID, []byte, string) error); ok {
+		r2 = returnFunc(ctx, userID, deckID, raw, version)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockTransfer_ApplyDocument_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ApplyDocument'
+type MockTransfer_ApplyDocument_Call struct {
+	*mock.Call
+}
+
+// ApplyDocument is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - raw []byte
+//   - version string
+func (_e *MockTransfer_Expecter) ApplyDocument(ctx any, userID any, deckID any, raw any, version any) *MockTransfer_ApplyDocument_Call {
+	return &MockTransfer_ApplyDocument_Call{Call: _e.mock.On("ApplyDocument", ctx, userID, deckID, raw, version)}
+}
+
+func (_c *MockTransfer_ApplyDocument_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, raw []byte, version string)) *MockTransfer_ApplyDocument_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 []byte
+		if args[3] != nil {
+			arg3 = args[3].([]byte)
+		}
+		var arg4 string
+		if args[4] != nil {
+			arg4 = args[4].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTransfer_ApplyDocument_Call) Return(plan usecase.Plan, document usecase.Document, err error) *MockTransfer_ApplyDocument_Call {
+	_c.Call.Return(plan, document, err)
+	return _c
+}
+
+func (_c *MockTransfer_ApplyDocument_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, raw []byte, version string) (usecase.Plan, usecase.Document, error)) *MockTransfer_ApplyDocument_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Document provides a mock function for the type MockTransfer
+func (_mock *MockTransfer) Document(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (usecase.Document, error) {
+	ret := _mock.Called(ctx, userID, deckID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Document")
+	}
+
+	var r0 usecase.Document
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (usecase.Document, error)); ok {
+		return returnFunc(ctx, userID, deckID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) usecase.Document); ok {
+		r0 = returnFunc(ctx, userID, deckID)
+	} else {
+		r0 = ret.Get(0).(usecase.Document)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, deckID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTransfer_Document_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Document'
+type MockTransfer_Document_Call struct {
+	*mock.Call
+}
+
+// Document is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+func (_e *MockTransfer_Expecter) Document(ctx any, userID any, deckID any) *MockTransfer_Document_Call {
+	return &MockTransfer_Document_Call{Call: _e.mock.On("Document", ctx, userID, deckID)}
+}
+
+func (_c *MockTransfer_Document_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID)) *MockTransfer_Document_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTransfer_Document_Call) Return(document usecase.Document, err error) *MockTransfer_Document_Call {
+	_c.Call.Return(document, err)
+	return _c
+}
+
+func (_c *MockTransfer_Document_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (usecase.Document, error)) *MockTransfer_Document_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Export provides a mock function for the type MockTransfer
 func (_mock *MockTransfer) Export(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, f usecase.Format) (usecase.Export, error) {
 	ret := _mock.Called(ctx, userID, deckID, f)
@@ -814,6 +1129,90 @@ func (_c *MockTransfer_Import_Call) Return(imported usecase.Imported, err error)
 }
 
 func (_c *MockTransfer_Import_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, f usecase.Format, raw []byte, opts usecase.ImportOptions) (usecase.Imported, error)) *MockTransfer_Import_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PlanDocument provides a mock function for the type MockTransfer
+func (_mock *MockTransfer) PlanDocument(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, raw []byte, version string) (usecase.Plan, error) {
+	ret := _mock.Called(ctx, userID, deckID, raw, version)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PlanDocument")
+	}
+
+	var r0 usecase.Plan
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, []byte, string) (usecase.Plan, error)); ok {
+		return returnFunc(ctx, userID, deckID, raw, version)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, []byte, string) usecase.Plan); ok {
+		r0 = returnFunc(ctx, userID, deckID, raw, version)
+	} else {
+		r0 = ret.Get(0).(usecase.Plan)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, []byte, string) error); ok {
+		r1 = returnFunc(ctx, userID, deckID, raw, version)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockTransfer_PlanDocument_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PlanDocument'
+type MockTransfer_PlanDocument_Call struct {
+	*mock.Call
+}
+
+// PlanDocument is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - raw []byte
+//   - version string
+func (_e *MockTransfer_Expecter) PlanDocument(ctx any, userID any, deckID any, raw any, version any) *MockTransfer_PlanDocument_Call {
+	return &MockTransfer_PlanDocument_Call{Call: _e.mock.On("PlanDocument", ctx, userID, deckID, raw, version)}
+}
+
+func (_c *MockTransfer_PlanDocument_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, raw []byte, version string)) *MockTransfer_PlanDocument_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 []byte
+		if args[3] != nil {
+			arg3 = args[3].([]byte)
+		}
+		var arg4 string
+		if args[4] != nil {
+			arg4 = args[4].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockTransfer_PlanDocument_Call) Return(plan usecase.Plan, err error) *MockTransfer_PlanDocument_Call {
+	_c.Call.Return(plan, err)
+	return _c
+}
+
+func (_c *MockTransfer_PlanDocument_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, raw []byte, version string) (usecase.Plan, error)) *MockTransfer_PlanDocument_Call {
 	_c.Call.Return(run)
 	return _c
 }

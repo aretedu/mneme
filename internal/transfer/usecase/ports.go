@@ -11,6 +11,9 @@ var (
 	ErrNotFound    = errors.New("deck not found")
 	ErrUnsupported = errors.New("format must be one of csv, tsv, json, yaml, zip")
 	ErrBusy        = errors.New("too many imports right now, try again in a moment")
+	ErrStale       = errors.New("the deck changed since you opened it; reload it and apply your edits again")
+	ErrNoVersion   = errors.New("If-Match with the document version is required")
+	ErrStorageFull = errors.New("your library is full: delete files you no longer need to free up space")
 )
 
 type Format string
@@ -44,6 +47,44 @@ type Card struct {
 	Title     string
 	Content   string
 	ImageType string
+	ImageFile uuid.UUID
+}
+
+type CardEdit struct {
+	ID      uuid.UUID
+	Title   string
+	Content string
+}
+
+type Changes struct {
+	Create     []NewCard
+	Update     []CardEdit
+	Delete     []uuid.UUID
+	DropImages []uuid.UUID
+}
+
+type PlanCard struct {
+	ID       uuid.UUID
+	Question string
+}
+
+type Plan struct {
+	Renamed            bool
+	DescriptionChanged bool
+	Created            int
+	Updated            int
+	Deleted            []PlanCard
+	ImagesRemoved      int
+	Unchanged          int
+}
+
+func (p Plan) Empty() bool {
+	return !p.Renamed && !p.DescriptionChanged && p.Created == 0 && p.Updated == 0 && len(p.Deleted) == 0 && p.ImagesRemoved == 0
+}
+
+type Document struct {
+	Body    []byte
+	Version string
 }
 
 type Picture struct {
@@ -80,12 +121,14 @@ type Decks interface {
 	Get(ctx context.Context, userID, deckID uuid.UUID) (Deck, error)
 	Create(ctx context.Context, userID uuid.UUID, name, description string) (Deck, error)
 	Delete(ctx context.Context, userID, deckID uuid.UUID) error
+	Update(ctx context.Context, userID, deckID uuid.UUID, name, description string) (Deck, error)
 }
 
 type Cards interface {
 	List(ctx context.Context, userID, deckID uuid.UUID) ([]Card, error)
 	CreateMany(ctx context.Context, userID, deckID uuid.UUID, cards []NewCard) (int, error)
 	OpenImage(ctx context.Context, userID, cardID uuid.UUID) (io.ReadCloser, error)
+	Apply(ctx context.Context, userID, deckID uuid.UUID, changes Changes) error
 }
 
 type Images interface {
@@ -95,4 +138,7 @@ type Images interface {
 type Transfer interface {
 	Import(ctx context.Context, userID uuid.UUID, f Format, raw []byte, opts ImportOptions) (Imported, error)
 	Export(ctx context.Context, userID, deckID uuid.UUID, f Format) (Export, error)
+	Document(ctx context.Context, userID, deckID uuid.UUID) (Document, error)
+	PlanDocument(ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string) (Plan, error)
+	ApplyDocument(ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string) (Plan, Document, error)
 }

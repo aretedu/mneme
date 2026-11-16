@@ -9,7 +9,6 @@ import (
 	"os/signal"
 	"slices"
 	"syscall"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/sync/errgroup"
@@ -18,10 +17,12 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
+	drivev1 "github.com/aretedu/mneme-contracts/gen/go/mneme/drive/v1"
 	usersv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/users/v1"
 
 	"github.com/aretedu/mneme-cards/internal/cards"
-	"github.com/aretedu/mneme-cards/internal/cards/adapter/out/storage"
+	"github.com/aretedu/mneme-cards/internal/cards/adapter/out/drive"
+	"github.com/aretedu/mneme-cards/internal/cards/adapter/out/processor"
 	"github.com/aretedu/mneme-cards/internal/decks"
 	"github.com/aretedu/mneme-cards/internal/registry"
 	"github.com/aretedu/mneme-cards/internal/review"
@@ -33,14 +34,8 @@ import (
 	"github.com/aretedu/mneme-kit/httpx"
 	"github.com/aretedu/mneme-kit/images"
 	"github.com/aretedu/mneme-kit/logging"
-	"github.com/aretedu/mneme-kit/objectstore"
 	"github.com/aretedu/mneme-kit/postgres"
 	"github.com/aretedu/mneme-kit/telemetry"
-)
-
-const (
-	bucketAttempts = 30
-	bucketWait     = time.Second
 )
 
 type App struct {
@@ -74,6 +69,7 @@ func Run(ctx context.Context) error {
 		"log_level", cfg.Log.Level.String(),
 		"http_addr", cfg.HTTP.Addr,
 		"user_id_header", cfg.Auth.UserIDHeader,
+		"drive_grpc", cfg.Drive.GRPCTarget,
 		"traces", cfg.Telemetry.TracesEndpoint != "",
 		"metrics", cfg.Telemetry.MetricsEndpoint != "",
 		"otlp_logs", cfg.Telemetry.LogsEndpoint != "",
@@ -124,14 +120,12 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 		return nil, err
 	}
 
-	store, err := objectstore.New(cfg.Storage)
+	driveConn, err := grpcx.Dial(cfg.Drive.GRPCTarget)
 	if err != nil {
-		return nil, fmt.Errorf("init object store: %w", err)
+		return nil, fmt.Errorf("connect drive: %w", err)
 	}
-	if err := store.EnsureBucket(ctx, bucketAttempts, bucketWait); err != nil {
-		return nil, err
-	}
-	slog.InfoContext(ctx, "object store ready", "endpoint", cfg.Storage.Endpoint, "bucket", cfg.Storage.Bucket)
+	a.onClose(func() { _ = driveConn.Close() })
+	files := drive.NewFiles(drivev1.NewFileServiceClient(driveConn), cfg.Drive.Timeout)
 	imageLimits := images.DefaultLimits()
 	imageLimits.MaxBytes = cfg.Cards.MaxImageBytes
 
@@ -139,8 +133,8 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("init decks module: %w", err)
 	}
-	processor := storage.NewProcessor(imageLimits)
-	cardsModule, err := cards.New(cfg.Cards, cardsPool, decksModule, storage.NewBlobs(store), processor)
+	imageProcessor := processor.NewProcessor(imageLimits)
+	cardsModule, err := cards.New(cfg.Cards, cardsPool, decksModule, files, imageProcessor)
 	if err != nil {
 		return nil, fmt.Errorf("init cards module: %w", err)
 	}
@@ -164,7 +158,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	transferModule := transfer.New(
 		transferDecks{decks: decksModule},
 		transferCards{cards: cardsModule},
-		transferImages{processor: processor},
+		transferImages{processor: imageProcessor},
 		transferLimits,
 	)
 
@@ -183,6 +177,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 
 	a.grpc = grpcx.NewServer()
 	cardsv1.RegisterUserDataServiceServer(a.grpc, userData{decks: decksModule, cards: cardsModule})
+	cardsModule.RegisterGRPC(a.grpc)
 	healthpb.RegisterHealthServer(a.grpc, health.NewServer())
 	return a, nil
 }

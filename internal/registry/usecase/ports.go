@@ -11,6 +11,7 @@ import (
 var (
 	ErrNotFound      = errors.New("deck not found")
 	ErrImageNotFound = errors.New("image not found")
+	ErrStorageFull   = errors.New("your library is full: delete files you no longer need to free up space")
 )
 
 const (

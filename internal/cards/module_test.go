@@ -38,7 +38,7 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockRepository) {
 	repo := mocks.NewMockRepository(t)
 	decks := mocks.NewMockDecks(t)
 	decks.EXPECT().Exists(mock.Anything, testUser, testDeck).Return(true, nil).Maybe()
-	module, err := cards.NewWith(testConfig, repo, decks, mocks.NewMockBlobs(t), mocks.NewMockImageProcessor(t), fixedClock)
+	module, err := cards.NewWith(testConfig, repo, decks, mocks.NewMockFiles(t), mocks.NewMockImageProcessor(t), fixedClock)
 	require.NoError(t, err)
 
 	mux := http.NewServeMux()
@@ -69,7 +69,7 @@ func TestNewRejectsInvalidConfig(t *testing.T) {
 }
 
 func TestNewWithRejectsInvalidConfig(t *testing.T) {
-	module, err := cards.NewWith(config.Config{}, mocks.NewMockRepository(t), mocks.NewMockDecks(t), mocks.NewMockBlobs(t), mocks.NewMockImageProcessor(t), fixedClock)
+	module, err := cards.NewWith(config.Config{}, mocks.NewMockRepository(t), mocks.NewMockDecks(t), mocks.NewMockFiles(t), mocks.NewMockImageProcessor(t), fixedClock)
 
 	require.Error(t, err)
 	require.Nil(t, module)

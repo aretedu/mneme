@@ -24,10 +24,10 @@ type CardImage struct {
 	ID          uuid.UUID
 	CardID      uuid.UUID
 	UserID      uuid.UUID
-	ObjectKey   string
 	ContentType string
 	Width       int32
 	Height      int32
 	SizeBytes   int64
 	CreatedAt   time.Time
+	FileID      uuid.UUID
 }

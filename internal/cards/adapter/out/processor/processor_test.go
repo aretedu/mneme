@@ -1,4 +1,4 @@
-package storage_test
+package processor_test
 
 import (
 	"bytes"
@@ -10,13 +10,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-cards/internal/cards/adapter/out/storage"
+	"github.com/aretedu/mneme-cards/internal/cards/adapter/out/processor"
 	"github.com/aretedu/mneme-cards/internal/cards/domain"
 	"github.com/aretedu/mneme-kit/images"
 )
 
 func TestProcessorMapsRejectionsToDomain(t *testing.T) {
-	p := storage.NewProcessor(images.DefaultLimits())
+	p := processor.NewProcessor(images.DefaultLimits())
 
 	_, err := p.Normalize(strings.NewReader("<svg onload=alert(1)>"))
 
@@ -33,7 +33,7 @@ func TestProcessorNormalizes(t *testing.T) {
 	var buf bytes.Buffer
 	require.NoError(t, png.Encode(&buf, src))
 
-	pic, err := storage.NewProcessor(images.DefaultLimits()).Normalize(&buf)
+	pic, err := processor.NewProcessor(images.DefaultLimits()).Normalize(&buf)
 
 	require.NoError(t, err)
 	require.Equal(t, "image/jpeg", pic.ContentType)
