@@ -13,12 +13,13 @@ type Props = {
   initial?: { front: Doc; back: Doc; image?: CardImage | null };
   decks?: Deck[];
   submitLabel: string;
-  onSubmit: (input: CardInput, image: ImageChange) => Promise<void>;
+  keepOpenLabel?: string;
+  onSubmit: (input: CardInput, image: ImageChange, keepOpen: boolean) => Promise<void>;
   onCancel?: () => void;
   autoFocus?: boolean;
 };
 
-export function CardForm({ api, deckId, initial, decks, submitLabel, onSubmit, onCancel, autoFocus }: Props) {
+export function CardForm({ api, deckId, initial, decks, submitLabel, keepOpenLabel, onSubmit, onCancel, autoFocus }: Props) {
   const plugins = usePlugins(api);
   const [front, setFront] = useState<Doc>(initial?.front ?? emptyDoc());
   const [back, setBack] = useState<Doc>(initial?.back ?? emptyDoc());
@@ -54,7 +55,7 @@ export function CardForm({ api, deckId, initial, decks, submitLabel, onSubmit, o
     setImage({ kind: "set", file });
   };
 
-  const submit = async (e: { preventDefault(): void }) => {
+  const submit = async (e: { preventDefault(): void }, keepOpen = false) => {
     e.preventDefault();
     if (!canSubmit) return;
     setBusy(true);
@@ -64,7 +65,7 @@ export function CardForm({ api, deckId, initial, decks, submitLabel, onSubmit, o
         isPlainDoc(front) && isPlainDoc(back)
           ? { deckId: targetDeck, title: plainText(front), content: plainText(back) }
           : { deckId: targetDeck, front, back };
-      await onSubmit(input, image);
+      await onSubmit(input, image, keepOpen);
       if (!initial) {
         setFront(emptyDoc());
         setBack(emptyDoc());
@@ -131,6 +132,11 @@ export function CardForm({ api, deckId, initial, decks, submitLabel, onSubmit, o
         {onCancel && (
           <button type="button" className="ghost" onClick={onCancel}>
             скасувати
+          </button>
+        )}
+        {keepOpenLabel && (
+          <button type="button" className="ghost" disabled={!canSubmit} onClick={(e) => void submit(e, true)}>
+            {keepOpenLabel}
           </button>
         )}
         <button type="submit" className="primary" disabled={!canSubmit}>

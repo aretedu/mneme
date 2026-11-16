@@ -1,24 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createApi, type Author, type Deck, type User } from "./lib/api";
+import { createApi, type Author, type Deck, type Folder, type User } from "./lib/api";
 import { authErrorMessage, withoutAuthError } from "./lib/auth";
-import { loadSelectedDeck, pickDeck, saveSelectedDeck } from "./lib/decks";
+import { navigate, useRoute, linkProps } from "./lib/route";
 import { AccountMenu } from "./components/AccountMenu";
 import { SignIn } from "./components/SignIn";
-import { CardsView } from "./components/CardsView";
-import { DeckBar } from "./components/DeckBar";
-import { ReviewView } from "./components/ReviewView";
-import { StatsView } from "./components/StatsView";
-import { DeckPreview, RegistryView } from "./components/RegistryView";
-import { LibraryView } from "./components/LibraryView";
-import { DocumentEditor } from "./components/DocumentEditor";
-import { AudioPanel } from "./components/AudioPanel";
-import type { MainPanel } from "./components/DeckBar";
-import { sharedToken } from "./lib/files";
+import { DeckPreview } from "./components/RegistryView";
+import { RegistryPage } from "./components/RegistryPage";
+import { LibraryPage } from "./components/LibraryPage";
+import { DeckBrowser } from "./components/DeckBrowser";
+import { DeckPage } from "./components/DeckPage";
 import { Sky } from "./components/Sky";
 import { Segmented } from "./components/Segmented";
-import { LiquidGlass } from "./components/LiquidGlass";
-
-type View = "cards" | "review" | "stats" | "registry" | "library";
 
 type Session = { state: "loading" } | { state: "signed-out" } | { state: "signed-in"; user: User };
 
@@ -88,15 +80,13 @@ type WorkspaceProps = {
   onDelete: () => Promise<void>;
 };
 
+type Top = "decks" | "registry" | "library";
+
 function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
-  const userId = user.id;
-  const [view, setView] = useState<View>("cards");
-  const [token, setToken] = useState(() => sharedToken(window.location.pathname));
-  const [cardsVersion, setCardsVersion] = useState(0);
-  const [authors, setAuthors] = useState<Record<string, Author>>({});
+  const route = useRoute();
   const [decks, setDecks] = useState<Deck[]>([]);
-  const [deckId, setDeckId] = useState<string | null>(null);
-  const [panel, setPanel] = useState<MainPanel>(null);
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [authors, setAuthors] = useState<Record<string, Author>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -104,39 +94,24 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
     setError(e instanceof Error ? e.message : String(e));
   }, []);
 
-  const select = useCallback(
-    (id: string | null) => {
-      setDeckId(id);
-      setPanel(null);
-      saveSelectedDeck(userId, id);
-    },
-    [userId],
-  );
-
   const reload = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      const list = await api.decks.list();
-      setDecks(list);
-      select(pickDeck(list, loadSelectedDeck(userId)));
+      const [deckList, folderList] = await Promise.all([api.decks.list(), api.folders.list()]);
+      setDecks(deckList);
+      setFolders(folderList);
     } catch (e) {
       report(e);
-      setDecks([]);
-      setDeckId(null);
     } finally {
       setLoading(false);
     }
-  }, [api, report, select, userId]);
+  }, [api, report]);
 
   useEffect(() => {
     void reload();
   }, [reload]);
 
-  const originAuthors = useMemo(
-    () => [...new Set(decks.flatMap((d) => (d.origin ? [d.origin.authorId] : [])))].sort().slice(0, 50),
-    [decks],
-  );
+  const originAuthors = useMemo(() => [...new Set(decks.flatMap((d) => (d.origin ? [d.origin.authorId] : [])))].sort().slice(0, 50), [decks]);
 
   useEffect(() => {
     if (originAuthors.length === 0) return;
@@ -150,79 +125,44 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
     };
   }, [api, originAuthors]);
 
-  const openDeck = useCallback(
-    async (id: string) => {
-      const list = await api.decks.list();
-      setDecks(list);
-      select(id);
-      setCardsVersion((v) => v + 1);
-      setView("cards");
+  const openCopied = useCallback(
+    async (deckId: string) => {
+      await reload();
+      navigate({ page: "deck", deck: deckId, tab: "cards" });
     },
-    [api, select],
+    [reload],
   );
-
-  const leaveShared = () => {
-    setToken(null);
-    window.history.replaceState(null, "", "/");
-  };
-
-  const go = (next: View) => {
-    setView(next);
-    setPanel(null);
-  };
 
   const updateDeck = (deck: Deck) => setDecks((prev) => prev.map((d) => (d.id === deck.id ? deck : d)));
 
-  const loadShared = useCallback(() => api.registry.shared(token ?? ""), [api, token]);
-  const copyShared = useCallback(() => api.registry.copyShared(token ?? ""), [api, token]);
+  const top: Top | null = route.page === "registry" ? "registry" : route.page === "library" ? "library" : route.page === "shared" ? null : "decks";
+  const deck = route.page === "deck" ? decks.find((d) => d.id === route.deck) : undefined;
 
-  const createDeck = async (name: string) => {
-    const deck = await api.decks.create({ name, description: "" });
-    setDecks((prev) => [...prev, deck]);
-    select(deck.id);
-    setView("cards");
-  };
-
-  const renameDeck = async (deck: Deck, name: string) => {
-    const updated = await api.decks.update(deck.id, { name, description: deck.description });
-    setDecks((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
-  };
-
-  const deleteDeck = async (deck: Deck) => {
-    try {
-      await api.decks.remove(deck.id);
-      const rest = decks.filter((d) => d.id !== deck.id);
-      setDecks(rest);
-      select(pickDeck(rest, null));
-    } catch (e) {
-      report(e);
-    }
-  };
+  const loadShared = useCallback(() => api.registry.shared(route.page === "shared" ? route.token : ""), [api, route]);
+  const copyShared = useCallback(() => api.registry.copyShared(route.page === "shared" ? route.token : ""), [api, route]);
 
   return (
     <div className="shell">
       <header className="top">
-        <span className="brand">mneme</span>
+        <a className="brand" {...linkProps({ page: "decks", folder: null })}>
+          mneme
+        </a>
         <Segmented
           label="розділи"
           items={[
-            { id: "cards", label: "картки" },
-            { id: "review", label: "повторення" },
-            { id: "stats", label: "статистика" },
+            { id: "decks", label: "колоди" },
             { id: "registry", label: "реєстр" },
+            { id: "library", label: "бібліотека" },
           ]}
-          active={view === "library" ? null : view}
-          onSelect={go}
+          active={top}
+          onSelect={(next) =>
+            navigate(next === "decks" ? { page: "decks", folder: null } : next === "registry" ? { page: "registry", section: "decks", q: "" } : { page: "library", section: "files" })
+          }
         />
-        <LiquidGlass className={view === "library" ? "library-tab active" : "library-tab"} radius={999} bezel={14} strength={30}>
-          <button className="library-button" aria-current={view === "library" ? "page" : undefined} onClick={() => go("library")}>
-            бібліотека
-          </button>
-        </LiquidGlass>
         <AccountMenu user={user} onSignOut={onSignOut} onDelete={onDelete} />
       </header>
 
-      <main className={!token && view !== "library" && view !== "registry" && !loading ? "with-decks" : undefined}>
+      <main>
         {error && (
           <div className="notice" role="alert">
             <span>{error}</span>
@@ -232,76 +172,43 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
           </div>
         )}
 
-        {token ? (
+        {route.page === "shared" ? (
           <>
-            <button className="link back" onClick={leaveShared}>
+            <a className="link back-link" {...linkProps({ page: "decks", folder: null })}>
               до моїх колод
-            </button>
-            <DeckPreview
-              load={loadShared}
-              copy={copyShared}
-              onCopied={(id) => {
-                leaveShared();
-                void openDeck(id);
-              }}
-            />
+            </a>
+            <DeckPreview load={loadShared} copy={copyShared} onCopied={(id) => void openCopied(id).catch(report)} />
           </>
-        ) : view === "registry" ? (
-          <RegistryView api={api} onCopied={(id) => void openDeck(id).catch(report)} />
-        ) : view === "library" ? (
-          <LibraryView api={api} onChanged={() => setCardsVersion((v) => v + 1)} />
+        ) : route.page === "registry" ? (
+          <RegistryPage api={api} section={route.section} query={route.q} onCopied={(id) => void openCopied(id).catch(report)} />
+        ) : route.page === "library" ? (
+          <LibraryPage api={api} section={route.section} onChanged={() => undefined} />
         ) : loading ? (
           <p className="empty">завантаження…</p>
-        ) : (
-          <>
-            <DeckBar
+        ) : route.page === "deck" ? (
+          deck ? (
+            <DeckPage
+              key={deck.id}
               api={api}
-              originAuthor={(() => {
-                const origin = decks.find((d) => d.id === deckId)?.origin;
-                return origin ? (authors[origin.authorId] ?? null) : null;
-              })()}
-              onDeckChange={updateDeck}
-              onImported={(id) => void openDeck(id).catch(report)}
-              panel={panel}
-              onPanel={(next) => {
-                setPanel(next);
-                if (next) setView("cards");
-              }}
+              deck={deck}
               decks={decks}
-              selected={deckId}
-              onSelect={select}
-              onCreate={createDeck}
-              onRename={renameDeck}
-              onDelete={deleteDeck}
+              folders={folders}
+              tab={route.tab}
+              originAuthor={deck.origin ? (authors[deck.origin.authorId] ?? null) : null}
+              onChanged={reload}
+              onDeckChange={updateDeck}
+              onError={report}
             />
-            {!deckId ? (
-              <p className="empty">Створіть першу колоду, щоб додавати картки.</p>
-            ) : panel === "audio" && decks.some((d) => d.id === deckId) ? (
-              <AudioPanel key={deckId} api={api} deck={decks.find((d) => d.id === deckId)!} onClose={() => setPanel(null)} />
-            ) : panel === "json" && decks.some((d) => d.id === deckId) ? (
-              <DocumentEditor
-                key={deckId}
-                api={api}
-                deck={decks.find((d) => d.id === deckId)!}
-                onClose={() => setPanel(null)}
-                onApplied={() => {
-                  void api.decks.list().then(setDecks).catch(report);
-                  setCardsVersion((v) => v + 1);
-                }}
-              />
-            ) : view === "cards" ? (
-              <CardsView key={`${deckId}:${cardsVersion}`} api={api} deckId={deckId} decks={decks} onError={report} />
-            ) : view === "review" ? (
-              <ReviewView api={api} deckId={deckId} onError={report} onEmpty={() => setView("cards")} />
-            ) : (
-              <StatsView
-                api={api}
-                deckId={deckId}
-                deckName={decks.find((d) => d.id === deckId)?.name ?? ""}
-                onError={report}
-              />
-            )}
-          </>
+          ) : (
+            <div className="empty">
+              <p>Такої колоди немає.</p>
+              <a className="link" {...linkProps({ page: "decks", folder: null })}>
+                до колод
+              </a>
+            </div>
+          )
+        ) : (
+          <DeckBrowser api={api} folders={folders} decks={decks} folderId={route.folder && folders.some((f) => f.id === route.folder) ? route.folder : null} onChanged={reload} />
         )}
       </main>
     </div>

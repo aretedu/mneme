@@ -11,12 +11,16 @@ export function loadPlugins(api: Api): Promise<PluginManifest[]> {
   return cache;
 }
 
+export function invalidatePlugins() {
+  cache = null;
+}
+
 export function usePlugins(api: Api): PluginManifest[] {
   const [plugins, setPlugins] = useState<PluginManifest[]>([]);
   useEffect(() => {
     let cancelled = false;
     loadPlugins(api)
-      .then((list) => !cancelled && setPlugins(list))
+      .then((list) => !cancelled && setPlugins(list.filter((p) => p.installed !== false)))
       .catch(() => undefined);
     return () => {
       cancelled = true;

@@ -281,16 +281,17 @@ function ReviewSpeech({ api, item, revealed }: { api: Api; item: { id: string; f
   const side = revealed ? "back" : "front";
   const doc = revealed ? item.back : item.front;
   const voice = voiceBlock(doc);
-  if (!voice) return null;
+  const text = voice?.text || spokenText(doc);
+  if (!text.trim()) return null;
   return (
     <div className="review-speech">
       <SpeakButton
         key={`${item.id}:${side}`}
         api={api}
-        text={voice.text || spokenText(doc)}
-        voice={voice.voice}
+        text={text}
+        voice={voice?.voice}
         subject={`cards/${item.id}/${side}`}
-        autoplay={voice.autoplay}
+        autoplay={voice?.autoplay}
         label={revealed ? "озвучити відповідь" : "озвучити питання"}
       />
     </div>

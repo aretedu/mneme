@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Api, Doc, InlineNode, Params } from "../lib/api";
 import { spokenText, voiceBlock } from "../lib/content";
+import { Icon } from "./Modal";
 
 type Katex = typeof import("katex").default;
 type Hljs = typeof import("highlight.js/lib/core").default;
@@ -110,9 +111,10 @@ type SpeakProps = {
   subject?: string;
   autoplay?: boolean;
   label?: string;
+  compact?: boolean;
 };
 
-export function SpeakButton({ api, text, voice, subject, autoplay, label = "озвучити" }: SpeakProps) {
+export function SpeakButton({ api, text, voice, subject, autoplay, label = "озвучити", compact }: SpeakProps) {
   const [state, setState] = useState<"idle" | "loading" | "playing">("idle");
   const [error, setError] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -148,6 +150,24 @@ export function SpeakButton({ api, text, voice, subject, autoplay, label = "оз
     }
     return () => audio.current?.pause();
   }, []);
+
+  if (compact) {
+    return (
+      <button
+        type="button"
+        className={state === "playing" ? "speak-icon active" : "speak-icon"}
+        disabled={state === "loading" || !text.trim()}
+        onClick={(e) => {
+          e.stopPropagation();
+          void play();
+        }}
+        title={error ?? label}
+        aria-label={label}
+      >
+        {state === "loading" ? <span className="spinner" /> : <Icon name={state === "playing" ? "stop" : "speaker"} size={16} />}
+      </button>
+    );
+  }
 
   return (
     <span className="speak">
@@ -234,4 +254,11 @@ function Inline({ node, reveal }: { node: InlineNode; reveal: boolean }): ReactN
     default:
       return <span className="plugin-missing">[{node.plugin}]</span>;
   }
+}
+
+export function SideSpeak({ api, doc, subject, label, autoplay }: { api: Api; doc: Doc; subject: string; label: string; autoplay?: boolean }) {
+  const voice = voiceBlock(doc);
+  const text = voice?.text || spokenText(doc);
+  if (!text.trim()) return null;
+  return <SpeakButton key={subject} api={api} text={text} voice={voice?.voice} subject={subject} label={label} autoplay={autoplay && voice?.autoplay} compact />;
 }

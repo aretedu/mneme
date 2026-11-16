@@ -10,6 +10,15 @@ export type Deck = {
   publishedAt: string | null;
   origin: { deckId: string; authorId: string } | null;
   copies: number;
+  folderId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Folder = {
+  id: string;
+  parentId: string | null;
+  name: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -56,6 +65,7 @@ export type PluginManifest = {
   builtin: boolean;
   placements: Placement[];
   fields?: PluginField[];
+  installed?: boolean;
 };
 
 export type Voice = {
@@ -80,6 +90,11 @@ export type Character = {
   name: string;
   voice: string;
   params: VoiceParams;
+  public: boolean;
+  publishedAt: string | null;
+  copies: number;
+  origin: { characterId: string; authorId: string } | null;
+  authorId?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -388,6 +403,7 @@ export function createApi(
       create: (input: DeckInput) => request<Deck>("POST", "/decks", input),
       update: (deckId: string, input: DeckInput) => request<Deck>("PUT", `/decks/${id(deckId)}`, input),
       remove: (deckId: string) => request<void>("DELETE", `/decks/${id(deckId)}`),
+      move: (deckId: string, folderId: string | null) => request<Deck>("PUT", `/decks/${id(deckId)}/folder`, { folderId }),
       setVisibility: (deckId: string, visibility: Visibility) =>
         request<Deck>("PUT", `/decks/${id(deckId)}/visibility`, { visibility }),
       rotateShareLink: (deckId: string) => request<Deck>("POST", `/decks/${id(deckId)}/share-link`),
@@ -453,9 +469,19 @@ export function createApi(
       contentUrl: (fileId: string) => `/api/drive/files/${id(fileId)}/content`,
       remove: (fileId: string) => request<DriveDeleted>("DELETE", `/drive/files/${id(fileId)}`),
     },
+    folders: {
+      list: async () => (await request<{ folders: Folder[] }>("GET", "/folders")).folders,
+      create: (name: string, parentId: string | null) => request<Folder>("POST", "/folders", { name, parentId }),
+      update: (folderId: string, name: string, parentId: string | null) =>
+        request<Folder>("PUT", `/folders/${id(folderId)}`, { name, parentId }),
+      remove: (folderId: string) => request<void>("DELETE", `/folders/${id(folderId)}`),
+    },
     plugins: {
       list: async () => (await request<{ plugins: PluginManifest[] }>("GET", "/plugins")).plugins,
-      published: async () => (await request<{ plugins: PluginManifest[] }>("GET", "/registry/plugins")).plugins,
+      published: async (query = "") =>
+        (await request<{ plugins: PluginManifest[] }>("GET", `/registry/plugins?q=${encodeURIComponent(query)}`)).plugins,
+      setInstalled: (pluginId: string, installed: boolean) =>
+        request<void>("PUT", `/plugins/${id(pluginId)}/installed`, { installed }),
     },
     audio: {
       voices: () => request<{ voices: Voice[]; defaults: Record<string, string> }>("GET", "/audio/voices"),
@@ -465,6 +491,13 @@ export function createApi(
       updateCharacter: (characterId: string, input: { name: string; voice: string; params: VoiceParams }) =>
         request<Character>("PUT", `/audio/characters/${id(characterId)}`, input),
       removeCharacter: (characterId: string) => request<void>("DELETE", `/audio/characters/${id(characterId)}`),
+      publishCharacter: (characterId: string, isPublic: boolean) =>
+        request<Character>("PUT", `/audio/characters/${id(characterId)}/public`, { public: isPublic }),
+      publicCharacters: async (query: string, limit: number, offset: number) => {
+        const params = new URLSearchParams({ q: query, limit: String(limit), offset: String(offset) });
+        return (await request<{ characters: Character[] }>("GET", `/audio/registry/characters?${params}`)).characters;
+      },
+      copyCharacter: (characterId: string) => request<Character>("POST", `/audio/registry/characters/${id(characterId)}/copy`),
       speak: (input: { text: string; voice?: string; params?: Partial<VoiceParams>; subject?: string }) =>
         request<{ clip: Clip; cached: boolean }>("POST", "/audio/speech", input),
       preview: async (input: { text: string; voice?: string; params?: Partial<VoiceParams> }) => {

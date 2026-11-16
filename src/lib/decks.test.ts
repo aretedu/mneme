@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { Deck } from "./api";
-import { pickDeck } from "./decks";
+import type { Deck, Folder } from "./api";
+import { childFolders, countInside, folderDecks, folderPath, folderTree } from "./decks";
 
-const deck = (id: string): Deck => ({
+const folder = (id: string, parentId: string | null, name = id): Folder => ({ id, parentId, name, createdAt: "", updatedAt: "" });
+
+const deck = (id: string, folderId: string | null): Deck => ({
   id,
   userId: "u",
   name: id,
@@ -11,21 +13,34 @@ const deck = (id: string): Deck => ({
   publishedAt: null,
   origin: null,
   copies: 0,
+  folderId,
   createdAt: "",
   updatedAt: "",
 });
 
-describe("pickDeck", () => {
-  it("keeps the preferred deck when it still exists", () => {
-    expect(pickDeck([deck("a"), deck("b")], "b")).toBe("b");
+const folders = [folder("lang", null, "Мови"), folder("en", "lang", "Англійська"), folder("de", "lang", "Німецька"), folder("math", null, "Математика")];
+
+describe("folders", () => {
+  it("builds the breadcrumb path", () => {
+    expect(folderPath(folders, "en").map((f) => f.id)).toEqual(["lang", "en"]);
+    expect(folderPath(folders, null)).toEqual([]);
+    expect(folderPath([folder("a", "b"), folder("b", "a")], "a").map((f) => f.id)).toEqual(["b", "a"]);
   });
 
-  it("falls back to the first deck", () => {
-    expect(pickDeck([deck("a"), deck("b")], "gone")).toBe("a");
-    expect(pickDeck([deck("a")], null)).toBe("a");
+  it("lists children sorted by name", () => {
+    expect(childFolders(folders, null).map((f) => f.name)).toEqual(["Математика", "Мови"]);
+    expect(childFolders(folders, "lang").map((f) => f.id)).toEqual(["en", "de"]);
   });
 
-  it("returns null without decks", () => {
-    expect(pickDeck([], "a")).toBeNull();
+  it("filters decks by folder", () => {
+    const decks = [deck("b", null), deck("a", null), deck("c", "en")];
+    expect(folderDecks(decks, null).map((d) => d.id)).toEqual(["a", "b"]);
+    expect(folderDecks(decks, "en").map((d) => d.id)).toEqual(["c"]);
+    expect(countInside(folders, decks, "lang")).toEqual({ folders: 2, decks: 1 });
+  });
+
+  it("builds a tree without the moved folder", () => {
+    expect(folderTree(folders).map((r) => `${r.depth}:${r.folder.id}`)).toEqual(["0:math", "0:lang", "1:en", "1:de"]);
+    expect(folderTree(folders, "lang").map((r) => r.folder.id)).toEqual(["math"]);
   });
 });

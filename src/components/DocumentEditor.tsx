@@ -9,11 +9,12 @@ type Phase = "loading" | "edit" | "review" | "saving";
 type Props = {
   api: Api;
   deck: Deck;
+  embedded?: boolean;
   onApplied: () => void;
   onClose: () => void;
 };
 
-export function DocumentEditor({ api, deck, onApplied, onClose }: Props) {
+export function DocumentEditor({ api, deck, embedded, onApplied, onClose }: Props) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [original, setOriginal] = useState<DeckDocument | null>(null);
   const [text, setText] = useState("");
@@ -118,12 +119,14 @@ export function DocumentEditor({ api, deck, onApplied, onClose }: Props) {
 
   return (
     <section className="stack editor">
-      <div className="list-head">
-        <h2 className="section-title">{deck.name}</h2>
-        <button className="link" onClick={onClose}>
-          закрити
-        </button>
-      </div>
+      {!embedded && (
+        <div className="list-head">
+          <h2 className="section-title">{deck.name}</h2>
+          <button className="link" onClick={onClose}>
+            закрити
+          </button>
+        </div>
+      )}
       <p className="muted small editor-hint">
         Уся колода як JSON. Картка без <code>id</code> буде створена, картка, якої немає в документі, буде видалена разом із
         прогресом повторень, а без рядка <code>image</code> картка втратить фото. Фото додаються на самій картці.

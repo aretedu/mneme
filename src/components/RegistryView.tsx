@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Api, PluginManifest, RegistryDeck, RegistryDetail } from "../lib/api";
+import type { Api, RegistryDeck, RegistryDetail } from "../lib/api";
 import { DrumItem, TiltSurface } from "./Drum";
 import { DocView } from "./DocView";
 
@@ -7,11 +7,11 @@ const PAGE = 20;
 
 type Props = {
   api: Api;
+  query: string;
   onCopied: (deckId: string) => void;
 };
 
-export function RegistryView({ api, onCopied }: Props) {
-  const [query, setQuery] = useState("");
+export function RegistryView({ api, query, onCopied }: Props) {
   const [decks, setDecks] = useState<RegistryDeck[]>([]);
   const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -63,23 +63,11 @@ export function RegistryView({ api, onCopied }: Props) {
 
   return (
     <section className="stack">
-      <div className="list-head">
-        <h2 className="section-title">реєстр</h2>
-        <input
-          className="field search"
-          placeholder="пошук"
-          value={query}
-          maxLength={100}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label="пошук колод"
-        />
-      </div>
       {error && <p className="form-error">{error}</p>}
-      {!query && <PluginShelf api={api} />}
       {loading && decks.length === 0 ? (
         <p className="empty">завантаження…</p>
       ) : decks.length === 0 ? (
-        <p className="empty">{query ? "Нічого не знайдено." : "Поки що ніхто не опублікував колод."}</p>
+        <p className="empty">{query ? "Колод за цим запитом немає." : "Поки що ніхто не опублікував колод."}</p>
       ) : (
         <ul className="shelf">
           {decks.map((deck) => (
@@ -198,38 +186,4 @@ function thickness(cards: number): number {
   if (cards < 20) return 1;
   if (cards < 100) return 2;
   return 3;
-}
-
-function PluginShelf({ api }: { api: Api }) {
-  const [plugins, setPlugins] = useState<PluginManifest[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    api.plugins
-      .published()
-      .then((list) => !cancelled && setPlugins(list))
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [api]);
-  if (plugins.length === 0) return null;
-  return (
-    <div className="plugin-shelf">
-      <h3 className="small muted">плагіни для карток</h3>
-      <ul>
-        {plugins.map((p) => (
-          <li key={p.id} className="plugin-card">
-            <strong>{p.name}</strong>
-            <span className="muted small">{p.description}</span>
-            <span className="meta">
-              <span>{p.author}</span>
-              <span>v{p.version}</span>
-              <span>{p.placements.map((x) => (x === "inline" ? "у тексті" : "блоком")).join(", ")}</span>
-              {p.builtin && <span>вбудований</span>}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }

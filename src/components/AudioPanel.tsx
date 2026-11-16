@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api, AudioJob, Character, Deck, LessonScript, LessonStep, Voice, VoiceParams } from "../lib/api";
 import { loadVoices, VoicePicker } from "./PluginForm";
+import { linkProps } from "../lib/route";
 
 const POLL_MS = 2000;
 
@@ -27,10 +28,11 @@ export const DEFAULT_PARAMS: VoiceParams = { speed: 1, pitch: 0, pause: 0.35, ex
 type Props = {
   api: Api;
   deck: Deck;
-  onClose: () => void;
+  embedded?: boolean;
+  onClose?: () => void;
 };
 
-export function AudioPanel({ api, deck, onClose }: Props) {
+export function AudioPanel({ api, deck, embedded, onClose }: Props) {
   const [jobs, setJobs] = useState<AudioJob[]>([]);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -65,12 +67,14 @@ export function AudioPanel({ api, deck, onClose }: Props) {
 
   return (
     <section className="stack audio-panel">
-      <div className="list-head">
-        <h2 className="section-title">{deck.name}</h2>
-        <button className="link" onClick={onClose}>
-          закрити
-        </button>
-      </div>
+      {!embedded && (
+        <div className="list-head">
+          <h2 className="section-title">{deck.name}</h2>
+          <button className="link" onClick={onClose}>
+            закрити
+          </button>
+        </div>
+      )}
       {error && <p className="form-error">{error}</p>}
       <BundleForm api={api} onStart={(front, back) => run(() => api.audio.bundle(deck.id, { front, back }))} />
       <LessonForm api={api} deck={deck} onStart={(script) => run(() => api.audio.lesson(deck.id, script))} />
@@ -78,7 +82,10 @@ export function AudioPanel({ api, deck, onClose }: Props) {
         await api.audio.removeJob(id);
         return jobs.find((j) => j.id === id)!;
       })} />
-      <Characters api={api} />
+      <p className="muted small">
+        Персонажів можна створити й налаштувати в <a {...linkProps({ page: "library", section: "characters" })}>бібліотеці</a> або взяти з{" "}
+        <a {...linkProps({ page: "registry", section: "characters", q: "" })}>реєстру</a>.
+      </p>
     </section>
   );
 }
@@ -253,7 +260,7 @@ function formatDuration(ms: number): string {
   return m > 0 ? `${m} хв ${s % 60} с` : `${s} с`;
 }
 
-function Characters({ api }: { api: Api }) {
+export function Characters({ api }: { api: Api }) {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [voices, setVoices] = useState<Voice[]>([]);
   const [editing, setEditing] = useState<Character | "new" | null>(null);
@@ -307,6 +314,21 @@ function Characters({ api }: { api: Api }) {
               {voiceName(c.voice)} · ×{c.params.speed} · {c.params.pitch > 0 ? "+" : ""}
               {c.params.pitch} півтону
             </span>
+            {c.origin && <span className="muted small">копія з реєстру</span>}
+            {c.public && <span className="chip-tag">у реєстрі · копій: {c.copies}</span>}
+            <button
+              className="link"
+              onClick={async () => {
+                try {
+                  await api.audio.publishCharacter(c.id, !c.public);
+                  await reload();
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : String(e));
+                }
+              }}
+            >
+              {c.public ? "зняти з реєстру" : "опублікувати"}
+            </button>
             <button className="link" onClick={() => setEditing(c)}>
               змінити
             </button>

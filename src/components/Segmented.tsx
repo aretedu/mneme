@@ -8,9 +8,10 @@ type Props<T extends string> = {
   active: T | null;
   onSelect: (id: T) => void;
   label: string;
+  className?: string;
 };
 
-export function Segmented<T extends string>({ items, active, onSelect, label }: Props<T>) {
+export function Segmented<T extends string>({ items, active, onSelect, label, className }: Props<T>) {
   const refs = useRef<Partial<Record<T, HTMLButtonElement | null>>>({});
   const [pill, setPill] = useState({ left: 0, width: 0 });
 
@@ -25,7 +26,7 @@ export function Segmented<T extends string>({ items, active, onSelect, label }: 
   }, [active, items]);
 
   return (
-    <LiquidGlass as="nav" className="segmented" radius={999} bezel={16} strength={36} aria-label={label}>
+    <LiquidGlass as="nav" className={className ? `segmented ${className}` : "segmented"} radius={999} bezel={16} strength={36} aria-label={label}>
       <span className="segmented-pill" style={{ transform: `translateX(${pill.left}px)`, width: pill.width, opacity: pill.width ? 1 : 0 }} />
       {items.map((item) => (
         <button
