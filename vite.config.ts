@@ -6,6 +6,9 @@ const apiTarget = process.env.MNEME_API ?? "http://localhost";
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
+  },
   test: {
     include: ["src/**/*.test.ts"],
   },
