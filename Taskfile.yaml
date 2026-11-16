@@ -1,0 +1,111 @@
+version: "3"
+
+vars:
+  BIN: bin/mneme-drive
+  LOCAL_DATABASE_URL: postgres://drive:drive@localhost:5432/drive?sslmode=disable
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  run:
+    desc: Run the service locally against the infra postgres and rustfs
+    env:
+      MNEME_HTTP_ADDR: '{{.MNEME_HTTP_ADDR | default "127.0.0.1:8083"}}'
+      MNEME_GRPC_ADDR: '{{.MNEME_GRPC_ADDR | default "127.0.0.1:9093"}}'
+      MNEME_FILES_DATABASE_URL: '{{.MNEME_FILES_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
+      MNEME_STORAGE_ENDPOINT: '{{.MNEME_STORAGE_ENDPOINT | default "127.0.0.1:9000"}}'
+      MNEME_STORAGE_ACCESS_KEY: '{{.MNEME_STORAGE_ACCESS_KEY | default "mneme-local"}}'
+      MNEME_STORAGE_SECRET_KEY: '{{.MNEME_STORAGE_SECRET_KEY | default "mneme-local-secret"}}'
+      MNEME_STORAGE_BUCKET: '{{.MNEME_STORAGE_BUCKET | default "mneme-drive"}}'
+      MNEME_OWNERS_GRPC_TARGETS: '{{.MNEME_OWNERS_GRPC_TARGETS | default "cards=127.0.0.1:9091"}}'
+    cmds:
+      - go run ./cmd/drive
+
+  build:
+    desc: Build the binary into {{.BIN}}
+    sources:
+      - go.mod
+      - go.sum
+      - cmd/**/*.go
+      - internal/**/*.go
+    generates:
+      - '{{.BIN}}'
+    cmds:
+      - go build -trimpath -ldflags="-s -w" -o {{.BIN}} ./cmd/drive
+
+  docker:build:
+    desc: Build the image (context is the parent folder until mneme-kit and mneme-contracts are published)
+    cmds:
+      - docker build -f Dockerfile -t mneme-drive:local ..
+
+  test:
+    desc: Run unit tests
+    cmds:
+      - go test ./...
+
+  test:race:
+    desc: Run unit tests with the race detector
+    cmds:
+      - go test -race ./...
+
+  test:cover:
+    desc: Run tests with coverage report
+    cmds:
+      - mkdir -p bin
+      - go test -coverprofile=bin/coverage.out ./...
+      - go tool cover -func=bin/coverage.out
+
+  test:integration:
+    desc: Run Postgres and S3 integration tests
+    env:
+      MNEME_FILES_TEST_DATABASE_URL: '{{.MNEME_FILES_TEST_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
+    cmds:
+      - go test -count=1 ./internal/files/adapter/out/...
+
+  generate:
+    desc: Run all code generation
+    cmds:
+      - task: generate:sqlc
+      - task: generate:mocks
+
+  generate:sqlc:
+    desc: Generate sqlc code
+    cmds:
+      - sqlc generate -f .sqlc.yaml
+
+  generate:mocks:
+    desc: Generate mockery mocks
+    cmds:
+      - mockery --config .mockery.yaml
+
+  tools:
+    desc: Install codegen tools with the current Go toolchain
+    cmds:
+      - go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
+      - go install github.com/vektra/mockery/v3@v3.8.0
+
+  fmt:
+    desc: Format code
+    cmds:
+      - gofmt -w cmd internal
+
+  lint:
+    desc: Check formatting and run go vet
+    cmds:
+      - test -z "$(gofmt -l cmd internal)" || (gofmt -l cmd internal && exit 1)
+      - go vet ./...
+
+  migrate:create:
+    desc: 'Create a migration, e.g. task migrate:create -- add_plans'
+    requires:
+      vars:
+        - CLI_ARGS
+    cmds:
+      - docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/internal/files/adapter/out/postgres/migrations:/migrations" migrate/migrate:v4.18.3 create -ext sql -dir /migrations -seq -digits 6 {{.CLI_ARGS}}
+
+  clean:
+    desc: Remove build artifacts
+    cmds:
+      - rm -rf bin
