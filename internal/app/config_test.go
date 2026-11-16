@@ -17,6 +17,7 @@ func environment(overrides map[string]string) map[string]string {
 		"MNEME_IDENTITY_GOOGLE_CLIENT_ID":     "client",
 		"MNEME_IDENTITY_GOOGLE_CLIENT_SECRET": "very-secret",
 		"MNEME_CARDS_GRPC_TARGET":             "cards:9090",
+		"MNEME_DRIVE_GRPC_TARGET":             "drive:9090",
 	}
 	for k, v := range overrides {
 		env[k] = v
@@ -36,10 +37,11 @@ func TestLoadConfigDefaults(t *testing.T) {
 	require.True(t, cfg.Identity.CookieSecure)
 	require.Equal(t, "mneme_session", cfg.Identity.CookieName)
 	require.Equal(t, 10*time.Second, cfg.Cards.Timeout)
+	require.Equal(t, "drive:9090", cfg.Drive.GRPCTarget)
 }
 
 func TestLoadConfigRequiresSecretsWithoutLeakingThem(t *testing.T) {
-	for _, key := range []string{"MNEME_IDENTITY_GOOGLE_CLIENT_SECRET", "MNEME_IDENTITY_GOOGLE_CLIENT_ID", "MNEME_IDENTITY_PUBLIC_ORIGIN", "MNEME_CARDS_GRPC_TARGET", "MNEME_ACCOUNTS_DATABASE_URL"} {
+	for _, key := range []string{"MNEME_IDENTITY_GOOGLE_CLIENT_SECRET", "MNEME_IDENTITY_GOOGLE_CLIENT_ID", "MNEME_IDENTITY_PUBLIC_ORIGIN", "MNEME_CARDS_GRPC_TARGET", "MNEME_DRIVE_GRPC_TARGET", "MNEME_ACCOUNTS_DATABASE_URL"} {
 		t.Run(key, func(t *testing.T) {
 			env := environment(nil)
 			delete(env, key)

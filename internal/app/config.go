@@ -29,6 +29,7 @@ type Config struct {
 	Auth      AuthConfig            `envPrefix:"AUTH_"`
 	Telemetry telemetry.Config      `envPrefix:"TELEMETRY_"`
 	Cards     CardsConfig           `envPrefix:"CARDS_"`
+	Drive     DriveConfig           `envPrefix:"DRIVE_"`
 	Accounts  accountsconfig.Config `envPrefix:"ACCOUNTS_"`
 	Identity  identityconfig.Config `envPrefix:"IDENTITY_"`
 }
@@ -45,6 +46,25 @@ type AuthConfig struct {
 type CardsConfig struct {
 	GRPCTarget string        `env:"GRPC_TARGET,required,notEmpty"`
 	Timeout    time.Duration `env:"TIMEOUT" envDefault:"10s"`
+}
+
+type DriveConfig struct {
+	GRPCTarget string        `env:"GRPC_TARGET,required,notEmpty"`
+	Timeout    time.Duration `env:"TIMEOUT" envDefault:"10s"`
+}
+
+func (c DriveConfig) Validate() error {
+	var errs []error
+	if strings.TrimSpace(c.GRPCTarget) == "" {
+		errs = append(errs, errors.New("grpc target is required"))
+	}
+	if c.Timeout <= 0 {
+		errs = append(errs, errors.New("timeout must be positive"))
+	}
+	if err := errors.Join(errs...); err != nil {
+		return fmt.Errorf("drive config: %w", err)
+	}
+	return nil
 }
 
 type HTTPConfig struct {
@@ -78,6 +98,7 @@ func (c Config) Validate() error {
 		c.Auth.Validate(),
 		c.Telemetry.Validate(),
 		c.Cards.Validate(),
+		c.Drive.Validate(),
 		c.Accounts.Validate(),
 		c.Identity.Validate(),
 	)

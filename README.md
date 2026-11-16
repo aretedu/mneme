@@ -17,7 +17,8 @@ from [mneme-contracts](../contracts); the stack runs from [mneme-infra](../infra
 The modules never import each other; `internal/app` adapts accounts for
 identity and wires the delete hooks: an account deletion first removes the
 user's cards data (gRPC `mneme.cards.v1.UserDataService/DeleteUserData`),
-then the sessions, then the user.
+then their files (`mneme.drive.v1.UserDataService/DeleteUserData`), then the
+sessions, then the user.
 
 ## http
 
@@ -50,6 +51,8 @@ then the sessions, then the user.
 | `MNEME_IDENTITY_COOKIE_NAME` / `_COOKIE_SECURE` | `mneme_session` / `true` |
 | `MNEME_CARDS_GRPC_TARGET` | required, e.g. `cards:9090` |
 | `MNEME_CARDS_TIMEOUT` | `10s` |
+| `MNEME_DRIVE_GRPC_TARGET` | required, e.g. `drive:9090` |
+| `MNEME_DRIVE_TIMEOUT` | `10s` |
 | `MNEME_AUTH_USER_ID_HEADER` | `X-User-ID` |
 | `MNEME_LOG_*`, `MNEME_HTTP_*`, `MNEME_TELEMETRY_*` | as in mneme-cards (service name `mneme-users`) |
 
