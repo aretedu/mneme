@@ -50,6 +50,17 @@ tasks:
     cmds:
       - docker compose run --rm drive-files-migrate
 
+  migrate:audio:
+    desc: Apply migrations of every audio module
+    cmds:
+      - docker compose run --rm audio-speech-migrate
+      - docker compose run --rm audio-lessons-migrate
+
+  psql:audio:
+    desc: Open psql in the audio database
+    cmds:
+      - docker compose exec postgres psql -U audio -d audio
+
   psql:drive:
     desc: Open psql in the drive database
     cmds:
