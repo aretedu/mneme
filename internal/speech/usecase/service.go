@@ -466,3 +466,51 @@ func hasLetter(s string) bool {
 	}
 	return false
 }
+
+const maxBrowse = 50
+
+func (s *Service) PublishCharacter(ctx context.Context, ownerID, id uuid.UUID, public bool) (domain.Character, error) {
+	var publishedAt *time.Time
+	if public {
+		now := s.now()
+		publishedAt = &now
+	}
+	if err := s.repo.SetPublic(ctx, ownerID, id, publishedAt, s.now()); err != nil {
+		return domain.Character{}, err
+	}
+	return s.repo.GetCharacter(ctx, ownerID, id)
+}
+
+func (s *Service) BrowseCharacters(ctx context.Context, query string, limit, offset int) ([]domain.Character, error) {
+	limit = min(max(limit, 1), maxBrowse+1)
+	offset = min(max(offset, 0), 10000)
+	if utf8.RuneCountInString(query) > 100 {
+		return nil, &domain.ValidationError{Message: "query is too long"}
+	}
+	return s.repo.ListPublic(ctx, query, limit, offset)
+}
+
+func (s *Service) CopyCharacter(ctx context.Context, ownerID, id uuid.UUID) (domain.Character, error) {
+	source, err := s.repo.GetPublic(ctx, id)
+	if err != nil {
+		return domain.Character{}, err
+	}
+	if source.OwnerID == ownerID {
+		return domain.Character{}, &domain.ValidationError{Message: "this character is already yours"}
+	}
+	count, err := s.repo.CountCharacters(ctx, ownerID)
+	if err != nil {
+		return domain.Character{}, err
+	}
+	if count >= s.cfg.MaxCharacters {
+		return domain.Character{}, &domain.ValidationError{Message: fmt.Sprintf("you can have at most %d characters", s.cfg.MaxCharacters)}
+	}
+	copied := source.CopyFor(uuid.NewV7(), ownerID, s.now())
+	if err := s.repo.InsertCharacter(ctx, copied); err != nil {
+		return domain.Character{}, err
+	}
+	if err := s.repo.IncrementCopies(ctx, source.ID); err != nil {
+		slog.WarnContext(ctx, "character copy not counted", "character_id", source.ID.String(), "err", err)
+	}
+	return copied, nil
+}

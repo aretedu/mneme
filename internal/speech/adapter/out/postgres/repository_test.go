@@ -83,3 +83,47 @@ func TestClipsReplaceBySubjectAndRelease(t *testing.T) {
 	require.Zero(t, characters)
 	require.Equal(t, 1, clips)
 }
+
+func TestPublicCharacters(t *testing.T) {
+	repo := postgres.NewRepository(testdb.New(t, "migrations"))
+	ctx := context.Background()
+	owner := uuid.NewV7()
+	a, err := domain.NewCharacter(uuid.NewV7(), owner, "Бабуся 100%", "uk-lada", domain.DefaultParams(), base)
+	require.NoError(t, err)
+	b, err := domain.NewCharacter(uuid.NewV7(), owner, "Дід", "uk-mykyta", domain.DefaultParams(), base)
+	require.NoError(t, err)
+	require.NoError(t, repo.InsertCharacter(ctx, a))
+	require.NoError(t, repo.InsertCharacter(ctx, b))
+	at := base.Add(time.Hour)
+	require.NoError(t, repo.SetPublic(ctx, owner, a.ID, &at, at))
+	require.ErrorIs(t, repo.SetPublic(ctx, uuid.NewV7(), b.ID, &at, at), domain.ErrNotFound)
+
+	list, err := repo.ListPublic(ctx, "", 10, 0)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	require.True(t, list[0].Public())
+	list, err = repo.ListPublic(ctx, "100%", 10, 0)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	list, err = repo.ListPublic(ctx, "0%Ба", 10, 0)
+	require.NoError(t, err)
+	require.Empty(t, list)
+
+	_, err = repo.GetPublic(ctx, b.ID)
+	require.ErrorIs(t, err, domain.ErrNotFound)
+	require.NoError(t, repo.IncrementCopies(ctx, a.ID))
+	got, err := repo.GetPublic(ctx, a.ID)
+	require.NoError(t, err)
+	require.Equal(t, 1, got.Copies)
+
+	copied := got.CopyFor(uuid.NewV7(), uuid.NewV7(), at)
+	require.NoError(t, repo.InsertCharacter(ctx, copied))
+	mine, err := repo.GetCharacter(ctx, copied.OwnerID, copied.ID)
+	require.NoError(t, err)
+	require.Equal(t, owner, mine.Origin.AuthorID)
+
+	require.NoError(t, repo.SetPublic(ctx, owner, a.ID, nil, at))
+	list, err = repo.ListPublic(ctx, "", 10, 0)
+	require.NoError(t, err)
+	require.Empty(t, list)
+}

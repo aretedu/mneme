@@ -155,7 +155,7 @@ func (q *Queries) FindClip(ctx context.Context, arg FindClipParams) (Clip, error
 }
 
 const getCharacter = `-- name: GetCharacter :one
-SELECT id, owner_id, name, voice_id, speed, pitch, pause, expressiveness, sample_file_id, consent_at, created_at, updated_at
+SELECT id, owner_id, name, voice_id, speed, pitch, pause, expressiveness, sample_file_id, consent_at, created_at, updated_at, public, published_at, copies, origin_character_id, origin_author_id
 FROM characters
 WHERE owner_id = $1 AND id = $2
 `
@@ -181,28 +181,78 @@ func (q *Queries) GetCharacter(ctx context.Context, arg GetCharacterParams) (Cha
 		&i.ConsentAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Public,
+		&i.PublishedAt,
+		&i.Copies,
+		&i.OriginCharacterID,
+		&i.OriginAuthorID,
 	)
 	return i, err
 }
 
+const getPublicCharacter = `-- name: GetPublicCharacter :one
+SELECT id, owner_id, name, voice_id, speed, pitch, pause, expressiveness, sample_file_id, consent_at, created_at, updated_at, public, published_at, copies, origin_character_id, origin_author_id
+FROM characters
+WHERE id = $1 AND public
+`
+
+func (q *Queries) GetPublicCharacter(ctx context.Context, id uuid.UUID) (Character, error) {
+	row := q.db.QueryRow(ctx, getPublicCharacter, id)
+	var i Character
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Name,
+		&i.VoiceID,
+		&i.Speed,
+		&i.Pitch,
+		&i.Pause,
+		&i.Expressiveness,
+		&i.SampleFileID,
+		&i.ConsentAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Public,
+		&i.PublishedAt,
+		&i.Copies,
+		&i.OriginCharacterID,
+		&i.OriginAuthorID,
+	)
+	return i, err
+}
+
+const incrementCharacterCopies = `-- name: IncrementCharacterCopies :exec
+UPDATE characters SET copies = copies + 1 WHERE id = $1
+`
+
+func (q *Queries) IncrementCharacterCopies(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, incrementCharacterCopies, id)
+	return err
+}
+
 const insertCharacter = `-- name: InsertCharacter :exec
-INSERT INTO characters (id, owner_id, name, voice_id, speed, pitch, pause, expressiveness, sample_file_id, consent_at, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+INSERT INTO characters (id, owner_id, name, voice_id, speed, pitch, pause, expressiveness, sample_file_id, consent_at, created_at, updated_at, public, published_at, copies, origin_character_id, origin_author_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 `
 
 type InsertCharacterParams struct {
-	ID             uuid.UUID
-	OwnerID        uuid.UUID
-	Name           string
-	VoiceID        string
-	Speed          float64
-	Pitch          float64
-	Pause          float64
-	Expressiveness float64
-	SampleFileID   *uuid.UUID
-	ConsentAt      *time.Time
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID                uuid.UUID
+	OwnerID           uuid.UUID
+	Name              string
+	VoiceID           string
+	Speed             float64
+	Pitch             float64
+	Pause             float64
+	Expressiveness    float64
+	SampleFileID      *uuid.UUID
+	ConsentAt         *time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	Public            bool
+	PublishedAt       *time.Time
+	Copies            int32
+	OriginCharacterID *uuid.UUID
+	OriginAuthorID    *uuid.UUID
 }
 
 func (q *Queries) InsertCharacter(ctx context.Context, arg InsertCharacterParams) error {
@@ -219,6 +269,11 @@ func (q *Queries) InsertCharacter(ctx context.Context, arg InsertCharacterParams
 		arg.ConsentAt,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.Public,
+		arg.PublishedAt,
+		arg.Copies,
+		arg.OriginCharacterID,
+		arg.OriginAuthorID,
 	)
 	return err
 }
@@ -262,7 +317,7 @@ func (q *Queries) InsertClip(ctx context.Context, arg InsertClipParams) (int64, 
 }
 
 const listCharacters = `-- name: ListCharacters :many
-SELECT id, owner_id, name, voice_id, speed, pitch, pause, expressiveness, sample_file_id, consent_at, created_at, updated_at
+SELECT id, owner_id, name, voice_id, speed, pitch, pause, expressiveness, sample_file_id, consent_at, created_at, updated_at, public, published_at, copies, origin_character_id, origin_author_id
 FROM characters
 WHERE owner_id = $1
 ORDER BY created_at, id
@@ -290,6 +345,11 @@ func (q *Queries) ListCharacters(ctx context.Context, ownerID uuid.UUID) ([]Char
 			&i.ConsentAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Public,
+			&i.PublishedAt,
+			&i.Copies,
+			&i.OriginCharacterID,
+			&i.OriginAuthorID,
 		); err != nil {
 			return nil, err
 		}
@@ -299,6 +359,87 @@ func (q *Queries) ListCharacters(ctx context.Context, ownerID uuid.UUID) ([]Char
 		return nil, err
 	}
 	return items, nil
+}
+
+const listPublicCharacters = `-- name: ListPublicCharacters :many
+SELECT id, owner_id, name, voice_id, speed, pitch, pause, expressiveness, sample_file_id, consent_at, created_at, updated_at, public, published_at, copies, origin_character_id, origin_author_id
+FROM characters
+WHERE public
+  AND ($1::text = '' OR name ILIKE '%' || $1::text || '%' ESCAPE '\')
+ORDER BY published_at DESC, id
+LIMIT $3 OFFSET $2
+`
+
+type ListPublicCharactersParams struct {
+	Query     string
+	RowOffset int32
+	RowLimit  int32
+}
+
+func (q *Queries) ListPublicCharacters(ctx context.Context, arg ListPublicCharactersParams) ([]Character, error) {
+	rows, err := q.db.Query(ctx, listPublicCharacters, arg.Query, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Character{}
+	for rows.Next() {
+		var i Character
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.Name,
+			&i.VoiceID,
+			&i.Speed,
+			&i.Pitch,
+			&i.Pause,
+			&i.Expressiveness,
+			&i.SampleFileID,
+			&i.ConsentAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Public,
+			&i.PublishedAt,
+			&i.Copies,
+			&i.OriginCharacterID,
+			&i.OriginAuthorID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setCharacterPublic = `-- name: SetCharacterPublic :execrows
+UPDATE characters
+SET public = $3, published_at = $4, updated_at = $5
+WHERE owner_id = $1 AND id = $2
+`
+
+type SetCharacterPublicParams struct {
+	OwnerID     uuid.UUID
+	ID          uuid.UUID
+	Public      bool
+	PublishedAt *time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) SetCharacterPublic(ctx context.Context, arg SetCharacterPublicParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setCharacterPublic,
+		arg.OwnerID,
+		arg.ID,
+		arg.Public,
+		arg.PublishedAt,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateCharacter = `-- name: UpdateCharacter :execrows

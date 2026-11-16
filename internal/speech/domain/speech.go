@@ -160,6 +160,26 @@ type Character struct {
 	ConsentAt    *time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	PublishedAt  *time.Time
+	Copies       int
+	Origin       *CharacterOrigin
+}
+
+type CharacterOrigin struct {
+	CharacterID uuid.UUID
+	AuthorID    uuid.UUID
+}
+
+func (c Character) Public() bool {
+	return c.PublishedAt != nil
+}
+
+func (c Character) CopyFor(id, owner uuid.UUID, now time.Time) Character {
+	origin := &CharacterOrigin{CharacterID: c.ID, AuthorID: c.OwnerID}
+	if c.Origin != nil {
+		origin.AuthorID = c.Origin.AuthorID
+	}
+	return Character{ID: id, OwnerID: owner, Name: c.Name, VoiceID: c.VoiceID, Params: c.Params, CreatedAt: now, UpdatedAt: now, Origin: origin}
 }
 
 func NewCharacter(id, owner uuid.UUID, name, voiceID string, params Params, now time.Time) (Character, error) {

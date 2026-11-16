@@ -219,3 +219,23 @@ func TestResample(t *testing.T) {
 	require.Equal(t, 44100, out.Rate)
 	require.Len(t, out.Samples, 44100)
 }
+
+func TestCopyCharacterKeepsFirstAuthor(t *testing.T) {
+	f := newFixture(t)
+	author, middle := uuid.NewV7(), uuid.NewV7()
+	published := now
+	source := domain.Character{ID: uuid.NewV7(), OwnerID: middle, Name: "Бабуся", VoiceID: "uk-lada", Params: domain.DefaultParams(), PublishedAt: &published, Origin: &domain.CharacterOrigin{CharacterID: uuid.NewV7(), AuthorID: author}}
+	f.repo.EXPECT().GetPublic(mock.Anything, source.ID).Return(source, nil).Twice()
+	f.repo.EXPECT().CountCharacters(mock.Anything, owner).Return(0, nil).Once()
+	f.repo.EXPECT().InsertCharacter(mock.Anything, mock.MatchedBy(func(c domain.Character) bool {
+		return c.OwnerID == owner && c.Origin.AuthorID == author && c.Origin.CharacterID == source.ID && !c.Public()
+	})).Return(nil).Once()
+	f.repo.EXPECT().IncrementCopies(mock.Anything, source.ID).Return(nil).Once()
+
+	copied, err := f.svc.CopyCharacter(context.Background(), owner, source.ID)
+	require.NoError(t, err)
+	require.Equal(t, "Бабуся", copied.Name)
+
+	_, err = f.svc.CopyCharacter(context.Background(), middle, source.ID)
+	require.ErrorIs(t, err, domain.ErrInvalid)
+}

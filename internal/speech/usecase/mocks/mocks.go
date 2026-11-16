@@ -6,6 +6,7 @@ package mocks
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"github.com/aretedu/mneme-audio/internal/speech/domain"
@@ -1107,6 +1108,129 @@ func (_c *MockRepository_GetCharacter_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// GetPublic provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetPublic(ctx context.Context, id uuid.UUID) (domain.Character, error) {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetPublic")
+	}
+
+	var r0 domain.Character
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (domain.Character, error)); ok {
+		return returnFunc(ctx, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) domain.Character); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Get(0).(domain.Character)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_GetPublic_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetPublic'
+type MockRepository_GetPublic_Call struct {
+	*mock.Call
+}
+
+// GetPublic is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+func (_e *MockRepository_Expecter) GetPublic(ctx any, id any) *MockRepository_GetPublic_Call {
+	return &MockRepository_GetPublic_Call{Call: _e.mock.On("GetPublic", ctx, id)}
+}
+
+func (_c *MockRepository_GetPublic_Call) Run(run func(ctx context.Context, id uuid.UUID)) *MockRepository_GetPublic_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetPublic_Call) Return(character domain.Character, err error) *MockRepository_GetPublic_Call {
+	_c.Call.Return(character, err)
+	return _c
+}
+
+func (_c *MockRepository_GetPublic_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) (domain.Character, error)) *MockRepository_GetPublic_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// IncrementCopies provides a mock function for the type MockRepository
+func (_mock *MockRepository) IncrementCopies(ctx context.Context, id uuid.UUID) error {
+	ret := _mock.Called(ctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for IncrementCopies")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_IncrementCopies_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'IncrementCopies'
+type MockRepository_IncrementCopies_Call struct {
+	*mock.Call
+}
+
+// IncrementCopies is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+func (_e *MockRepository_Expecter) IncrementCopies(ctx any, id any) *MockRepository_IncrementCopies_Call {
+	return &MockRepository_IncrementCopies_Call{Call: _e.mock.On("IncrementCopies", ctx, id)}
+}
+
+func (_c *MockRepository_IncrementCopies_Call) Run(run func(ctx context.Context, id uuid.UUID)) *MockRepository_IncrementCopies_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_IncrementCopies_Call) Return(err error) *MockRepository_IncrementCopies_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_IncrementCopies_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) error) *MockRepository_IncrementCopies_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // InsertCharacter provides a mock function for the type MockRepository
 func (_mock *MockRepository) InsertCharacter(ctx context.Context, c domain.Character) error {
 	ret := _mock.Called(ctx, c)
@@ -1300,6 +1424,86 @@ func (_c *MockRepository_ListCharacters_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// ListPublic provides a mock function for the type MockRepository
+func (_mock *MockRepository) ListPublic(ctx context.Context, query string, limit int, offset int) ([]domain.Character, error) {
+	ret := _mock.Called(ctx, query, limit, offset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListPublic")
+	}
+
+	var r0 []domain.Character
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]domain.Character, error)); ok {
+		return returnFunc(ctx, query, limit, offset)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []domain.Character); ok {
+		r0 = returnFunc(ctx, query, limit, offset)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.Character)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) error); ok {
+		r1 = returnFunc(ctx, query, limit, offset)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ListPublic_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListPublic'
+type MockRepository_ListPublic_Call struct {
+	*mock.Call
+}
+
+// ListPublic is a helper method to define mock.On call
+//   - ctx context.Context
+//   - query string
+//   - limit int
+//   - offset int
+func (_e *MockRepository_Expecter) ListPublic(ctx any, query any, limit any, offset any) *MockRepository_ListPublic_Call {
+	return &MockRepository_ListPublic_Call{Call: _e.mock.On("ListPublic", ctx, query, limit, offset)}
+}
+
+func (_c *MockRepository_ListPublic_Call) Run(run func(ctx context.Context, query string, limit int, offset int)) *MockRepository_ListPublic_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ListPublic_Call) Return(characters []domain.Character, err error) *MockRepository_ListPublic_Call {
+	_c.Call.Return(characters, err)
+	return _c
+}
+
+func (_c *MockRepository_ListPublic_Call) RunAndReturn(run func(ctx context.Context, query string, limit int, offset int) ([]domain.Character, error)) *MockRepository_ListPublic_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ReleaseFiles provides a mock function for the type MockRepository
 func (_mock *MockRepository) ReleaseFiles(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID) (int, error) {
 	ret := _mock.Called(ctx, ownerID, fileIDs)
@@ -1368,6 +1572,81 @@ func (_c *MockRepository_ReleaseFiles_Call) Return(n int, err error) *MockReposi
 }
 
 func (_c *MockRepository_ReleaseFiles_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID) (int, error)) *MockRepository_ReleaseFiles_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetPublic provides a mock function for the type MockRepository
+func (_mock *MockRepository) SetPublic(ctx context.Context, ownerID uuid.UUID, id uuid.UUID, publishedAt *time.Time, at time.Time) error {
+	ret := _mock.Called(ctx, ownerID, id, publishedAt, at)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetPublic")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *time.Time, time.Time) error); ok {
+		r0 = returnFunc(ctx, ownerID, id, publishedAt, at)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_SetPublic_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetPublic'
+type MockRepository_SetPublic_Call struct {
+	*mock.Call
+}
+
+// SetPublic is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ownerID uuid.UUID
+//   - id uuid.UUID
+//   - publishedAt *time.Time
+//   - at time.Time
+func (_e *MockRepository_Expecter) SetPublic(ctx any, ownerID any, id any, publishedAt any, at any) *MockRepository_SetPublic_Call {
+	return &MockRepository_SetPublic_Call{Call: _e.mock.On("SetPublic", ctx, ownerID, id, publishedAt, at)}
+}
+
+func (_c *MockRepository_SetPublic_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, id uuid.UUID, publishedAt *time.Time, at time.Time)) *MockRepository_SetPublic_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *time.Time
+		if args[3] != nil {
+			arg3 = args[3].(*time.Time)
+		}
+		var arg4 time.Time
+		if args[4] != nil {
+			arg4 = args[4].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_SetPublic_Call) Return(err error) *MockRepository_SetPublic_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_SetPublic_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, id uuid.UUID, publishedAt *time.Time, at time.Time) error) *MockRepository_SetPublic_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1463,6 +1742,158 @@ type MockSpeaker_Expecter struct {
 
 func (_m *MockSpeaker) EXPECT() *MockSpeaker_Expecter {
 	return &MockSpeaker_Expecter{mock: &_m.Mock}
+}
+
+// BrowseCharacters provides a mock function for the type MockSpeaker
+func (_mock *MockSpeaker) BrowseCharacters(ctx context.Context, query string, limit int, offset int) ([]domain.Character, error) {
+	ret := _mock.Called(ctx, query, limit, offset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for BrowseCharacters")
+	}
+
+	var r0 []domain.Character
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]domain.Character, error)); ok {
+		return returnFunc(ctx, query, limit, offset)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []domain.Character); ok {
+		r0 = returnFunc(ctx, query, limit, offset)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.Character)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) error); ok {
+		r1 = returnFunc(ctx, query, limit, offset)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSpeaker_BrowseCharacters_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'BrowseCharacters'
+type MockSpeaker_BrowseCharacters_Call struct {
+	*mock.Call
+}
+
+// BrowseCharacters is a helper method to define mock.On call
+//   - ctx context.Context
+//   - query string
+//   - limit int
+//   - offset int
+func (_e *MockSpeaker_Expecter) BrowseCharacters(ctx any, query any, limit any, offset any) *MockSpeaker_BrowseCharacters_Call {
+	return &MockSpeaker_BrowseCharacters_Call{Call: _e.mock.On("BrowseCharacters", ctx, query, limit, offset)}
+}
+
+func (_c *MockSpeaker_BrowseCharacters_Call) Run(run func(ctx context.Context, query string, limit int, offset int)) *MockSpeaker_BrowseCharacters_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSpeaker_BrowseCharacters_Call) Return(characters []domain.Character, err error) *MockSpeaker_BrowseCharacters_Call {
+	_c.Call.Return(characters, err)
+	return _c
+}
+
+func (_c *MockSpeaker_BrowseCharacters_Call) RunAndReturn(run func(ctx context.Context, query string, limit int, offset int) ([]domain.Character, error)) *MockSpeaker_BrowseCharacters_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// CopyCharacter provides a mock function for the type MockSpeaker
+func (_mock *MockSpeaker) CopyCharacter(ctx context.Context, ownerID uuid.UUID, id uuid.UUID) (domain.Character, error) {
+	ret := _mock.Called(ctx, ownerID, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CopyCharacter")
+	}
+
+	var r0 domain.Character
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (domain.Character, error)); ok {
+		return returnFunc(ctx, ownerID, id)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) domain.Character); ok {
+		r0 = returnFunc(ctx, ownerID, id)
+	} else {
+		r0 = ret.Get(0).(domain.Character)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, ownerID, id)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSpeaker_CopyCharacter_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CopyCharacter'
+type MockSpeaker_CopyCharacter_Call struct {
+	*mock.Call
+}
+
+// CopyCharacter is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ownerID uuid.UUID
+//   - id uuid.UUID
+func (_e *MockSpeaker_Expecter) CopyCharacter(ctx any, ownerID any, id any) *MockSpeaker_CopyCharacter_Call {
+	return &MockSpeaker_CopyCharacter_Call{Call: _e.mock.On("CopyCharacter", ctx, ownerID, id)}
+}
+
+func (_c *MockSpeaker_CopyCharacter_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, id uuid.UUID)) *MockSpeaker_CopyCharacter_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSpeaker_CopyCharacter_Call) Return(character domain.Character, err error) *MockSpeaker_CopyCharacter_Call {
+	_c.Call.Return(character, err)
+	return _c
+}
+
+func (_c *MockSpeaker_CopyCharacter_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, id uuid.UUID) (domain.Character, error)) *MockSpeaker_CopyCharacter_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // CreateCharacter provides a mock function for the type MockSpeaker
@@ -1738,6 +2169,84 @@ func (_c *MockSpeaker_Preview_Call) Return(bytes []byte, err error) *MockSpeaker
 }
 
 func (_c *MockSpeaker_Preview_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, req usecase.SpeechRequest) ([]byte, error)) *MockSpeaker_Preview_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PublishCharacter provides a mock function for the type MockSpeaker
+func (_mock *MockSpeaker) PublishCharacter(ctx context.Context, ownerID uuid.UUID, id uuid.UUID, public bool) (domain.Character, error) {
+	ret := _mock.Called(ctx, ownerID, id, public)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PublishCharacter")
+	}
+
+	var r0 domain.Character
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, bool) (domain.Character, error)); ok {
+		return returnFunc(ctx, ownerID, id, public)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, bool) domain.Character); ok {
+		r0 = returnFunc(ctx, ownerID, id, public)
+	} else {
+		r0 = ret.Get(0).(domain.Character)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, bool) error); ok {
+		r1 = returnFunc(ctx, ownerID, id, public)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockSpeaker_PublishCharacter_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PublishCharacter'
+type MockSpeaker_PublishCharacter_Call struct {
+	*mock.Call
+}
+
+// PublishCharacter is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ownerID uuid.UUID
+//   - id uuid.UUID
+//   - public bool
+func (_e *MockSpeaker_Expecter) PublishCharacter(ctx any, ownerID any, id any, public any) *MockSpeaker_PublishCharacter_Call {
+	return &MockSpeaker_PublishCharacter_Call{Call: _e.mock.On("PublishCharacter", ctx, ownerID, id, public)}
+}
+
+func (_c *MockSpeaker_PublishCharacter_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, id uuid.UUID, public bool)) *MockSpeaker_PublishCharacter_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 bool
+		if args[3] != nil {
+			arg3 = args[3].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockSpeaker_PublishCharacter_Call) Return(character domain.Character, err error) *MockSpeaker_PublishCharacter_Call {
+	_c.Call.Return(character, err)
+	return _c
+}
+
+func (_c *MockSpeaker_PublishCharacter_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, id uuid.UUID, public bool) (domain.Character, error)) *MockSpeaker_PublishCharacter_Call {
 	_c.Call.Return(run)
 	return _c
 }

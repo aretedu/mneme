@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -62,18 +64,23 @@ func (r *Repository) CountCharacters(ctx context.Context, ownerID uuid.UUID) (in
 
 func (r *Repository) InsertCharacter(ctx context.Context, c domain.Character) error {
 	if err := r.queries.InsertCharacter(ctx, dbgen.InsertCharacterParams{
-		ID:             c.ID,
-		OwnerID:        c.OwnerID,
-		Name:           c.Name,
-		VoiceID:        c.VoiceID,
-		Speed:          c.Params.Speed,
-		Pitch:          c.Params.Pitch,
-		Pause:          c.Params.Pause,
-		Expressiveness: c.Params.Expressiveness,
-		SampleFileID:   c.SampleFileID,
-		ConsentAt:      c.ConsentAt,
-		CreatedAt:      c.CreatedAt,
-		UpdatedAt:      c.UpdatedAt,
+		ID:                c.ID,
+		OwnerID:           c.OwnerID,
+		Name:              c.Name,
+		VoiceID:           c.VoiceID,
+		Speed:             c.Params.Speed,
+		Pitch:             c.Params.Pitch,
+		Pause:             c.Params.Pause,
+		Expressiveness:    c.Params.Expressiveness,
+		SampleFileID:      c.SampleFileID,
+		ConsentAt:         c.ConsentAt,
+		CreatedAt:         c.CreatedAt,
+		UpdatedAt:         c.UpdatedAt,
+		Public:            c.Public(),
+		PublishedAt:       c.PublishedAt,
+		Copies:            int32(c.Copies),
+		OriginCharacterID: originCharacter(c),
+		OriginAuthorID:    originAuthor(c),
 	}); err != nil {
 		return fmt.Errorf("insert character: %w", err)
 	}
@@ -213,7 +220,74 @@ func toCharacter(row dbgen.Character) domain.Character {
 		at := row.ConsentAt.UTC()
 		c.ConsentAt = &at
 	}
+	if row.PublishedAt != nil {
+		at := row.PublishedAt.UTC()
+		c.PublishedAt = &at
+	}
+	c.Copies = int(row.Copies)
+	if row.OriginCharacterID != nil && row.OriginAuthorID != nil {
+		c.Origin = &domain.CharacterOrigin{CharacterID: *row.OriginCharacterID, AuthorID: *row.OriginAuthorID}
+	}
 	return c
+}
+
+func originCharacter(c domain.Character) *uuid.UUID {
+	if c.Origin == nil {
+		return nil
+	}
+	return &c.Origin.CharacterID
+}
+
+func originAuthor(c domain.Character) *uuid.UUID {
+	if c.Origin == nil {
+		return nil
+	}
+	return &c.Origin.AuthorID
+}
+
+func (r *Repository) SetPublic(ctx context.Context, ownerID, id uuid.UUID, publishedAt *time.Time, at time.Time) error {
+	n, err := r.queries.SetCharacterPublic(ctx, dbgen.SetCharacterPublicParams{OwnerID: ownerID, ID: id, Public: publishedAt != nil, PublishedAt: publishedAt, UpdatedAt: at})
+	if err != nil {
+		return fmt.Errorf("publish character: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repository) GetPublic(ctx context.Context, id uuid.UUID) (domain.Character, error) {
+	row, err := r.queries.GetPublicCharacter(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Character{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return domain.Character{}, fmt.Errorf("select public character: %w", err)
+	}
+	return toCharacter(row), nil
+}
+
+func (r *Repository) ListPublic(ctx context.Context, query string, limit, offset int) ([]domain.Character, error) {
+	rows, err := r.queries.ListPublicCharacters(ctx, dbgen.ListPublicCharactersParams{Query: escapeLike(query), RowLimit: int32(limit), RowOffset: int32(offset)})
+	if err != nil {
+		return nil, fmt.Errorf("select public characters: %w", err)
+	}
+	out := make([]domain.Character, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toCharacter(row))
+	}
+	return out, nil
+}
+
+func (r *Repository) IncrementCopies(ctx context.Context, id uuid.UUID) error {
+	if err := r.queries.IncrementCharacterCopies(ctx, id); err != nil {
+		return fmt.Errorf("count character copy: %w", err)
+	}
+	return nil
+}
+
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.TrimSpace(s))
 }
 
 func toClip(row dbgen.Clip) domain.Clip {

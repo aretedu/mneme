@@ -29,6 +29,9 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("POST /api/audio/characters", handle(h.createCharacter))
 	mux.Handle("PUT /api/audio/characters/{id}", handle(h.updateCharacter))
 	mux.Handle("DELETE /api/audio/characters/{id}", handle(h.deleteCharacter))
+	mux.Handle("PUT /api/audio/characters/{id}/public", handle(h.publishCharacter))
+	mux.Handle("GET /api/audio/registry/characters", handle(h.browseCharacters))
+	mux.Handle("POST /api/audio/registry/characters/{id}/copy", handle(h.copyCharacter))
 	mux.Handle("POST /api/audio/speech", handle(h.speak))
 	mux.Handle("POST /api/audio/preview", handle(h.preview))
 }
@@ -59,12 +62,22 @@ type characterRequest struct {
 }
 
 type characterResponse struct {
-	ID        uuid.UUID     `json:"id"`
-	Name      string        `json:"name"`
-	Voice     string        `json:"voice"`
-	Params    domain.Params `json:"params"`
-	CreatedAt time.Time     `json:"createdAt"`
-	UpdatedAt time.Time     `json:"updatedAt"`
+	ID          uuid.UUID       `json:"id"`
+	Name        string          `json:"name"`
+	Voice       string          `json:"voice"`
+	Params      domain.Params   `json:"params"`
+	Public      bool            `json:"public"`
+	PublishedAt *time.Time      `json:"publishedAt"`
+	Copies      int             `json:"copies"`
+	Origin      *originResponse `json:"origin"`
+	AuthorID    *uuid.UUID      `json:"authorId,omitempty"`
+	CreatedAt   time.Time       `json:"createdAt"`
+	UpdatedAt   time.Time       `json:"updatedAt"`
+}
+
+type originResponse struct {
+	CharacterID uuid.UUID `json:"characterId"`
+	AuthorID    uuid.UUID `json:"authorId"`
 }
 
 type speechRequest struct {
@@ -235,7 +248,73 @@ func (h *Handler) speechRequest(w http.ResponseWriter, r *http.Request) (uuid.UU
 }
 
 func toCharacter(c domain.Character) characterResponse {
-	return characterResponse{ID: c.ID, Name: c.Name, Voice: c.VoiceID, Params: c.Params, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
+	out := characterResponse{ID: c.ID, Name: c.Name, Voice: c.VoiceID, Params: c.Params, Public: c.Public(), PublishedAt: c.PublishedAt, Copies: c.Copies, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
+	if c.Origin != nil {
+		out.Origin = &originResponse{CharacterID: c.Origin.CharacterID, AuthorID: c.Origin.AuthorID}
+	}
+	return out
+}
+
+func (h *Handler) publishCharacter(w http.ResponseWriter, r *http.Request) error {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
+		return err
+	}
+	id, ok := httpx.PathUUID(r, "id")
+	if !ok {
+		return domain.ErrNotFound
+	}
+	req, err := httpx.DecodeJSON[struct {
+		Public bool `json:"public"`
+	}](w, r, h.maxBodyBytes)
+	if err != nil {
+		return err
+	}
+	c, err := h.speech.PublishCharacter(r.Context(), userID, id, req.Public)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, toCharacter(c))
+}
+
+func (h *Handler) browseCharacters(w http.ResponseWriter, r *http.Request) error {
+	if _, err := auth.RequireUserID(r.Context()); err != nil {
+		return err
+	}
+	q := r.URL.Query()
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	offset, _ := strconv.Atoi(q.Get("offset"))
+	if limit == 0 {
+		limit = 20
+	}
+	list, err := h.speech.BrowseCharacters(r.Context(), q.Get("q"), limit, offset)
+	if err != nil {
+		return err
+	}
+	out := make([]characterResponse, 0, len(list))
+	for _, c := range list {
+		item := toCharacter(c)
+		owner := c.OwnerID
+		item.AuthorID = &owner
+		out = append(out, item)
+	}
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"characters": out})
+}
+
+func (h *Handler) copyCharacter(w http.ResponseWriter, r *http.Request) error {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
+		return err
+	}
+	id, ok := httpx.PathUUID(r, "id")
+	if !ok {
+		return domain.ErrNotFound
+	}
+	c, err := h.speech.CopyCharacter(r.Context(), userID, id)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusCreated, toCharacter(c))
 }
 
 func mapError(err error) *httpx.Error {

@@ -11,18 +11,23 @@ import (
 )
 
 type Character struct {
-	ID             uuid.UUID
-	OwnerID        uuid.UUID
-	Name           string
-	VoiceID        string
-	Speed          float64
-	Pitch          float64
-	Pause          float64
-	Expressiveness float64
-	SampleFileID   *uuid.UUID
-	ConsentAt      *time.Time
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID                uuid.UUID
+	OwnerID           uuid.UUID
+	Name              string
+	VoiceID           string
+	Speed             float64
+	Pitch             float64
+	Pause             float64
+	Expressiveness    float64
+	SampleFileID      *uuid.UUID
+	ConsentAt         *time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	Public            bool
+	PublishedAt       *time.Time
+	Copies            int32
+	OriginCharacterID *uuid.UUID
+	OriginAuthorID    *uuid.UUID
 }
 
 type Clip struct {

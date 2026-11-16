@@ -53,6 +53,10 @@ type Repository interface {
 	UpdateCharacter(ctx context.Context, c domain.Character) error
 	DeleteCharacter(ctx context.Context, ownerID, id uuid.UUID) error
 	CountCharacters(ctx context.Context, ownerID uuid.UUID) (int, error)
+	SetPublic(ctx context.Context, ownerID, id uuid.UUID, publishedAt *time.Time, at time.Time) error
+	GetPublic(ctx context.Context, id uuid.UUID) (domain.Character, error)
+	ListPublic(ctx context.Context, query string, limit, offset int) ([]domain.Character, error)
+	IncrementCopies(ctx context.Context, id uuid.UUID) error
 
 	FindClip(ctx context.Context, ownerID uuid.UUID, hash string) (domain.Clip, error)
 	InsertClip(ctx context.Context, clip domain.Clip) (replaced []domain.Clip, err error)
@@ -82,6 +86,9 @@ type Speaker interface {
 	CreateCharacter(ctx context.Context, ownerID uuid.UUID, in CharacterInput) (domain.Character, error)
 	UpdateCharacter(ctx context.Context, ownerID, id uuid.UUID, in CharacterInput) (domain.Character, error)
 	DeleteCharacter(ctx context.Context, ownerID, id uuid.UUID) error
+	PublishCharacter(ctx context.Context, ownerID, id uuid.UUID, public bool) (domain.Character, error)
+	BrowseCharacters(ctx context.Context, query string, limit, offset int) ([]domain.Character, error)
+	CopyCharacter(ctx context.Context, ownerID, id uuid.UUID) (domain.Character, error)
 }
 
 type CharacterInput struct {

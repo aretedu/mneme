@@ -77,6 +77,9 @@ when an account is deleted.
 | --- | --- |
 | `GET /api/audio/voices` | installed voices and the default voice per language |
 | `GET/POST /api/audio/characters`, `PUT/DELETE /api/audio/characters/{id}` | characters |
+| `PUT /api/audio/characters/{id}/public` | `{"public":bool}`: publish in the registry |
+| `GET /api/audio/registry/characters?q=&limit=&offset=` | public characters with their author |
+| `POST /api/audio/registry/characters/{id}/copy` | copy to the caller, credit keeps the first author |
 | `POST /api/audio/speech` | `{"text","voice","params","subject"}` → stored clip and its library URL |
 | `POST /api/audio/preview` | same body → `audio/ogg` |
 | `POST /api/audio/bundles` | `{"deckId","bundle":{"front","back","sides"}}` → job |
