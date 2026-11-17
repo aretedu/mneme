@@ -17,7 +17,7 @@ for file in "$dir"/decks/*.json; do
 		echo "deck exists: $name"
 		continue
 	fi
-	deck=$(call -H "Content-Type: application/octet-stream" --data-binary "@$file" "$cards/api/decks/import?format=json" | sed -n 's/.*"deckId":"\([^"]*\)".*/\1/p')
+	deck=$(call -H "Content-Type: application/json" --data-binary "@$file" "$cards/api/decks/import" | sed -n 's/.*"deckId":"\([^"]*\)".*/\1/p')
 	call -o /dev/null -X PUT -H "Content-Type: application/json" -d '{"visibility":"public"}' "$cards/api/decks/$deck/visibility"
 	echo "deck published: $name"
 done

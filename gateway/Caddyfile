@@ -10,6 +10,13 @@
 	}
 }
 
+(agent) {
+	forward_auth users:8080 {
+		uri /auth/agent
+		copy_headers X-User-ID X-Agent-Scope X-Agent-Token
+	}
+}
+
 :80 {
 	log {
 		output stdout
@@ -17,6 +24,8 @@
 	}
 
 	request_header -X-User-ID
+	request_header -X-Agent-Scope
+	request_header -X-Agent-Token
 
 	tracing {
 		span "{http.request.method} {http.request.uri.path}"
@@ -25,6 +34,26 @@
 	@auth path /auth/google/login /auth/google/callback /auth/logout /auth/status
 	handle @auth {
 		reverse_proxy users:8080
+	}
+
+	@oauth path /.well-known/oauth-authorization-server /.well-known/oauth-authorization-server/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /oauth/register /oauth/authorize /oauth/token /oauth/revoke
+	handle @oauth {
+		reverse_proxy users:8080
+	}
+
+	handle /mcp {
+		import agent
+		reverse_proxy assistant:8080
+	}
+
+	handle /skill/* {
+		reverse_proxy assistant:8080
+	}
+
+	@assistant path /api/assistant/*
+	handle @assistant {
+		import signed_in
+		reverse_proxy assistant:8080
 	}
 
 	@users path /api/users /api/users/*

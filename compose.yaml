@@ -73,6 +73,12 @@ services:
     volumes:
       - ../users/internal/identity/adapter/out/postgres/migrations:/migrations:ro
 
+  users-agents-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://users:users@postgres:5432/users?sslmode=disable&x-migrations-table=agents_schema_migrations", "up"]
+    volumes:
+      - ../users/internal/agents/adapter/out/postgres/migrations:/migrations:ro
+
   drive-files-migrate:
     <<: *migrate
     command: ["-path=/migrations", "-database=postgres://drive:drive@postgres:5432/drive?sslmode=disable&x-migrations-table=files_schema_migrations", "up"]
@@ -113,6 +119,7 @@ services:
     environment:
       MNEME_ACCOUNTS_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
       MNEME_IDENTITY_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
+      MNEME_AGENTS_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
       MNEME_IDENTITY_PUBLIC_ORIGIN: ${MNEME_PUBLIC_ORIGIN:-http://localhost}
       MNEME_IDENTITY_GOOGLE_ISSUER: ${MNEME_GOOGLE_ISSUER:-http://oidc.localhost:8090/google}
       MNEME_IDENTITY_GOOGLE_CLIENT_ID: ${MNEME_GOOGLE_CLIENT_ID:-mneme-local}
@@ -131,6 +138,8 @@ services:
       users-accounts-migrate:
         condition: service_completed_successfully
       users-identity-migrate:
+        condition: service_completed_successfully
+      users-agents-migrate:
         condition: service_completed_successfully
       oidc:
         condition: service_started
@@ -180,6 +189,36 @@ services:
       cards-plugins-migrate:
         condition: service_completed_successfully
       drive:
+        condition: service_started
+      victoria-metrics:
+        condition: service_started
+      victoria-logs:
+        condition: service_started
+      victoria-traces:
+        condition: service_started
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  assistant:
+    build:
+      context: ..
+      dockerfile: assistant/Dockerfile
+    image: mneme-assistant:local
+    environment:
+      MNEME_PUBLIC_ORIGIN: ${MNEME_PUBLIC_ORIGIN:-http://localhost}
+      MNEME_CARDS_GRPC_TARGET: cards:9090
+      MNEME_EDITOR_GEMINI_API_KEY: ${MNEME_GEMINI_API_KEY:-}
+      MNEME_LOG_LEVEL: debug
+      MNEME_TELEMETRY_SERVICE_NAME: mneme-assistant
+      MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+      MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
+      MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
+    depends_on:
+      cards:
         condition: service_started
       victoria-metrics:
         condition: service_started
@@ -312,6 +351,7 @@ services:
     volumes:
       - caddydata:/data
     depends_on:
+      - assistant
       - audio
       - cards
       - drive

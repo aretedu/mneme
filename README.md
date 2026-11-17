@@ -8,9 +8,10 @@ mneme/
   kit/         shared Go code
   contracts/   gRPC contracts
   cards/       cards service
-  users/       users service (accounts, sign-in, sessions)
+  users/       users service (accounts, sign-in, sessions, agent access)
   drive/       drive service (files, quotas, the only S3 client)
   audio/       audio service (speech synthesis, characters, audio lessons)
+  assistant/   MCP server for AI agents, SKILL.md, Gemini editor assistant
   web/         UI
   go.work      local workspace, outside every repo
 ```
@@ -45,7 +46,15 @@ Then open http://localhost: the gateway serves the built UI and the API on one o
   `forward_auth` to users' `/auth/session`: the session cookie is checked,
   writes from a foreign `Origin` are refused, and the user id is passed on as
   `X-User-ID`; a client-sent `X-User-ID` is always stripped first
-- `/auth/session` itself is not routed, services publish no ports
+- `/.well-known/oauth-*`, `/oauth/{register,authorize,token,revoke}` → users,
+  public (the OAuth server for MCP clients)
+- `/mcp` → assistant behind `forward_auth` to users' `/auth/agent`: the bearer
+  token (OAuth or personal) is checked and the user and scope are passed on as
+  `X-User-ID` and `X-Agent-Scope`; a failed check returns the `401` with
+  `WWW-Authenticate` so MCP clients start the OAuth flow; client-sent
+  `X-Agent-*` headers are stripped first
+- `/skill/*` → assistant, public; `/api/assistant/*` → assistant behind the session
+- `/auth/session` and `/auth/agent` themselves are not routed, services publish no ports
 - everything else is the UI: `/assets/*` (hashed names) with a one-year
   immutable cache and a real 404 when missing, every other path falls back to
   `index.html` with `no-cache` and a strict CSP (`'self'` only, avatars from https)
@@ -68,6 +77,7 @@ Settings come from `.env` (ignored by git, see `.env.example`):
 | `MNEME_PUBLIC_ORIGIN` | `http://localhost` |
 | `MNEME_GOOGLE_ISSUER` | the mock provider |
 | `MNEME_GOOGLE_CLIENT_ID`, `MNEME_GOOGLE_CLIENT_SECRET` | the mock's dummy client |
+| `MNEME_GEMINI_API_KEY` | empty: the editor assistant is off; a key from Google AI Studio turns it on |
 
 Real Google: in Google Cloud Console configure the OAuth consent screen, create
 an OAuth client of type "Web application" with the redirect URI
