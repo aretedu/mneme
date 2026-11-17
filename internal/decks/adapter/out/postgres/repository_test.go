@@ -153,6 +153,25 @@ func TestRepositoryUpdateAndDelete(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrNotFound)
 }
 
+func TestRepositorySetAILock(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	deck := newDeckOf(t, owner, "a", 0)
+	require.NoError(t, repo.Insert(ctx, deck))
+
+	got, err := repo.Get(ctx, owner, deck.ID)
+	require.NoError(t, err)
+	require.False(t, got.AILocked)
+
+	require.NoError(t, repo.SetAILock(ctx, owner, deck.ID, true))
+	got, err = repo.Get(ctx, owner, deck.ID)
+	require.NoError(t, err)
+	require.True(t, got.AILocked)
+	require.Equal(t, deck.UpdatedAt, got.UpdatedAt)
+
+	require.ErrorIs(t, repo.SetAILock(ctx, uuid.NewV7(), deck.ID, false), domain.ErrNotFound)
+}
+
 func TestRepositoryIsolatesUsers(t *testing.T) {
 	repo := newRepository(t)
 	ctx := context.Background()

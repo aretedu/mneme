@@ -273,10 +273,10 @@ func (r *Repository) InsertMany(ctx context.Context, cards []domain.Card) error 
 	})
 }
 
-func (r *Repository) ApplyDeck(ctx context.Context, userID uuid.UUID, inserts, updates []domain.Card, deletes, dropImages []uuid.UUID) ([]uuid.UUID, error) {
+func (r *Repository) ApplyDeck(ctx context.Context, userID uuid.UUID, change usecase.DeckChange) ([]uuid.UUID, error) {
 	var files []uuid.UUID
 	err := r.inTx(ctx, func(q *dbgen.Queries) error {
-		for _, cardID := range append(slices.Clone(dropImages), deletes...) {
+		for _, cardID := range append(slices.Clone(change.DropImages), change.Deletes...) {
 			row, err := q.DeleteCardImage(ctx, dbgen.DeleteCardImageParams{CardID: cardID, UserID: userID})
 			switch {
 			case errors.Is(err, pgx.ErrNoRows):
@@ -286,7 +286,7 @@ func (r *Repository) ApplyDeck(ctx context.Context, userID uuid.UUID, inserts, u
 				files = append(files, row.FileID)
 			}
 		}
-		for _, id := range deletes {
+		for _, id := range change.Deletes {
 			affected, err := q.DeleteCard(ctx, dbgen.DeleteCardParams{ID: id, UserID: userID})
 			if err != nil {
 				return fmt.Errorf("delete card %s: %w", id, err)
@@ -295,13 +295,18 @@ func (r *Repository) ApplyDeck(ctx context.Context, userID uuid.UUID, inserts, u
 				return domain.ErrNotFound
 			}
 		}
-		for _, card := range updates {
+		for _, card := range change.Updates {
 			if err := updateCard(ctx, q, card); err != nil {
 				return err
 			}
 		}
-		for _, card := range inserts {
+		for _, card := range change.Inserts {
 			if err := insertCard(ctx, q, card); err != nil {
+				return err
+			}
+		}
+		for _, image := range change.Images {
+			if err := insertImage(ctx, q, image); err != nil {
 				return err
 			}
 		}

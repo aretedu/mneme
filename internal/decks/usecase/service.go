@@ -222,6 +222,14 @@ func (s *Service) MoveDeck(ctx context.Context, userID, id uuid.UUID, folderID *
 	return s.repo.Get(ctx, userID, id)
 }
 
+func (s *Service) SetAILock(ctx context.Context, userID, id uuid.UUID, locked bool) (domain.Deck, error) {
+	if err := s.repo.SetAILock(ctx, userID, id, locked); err != nil {
+		return domain.Deck{}, err
+	}
+	slog.InfoContext(ctx, "deck ai lock changed", "deck_id", id.String(), "locked", locked)
+	return s.repo.Get(ctx, userID, id)
+}
+
 func (s *Service) ListFolders(ctx context.Context, userID uuid.UUID) ([]domain.Folder, error) {
 	return s.repo.ListFolders(ctx, userID)
 }

@@ -24,6 +24,7 @@ type Deck struct {
 	OriginAuthorID *uuid.UUID
 	Copies         int32
 	FolderID       *uuid.UUID
+	AiLocked       bool
 }
 
 type Folder struct {

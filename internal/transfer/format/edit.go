@@ -7,7 +7,44 @@ import (
 	"uuid"
 
 	"github.com/aretedu/mneme-cards/internal/content"
+	"github.com/aretedu/mneme-kit/fetch"
 )
+
+type ImageRef struct {
+	File uuid.UUID
+	URL  string
+}
+
+func (r ImageRef) Empty() bool {
+	return r.File == uuid.Nil() && r.URL == ""
+}
+
+func (r ImageRef) String() string {
+	if r.URL != "" {
+		return r.URL
+	}
+	if r.File != uuid.Nil() {
+		return r.File.String()
+	}
+	return ""
+}
+
+func ParseImage(raw string) (ImageRef, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ImageRef{}, nil
+	}
+	if id, err := uuid.Parse(raw); err == nil {
+		if id == uuid.Nil() {
+			return ImageRef{}, fmt.Errorf("image %q is not valid", raw)
+		}
+		return ImageRef{File: id}, nil
+	}
+	if err := fetch.Valid(raw); err != nil {
+		return ImageRef{}, fmt.Errorf("image must be a library file id or a public https link: %s", err.Error())
+	}
+	return ImageRef{URL: raw}, nil
+}
 
 type EditCard struct {
 	ID       uuid.UUID
@@ -15,7 +52,7 @@ type EditCard struct {
 	Answer   string
 	Front    *content.Document
 	Back     *content.Document
-	Image    uuid.UUID
+	Image    ImageRef
 }
 
 type Edit struct {
@@ -24,7 +61,32 @@ type Edit struct {
 	Cards       []EditCard
 }
 
+func (e Edit) Links() int {
+	seen := map[string]bool{}
+	for _, card := range e.Cards {
+		if card.Image.URL != "" {
+			seen[card.Image.URL] = true
+		}
+	}
+	return len(seen)
+}
+
+type mode int
+
+const (
+	importing mode = iota
+	editing
+)
+
+func Validate(doc Document, limits Limits) (Edit, error) {
+	return validate(doc, limits, importing)
+}
+
 func ValidateEdit(doc Document, limits Limits) (Edit, error) {
+	return validate(doc, limits, editing)
+}
+
+func validate(doc Document, limits Limits, m mode) (Edit, error) {
 	var problems []string
 	add := func(format string, args ...any) {
 		problems = append(problems, fmt.Sprintf(format, args...))
@@ -34,7 +96,7 @@ func ValidateEdit(doc Document, limits Limits) (Edit, error) {
 	switch {
 	case !ok:
 		add("deck name is not valid text")
-	case name == "":
+	case name == "" && m == editing:
 		add("deck name is empty")
 	case utf8.RuneCountInString(name) > MaxNameRunes:
 		add("deck name is longer than %d characters", MaxNameRunes)
@@ -48,6 +110,9 @@ func ValidateEdit(doc Document, limits Limits) (Edit, error) {
 	if len(doc.Cards) > limits.MaxCards {
 		return Edit{}, invalid("the deck has more than %d cards", limits.MaxCards)
 	}
+	if len(doc.Cards) == 0 && m == importing {
+		add("the file has no cards")
+	}
 
 	seen := make(map[uuid.UUID]int, len(doc.Cards))
 	cards := make([]EditCard, 0, len(doc.Cards))
@@ -60,7 +125,7 @@ func ValidateEdit(doc Document, limits Limits) (Edit, error) {
 		}
 		item.Question, item.Answer, item.Front, item.Back = question, answer, card.Front, card.Back
 
-		if raw := strings.TrimSpace(card.ID); raw != "" {
+		if raw := strings.TrimSpace(card.ID); raw != "" && m == editing {
 			id, err := uuid.Parse(raw)
 			switch {
 			case err != nil || id == uuid.Nil():
@@ -72,22 +137,20 @@ func ValidateEdit(doc Document, limits Limits) (Edit, error) {
 				item.ID = id
 			}
 		}
-		if raw := strings.TrimSpace(card.Image); raw != "" {
-			image, err := uuid.Parse(raw)
-			switch {
-			case err != nil || image == uuid.Nil():
-				add("card %d: image %q is not valid", row, raw)
-			case item.ID == uuid.Nil():
-				add("card %d: a new card cannot take a photo here; add it on the card", row)
-			default:
-				item.Image = image
-			}
+		image, err := ParseImage(card.Image)
+		if err != nil {
+			add("card %d: %s", row, err.Error())
 		}
+		item.Image = image
 		cards = append(cards, item)
 	}
 
+	edit := Edit{Name: name, Description: description, Cards: cards}
+	if links := edit.Links(); links > limits.MaxLinks {
+		add("the deck links %d different images, at most %d are allowed at once", links, limits.MaxLinks)
+	}
 	if len(problems) > 0 {
 		return Edit{}, &Error{Problems: problems}
 	}
-	return Edit{Name: name, Description: description, Cards: cards}, nil
+	return edit, nil
 }

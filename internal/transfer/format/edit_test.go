@@ -20,12 +20,14 @@ func TestValidateEdit(t *testing.T) {
 	edit, err := format.ValidateEdit(editDoc(
 		format.Card{ID: id.String(), Question: " Q ", Answer: "A", Image: image.String()},
 		format.Card{Question: "new", Answer: "card"},
+		format.Card{Question: "linked", Answer: "photo", Image: "https://example.com/a.webp"},
 	), format.DefaultLimits())
 
 	require.NoError(t, err)
 	require.Equal(t, format.Edit{Name: "Deck", Description: "d", Cards: []format.EditCard{
-		{ID: id, Question: "Q", Answer: "A", Image: image},
+		{ID: id, Question: "Q", Answer: "A", Image: format.ImageRef{File: image}},
 		{Question: "new", Answer: "card"},
+		{Question: "linked", Answer: "photo", Image: format.ImageRef{URL: "https://example.com/a.webp"}},
 	}}, edit)
 }
 
@@ -45,8 +47,8 @@ func TestValidateEditRejects(t *testing.T) {
 		"empty name":    {format.Document{Deck: format.Deck{Name: " "}}, "deck name is empty"},
 		"bad id":        {editDoc(format.Card{ID: "nope", Question: "q", Answer: "a"}), `card 1: id "nope" is not valid`},
 		"duplicate id":  {editDoc(format.Card{ID: id.String(), Question: "q", Answer: "a"}, format.Card{ID: id.String(), Question: "q", Answer: "a"}), "card 2: id is already used by card 1"},
-		"photo on new":  {editDoc(format.Card{Question: "q", Answer: "a", Image: uuid.NewV7().String()}), "card 1: a new card cannot take a photo"},
-		"bad image":     {editDoc(format.Card{ID: id.String(), Question: "q", Answer: "a", Image: "images/1.jpg"}), "card 1: image"},
+		"bad image":     {editDoc(format.Card{ID: id.String(), Question: "q", Answer: "a", Image: "images/1.jpg"}), "card 1: image must be a library file id"},
+		"private link":  {editDoc(format.Card{Question: "q", Answer: "a", Image: "https://10.0.0.1/a.png"}), "card 1: image must be"},
 		"empty answer":  {editDoc(format.Card{Question: "q", Answer: " "}), "card 1: answer is empty"},
 		"nul":           {editDoc(format.Card{Question: "q\x00", Answer: "a"}), "card 1: not valid text"},
 		"long question": {editDoc(format.Card{Question: strings.Repeat("x", format.MaxFieldRunes+1), Answer: "a"}), "card 1: question is longer"},

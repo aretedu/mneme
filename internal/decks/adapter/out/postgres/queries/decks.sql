@@ -3,12 +3,12 @@ INSERT INTO decks (id, user_id, name, description, created_at, updated_at, visib
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13);
 
 -- name: GetDeck :one
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id, ai_locked
 FROM decks
 WHERE id = $1 AND user_id = $2;
 
 -- name: ListDecks :many
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id, ai_locked
 FROM decks
 WHERE user_id = $1
 ORDER BY created_at, id;
@@ -26,17 +26,17 @@ WHERE id = $1 AND user_id = $2;
 SELECT EXISTS (SELECT 1 FROM decks WHERE id = $1 AND user_id = $2);
 
 -- name: GetPublicDeck :one
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id, ai_locked
 FROM decks
 WHERE id = $1 AND visibility = 'public';
 
 -- name: GetSharedDeck :one
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id, ai_locked
 FROM decks
 WHERE share_token = $1 AND visibility = 'shared';
 
 -- name: ListPublicDecks :many
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id, ai_locked
 FROM decks
 WHERE visibility = 'public'
   AND (sqlc.arg(query)::text = '' OR name ILIKE '%' || sqlc.arg(query)::text || '%' ESCAPE '\' OR description ILIKE '%' || sqlc.arg(query)::text || '%' ESCAPE '\')
@@ -51,6 +51,11 @@ WHERE id = $1;
 -- name: MoveDeck :execrows
 UPDATE decks
 SET folder_id = $3, updated_at = $4
+WHERE id = $1 AND user_id = $2;
+
+-- name: SetDeckAILock :execrows
+UPDATE decks
+SET ai_locked = $3
 WHERE id = $1 AND user_id = $2;
 
 -- name: ListFolders :many

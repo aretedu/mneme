@@ -178,6 +178,7 @@ func toDomain(row dbgen.Deck) domain.Deck {
 		Visibility:  domain.Visibility(row.Visibility),
 		Copies:      int(row.Copies),
 		FolderID:    row.FolderID,
+		AILocked:    row.AiLocked,
 		CreatedAt:   row.CreatedAt.UTC(),
 		UpdatedAt:   row.UpdatedAt.UTC(),
 	}
@@ -198,6 +199,17 @@ func (r *Repository) MoveDeck(ctx context.Context, userID, deckID uuid.UUID, fol
 	n, err := r.queries.MoveDeck(ctx, dbgen.MoveDeckParams{ID: deckID, UserID: userID, FolderID: folderID, UpdatedAt: at})
 	if err != nil {
 		return fmt.Errorf("move deck: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repository) SetAILock(ctx context.Context, userID, deckID uuid.UUID, locked bool) error {
+	n, err := r.queries.SetDeckAILock(ctx, dbgen.SetDeckAILockParams{ID: deckID, UserID: userID, AiLocked: locked})
+	if err != nil {
+		return fmt.Errorf("set deck ai lock: %w", err)
 	}
 	if n == 0 {
 		return domain.ErrNotFound

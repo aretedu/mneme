@@ -51,7 +51,7 @@ func TestPlanDocument(t *testing.T) {
 	rec := send(mux, http.MethodPost, "/api/decks/"+deckID.String()+"/document/plan", "application/json", `"v1"`, `{}`)
 
 	require.Equal(t, http.StatusOK, rec.Code)
-	require.JSONEq(t, `{"renamed":false,"descriptionChanged":false,"created":1,"updated":0,"deleted":[{"id":"`+gone.String()+`","question":"q"}],"imagesRemoved":0,"unchanged":0}`, rec.Body.String())
+	require.JSONEq(t, `{"renamed":false,"descriptionChanged":false,"created":1,"updated":0,"deleted":[{"id":"`+gone.String()+`","question":"q"}],"imagesRemoved":0,"imagesAdded":0,"unchanged":0}`, rec.Body.String())
 }
 
 func TestApplyDocument(t *testing.T) {

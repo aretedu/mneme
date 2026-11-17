@@ -50,8 +50,8 @@ func (_m *MockDecks) EXPECT() *MockDecks_Expecter {
 }
 
 // Create provides a mock function for the type MockDecks
-func (_mock *MockDecks) Create(ctx context.Context, userID uuid.UUID, name string, description string) (usecase.Deck, error) {
-	ret := _mock.Called(ctx, userID, name, description)
+func (_mock *MockDecks) Create(ctx context.Context, userID uuid.UUID, name string, description string, folderID *uuid.UUID) (usecase.Deck, error) {
+	ret := _mock.Called(ctx, userID, name, description, folderID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Create")
@@ -59,16 +59,16 @@ func (_mock *MockDecks) Create(ctx context.Context, userID uuid.UUID, name strin
 
 	var r0 usecase.Deck
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, string) (usecase.Deck, error)); ok {
-		return returnFunc(ctx, userID, name, description)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, string, *uuid.UUID) (usecase.Deck, error)); ok {
+		return returnFunc(ctx, userID, name, description, folderID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, string) usecase.Deck); ok {
-		r0 = returnFunc(ctx, userID, name, description)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, string, *uuid.UUID) usecase.Deck); ok {
+		r0 = returnFunc(ctx, userID, name, description, folderID)
 	} else {
 		r0 = ret.Get(0).(usecase.Deck)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string, string) error); ok {
-		r1 = returnFunc(ctx, userID, name, description)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string, string, *uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, name, description, folderID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -85,11 +85,12 @@ type MockDecks_Create_Call struct {
 //   - userID uuid.UUID
 //   - name string
 //   - description string
-func (_e *MockDecks_Expecter) Create(ctx any, userID any, name any, description any) *MockDecks_Create_Call {
-	return &MockDecks_Create_Call{Call: _e.mock.On("Create", ctx, userID, name, description)}
+//   - folderID *uuid.UUID
+func (_e *MockDecks_Expecter) Create(ctx any, userID any, name any, description any, folderID any) *MockDecks_Create_Call {
+	return &MockDecks_Create_Call{Call: _e.mock.On("Create", ctx, userID, name, description, folderID)}
 }
 
-func (_c *MockDecks_Create_Call) Run(run func(ctx context.Context, userID uuid.UUID, name string, description string)) *MockDecks_Create_Call {
+func (_c *MockDecks_Create_Call) Run(run func(ctx context.Context, userID uuid.UUID, name string, description string, folderID *uuid.UUID)) *MockDecks_Create_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -107,11 +108,16 @@ func (_c *MockDecks_Create_Call) Run(run func(ctx context.Context, userID uuid.U
 		if args[3] != nil {
 			arg3 = args[3].(string)
 		}
+		var arg4 *uuid.UUID
+		if args[4] != nil {
+			arg4 = args[4].(*uuid.UUID)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -122,7 +128,7 @@ func (_c *MockDecks_Create_Call) Return(deck usecase.Deck, err error) *MockDecks
 	return _c
 }
 
-func (_c *MockDecks_Create_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, name string, description string) (usecase.Deck, error)) *MockDecks_Create_Call {
+func (_c *MockDecks_Create_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, name string, description string, folderID *uuid.UUID) (usecase.Deck, error)) *MockDecks_Create_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -603,80 +609,6 @@ func (_c *MockCards_List_Call) RunAndReturn(run func(ctx context.Context, userID
 	return _c
 }
 
-// OpenImage provides a mock function for the type MockCards
-func (_mock *MockCards) OpenImage(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (io.ReadCloser, error) {
-	ret := _mock.Called(ctx, userID, cardID)
-
-	if len(ret) == 0 {
-		panic("no return value specified for OpenImage")
-	}
-
-	var r0 io.ReadCloser
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (io.ReadCloser, error)); ok {
-		return returnFunc(ctx, userID, cardID)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) io.ReadCloser); ok {
-		r0 = returnFunc(ctx, userID, cardID)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(io.ReadCloser)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, userID, cardID)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockCards_OpenImage_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'OpenImage'
-type MockCards_OpenImage_Call struct {
-	*mock.Call
-}
-
-// OpenImage is a helper method to define mock.On call
-//   - ctx context.Context
-//   - userID uuid.UUID
-//   - cardID uuid.UUID
-func (_e *MockCards_Expecter) OpenImage(ctx any, userID any, cardID any) *MockCards_OpenImage_Call {
-	return &MockCards_OpenImage_Call{Call: _e.mock.On("OpenImage", ctx, userID, cardID)}
-}
-
-func (_c *MockCards_OpenImage_Call) Run(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID)) *MockCards_OpenImage_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-		)
-	})
-	return _c
-}
-
-func (_c *MockCards_OpenImage_Call) Return(readCloser io.ReadCloser, err error) *MockCards_OpenImage_Call {
-	_c.Call.Return(readCloser, err)
-	return _c
-}
-
-func (_c *MockCards_OpenImage_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (io.ReadCloser, error)) *MockCards_OpenImage_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // NewMockImages creates a new instance of MockImages. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
 // The first argument is typically a *testing.T value.
 func NewMockImages(t interface {
@@ -711,6 +643,74 @@ type MockImages_Expecter struct {
 
 func (_m *MockImages) EXPECT() *MockImages_Expecter {
 	return &MockImages_Expecter{mock: &_m.Mock}
+}
+
+// Download provides a mock function for the type MockImages
+func (_mock *MockImages) Download(ctx context.Context, url string) ([]byte, error) {
+	ret := _mock.Called(ctx, url)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Download")
+	}
+
+	var r0 []byte
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]byte, error)); ok {
+		return returnFunc(ctx, url)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []byte); ok {
+		r0 = returnFunc(ctx, url)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]byte)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, url)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockImages_Download_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Download'
+type MockImages_Download_Call struct {
+	*mock.Call
+}
+
+// Download is a helper method to define mock.On call
+//   - ctx context.Context
+//   - url string
+func (_e *MockImages_Expecter) Download(ctx any, url any) *MockImages_Download_Call {
+	return &MockImages_Download_Call{Call: _e.mock.On("Download", ctx, url)}
+}
+
+func (_c *MockImages_Download_Call) Run(run func(ctx context.Context, url string)) *MockImages_Download_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockImages_Download_Call) Return(bytes []byte, err error) *MockImages_Download_Call {
+	_c.Call.Return(bytes, err)
+	return _c
+}
+
+func (_c *MockImages_Download_Call) RunAndReturn(run func(ctx context.Context, url string) ([]byte, error)) *MockImages_Download_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // Normalize provides a mock function for the type MockImages
@@ -769,6 +769,80 @@ func (_c *MockImages_Normalize_Call) Return(picture usecase.Picture, err error) 
 }
 
 func (_c *MockImages_Normalize_Call) RunAndReturn(run func(r io.Reader) (usecase.Picture, error)) *MockImages_Normalize_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// OpenLibrary provides a mock function for the type MockImages
+func (_mock *MockImages) OpenLibrary(ctx context.Context, userID uuid.UUID, fileID uuid.UUID) (io.ReadCloser, error) {
+	ret := _mock.Called(ctx, userID, fileID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for OpenLibrary")
+	}
+
+	var r0 io.ReadCloser
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (io.ReadCloser, error)); ok {
+		return returnFunc(ctx, userID, fileID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) io.ReadCloser); ok {
+		r0 = returnFunc(ctx, userID, fileID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(io.ReadCloser)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, fileID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockImages_OpenLibrary_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'OpenLibrary'
+type MockImages_OpenLibrary_Call struct {
+	*mock.Call
+}
+
+// OpenLibrary is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - fileID uuid.UUID
+func (_e *MockImages_Expecter) OpenLibrary(ctx any, userID any, fileID any) *MockImages_OpenLibrary_Call {
+	return &MockImages_OpenLibrary_Call{Call: _e.mock.On("OpenLibrary", ctx, userID, fileID)}
+}
+
+func (_c *MockImages_OpenLibrary_Call) Run(run func(ctx context.Context, userID uuid.UUID, fileID uuid.UUID)) *MockImages_OpenLibrary_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockImages_OpenLibrary_Call) Return(readCloser io.ReadCloser, err error) *MockImages_OpenLibrary_Call {
+	_c.Call.Return(readCloser, err)
+	return _c
+}
+
+func (_c *MockImages_OpenLibrary_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, fileID uuid.UUID) (io.ReadCloser, error)) *MockImages_OpenLibrary_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -972,8 +1046,8 @@ func (_c *MockTransfer_Document_Call) RunAndReturn(run func(ctx context.Context,
 }
 
 // Export provides a mock function for the type MockTransfer
-func (_mock *MockTransfer) Export(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, f usecase.Format) (usecase.Export, error) {
-	ret := _mock.Called(ctx, userID, deckID, f)
+func (_mock *MockTransfer) Export(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (usecase.Export, error) {
+	ret := _mock.Called(ctx, userID, deckID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Export")
@@ -981,16 +1055,16 @@ func (_mock *MockTransfer) Export(ctx context.Context, userID uuid.UUID, deckID 
 
 	var r0 usecase.Export
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, usecase.Format) (usecase.Export, error)); ok {
-		return returnFunc(ctx, userID, deckID, f)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (usecase.Export, error)); ok {
+		return returnFunc(ctx, userID, deckID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, usecase.Format) usecase.Export); ok {
-		r0 = returnFunc(ctx, userID, deckID, f)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) usecase.Export); ok {
+		r0 = returnFunc(ctx, userID, deckID)
 	} else {
 		r0 = ret.Get(0).(usecase.Export)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, usecase.Format) error); ok {
-		r1 = returnFunc(ctx, userID, deckID, f)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, deckID)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1006,12 +1080,11 @@ type MockTransfer_Export_Call struct {
 //   - ctx context.Context
 //   - userID uuid.UUID
 //   - deckID uuid.UUID
-//   - f usecase.Format
-func (_e *MockTransfer_Expecter) Export(ctx any, userID any, deckID any, f any) *MockTransfer_Export_Call {
-	return &MockTransfer_Export_Call{Call: _e.mock.On("Export", ctx, userID, deckID, f)}
+func (_e *MockTransfer_Expecter) Export(ctx any, userID any, deckID any) *MockTransfer_Export_Call {
+	return &MockTransfer_Export_Call{Call: _e.mock.On("Export", ctx, userID, deckID)}
 }
 
-func (_c *MockTransfer_Export_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, f usecase.Format)) *MockTransfer_Export_Call {
+func (_c *MockTransfer_Export_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID)) *MockTransfer_Export_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1025,15 +1098,10 @@ func (_c *MockTransfer_Export_Call) Run(run func(ctx context.Context, userID uui
 		if args[2] != nil {
 			arg2 = args[2].(uuid.UUID)
 		}
-		var arg3 usecase.Format
-		if args[3] != nil {
-			arg3 = args[3].(usecase.Format)
-		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
 		)
 	})
 	return _c
@@ -1044,14 +1112,14 @@ func (_c *MockTransfer_Export_Call) Return(export usecase.Export, err error) *Mo
 	return _c
 }
 
-func (_c *MockTransfer_Export_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, f usecase.Format) (usecase.Export, error)) *MockTransfer_Export_Call {
+func (_c *MockTransfer_Export_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (usecase.Export, error)) *MockTransfer_Export_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // Import provides a mock function for the type MockTransfer
-func (_mock *MockTransfer) Import(ctx context.Context, userID uuid.UUID, f usecase.Format, raw []byte, opts usecase.ImportOptions) (usecase.Imported, error) {
-	ret := _mock.Called(ctx, userID, f, raw, opts)
+func (_mock *MockTransfer) Import(ctx context.Context, userID uuid.UUID, raw []byte, opts usecase.ImportOptions) (usecase.Imported, error) {
+	ret := _mock.Called(ctx, userID, raw, opts)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Import")
@@ -1059,16 +1127,16 @@ func (_mock *MockTransfer) Import(ctx context.Context, userID uuid.UUID, f useca
 
 	var r0 usecase.Imported
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, usecase.Format, []byte, usecase.ImportOptions) (usecase.Imported, error)); ok {
-		return returnFunc(ctx, userID, f, raw, opts)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []byte, usecase.ImportOptions) (usecase.Imported, error)); ok {
+		return returnFunc(ctx, userID, raw, opts)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, usecase.Format, []byte, usecase.ImportOptions) usecase.Imported); ok {
-		r0 = returnFunc(ctx, userID, f, raw, opts)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []byte, usecase.ImportOptions) usecase.Imported); ok {
+		r0 = returnFunc(ctx, userID, raw, opts)
 	} else {
 		r0 = ret.Get(0).(usecase.Imported)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, usecase.Format, []byte, usecase.ImportOptions) error); ok {
-		r1 = returnFunc(ctx, userID, f, raw, opts)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, []byte, usecase.ImportOptions) error); ok {
+		r1 = returnFunc(ctx, userID, raw, opts)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1083,14 +1151,13 @@ type MockTransfer_Import_Call struct {
 // Import is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID uuid.UUID
-//   - f usecase.Format
 //   - raw []byte
 //   - opts usecase.ImportOptions
-func (_e *MockTransfer_Expecter) Import(ctx any, userID any, f any, raw any, opts any) *MockTransfer_Import_Call {
-	return &MockTransfer_Import_Call{Call: _e.mock.On("Import", ctx, userID, f, raw, opts)}
+func (_e *MockTransfer_Expecter) Import(ctx any, userID any, raw any, opts any) *MockTransfer_Import_Call {
+	return &MockTransfer_Import_Call{Call: _e.mock.On("Import", ctx, userID, raw, opts)}
 }
 
-func (_c *MockTransfer_Import_Call) Run(run func(ctx context.Context, userID uuid.UUID, f usecase.Format, raw []byte, opts usecase.ImportOptions)) *MockTransfer_Import_Call {
+func (_c *MockTransfer_Import_Call) Run(run func(ctx context.Context, userID uuid.UUID, raw []byte, opts usecase.ImportOptions)) *MockTransfer_Import_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1100,24 +1167,19 @@ func (_c *MockTransfer_Import_Call) Run(run func(ctx context.Context, userID uui
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 usecase.Format
+		var arg2 []byte
 		if args[2] != nil {
-			arg2 = args[2].(usecase.Format)
+			arg2 = args[2].([]byte)
 		}
-		var arg3 []byte
+		var arg3 usecase.ImportOptions
 		if args[3] != nil {
-			arg3 = args[3].([]byte)
-		}
-		var arg4 usecase.ImportOptions
-		if args[4] != nil {
-			arg4 = args[4].(usecase.ImportOptions)
+			arg3 = args[3].(usecase.ImportOptions)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
-			arg4,
 		)
 	})
 	return _c
@@ -1128,7 +1190,7 @@ func (_c *MockTransfer_Import_Call) Return(imported usecase.Imported, err error)
 	return _c
 }
 
-func (_c *MockTransfer_Import_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, f usecase.Format, raw []byte, opts usecase.ImportOptions) (usecase.Imported, error)) *MockTransfer_Import_Call {
+func (_c *MockTransfer_Import_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, raw []byte, opts usecase.ImportOptions) (usecase.Imported, error)) *MockTransfer_Import_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -23,6 +23,7 @@ type Decks interface {
 	SetVisibility(ctx context.Context, userID, id uuid.UUID, visibility domain.Visibility) (domain.Deck, error)
 	RotateShareLink(ctx context.Context, userID, id uuid.UUID) (domain.Deck, error)
 	MoveDeck(ctx context.Context, userID, id uuid.UUID, folderID *uuid.UUID) (domain.Deck, error)
+	SetAILock(ctx context.Context, userID, id uuid.UUID, locked bool) (domain.Deck, error)
 	ListFolders(ctx context.Context, userID uuid.UUID) ([]domain.Folder, error)
 	CreateFolder(ctx context.Context, userID uuid.UUID, name string, parentID *uuid.UUID) (domain.Folder, error)
 	UpdateFolder(ctx context.Context, userID, id uuid.UUID, name string, parentID *uuid.UUID) (domain.Folder, error)
@@ -41,6 +42,7 @@ type Repository interface {
 	ListPublic(ctx context.Context, query string, limit, offset int) ([]domain.Deck, error)
 	IncrementCopies(ctx context.Context, id uuid.UUID) error
 	MoveDeck(ctx context.Context, userID, deckID uuid.UUID, folderID *uuid.UUID, at time.Time) error
+	SetAILock(ctx context.Context, userID, deckID uuid.UUID, locked bool) error
 	ListFolders(ctx context.Context, userID uuid.UUID) ([]domain.Folder, error)
 	InsertFolder(ctx context.Context, f domain.Folder) error
 	UpdateFolder(ctx context.Context, f domain.Folder) error

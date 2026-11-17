@@ -3,6 +3,8 @@ package usecase_test
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -139,7 +141,7 @@ func TestDocumentVersionChecks(t *testing.T) {
 func TestDocumentRejectsForeignIDsAndSwappedPhotos(t *testing.T) {
 	tests := map[string]func(doc *format.Document){
 		"foreign id": func(doc *format.Document) { doc.Cards[0].ID = uuid.New().String() },
-		"photo swap": func(doc *format.Document) { doc.Cards[0].Image = doc.Cards[3].Image },
+		"bad photo":  func(doc *format.Document) { doc.Cards[0].Image = "file:///etc/passwd" },
 		"empty question": func(doc *format.Document) {
 			doc.Cards[0].Question = ""
 		},
@@ -156,6 +158,43 @@ func TestDocumentRejectsForeignIDsAndSwappedPhotos(t *testing.T) {
 			require.ErrorIs(t, err, format.ErrInvalid)
 		})
 	}
+}
+
+func TestApplyDocumentAttachesPhotos(t *testing.T) {
+	f := newDocFixture(t)
+	doc, version := f.current(t)
+	library := uuid.New()
+	doc.Cards[0].Image = "https://example.com/keep.png"
+	doc.Cards[3].Image = library.String()
+	doc.Cards = append(doc.Cards, format.Card{Question: "new", Answer: "card", Image: "https://example.com/new.png"})
+	f.state(2)
+	f.images.EXPECT().Download(mock.Anything, "https://example.com/keep.png").Return([]byte("png"), nil).Once()
+	f.images.EXPECT().Download(mock.Anything, "https://example.com/new.png").Return([]byte("png"), nil).Once()
+	f.images.EXPECT().OpenLibrary(mock.Anything, testUser, library).Return(io.NopCloser(strings.NewReader("jpeg")), nil).Once()
+	f.images.EXPECT().Normalize(mock.Anything).Return(picture, nil).Times(3)
+	f.cards.EXPECT().Apply(mock.Anything, testUser, f.deck.ID, usecase.Changes{
+		Create: []usecase.NewCard{{Title: "new", Content: "card", Image: &picture}},
+		Images: []usecase.CardPicture{{CardID: f.keep.ID, Picture: picture}, {CardID: f.photo.ID, Picture: picture}},
+	}).Return(nil).Once()
+
+	plan, _, err := f.svc.ApplyDocument(context.Background(), testUser, f.deck.ID, encode(t, doc), version)
+
+	require.NoError(t, err)
+	require.Equal(t, 3, plan.ImagesAdded)
+	require.Equal(t, 1, plan.Created)
+	require.Equal(t, 2, plan.Unchanged)
+}
+
+func TestPlanDocumentDoesNotDownload(t *testing.T) {
+	f := newDocFixture(t)
+	doc, version := f.current(t)
+	doc.Cards[0].Image = "https://example.com/keep.png"
+	f.state(1)
+
+	plan, err := f.svc.PlanDocument(context.Background(), testUser, f.deck.ID, encode(t, doc), version)
+
+	require.NoError(t, err)
+	require.Equal(t, 1, plan.ImagesAdded)
 }
 
 func TestDocumentRejectsUnknownJSONFields(t *testing.T) {

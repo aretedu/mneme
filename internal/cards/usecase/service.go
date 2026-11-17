@@ -379,14 +379,53 @@ func (s *Service) ApplyDeck(ctx context.Context, userID, deckID uuid.UUID, chang
 	}
 	inserts := make([]domain.Card, 0, len(changes.Create))
 	for i, item := range changes.Create {
-		if item.Image != nil {
-			return &domain.ValidationError{Message: "new cards cannot carry photos here"}
-		}
 		card, err := s.build(uuid.NewV7(), userID, deckID, item.Title, item.Content, item.Front, item.Back, now.Add(time.Duration(i)*time.Microsecond))
 		if err != nil {
 			return err
 		}
 		inserts = append(inserts, card)
+	}
+	deleting := make(map[uuid.UUID]bool, len(changes.Delete))
+	for _, id := range changes.Delete {
+		deleting[id] = true
+	}
+	for _, item := range changes.Images {
+		if err := inDeck(item.CardID); err != nil {
+			return err
+		}
+		if deleting[item.CardID] {
+			return &domain.ValidationError{Message: fmt.Sprintf("card %s is deleted and cannot take a photo", item.CardID)}
+		}
+	}
+
+	var stored []uuid.UUID
+	defer func() {
+		if err != nil {
+			s.dropFiles(context.WithoutCancel(ctx), userID, stored)
+		}
+	}()
+	change := DeckChange{Inserts: inserts, Updates: updates, Deletes: changes.Delete, DropImages: changes.DropImages}
+	for i, item := range changes.Create {
+		if item.Image == nil {
+			continue
+		}
+		image, err := s.storeImage(ctx, userID, inserts[i], *item.Image)
+		if err != nil {
+			return err
+		}
+		stored = append(stored, image.FileID)
+		change.Images = append(change.Images, image)
+	}
+	for _, item := range changes.Images {
+		image, err := s.storeImage(ctx, userID, byID[item.CardID], item.Picture)
+		if err != nil {
+			return err
+		}
+		stored = append(stored, image.FileID)
+		change.Images = append(change.Images, image)
+		if byID[item.CardID].Image != nil {
+			change.DropImages = append(change.DropImages, item.CardID)
+		}
 	}
 
 	if len(changes.Delete) > 0 {
@@ -394,7 +433,7 @@ func (s *Service) ApplyDeck(ctx context.Context, userID, deckID uuid.UUID, chang
 			return err
 		}
 	}
-	files, err := s.repo.ApplyDeck(ctx, userID, inserts, updates, changes.Delete, changes.DropImages)
+	files, err := s.repo.ApplyDeck(ctx, userID, change)
 	if err != nil {
 		return fmt.Errorf("apply changes to deck %s: %w", deckID, err)
 	}
@@ -405,7 +444,10 @@ func (s *Service) ApplyDeck(ctx context.Context, userID, deckID uuid.UUID, chang
 	if len(changes.Delete) > 0 {
 		cardsDeleted.Add(ctx, int64(len(changes.Delete)), metric.WithAttributes(attribute.Bool("mneme.with_deck", false)))
 	}
-	slog.InfoContext(ctx, "deck changes applied", "deck_id", deckID.String(), "created", len(inserts), "updated", len(updates), "deleted", len(changes.Delete), "images_dropped", len(files))
+	if len(change.Images) > 0 {
+		imagesStored.Add(ctx, int64(len(change.Images)))
+	}
+	slog.InfoContext(ctx, "deck changes applied", "deck_id", deckID.String(), "created", len(inserts), "updated", len(updates), "deleted", len(changes.Delete), "images_dropped", len(files), "images_stored", len(change.Images))
 	return nil
 }
 

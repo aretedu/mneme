@@ -30,6 +30,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("PUT /api/decks/{id}/visibility", handle(h.setVisibility))
 	mux.Handle("POST /api/decks/{id}/share-link", handle(h.rotateShareLink))
 	mux.Handle("PUT /api/decks/{id}/folder", handle(h.moveDeck))
+	mux.Handle("PUT /api/decks/{id}/ai-lock", handle(h.setAILock))
 	mux.Handle("GET /api/folders", handle(h.listFolders))
 	mux.Handle("POST /api/folders", handle(h.createFolder))
 	mux.Handle("PUT /api/folders/{id}", handle(h.updateFolder))
@@ -191,6 +192,29 @@ func (h *Handler) moveDeck(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	deck, err := h.decks.MoveDeck(r.Context(), userID, id, req.FolderID)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, toDeckResponse(deck))
+}
+
+func (h *Handler) setAILock(w http.ResponseWriter, r *http.Request) error {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
+		return err
+	}
+	id, ok := httpx.PathUUID(r, "id")
+	if !ok {
+		return domain.ErrNotFound
+	}
+	req, err := httpx.DecodeJSON[aiLockRequest](w, r, h.maxBodyBytes)
+	if err != nil {
+		return err
+	}
+	if req.Locked == nil {
+		return httpx.NewError(http.StatusBadRequest, "locked is required")
+	}
+	deck, err := h.decks.SetAILock(r.Context(), userID, id, *req.Locked)
 	if err != nil {
 		return err
 	}

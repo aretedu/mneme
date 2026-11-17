@@ -871,8 +871,8 @@ func (_m *MockRepository) EXPECT() *MockRepository_Expecter {
 }
 
 // ApplyDeck provides a mock function for the type MockRepository
-func (_mock *MockRepository) ApplyDeck(ctx context.Context, userID uuid.UUID, inserts []domain.Card, updates []domain.Card, deletes []uuid.UUID, dropImages []uuid.UUID) ([]uuid.UUID, error) {
-	ret := _mock.Called(ctx, userID, inserts, updates, deletes, dropImages)
+func (_mock *MockRepository) ApplyDeck(ctx context.Context, userID uuid.UUID, change usecase.DeckChange) ([]uuid.UUID, error) {
+	ret := _mock.Called(ctx, userID, change)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ApplyDeck")
@@ -880,18 +880,18 @@ func (_mock *MockRepository) ApplyDeck(ctx context.Context, userID uuid.UUID, in
 
 	var r0 []uuid.UUID
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []domain.Card, []domain.Card, []uuid.UUID, []uuid.UUID) ([]uuid.UUID, error)); ok {
-		return returnFunc(ctx, userID, inserts, updates, deletes, dropImages)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, usecase.DeckChange) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, userID, change)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []domain.Card, []domain.Card, []uuid.UUID, []uuid.UUID) []uuid.UUID); ok {
-		r0 = returnFunc(ctx, userID, inserts, updates, deletes, dropImages)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, usecase.DeckChange) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, userID, change)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]uuid.UUID)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, []domain.Card, []domain.Card, []uuid.UUID, []uuid.UUID) error); ok {
-		r1 = returnFunc(ctx, userID, inserts, updates, deletes, dropImages)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, usecase.DeckChange) error); ok {
+		r1 = returnFunc(ctx, userID, change)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -906,15 +906,12 @@ type MockRepository_ApplyDeck_Call struct {
 // ApplyDeck is a helper method to define mock.On call
 //   - ctx context.Context
 //   - userID uuid.UUID
-//   - inserts []domain.Card
-//   - updates []domain.Card
-//   - deletes []uuid.UUID
-//   - dropImages []uuid.UUID
-func (_e *MockRepository_Expecter) ApplyDeck(ctx any, userID any, inserts any, updates any, deletes any, dropImages any) *MockRepository_ApplyDeck_Call {
-	return &MockRepository_ApplyDeck_Call{Call: _e.mock.On("ApplyDeck", ctx, userID, inserts, updates, deletes, dropImages)}
+//   - change usecase.DeckChange
+func (_e *MockRepository_Expecter) ApplyDeck(ctx any, userID any, change any) *MockRepository_ApplyDeck_Call {
+	return &MockRepository_ApplyDeck_Call{Call: _e.mock.On("ApplyDeck", ctx, userID, change)}
 }
 
-func (_c *MockRepository_ApplyDeck_Call) Run(run func(ctx context.Context, userID uuid.UUID, inserts []domain.Card, updates []domain.Card, deletes []uuid.UUID, dropImages []uuid.UUID)) *MockRepository_ApplyDeck_Call {
+func (_c *MockRepository_ApplyDeck_Call) Run(run func(ctx context.Context, userID uuid.UUID, change usecase.DeckChange)) *MockRepository_ApplyDeck_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -924,29 +921,14 @@ func (_c *MockRepository_ApplyDeck_Call) Run(run func(ctx context.Context, userI
 		if args[1] != nil {
 			arg1 = args[1].(uuid.UUID)
 		}
-		var arg2 []domain.Card
+		var arg2 usecase.DeckChange
 		if args[2] != nil {
-			arg2 = args[2].([]domain.Card)
-		}
-		var arg3 []domain.Card
-		if args[3] != nil {
-			arg3 = args[3].([]domain.Card)
-		}
-		var arg4 []uuid.UUID
-		if args[4] != nil {
-			arg4 = args[4].([]uuid.UUID)
-		}
-		var arg5 []uuid.UUID
-		if args[5] != nil {
-			arg5 = args[5].([]uuid.UUID)
+			arg2 = args[2].(usecase.DeckChange)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
-			arg4,
-			arg5,
 		)
 	})
 	return _c
@@ -957,7 +939,7 @@ func (_c *MockRepository_ApplyDeck_Call) Return(uUIDs []uuid.UUID, err error) *M
 	return _c
 }
 
-func (_c *MockRepository_ApplyDeck_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, inserts []domain.Card, updates []domain.Card, deletes []uuid.UUID, dropImages []uuid.UUID) ([]uuid.UUID, error)) *MockRepository_ApplyDeck_Call {
+func (_c *MockRepository_ApplyDeck_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, change usecase.DeckChange) ([]uuid.UUID, error)) *MockRepository_ApplyDeck_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -48,59 +48,46 @@ func (h *Handler) importDeck(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	q := r.URL.Query()
-	f, err := usecase.ParseFormat(q.Get("format"))
-	if err != nil {
+	var opts usecase.ImportOptions
+	if opts.DeckID, err = optionalID(q.Get("deckId"), "invalid deck id"); err != nil {
 		return err
 	}
-	var opts usecase.ImportOptions
-	if raw := q.Get("deckId"); raw != "" {
-		id, err := uuid.Parse(raw)
-		if err != nil || id == uuid.Nil() {
-			return httpx.NewError(http.StatusBadRequest, "invalid deck id")
-		}
-		opts.DeckID = &id
+	if opts.FolderID, err = optionalID(q.Get("folderId"), "invalid folder id"); err != nil {
+		return err
 	}
 	opts.Name = q.Get("name")
 
-	limit := h.limits.MaxTextBytes
-	if f == usecase.ZIP {
-		limit = h.limits.MaxArchiveBytes
-	}
-	if r.ContentLength > limit {
-		return httpx.NewError(http.StatusRequestEntityTooLarge, "the file is too large")
-	}
-	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
-	if maxErr, ok := errors.AsType[*http.MaxBytesError](err); ok && maxErr != nil {
-		return httpx.NewError(http.StatusRequestEntityTooLarge, "the file is too large")
-	}
+	raw, err := h.readDocument(w, r)
 	if err != nil {
-		return httpx.NewError(http.StatusBadRequest, "the upload was interrupted")
+		return err
 	}
 	if len(raw) == 0 {
 		return httpx.NewError(http.StatusBadRequest, "the file is empty")
 	}
-
-	imported, err := h.transfer.Import(r.Context(), userID, f, raw, opts)
+	imported, err := h.transfer.Import(r.Context(), userID, raw, opts)
 	if err != nil {
 		return err
 	}
 	return httpx.WriteJSON(w, http.StatusCreated, importedResponse{DeckID: imported.DeckID, Cards: imported.Cards, Created: imported.Created})
 }
 
+func optionalID(raw, message string) (*uuid.UUID, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil || id == uuid.Nil() {
+		return nil, httpx.NewError(http.StatusBadRequest, message)
+	}
+	return &id, nil
+}
+
 func (h *Handler) exportDeck(w http.ResponseWriter, r *http.Request) error {
-	userID, err := auth.RequireUserID(r.Context())
+	userID, deckID, err := deckRequest(r)
 	if err != nil {
 		return err
 	}
-	deckID, ok := httpx.PathUUID(r, "id")
-	if !ok {
-		return usecase.ErrNotFound
-	}
-	f, err := usecase.ParseFormat(r.URL.Query().Get("format"))
-	if err != nil {
-		return err
-	}
-	export, err := h.transfer.Export(r.Context(), userID, deckID, f)
+	export, err := h.transfer.Export(r.Context(), userID, deckID)
 	if err != nil {
 		return err
 	}
@@ -109,9 +96,10 @@ func (h *Handler) exportDeck(w http.ResponseWriter, r *http.Request) error {
 	header.Set("Content-Type", export.ContentType)
 	header.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": export.Filename}))
 	header.Set("X-Content-Type-Options", "nosniff")
+	header.Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
 	if err := export.Write(w); err != nil {
-		slog.WarnContext(r.Context(), "export interrupted", "deck_id", deckID.String(), "format", string(f), "err", err)
+		slog.WarnContext(r.Context(), "export interrupted", "deck_id", deckID.String(), "err", err)
 	}
 	return nil
 }
@@ -128,6 +116,7 @@ type planResponse struct {
 	Updated            int        `json:"updated"`
 	Deleted            []planCard `json:"deleted"`
 	ImagesRemoved      int        `json:"imagesRemoved"`
+	ImagesAdded        int        `json:"imagesAdded"`
 	Unchanged          int        `json:"unchanged"`
 }
 
@@ -149,6 +138,7 @@ func toPlan(p usecase.Plan) planResponse {
 		Updated:            p.Updated,
 		Deleted:            deleted,
 		ImagesRemoved:      p.ImagesRemoved,
+		ImagesAdded:        p.ImagesAdded,
 		Unchanged:          p.Unchanged,
 	}
 }
@@ -240,8 +230,6 @@ func mapError(err error) *httpx.Error {
 		return httpx.NewError(http.StatusUnprocessableEntity, problem.Error())
 	}
 	switch {
-	case errors.Is(err, usecase.ErrUnsupported):
-		return httpx.NewError(http.StatusBadRequest, usecase.ErrUnsupported.Error())
 	case errors.Is(err, usecase.ErrNotFound):
 		return httpx.NewError(http.StatusNotFound, usecase.ErrNotFound.Error())
 	case errors.Is(err, usecase.ErrStale):

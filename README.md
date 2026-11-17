@@ -84,6 +84,7 @@ so the URLs may point to one database or to separate ones.
 | `POST` | `/api/review/cards/{id}` | `{"grade":"again"\|"hard"\|"good"\|"easy"}` → new state |
 | `PUT` `GET` `DELETE` | `/api/cards/{id}/image` | `PUT` takes the raw image (`Content-Type` jpeg, png or webp) |
 | `PUT` | `/api/decks/{id}/visibility` | `{"visibility":"private"\|"shared"\|"public"}` |
+| `PUT` | `/api/decks/{id}/ai-lock` | `{"locked":true}` keeps AI agents from changing or deleting the deck and its cards; only people change it |
 | `POST` | `/api/decks/{id}/share-link` | new link token, the old link stops working |
 | `GET` | `/api/registry/decks?q=&limit=&offset=` | public decks; `limit` ≤ 50, `offset` ≤ 10000 |
 | `GET` | `/api/registry/decks/{id}` | public deck with up to 500 cards |
@@ -91,15 +92,21 @@ so the URLs may point to one database or to separate ones.
 | `GET` | `/api/registry/shared/{token}` (+ `/copy`) | the same for a deck shared by link |
 | `GET` | `/api/registry/{decks/{id},shared/{token}}/cards/{card}/image` | photos of registry decks |
 | `GET` | `/api/registry/authors?id=` | display names of up to 50 users |
-| `POST` | `/api/decks/import?format=&deckId=&name=` | raw file body; `deckId` adds to an existing deck, otherwise a new one |
-| `GET` | `/api/decks/{id}/export?format=` | `csv`, `tsv`, `json`, `yaml` or `zip` (deck.json + photos) |
+| `POST` | `/api/decks/import?deckId=&folderId=&name=` | `application/json` deck document; `deckId` adds to an existing deck, otherwise a new one (in `folderId` when given) |
+| `GET` | `/api/decks/{id}/export` | the deck as a JSON document, photos as library file ids |
 | `GET` | `/api/decks/{id}/document` | the deck as an editable JSON document, `ETag` = its version |
 | `POST` | `/api/decks/{id}/document/plan` | `If-Match` + edited document → what would change |
 | `PUT` | `/api/decks/{id}/document` | `If-Match` + edited document → applies it, returns the plan and the new document |
 
-gRPC on `MNEME_GRPC_ADDR`: `mneme.cards.v1.UserDataService` (account deletion) and
+gRPC on `MNEME_GRPC_ADDR`: `mneme.cards.v1.UserDataService` (account deletion),
+`mneme.cards.v1.DeckContentService` (spoken text for audio),
 `mneme.drive.v1.FileOwnerService` (drive asks to drop references to photos a user
-deletes in the library).
+deletes in the library) and `mneme.cards.v1.AgentService` for the MCP server of
+mneme-assistant: list decks with card counts and folder paths, read a deck as
+the JSON document, import a document as a new deck or into a deck, plan or apply
+an edited document, delete a deck. Every change to an existing deck is refused
+with `FAILED_PRECONDITION` while the deck has `ai-lock` on; a stale document
+version is `ABORTED`, format problems `INVALID_ARGUMENT` with the per-card list.
 
 ## card content and plugins
 
@@ -163,7 +170,8 @@ The editor shows a deck as the JSON export format with card ids:
 The document is the whole deck: a card without `id` is created, a card with an
 `id` is updated when its text changed, a card missing from the document is
 deleted together with its review progress, and a removed `image` drops the
-photo. Photos cannot be added or swapped in the document. `plan` shows the
+photo. `image` may be set to another library file id or a public https link
+to add or replace a photo; links are downloaded only on `PUT`. `plan` shows the
 changes before `PUT` applies them; both need the `ETag` from `GET` in
 `If-Match`, so edits made elsewhere meanwhile are never overwritten (`412`).
 Card changes are applied in one transaction. The same input limits as JSON
@@ -171,27 +179,28 @@ import apply.
 
 ## import and export
 
-`csv`/`tsv`: two columns, question and answer, an optional header row.
-`json`/`yaml`: `{"format":"mneme-deck","version":1,"deck":{"name","description"},"cards":[{"question","answer","image"}]}`.
-`zip`: `deck.json` plus `images/<name>.{jpg,png,webp}`.
+The only format is the JSON deck document:
+`{"format":"mneme-deck","version":1,"deck":{"name","description"},"cards":[{"question","answer","front","back","image"}]}`.
+`image` is either the id of a file in the caller's library or a public `https`
+link; export writes library file ids, so an export imports back into the same
+account with its photos.
 
 Input is treated as hostile:
 
-- size limits before parsing: 2 MiB for text formats, 50 MiB for zip, 5000 cards,
-  5000 characters per field, valid UTF-8 without NUL
-- JSON rejects unknown fields and trailing data; YAML rejects anchors and aliases
-  (billion laughs), any tag beyond plain scalars/maps/lists, merge keys,
-  more than one document, deep nesting and too many nodes
-- zip is never extracted to disk: only `deck.json` and `images/<safe name>` are read,
-  every other entry (paths with `..`, absolute paths, nested archives) is ignored;
-  duplicates, encryption and unknown compression are rejected; each entry is read
-  through a hard size limit regardless of its header, with a compression ratio
-  check and a total extracted size cap
-- images go through the same decode and re-encode as uploads
-- import is all-or-nothing in one transaction; a new deck is removed on failure;
-  at most 2 imports run at once, others wait 5 s and get 429
-- CSV/TSV export prefixes cells starting with `= + - @ tab CR` with `'`
-  so spreadsheets do not run them as formulas
+- size limits before parsing: 2 MiB, 5000 cards, 5000 characters per field,
+  valid UTF-8 without NUL, at most 100 different image links per document
+- JSON rejects unknown fields and trailing data
+- links go through `mneme-kit/fetch`: https on port 443 only, no credentials,
+  names like `localhost` or `*.internal` are refused, every resolved address
+  is checked at dial time (no loopback, private, link-local, CGNAT, multicast
+  or reserved ranges), redirects are re-checked, at most 3 of them, 15 s, the
+  image size limit and an `image/*` content type
+- library ids only open files the caller owns; each photo is copied as a new
+  file, so cards never share one
+- images go through the same decode and re-encode as uploads, each distinct
+  image once per import
+- problems are reported per card in one `422`; a new deck is removed when its
+  cards cannot be created; at most 2 imports run at once, others wait 5 s and get 429
 - export filenames are derived from the deck name with letters and digits only
 
 Scheduling is SM-2: ease starts at 2.5 (min 1.3), good gives 1 → 6 → interval × ease days,
@@ -223,7 +232,7 @@ Traces, metrics and logs are pushed over OTLP/HTTP when the
   by module and query, pgx pool stats, Go runtime, and domain counters
   `mneme.review.answers{mneme.grade,mneme.new}`, `mneme.{decks,cards}.{created,deleted}`,
   `mneme.cards.images_stored`, `mneme.decks.{copied,visibility_changes}`,
-  `mneme.transfer.imports{mneme.format,mneme.outcome}`, `mneme.transfer.exports{mneme.format}`
+  `mneme.transfer.imports{mneme.outcome}`, `mneme.transfer.exports`
 
 ## development
 

@@ -53,11 +53,17 @@ type CardEdit struct {
 	Back    *content.Document
 }
 
+type CardPicture struct {
+	CardID  uuid.UUID
+	Picture Picture
+}
+
 type DeckChanges struct {
 	Create     []NewCard
 	Update     []CardEdit
 	Delete     []uuid.UUID
 	DropImages []uuid.UUID
+	Images     []CardPicture
 }
 
 type Picture struct {
@@ -98,7 +104,15 @@ type Repository interface {
 	ReleaseFiles(ctx context.Context, userID uuid.UUID, fileIDs []uuid.UUID) (int, error)
 	ImagesOf(ctx context.Context, cardIDs []uuid.UUID) ([]domain.Image, error)
 	InsertMany(ctx context.Context, cards []domain.Card) error
-	ApplyDeck(ctx context.Context, userID uuid.UUID, inserts, updates []domain.Card, deletes, dropImages []uuid.UUID) ([]uuid.UUID, error)
+	ApplyDeck(ctx context.Context, userID uuid.UUID, change DeckChange) ([]uuid.UUID, error)
+}
+
+type DeckChange struct {
+	Inserts    []domain.Card
+	Updates    []domain.Card
+	Deletes    []uuid.UUID
+	DropImages []uuid.UUID
+	Images     []domain.Image
 }
 
 type Files interface {

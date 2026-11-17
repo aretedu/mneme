@@ -28,6 +28,7 @@ type deckResponse struct {
 	Origin      *originResponse `json:"origin"`
 	Copies      int             `json:"copies"`
 	FolderID    *uuid.UUID      `json:"folderId"`
+	AILocked    bool            `json:"aiLocked"`
 	CreatedAt   time.Time       `json:"createdAt"`
 	UpdatedAt   time.Time       `json:"updatedAt"`
 }
@@ -35,6 +36,10 @@ type deckResponse struct {
 type originResponse struct {
 	DeckID   uuid.UUID `json:"deckId"`
 	AuthorID uuid.UUID `json:"authorId"`
+}
+
+type aiLockRequest struct {
+	Locked *bool `json:"locked"`
 }
 
 type visibilityRequest struct {
@@ -56,6 +61,7 @@ func toDeckResponse(deck domain.Deck) deckResponse {
 		PublishedAt: deck.PublishedAt,
 		Copies:      deck.Copies,
 		FolderID:    deck.FolderID,
+		AILocked:    deck.AILocked,
 		CreatedAt:   deck.CreatedAt,
 		UpdatedAt:   deck.UpdatedAt,
 	}

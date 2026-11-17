@@ -23,6 +23,7 @@ type Deck struct {
 	Origin      *Origin
 	Copies      int
 	FolderID    *uuid.UUID
+	AILocked    bool
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }

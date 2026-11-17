@@ -95,7 +95,7 @@ func (q *Queries) FolderIsEmpty(ctx context.Context, arg FolderIsEmptyParams) (b
 }
 
 const getDeck = `-- name: GetDeck :one
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id, ai_locked
 FROM decks
 WHERE id = $1 AND user_id = $2
 `
@@ -122,12 +122,13 @@ func (q *Queries) GetDeck(ctx context.Context, arg GetDeckParams) (Deck, error) 
 		&i.OriginAuthorID,
 		&i.Copies,
 		&i.FolderID,
+		&i.AiLocked,
 	)
 	return i, err
 }
 
 const getPublicDeck = `-- name: GetPublicDeck :one
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id, ai_locked
 FROM decks
 WHERE id = $1 AND visibility = 'public'
 `
@@ -149,12 +150,13 @@ func (q *Queries) GetPublicDeck(ctx context.Context, id uuid.UUID) (Deck, error)
 		&i.OriginAuthorID,
 		&i.Copies,
 		&i.FolderID,
+		&i.AiLocked,
 	)
 	return i, err
 }
 
 const getSharedDeck = `-- name: GetSharedDeck :one
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id, ai_locked
 FROM decks
 WHERE share_token = $1 AND visibility = 'shared'
 `
@@ -176,6 +178,7 @@ func (q *Queries) GetSharedDeck(ctx context.Context, shareToken *string) (Deck, 
 		&i.OriginAuthorID,
 		&i.Copies,
 		&i.FolderID,
+		&i.AiLocked,
 	)
 	return i, err
 }
@@ -258,7 +261,7 @@ func (q *Queries) InsertFolder(ctx context.Context, arg InsertFolderParams) erro
 }
 
 const listDecks = `-- name: ListDecks :many
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id, ai_locked
 FROM decks
 WHERE user_id = $1
 ORDER BY created_at, id
@@ -287,6 +290,7 @@ func (q *Queries) ListDecks(ctx context.Context, userID uuid.UUID) ([]Deck, erro
 			&i.OriginAuthorID,
 			&i.Copies,
 			&i.FolderID,
+			&i.AiLocked,
 		); err != nil {
 			return nil, err
 		}
@@ -333,7 +337,7 @@ func (q *Queries) ListFolders(ctx context.Context, userID uuid.UUID) ([]Folder, 
 }
 
 const listPublicDecks = `-- name: ListPublicDecks :many
-SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id
+SELECT id, user_id, name, description, created_at, updated_at, visibility, share_token, published_at, origin_deck_id, origin_author_id, copies, folder_id, ai_locked
 FROM decks
 WHERE visibility = 'public'
   AND ($1::text = '' OR name ILIKE '%' || $1::text || '%' ESCAPE '\' OR description ILIKE '%' || $1::text || '%' ESCAPE '\')
@@ -370,6 +374,7 @@ func (q *Queries) ListPublicDecks(ctx context.Context, arg ListPublicDecksParams
 			&i.OriginAuthorID,
 			&i.Copies,
 			&i.FolderID,
+			&i.AiLocked,
 		); err != nil {
 			return nil, err
 		}
@@ -401,6 +406,26 @@ func (q *Queries) MoveDeck(ctx context.Context, arg MoveDeckParams) (int64, erro
 		arg.FolderID,
 		arg.UpdatedAt,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setDeckAILock = `-- name: SetDeckAILock :execrows
+UPDATE decks
+SET ai_locked = $3
+WHERE id = $1 AND user_id = $2
+`
+
+type SetDeckAILockParams struct {
+	ID       uuid.UUID
+	UserID   uuid.UUID
+	AiLocked bool
+}
+
+func (q *Queries) SetDeckAILock(ctx context.Context, arg SetDeckAILockParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setDeckAILock, arg.ID, arg.UserID, arg.AiLocked)
 	if err != nil {
 		return 0, err
 	}

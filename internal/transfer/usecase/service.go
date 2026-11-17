@@ -3,6 +3,7 @@ package usecase
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -28,8 +29,8 @@ const (
 
 var (
 	tracer   = telemetry.Tracer(instrumentation)
-	imports  = telemetry.Counter(instrumentation, "mneme.transfer.imports", "{import}", "Deck imports by format and outcome")
-	exported = telemetry.Counter(instrumentation, "mneme.transfer.exports", "{export}", "Deck exports by format")
+	imports  = telemetry.Counter(instrumentation, "mneme.transfer.imports", "{import}", "Deck imports by outcome")
+	exported = telemetry.Counter(instrumentation, "mneme.transfer.exports", "{export}", "Deck exports")
 )
 
 type Service struct {
@@ -51,14 +52,14 @@ func (s *Service) Limits() format.Limits {
 	return s.limits
 }
 
-func (s *Service) Import(ctx context.Context, userID uuid.UUID, f Format, raw []byte, opts ImportOptions) (_ Imported, err error) {
-	ctx, span := tracer.Start(ctx, "transfer.Import", trace.WithAttributes(attribute.String("mneme.format", string(f)), attribute.Int("mneme.bytes", len(raw))))
+func (s *Service) Import(ctx context.Context, userID uuid.UUID, raw []byte, opts ImportOptions) (_ Imported, err error) {
+	ctx, span := tracer.Start(ctx, "transfer.Import", trace.WithAttributes(attribute.Int("mneme.bytes", len(raw))))
 	defer func() {
 		outcome := "ok"
 		if err != nil {
 			outcome = "rejected"
 		}
-		imports.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.format", string(f)), attribute.String("mneme.outcome", outcome)))
+		imports.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.outcome", outcome)))
 		telemetry.End(span, err)
 	}()
 
@@ -68,23 +69,42 @@ func (s *Service) Import(ctx context.Context, userID uuid.UUID, f Format, raw []
 	}
 	defer release()
 
-	doc, images, err := s.parse(f, raw, opts.Name)
+	parsed, err := format.ParseJSON(raw, s.limits)
 	if err != nil {
 		return Imported{}, err
 	}
-	doc, err = format.Validate(doc, s.limits, f == ZIP)
+	doc, err := format.Validate(parsed, s.limits)
 	if err != nil {
 		return Imported{}, err
 	}
-	items, err := s.prepare(doc, images)
+	var existing *Deck
+	if opts.DeckID != nil {
+		deck, err := s.decks.Get(ctx, userID, *opts.DeckID)
+		if err != nil {
+			return Imported{}, err
+		}
+		existing = &deck
+	}
+	refs := make([]format.ImageRef, len(doc.Cards))
+	for i, card := range doc.Cards {
+		refs[i] = card.Image
+	}
+	pictures, err := s.resolve(ctx, userID, refs)
 	if err != nil {
 		return Imported{}, err
+	}
+	items := make([]NewCard, 0, len(doc.Cards))
+	for i, card := range doc.Cards {
+		items = append(items, NewCard{Title: card.Question, Content: card.Answer, Front: card.Front, Back: card.Back, Image: pictures[i]})
 	}
 
-	deck, created, err := s.target(ctx, userID, doc, opts)
-	if err != nil {
+	deck, created := Deck{}, false
+	if existing != nil {
+		deck = *existing
+	} else if deck, err = s.create(ctx, userID, doc, opts); err != nil {
 		return Imported{}, err
 	}
+	created = existing == nil
 	count, err := s.cards.CreateMany(ctx, userID, deck.ID, items)
 	if err != nil {
 		if created {
@@ -95,60 +115,22 @@ func (s *Service) Import(ctx context.Context, userID uuid.UUID, f Format, raw []
 		return Imported{}, fmt.Errorf("create cards: %w", err)
 	}
 	span.SetAttributes(attribute.Int("mneme.cards", count))
-	slog.InfoContext(ctx, "deck imported", "deck_id", deck.ID.String(), "format", string(f), "cards", count, "created", created)
+	slog.InfoContext(ctx, "deck imported", "deck_id", deck.ID.String(), "cards", count, "created", created)
 	return Imported{DeckID: deck.ID, Cards: count, Created: created}, nil
 }
 
-func (s *Service) Export(ctx context.Context, userID, deckID uuid.UUID, f Format) (Export, error) {
-	deck, err := s.decks.Get(ctx, userID, deckID)
+func (s *Service) Export(ctx context.Context, userID, deckID uuid.UUID) (Export, error) {
+	state, err := s.load(ctx, userID, deckID)
 	if err != nil {
 		return Export{}, err
 	}
-	cards, err := s.cards.List(ctx, userID, deckID)
-	if err != nil {
-		return Export{}, fmt.Errorf("list cards: %w", err)
-	}
-	exported.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.format", string(f))))
-
-	doc := format.Document{
-		Format:  format.DocumentFormat,
-		Version: format.DocumentVersion,
-		Deck:    format.Deck{Name: deck.Name, Description: deck.Description},
-		Cards:   make([]format.Card, 0, len(cards)),
-	}
-	var pictures []format.ArchiveImage
-	for i, card := range cards {
-		item := format.Card{Question: card.Title, Answer: card.Content}
-		if f != CSV && f != TSV {
-			item.Front, item.Back = richOnly(card.Front), richOnly(card.Back)
-		}
-		if f == ZIP && card.ImageType != "" {
-			item.Image = fmt.Sprintf("images/%04d.%s", i+1, extension(card.ImageType))
-			cardID := card.ID
-			pictures = append(pictures, format.ArchiveImage{
-				Name: item.Image,
-				Open: func() (io.ReadCloser, error) { return s.cards.OpenImage(ctx, userID, cardID) },
-			})
-		}
-		doc.Cards = append(doc.Cards, item)
-	}
-
-	name := filename(deck.Name)
-	switch f {
-	case CSV, TSV:
-		comma, contentType := ',', "text/csv; charset=utf-8"
-		if f == TSV {
-			comma, contentType = '\t', "text/tab-separated-values; charset=utf-8"
-		}
-		return Export{Filename: name + "." + string(f), ContentType: contentType, Write: func(w io.Writer) error { return format.WriteDelimited(w, comma, doc.Cards) }}, nil
-	case JSON:
-		return Export{Filename: name + ".json", ContentType: "application/json", Write: func(w io.Writer) error { return format.WriteJSON(w, doc) }}, nil
-	case YAML:
-		return Export{Filename: name + ".yaml", ContentType: "application/yaml", Write: func(w io.Writer) error { return format.WriteYAML(w, doc) }}, nil
-	case ZIP:
-		return Export{Filename: name + ".zip", ContentType: "application/zip", Write: func(w io.Writer) error { return format.WriteArchive(w, doc, pictures) }}, nil
-	}
-	return Export{}, ErrUnsupported
+	exported.Add(ctx, 1)
+	doc := render(state, false)
+	return Export{
+		Filename:    filename(state.deck.Name) + ".json",
+		ContentType: "application/json",
+		Write:       func(w io.Writer) error { return format.WriteJSON(w, doc) },
+	}, nil
 }
 
 func (s *Service) acquire(ctx context.Context) (func(), error) {
@@ -164,80 +146,71 @@ func (s *Service) acquire(ctx context.Context) (func(), error) {
 	}
 }
 
-func (s *Service) parse(f Format, raw []byte, name string) (format.Document, map[string][]byte, error) {
-	switch f {
-	case CSV, TSV:
-		comma := ','
-		if f == TSV {
-			comma = '\t'
-		}
-		cards, err := format.ParseDelimited(raw, comma, s.limits)
-		if err != nil {
-			return format.Document{}, nil, err
-		}
-		return format.Document{Format: format.DocumentFormat, Version: format.DocumentVersion, Deck: format.Deck{Name: name}, Cards: cards}, nil, nil
-	case JSON:
-		doc, err := format.ParseJSON(raw, s.limits)
-		return doc, nil, err
-	case YAML:
-		doc, err := format.ParseYAML(raw, s.limits)
-		return doc, nil, err
-	case ZIP:
-		archive, err := format.ReadArchive(raw, s.limits)
-		return archive.Document, archive.Images, err
+func (s *Service) resolve(ctx context.Context, userID uuid.UUID, refs []format.ImageRef) ([]*Picture, error) {
+	type result struct {
+		picture *Picture
+		problem string
 	}
-	return format.Document{}, nil, ErrUnsupported
-}
-
-func (s *Service) prepare(doc format.Document, images map[string][]byte) ([]NewCard, error) {
-	normalized := map[string]*Picture{}
+	done := map[format.ImageRef]result{}
+	out := make([]*Picture, len(refs))
 	var problems []string
-	items := make([]NewCard, 0, len(doc.Cards))
-	for i, card := range doc.Cards {
-		item := NewCard{Title: card.Question, Content: card.Answer, Front: card.Front, Back: card.Back}
-		if card.Image != "" {
-			picture, done := normalized[card.Image]
-			if !done {
-				p, err := s.images.Normalize(bytes.NewReader(images[card.Image]))
-				if err != nil {
-					problems = append(problems, fmt.Sprintf("card %d: %s", i+1, err.Error()))
-					normalized[card.Image] = nil
-					continue
-				}
-				picture = &p
-				normalized[card.Image] = picture
-			}
-			if picture == nil {
-				problems = append(problems, fmt.Sprintf("card %d: image %s was rejected", i+1, card.Image))
-				continue
-			}
-			item.Image = picture
+	for i, ref := range refs {
+		if ref.Empty() {
+			continue
 		}
-		items = append(items, item)
+		r, ok := done[ref]
+		if !ok {
+			picture, err := s.picture(ctx, userID, ref)
+			if problem, ok := errors.AsType[*ImageProblem](err); ok {
+				r = result{problem: fmt.Sprintf("image %s: %s", ref.String(), problem.Message)}
+			} else if err != nil {
+				return nil, fmt.Errorf("resolve image: %w", err)
+			} else {
+				r = result{picture: &picture}
+			}
+			done[ref] = r
+		}
+		if r.problem != "" {
+			problems = append(problems, fmt.Sprintf("card %d: %s", i+1, r.problem))
+			continue
+		}
+		out[i] = r.picture
 	}
 	if len(problems) > 0 {
 		return nil, &format.Error{Problems: problems}
 	}
-	return items, nil
+	return out, nil
 }
 
-func (s *Service) target(ctx context.Context, userID uuid.UUID, doc format.Document, opts ImportOptions) (Deck, bool, error) {
-	if opts.DeckID != nil {
-		deck, err := s.decks.Get(ctx, userID, *opts.DeckID)
-		return deck, false, err
+func (s *Service) picture(ctx context.Context, userID uuid.UUID, ref format.ImageRef) (Picture, error) {
+	if ref.URL != "" {
+		data, err := s.images.Download(ctx, ref.URL)
+		if err != nil {
+			return Picture{}, err
+		}
+		return s.images.Normalize(bytes.NewReader(data))
 	}
+	body, err := s.images.OpenLibrary(ctx, userID, ref.File)
+	if err != nil {
+		return Picture{}, err
+	}
+	defer body.Close()
+	return s.images.Normalize(io.LimitReader(body, s.limits.MaxImageBytes+1))
+}
+
+func (s *Service) create(ctx context.Context, userID uuid.UUID, doc format.Edit, opts ImportOptions) (Deck, error) {
 	name := strings.TrimSpace(opts.Name)
 	if name == "" {
-		name = doc.Deck.Name
+		name = doc.Name
 	}
 	if name == "" {
 		name = fallbackName
 	}
-	deck, err := s.decks.Create(ctx, userID, name, doc.Deck.Description)
+	deck, err := s.decks.Create(ctx, userID, name, doc.Description, opts.FolderID)
 	if err != nil {
-		return Deck{}, false, fmt.Errorf("create deck: %w", err)
+		return Deck{}, fmt.Errorf("create deck: %w", err)
 	}
-	return deck, true, nil
+	return deck, nil
 }
 
 func richOnly(doc content.Document) *content.Document {
@@ -245,13 +218,6 @@ func richOnly(doc content.Document) *content.Document {
 		return nil
 	}
 	return &doc
-}
-
-func extension(contentType string) string {
-	if contentType == "image/png" {
-		return "png"
-	}
-	return "jpg"
 }
 
 func filename(name string) string {

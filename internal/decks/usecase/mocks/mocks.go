@@ -756,6 +756,84 @@ func (_c *MockDecks_RotateShareLink_Call) RunAndReturn(run func(ctx context.Cont
 	return _c
 }
 
+// SetAILock provides a mock function for the type MockDecks
+func (_mock *MockDecks) SetAILock(ctx context.Context, userID uuid.UUID, id uuid.UUID, locked bool) (domain.Deck, error) {
+	ret := _mock.Called(ctx, userID, id, locked)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetAILock")
+	}
+
+	var r0 domain.Deck
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, bool) (domain.Deck, error)); ok {
+		return returnFunc(ctx, userID, id, locked)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, bool) domain.Deck); ok {
+		r0 = returnFunc(ctx, userID, id, locked)
+	} else {
+		r0 = ret.Get(0).(domain.Deck)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, bool) error); ok {
+		r1 = returnFunc(ctx, userID, id, locked)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDecks_SetAILock_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetAILock'
+type MockDecks_SetAILock_Call struct {
+	*mock.Call
+}
+
+// SetAILock is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - id uuid.UUID
+//   - locked bool
+func (_e *MockDecks_Expecter) SetAILock(ctx any, userID any, id any, locked any) *MockDecks_SetAILock_Call {
+	return &MockDecks_SetAILock_Call{Call: _e.mock.On("SetAILock", ctx, userID, id, locked)}
+}
+
+func (_c *MockDecks_SetAILock_Call) Run(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID, locked bool)) *MockDecks_SetAILock_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 bool
+		if args[3] != nil {
+			arg3 = args[3].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDecks_SetAILock_Call) Return(deck domain.Deck, err error) *MockDecks_SetAILock_Call {
+	_c.Call.Return(deck, err)
+	return _c
+}
+
+func (_c *MockDecks_SetAILock_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, id uuid.UUID, locked bool) (domain.Deck, error)) *MockDecks_SetAILock_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // SetVisibility provides a mock function for the type MockDecks
 func (_mock *MockDecks) SetVisibility(ctx context.Context, userID uuid.UUID, id uuid.UUID, visibility domain.Visibility) (domain.Deck, error) {
 	ret := _mock.Called(ctx, userID, id, visibility)
@@ -1958,6 +2036,75 @@ func (_c *MockRepository_MoveDeck_Call) Return(err error) *MockRepository_MoveDe
 }
 
 func (_c *MockRepository_MoveDeck_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, folderID *uuid.UUID, at time.Time) error) *MockRepository_MoveDeck_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetAILock provides a mock function for the type MockRepository
+func (_mock *MockRepository) SetAILock(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, locked bool) error {
+	ret := _mock.Called(ctx, userID, deckID, locked)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetAILock")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, bool) error); ok {
+		r0 = returnFunc(ctx, userID, deckID, locked)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_SetAILock_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetAILock'
+type MockRepository_SetAILock_Call struct {
+	*mock.Call
+}
+
+// SetAILock is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - locked bool
+func (_e *MockRepository_Expecter) SetAILock(ctx any, userID any, deckID any, locked any) *MockRepository_SetAILock_Call {
+	return &MockRepository_SetAILock_Call{Call: _e.mock.On("SetAILock", ctx, userID, deckID, locked)}
+}
+
+func (_c *MockRepository_SetAILock_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, locked bool)) *MockRepository_SetAILock_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 bool
+		if args[3] != nil {
+			arg3 = args[3].(bool)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_SetAILock_Call) Return(err error) *MockRepository_SetAILock_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_SetAILock_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, locked bool) error) *MockRepository_SetAILock_Call {
 	_c.Call.Return(run)
 	return _c
 }

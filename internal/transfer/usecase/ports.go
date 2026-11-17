@@ -11,31 +11,18 @@ import (
 
 var (
 	ErrNotFound    = errors.New("deck not found")
-	ErrUnsupported = errors.New("format must be one of csv, tsv, json, yaml, zip")
 	ErrBusy        = errors.New("too many imports right now, try again in a moment")
 	ErrStale       = errors.New("the deck changed since you opened it; reload it and apply your edits again")
 	ErrNoVersion   = errors.New("If-Match with the document version is required")
 	ErrStorageFull = errors.New("your library is full: delete files you no longer need to free up space")
 )
 
-type Format string
+type ImageProblem struct {
+	Message string
+}
 
-const (
-	CSV  Format = "csv"
-	TSV  Format = "tsv"
-	JSON Format = "json"
-	YAML Format = "yaml"
-	ZIP  Format = "zip"
-)
-
-func ParseFormat(raw string) (Format, error) {
-	switch f := Format(raw); f {
-	case CSV, TSV, JSON, YAML, ZIP:
-		return f, nil
-	case "yml":
-		return YAML, nil
-	}
-	return "", ErrUnsupported
+func (e *ImageProblem) Error() string {
+	return e.Message
 }
 
 type Deck struct {
@@ -62,11 +49,17 @@ type CardEdit struct {
 	Back    *content.Document
 }
 
+type CardPicture struct {
+	CardID  uuid.UUID
+	Picture Picture
+}
+
 type Changes struct {
 	Create     []NewCard
 	Update     []CardEdit
 	Delete     []uuid.UUID
 	DropImages []uuid.UUID
+	Images     []CardPicture
 }
 
 type PlanCard struct {
@@ -81,11 +74,16 @@ type Plan struct {
 	Updated            int
 	Deleted            []PlanCard
 	ImagesRemoved      int
+	ImagesAdded        int
 	Unchanged          int
 }
 
 func (p Plan) Empty() bool {
-	return !p.Renamed && !p.DescriptionChanged && p.Created == 0 && p.Updated == 0 && len(p.Deleted) == 0 && p.ImagesRemoved == 0
+	return !p.Renamed && !p.DescriptionChanged && p.Created == 0 && p.Updated == 0 && len(p.Deleted) == 0 && p.ImagesRemoved == 0 && p.ImagesAdded == 0
+}
+
+func (p Plan) TouchesCards() bool {
+	return p.Created+p.Updated+len(p.Deleted)+p.ImagesRemoved+p.ImagesAdded > 0
 }
 
 type Document struct {
@@ -109,8 +107,9 @@ type NewCard struct {
 }
 
 type ImportOptions struct {
-	DeckID *uuid.UUID
-	Name   string
+	DeckID   *uuid.UUID
+	FolderID *uuid.UUID
+	Name     string
 }
 
 type Imported struct {
@@ -127,7 +126,7 @@ type Export struct {
 
 type Decks interface {
 	Get(ctx context.Context, userID, deckID uuid.UUID) (Deck, error)
-	Create(ctx context.Context, userID uuid.UUID, name, description string) (Deck, error)
+	Create(ctx context.Context, userID uuid.UUID, name, description string, folderID *uuid.UUID) (Deck, error)
 	Delete(ctx context.Context, userID, deckID uuid.UUID) error
 	Update(ctx context.Context, userID, deckID uuid.UUID, name, description string) (Deck, error)
 }
@@ -135,17 +134,18 @@ type Decks interface {
 type Cards interface {
 	List(ctx context.Context, userID, deckID uuid.UUID) ([]Card, error)
 	CreateMany(ctx context.Context, userID, deckID uuid.UUID, cards []NewCard) (int, error)
-	OpenImage(ctx context.Context, userID, cardID uuid.UUID) (io.ReadCloser, error)
 	Apply(ctx context.Context, userID, deckID uuid.UUID, changes Changes) error
 }
 
 type Images interface {
 	Normalize(r io.Reader) (Picture, error)
+	OpenLibrary(ctx context.Context, userID, fileID uuid.UUID) (io.ReadCloser, error)
+	Download(ctx context.Context, url string) ([]byte, error)
 }
 
 type Transfer interface {
-	Import(ctx context.Context, userID uuid.UUID, f Format, raw []byte, opts ImportOptions) (Imported, error)
-	Export(ctx context.Context, userID, deckID uuid.UUID, f Format) (Export, error)
+	Import(ctx context.Context, userID uuid.UUID, raw []byte, opts ImportOptions) (Imported, error)
+	Export(ctx context.Context, userID, deckID uuid.UUID) (Export, error)
 	Document(ctx context.Context, userID, deckID uuid.UUID) (Document, error)
 	PlanDocument(ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string) (Plan, error)
 	ApplyDocument(ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string) (Plan, Document, error)

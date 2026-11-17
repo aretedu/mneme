@@ -17,41 +17,35 @@ import (
 
 var formula = content.Document{Blocks: []content.BlockNode{{Type: content.BlockPlugin, Plugin: "math", Version: 1, Params: content.Params{"latex": "x^2"}}}}
 
-func TestExportKeepsDocumentsOutsideCSV(t *testing.T) {
+func TestExportKeepsDocuments(t *testing.T) {
 	f := newFixture(t, 1)
 	deck := usecase.Deck{ID: uuid.New(), Name: "Math"}
 	card := usecase.Card{ID: uuid.New(), Title: "$x^2$", Content: "x squared", Front: formula, Back: content.FromText("x squared")}
-	f.decks.EXPECT().Get(mock.Anything, testUser, deck.ID).Return(deck, nil).Twice()
-	f.cards.EXPECT().List(mock.Anything, testUser, deck.ID).Return([]usecase.Card{card}, nil).Twice()
+	f.decks.EXPECT().Get(mock.Anything, testUser, deck.ID).Return(deck, nil).Once()
+	f.cards.EXPECT().List(mock.Anything, testUser, deck.ID).Return([]usecase.Card{card}, nil).Once()
 
-	jsonExport, err := f.svc.Export(context.Background(), testUser, deck.ID, usecase.JSON)
+	export, err := f.svc.Export(context.Background(), testUser, deck.ID)
 	require.NoError(t, err)
 	var out bytes.Buffer
-	require.NoError(t, jsonExport.Write(&out))
+	require.NoError(t, export.Write(&out))
 	var doc format.Document
 	require.NoError(t, json.Unmarshal(out.Bytes(), &doc))
-	require.Equal(t, "$x^2$", doc.Cards[0].Question)
+	require.Empty(t, doc.Cards[0].Question)
 	require.Equal(t, &formula, doc.Cards[0].Front)
 	require.Nil(t, doc.Cards[0].Back)
-
-	csvExport, err := f.svc.Export(context.Background(), testUser, deck.ID, usecase.CSV)
-	require.NoError(t, err)
-	out.Reset()
-	require.NoError(t, csvExport.Write(&out))
-	require.Contains(t, out.String(), "$x^2$")
-	require.NotContains(t, out.String(), "blocks")
+	require.Equal(t, "x squared", doc.Cards[0].Answer)
 }
 
 func TestImportJSONWithDocuments(t *testing.T) {
 	f := newFixture(t, 1)
 	deck := usecase.Deck{ID: uuid.New(), Name: "Math"}
-	f.decks.EXPECT().Create(mock.Anything, testUser, "Math", "").Return(deck, nil).Once()
+	f.decks.EXPECT().Create(mock.Anything, testUser, "Math", "", (*uuid.UUID)(nil)).Return(deck, nil).Once()
 	f.cards.EXPECT().CreateMany(mock.Anything, testUser, deck.ID, mock.MatchedBy(func(items []usecase.NewCard) bool {
 		return len(items) == 1 && items[0].Front != nil && items[0].Front.Blocks[0].Plugin == "math" && items[0].Content == "x squared"
 	})).Return(1, nil).Once()
 	raw := `{"format":"mneme-deck","version":1,"deck":{"name":"Math"},"cards":[{"front":{"blocks":[{"type":"plugin","plugin":"math","version":1,"params":{"latex":"x^2"}}]},"answer":"x squared"}]}`
 
-	got, err := f.svc.Import(context.Background(), testUser, usecase.JSON, []byte(raw), usecase.ImportOptions{})
+	got, err := f.svc.Import(context.Background(), testUser, []byte(raw), usecase.ImportOptions{})
 
 	require.NoError(t, err)
 	require.Equal(t, 1, got.Cards)
@@ -61,7 +55,7 @@ func TestImportRejectsUnknownDocumentFields(t *testing.T) {
 	f := newFixture(t, 1)
 	raw := `{"format":"mneme-deck","version":1,"deck":{"name":"x"},"cards":[{"front":{"blocks":[],"html":"<b>"},"answer":"a"}]}`
 
-	_, err := f.svc.Import(context.Background(), testUser, usecase.JSON, []byte(raw), usecase.ImportOptions{})
+	_, err := f.svc.Import(context.Background(), testUser, []byte(raw), usecase.ImportOptions{})
 
 	require.ErrorIs(t, err, format.ErrInvalid)
 }

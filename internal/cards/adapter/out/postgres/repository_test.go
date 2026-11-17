@@ -384,8 +384,16 @@ func TestRepositoryApplyDeck(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, edit.Edit(deck, "edited", "new content", base.Add(time.Hour)))
 	added := newCard(t, "added", 3*time.Second)
+	addedImage := domain.NewImage(uuid.NewV7(), added.ID, owner, uuid.NewV7(), "image/png", 2, 2, 5, base)
+	editImage := domain.NewImage(uuid.NewV7(), edit.ID, owner, uuid.NewV7(), "image/jpeg", 2, 2, 5, base)
 
-	files, err := repo.ApplyDeck(ctx, owner, []domain.Card{added}, []domain.Card{edit}, []uuid.UUID{gone.ID}, []uuid.UUID{keep.ID})
+	files, err := repo.ApplyDeck(ctx, owner, usecase.DeckChange{
+		Inserts:    []domain.Card{added},
+		Updates:    []domain.Card{edit},
+		Deletes:    []uuid.UUID{gone.ID},
+		DropImages: []uuid.UUID{keep.ID},
+		Images:     []domain.Image{addedImage, editImage},
+	})
 
 	require.NoError(t, err)
 	require.ElementsMatch(t, []uuid.UUID{keepImage.FileID, goneImage.FileID}, files)
@@ -395,7 +403,9 @@ func TestRepositoryApplyDeck(t *testing.T) {
 	require.Equal(t, keep.ID, list[0].ID)
 	require.Nil(t, list[0].Image)
 	require.Equal(t, "edited", list[1].Title)
+	require.Equal(t, editImage.FileID, list[1].Image.FileID)
 	require.Equal(t, added.ID, list[2].ID)
+	require.Equal(t, addedImage.FileID, list[2].Image.FileID)
 }
 
 func TestRepositoryApplyDeckIsAllOrNothing(t *testing.T) {
@@ -404,7 +414,7 @@ func TestRepositoryApplyDeckIsAllOrNothing(t *testing.T) {
 	card := newCard(t, "card", 0)
 	require.NoError(t, repo.Insert(ctx, card))
 
-	_, err := repo.ApplyDeck(ctx, owner, []domain.Card{newCard(t, "added", time.Second)}, nil, []uuid.UUID{card.ID, uuid.NewV7()}, nil)
+	_, err := repo.ApplyDeck(ctx, owner, usecase.DeckChange{Inserts: []domain.Card{newCard(t, "added", time.Second)}, Deletes: []uuid.UUID{card.ID, uuid.NewV7()}})
 
 	require.ErrorIs(t, err, domain.ErrNotFound)
 	list, err := repo.List(ctx, owner, usecase.ListFilter{DeckID: &deck})

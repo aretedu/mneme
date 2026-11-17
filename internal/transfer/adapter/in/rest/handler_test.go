@@ -27,7 +27,6 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockTransfer) {
 	transfer := mocks.NewMockTransfer(t)
 	limits := format.DefaultLimits()
 	limits.MaxTextBytes = 64
-	limits.MaxArchiveBytes = 128
 	mux := http.NewServeMux()
 	rest.NewHandler(transfer, limits).Routes(mux)
 	return mux, transfer
@@ -35,6 +34,9 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockTransfer) {
 
 func do(mux http.Handler, method, path string, body io.Reader) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, body)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
@@ -45,10 +47,12 @@ func TestImport(t *testing.T) {
 	mux, transfer := newMux(t)
 	deckID := uuid.New()
 	target := uuid.New()
-	transfer.EXPECT().Import(mock.Anything, testUser, usecase.CSV, []byte("a,b\n"), usecase.ImportOptions{DeckID: &target, Name: "Words"}).
+	folder := uuid.New()
+	body := []byte(`{"format":"mneme-deck"}`)
+	transfer.EXPECT().Import(mock.Anything, testUser, body, usecase.ImportOptions{DeckID: &target, FolderID: &folder, Name: "Words"}).
 		Return(usecase.Imported{DeckID: deckID, Cards: 1}, nil).Once()
 
-	rec := do(mux, http.MethodPost, "/api/decks/import?format=csv&name=Words&deckId="+target.String(), strings.NewReader("a,b\n"))
+	rec := do(mux, http.MethodPost, "/api/decks/import?name=Words&deckId="+target.String()+"&folderId="+folder.String(), bytes.NewReader(body))
 
 	require.Equal(t, http.StatusCreated, rec.Code)
 	require.JSONEq(t, `{"deckId":"`+deckID.String()+`","cards":1,"created":false}`, rec.Body.String())
@@ -62,11 +66,10 @@ func TestImportRejections(t *testing.T) {
 		status int
 		msg    string
 	}{
-		{"unknown format", "/api/decks/import?format=apkg", []byte("x"), http.StatusBadRequest, "format must be one of csv, tsv, json, yaml, zip"},
-		{"bad deck id", "/api/decks/import?format=csv&deckId=nope", []byte("x"), http.StatusBadRequest, "invalid deck id"},
-		{"empty", "/api/decks/import?format=csv", nil, http.StatusBadRequest, "the file is empty"},
-		{"text too large", "/api/decks/import?format=json", bytes.Repeat([]byte("x"), 65), http.StatusRequestEntityTooLarge, "the file is too large"},
-		{"archive too large", "/api/decks/import?format=zip", bytes.Repeat([]byte("x"), 129), http.StatusRequestEntityTooLarge, "the file is too large"},
+		{"bad deck id", "/api/decks/import?deckId=nope", []byte("x"), http.StatusBadRequest, "invalid deck id"},
+		{"bad folder id", "/api/decks/import?folderId=00000000-0000-0000-0000-000000000000", []byte("x"), http.StatusBadRequest, "invalid folder id"},
+		{"empty", "/api/decks/import", []byte{}, http.StatusBadRequest, "the file is empty"},
+		{"too large", "/api/decks/import", bytes.Repeat([]byte("x"), 65), http.StatusRequestEntityTooLarge, "the document is too large"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -80,6 +83,18 @@ func TestImportRejections(t *testing.T) {
 	}
 }
 
+func TestImportRequiresJSON(t *testing.T) {
+	mux, _ := newMux(t)
+	req := httptest.NewRequest(http.MethodPost, "/api/decks/import", strings.NewReader("question,answer"))
+	req.Header.Set("Content-Type", "text/csv")
+	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
+	rec := httptest.NewRecorder()
+
+	mux.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusUnsupportedMediaType, rec.Code)
+}
+
 func TestImportMapsDomainErrors(t *testing.T) {
 	for _, tt := range []struct {
 		err    error
@@ -88,11 +103,12 @@ func TestImportMapsDomainErrors(t *testing.T) {
 		{&format.Error{Problems: []string{"card 1: answer is empty"}}, http.StatusUnprocessableEntity},
 		{usecase.ErrNotFound, http.StatusNotFound},
 		{usecase.ErrBusy, http.StatusTooManyRequests},
+		{usecase.ErrStorageFull, http.StatusInsufficientStorage},
 	} {
 		mux, transfer := newMux(t)
-		transfer.EXPECT().Import(mock.Anything, testUser, usecase.CSV, mock.Anything, mock.Anything).Return(usecase.Imported{}, tt.err).Once()
+		transfer.EXPECT().Import(mock.Anything, testUser, mock.Anything, mock.Anything).Return(usecase.Imported{}, tt.err).Once()
 
-		rec := do(mux, http.MethodPost, "/api/decks/import?format=csv", strings.NewReader("a,b"))
+		rec := do(mux, http.MethodPost, "/api/decks/import", strings.NewReader("{}"))
 
 		require.Equal(t, tt.status, rec.Code)
 	}
@@ -101,35 +117,33 @@ func TestImportMapsDomainErrors(t *testing.T) {
 func TestExportSetsSafeDownloadHeaders(t *testing.T) {
 	mux, transfer := newMux(t)
 	deckID := uuid.New()
-	transfer.EXPECT().Export(mock.Anything, testUser, deckID, usecase.YAML).Return(usecase.Export{
-		Filename:    "англійська.yaml",
-		ContentType: "application/yaml",
+	transfer.EXPECT().Export(mock.Anything, testUser, deckID).Return(usecase.Export{
+		Filename:    "англійська.json",
+		ContentType: "application/json",
 		Write: func(w io.Writer) error {
-			_, err := io.WriteString(w, "format: mneme-deck\n")
+			_, err := io.WriteString(w, "{}\n")
 			return err
 		},
 	}, nil).Once()
 
-	rec := do(mux, http.MethodGet, "/api/decks/"+deckID.String()+"/export?format=yaml", nil)
+	rec := do(mux, http.MethodGet, "/api/decks/"+deckID.String()+"/export", nil)
 
 	require.Equal(t, http.StatusOK, rec.Code)
-	require.Equal(t, "application/yaml", rec.Header().Get("Content-Type"))
+	require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+	require.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
 	require.Equal(t, "nosniff", rec.Header().Get("X-Content-Type-Options"))
 	disposition, params, err := mime.ParseMediaType(rec.Header().Get("Content-Disposition"))
 	require.NoError(t, err)
 	require.Equal(t, "attachment", disposition)
-	require.Equal(t, "англійська.yaml", params["filename"])
-	require.Equal(t, "format: mneme-deck\n", rec.Body.String())
+	require.Equal(t, "англійська.json", params["filename"])
+	require.Equal(t, "{}\n", rec.Body.String())
 }
 
 func TestExportErrors(t *testing.T) {
 	mux, transfer := newMux(t)
 	id := uuid.New()
-	transfer.EXPECT().Export(mock.Anything, testUser, id, usecase.CSV).Return(usecase.Export{}, usecase.ErrNotFound).Once()
+	transfer.EXPECT().Export(mock.Anything, testUser, id).Return(usecase.Export{}, usecase.ErrNotFound).Once()
 
-	rec := do(mux, http.MethodGet, "/api/decks/"+id.String()+"/export?format=csv", nil)
+	rec := do(mux, http.MethodGet, "/api/decks/"+id.String()+"/export", nil)
 	require.Equal(t, http.StatusNotFound, rec.Code)
-
-	rec = do(mux, http.MethodGet, "/api/decks/"+id.String()+"/export?format=exe", nil)
-	require.Equal(t, http.StatusBadRequest, rec.Code)
 }

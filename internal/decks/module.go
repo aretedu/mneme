@@ -52,6 +52,18 @@ func (m *Module) Update(ctx context.Context, userID, deckID uuid.UUID, name, des
 	return m.service.Update(ctx, userID, deckID, usecase.DeckInput{Name: name, Description: description})
 }
 
+func (m *Module) List(ctx context.Context, userID uuid.UUID) ([]domain.Deck, error) {
+	return m.service.List(ctx, userID)
+}
+
+func (m *Module) Folders(ctx context.Context, userID uuid.UUID) ([]domain.Folder, error) {
+	return m.service.ListFolders(ctx, userID)
+}
+
+func (m *Module) Move(ctx context.Context, userID, deckID uuid.UUID, folderID *uuid.UUID) (domain.Deck, error) {
+	return m.service.MoveDeck(ctx, userID, deckID, folderID)
+}
+
 func (m *Module) Delete(ctx context.Context, userID, deckID uuid.UUID) error {
 	return m.service.Delete(ctx, userID, deckID)
 }

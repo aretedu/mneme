@@ -30,6 +30,7 @@ import (
 	"github.com/aretedu/mneme-cards/internal/transfer"
 	"github.com/aretedu/mneme-cards/internal/transfer/format"
 	"github.com/aretedu/mneme-kit/auth"
+	"github.com/aretedu/mneme-kit/fetch"
 	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/httpserver"
 	"github.com/aretedu/mneme-kit/httpx"
@@ -169,7 +170,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	transferModule := transfer.New(
 		transferDecks{decks: decksModule},
 		transferCards{cards: cardsModule},
-		transferImages{processor: imageProcessor},
+		transferImages{processor: imageProcessor, files: files, fetcher: fetch.New(fetchOptions(cfg.Cards.MaxImageBytes))},
 		transferLimits,
 	)
 
@@ -191,6 +192,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	cardsv1.RegisterUserDataServiceServer(a.grpc, userData{decks: decksModule, cards: cardsModule, plugins: pluginsModule})
 	cardsModule.RegisterGRPC(a.grpc)
 	cardsv1.RegisterDeckContentServiceServer(a.grpc, deckContent{decks: decksModule, cards: cardsModule})
+	cardsv1.RegisterAgentServiceServer(a.grpc, agentServer{decks: decksModule, cards: cardsModule, transfer: transferModule})
 	healthpb.RegisterHealthServer(a.grpc, health.NewServer())
 	return a, nil
 }
@@ -234,4 +236,11 @@ func (a *App) Close() {
 
 func (a *App) onClose(fn func()) {
 	a.closers = append(a.closers, fn)
+}
+
+func fetchOptions(maxBytes int64) fetch.Options {
+	opts := fetch.DefaultOptions()
+	opts.MaxBytes = maxBytes
+	opts.UserAgent = "mneme-cards/1"
+	return opts
 }
