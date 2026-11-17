@@ -27,6 +27,7 @@ import (
 	"github.com/aretedu/mneme-kit/postgres"
 	"github.com/aretedu/mneme-kit/telemetry"
 	"github.com/aretedu/mneme-users/internal/accounts"
+	"github.com/aretedu/mneme-users/internal/agents"
 	"github.com/aretedu/mneme-users/internal/identity"
 )
 
@@ -106,6 +107,10 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	if err != nil {
 		return nil, err
 	}
+	agentsPool, err := a.connect(ctx, "agents", cfg.Agents.DatabaseURL)
+	if err != nil {
+		return nil, err
+	}
 
 	cardsConn, err := grpcx.Dial(cfg.Cards.GRPCTarget)
 	if err != nil {
@@ -136,12 +141,19 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	accountsModule.OnDelete(cardsData{client: cardsv1.NewUserDataServiceClient(cardsConn), timeout: cfg.Cards.Timeout}.Delete)
 	accountsModule.OnDelete(audioData{client: audiov1.NewUserDataServiceClient(audioConn), timeout: cfg.Audio.Timeout}.Delete)
 	accountsModule.OnDelete(driveData{client: drivev1.NewUserDataServiceClient(driveConn), timeout: cfg.Drive.Timeout}.Delete)
+	agentsModule, err := agents.New(cfg.Agents, agentsPool, cfg.Identity.PublicOrigin, cfg.Auth.UserIDHeader)
+	if err != nil {
+		return nil, fmt.Errorf("init agents module: %w", err)
+	}
 	accountsModule.OnDelete(identityModule.Forget)
-	slog.InfoContext(ctx, "modules ready", "modules", []string{"accounts", "identity"})
+	accountsModule.OnDelete(agentsModule.Forget)
+	slog.InfoContext(ctx, "modules ready", "modules", []string{"accounts", "identity", "agents"})
 
 	mux := http.NewServeMux()
 	identityModule.Routes(mux)
+	agentsModule.PublicRoutes(mux)
 	accountsModule.Routes(protected{mux: mux, middleware: auth.TrustedHeader(cfg.Auth.UserIDHeader)})
+	agentsModule.Routes(protected{mux: mux, middleware: auth.TrustedHeader(cfg.Auth.UserIDHeader)})
 	a.handler = Handler(mux)
 
 	a.grpc = grpcx.NewServer()

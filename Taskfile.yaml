@@ -16,6 +16,7 @@ tasks:
       MNEME_GRPC_ADDR: '{{.MNEME_GRPC_ADDR | default "127.0.0.1:9092"}}'
       MNEME_ACCOUNTS_DATABASE_URL: '{{.MNEME_ACCOUNTS_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
       MNEME_IDENTITY_DATABASE_URL: '{{.MNEME_IDENTITY_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
+      MNEME_AGENTS_DATABASE_URL: '{{.MNEME_AGENTS_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
       MNEME_IDENTITY_PUBLIC_ORIGIN: '{{.MNEME_IDENTITY_PUBLIC_ORIGIN | default "http://localhost:5173"}}'
       MNEME_IDENTITY_GOOGLE_ISSUER: '{{.MNEME_IDENTITY_GOOGLE_ISSUER | default "http://oidc.localhost:8090/google"}}'
       MNEME_IDENTITY_GOOGLE_CLIENT_ID: '{{.MNEME_IDENTITY_GOOGLE_CLIENT_ID | default "mneme-local"}}'
@@ -65,8 +66,9 @@ tasks:
     env:
       MNEME_ACCOUNTS_TEST_DATABASE_URL: '{{.MNEME_ACCOUNTS_TEST_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
       MNEME_IDENTITY_TEST_DATABASE_URL: '{{.MNEME_IDENTITY_TEST_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
+      MNEME_AGENTS_TEST_DATABASE_URL: '{{.MNEME_AGENTS_TEST_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
     cmds:
-      - go test -count=1 ./internal/accounts/adapter/out/postgres/... ./internal/identity/adapter/out/postgres/...
+      - go test -count=1 ./internal/accounts/adapter/out/postgres/... ./internal/identity/adapter/out/postgres/... ./internal/agents/adapter/out/postgres/...
 
   generate:
     desc: Run all code generation

@@ -36,3 +36,32 @@ sql:
             go_type:
               import: time
               type: Time
+  - engine: postgresql
+    schema: internal/agents/adapter/out/postgres/migrations
+    queries: internal/agents/adapter/out/postgres/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/agents/adapter/out/postgres/sqlc
+        sql_package: pgx/v5
+        emit_empty_slices: true
+        overrides:
+          - db_type: uuid
+            go_type:
+              import: uuid
+              type: UUID
+          - db_type: timestamptz
+            go_type:
+              import: time
+              type: Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true
+          - db_type: text
+            nullable: true
+            go_type:
+              type: string
+              pointer: true

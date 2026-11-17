@@ -14,6 +14,7 @@ import (
 	"github.com/aretedu/mneme-kit/logging"
 	"github.com/aretedu/mneme-kit/telemetry"
 	accountsconfig "github.com/aretedu/mneme-users/internal/accounts/config"
+	agentsconfig "github.com/aretedu/mneme-users/internal/agents/config"
 	identityconfig "github.com/aretedu/mneme-users/internal/identity/config"
 )
 
@@ -33,6 +34,7 @@ type Config struct {
 	Audio     DriveConfig           `envPrefix:"AUDIO_"`
 	Accounts  accountsconfig.Config `envPrefix:"ACCOUNTS_"`
 	Identity  identityconfig.Config `envPrefix:"IDENTITY_"`
+	Agents    agentsconfig.Config   `envPrefix:"AGENTS_"`
 }
 
 type LogConfig struct {
@@ -103,6 +105,7 @@ func (c Config) Validate() error {
 		c.Audio.Validate(),
 		c.Accounts.Validate(),
 		c.Identity.Validate(),
+		c.Agents.Validate(),
 	)
 }
 
