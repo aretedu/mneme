@@ -1,19 +1,12 @@
-import { useRef, useState } from "react";
-import type { Api, Deck, TransferFormat, Visibility } from "../lib/api";
-import { baseName, formatOf, shareLink } from "../lib/files";
+import { useState } from "react";
+import type { Api, Deck, Visibility } from "../lib/api";
+import { shareLink } from "../lib/files";
+import { ImportDialog } from "./ImportDialog";
 
 const VISIBILITY: { value: Visibility; label: string; hint: string }[] = [
   { value: "private", label: "приватна", hint: "бачите лише ви" },
   { value: "shared", label: "за посиланням", hint: "бачать ті, кому ви дали посилання" },
   { value: "public", label: "публічна", hint: "є в реєстрі, будь-хто може скопіювати" },
-];
-
-const EXPORTS: { format: TransferFormat; label: string }[] = [
-  { format: "zip", label: "zip з фото" },
-  { format: "csv", label: "csv" },
-  { format: "tsv", label: "tsv" },
-  { format: "json", label: "json" },
-  { format: "yaml", label: "yaml" },
 ];
 
 type ShareProps = {
@@ -87,63 +80,41 @@ type FilesProps = {
 };
 
 export function FilesPanel({ api, deck, onImported }: FilesProps) {
-  const input = useRef<HTMLInputElement>(null);
-  const [intoCurrent, setIntoCurrent] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const upload = async (file: File | undefined) => {
-    if (!file) return;
-    const format = formatOf(file.name);
-    if (!format) {
-      setError("Підходять файли .csv, .tsv, .json, .yaml або .zip.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    setMessage(null);
-    try {
-      const result = await api.decks.importFile(file, format, intoCurrent ? { deckId: deck.id } : { name: baseName(file.name) });
-      setMessage(`імпортовано карток: ${result.cards}`);
-      onImported(result.deckId, result.cards);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-      if (input.current) input.current.value = "";
-    }
-  };
 
   return (
-    <div className="panel">
-      <div className="files-row">
-        <span className="muted small">експорт:</span>
-        {EXPORTS.map((e) => (
-          <a key={e.format} className="link" href={api.decks.exportUrl(deck.id, e.format)} download>
-            {e.label}
-          </a>
-        ))}
+    <div className="stack">
+      <div className="settings-line">
+        <div>
+          <strong>Експорт</strong>
+          <p className="muted small">Уся колода одним JSON-файлом. Фото записуються як id файлів вашої бібліотеки.</p>
+        </div>
+        <a className="ghost panel-link" href={api.decks.exportUrl(deck.id)} download>
+          завантажити .json
+        </a>
       </div>
-      <div className="files-row">
-        <span className="muted small">імпорт:</span>
-        <input
-          ref={input}
-          type="file"
-          accept=".csv,.tsv,.txt,.json,.yaml,.yml,.zip"
-          hidden
-          onChange={(e) => void upload(e.target.files?.[0])}
-        />
-        <button className="link" disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? "завантаження…" : "вибрати файл"}
+      <div className="settings-line">
+        <div>
+          <strong>Імпорт</strong>
+          <p className="muted small">Додати картки з JSON-файлу mneme-deck у цю колоду. Нову колоду з файлу створюйте кнопкою «імпорт» у списку колод.</p>
+        </div>
+        <button className="ghost" onClick={() => (setImporting(true), setMessage(null))}>
+          додати з JSON
         </button>
-        <label className="muted small check">
-          <input type="checkbox" checked={intoCurrent} onChange={(e) => setIntoCurrent(e.target.checked)} />
-          додати в «{deck.name}», а не в нову колоду
-        </label>
       </div>
-      {message && <p className="muted small">{message}</p>}
-      {error && <p className="form-error">{error}</p>}
+      {message && <p className="hint">{message}</p>}
+      {importing && (
+        <ImportDialog
+          api={api}
+          target={{ kind: "deck", deckId: deck.id, deckName: deck.name }}
+          onClose={() => setImporting(false)}
+          onImported={(result) => {
+            setMessage(`додано карток: ${result.cards}`);
+            onImported(result.deckId, result.cards);
+          }}
+        />
+      )}
     </div>
   );
 }

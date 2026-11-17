@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentPlan } from "./api";
-import { indentSelection, isEmptyPlan, jsonProblem, planLines } from "./document";
+import { isEmptyPlan, jsonProblem, planLines } from "./document";
 
-const empty: DocumentPlan = { renamed: false, descriptionChanged: false, created: 0, updated: 0, deleted: [], imagesRemoved: 0, unchanged: 3 };
+const empty: DocumentPlan = { renamed: false, descriptionChanged: false, created: 0, updated: 0, deleted: [], imagesRemoved: 0, imagesAdded: 0, unchanged: 3 };
 
 describe("document helpers", () => {
   it("accepts an object", () => {
@@ -30,11 +30,7 @@ describe("document helpers", () => {
     const plan = { ...empty, renamed: true, created: 2, deleted: [{ id: "x", question: "q" }], imagesRemoved: 1 };
     expect(isEmptyPlan(plan)).toBe(false);
     expect(planLines(plan)).toEqual(["назва колоди зміниться", "нових карток: 2", "видалених карток: 1", "фото прибрано: 1"]);
-  });
-
-  it("indents and outdents lines", () => {
-    expect(indentSelection("ab", 1, 1, false)).toEqual({ value: "a  b", start: 3, end: 3 });
-    expect(indentSelection("a\nb", 0, 3, false)).toEqual({ value: "  a\n  b", start: 2, end: 7 });
-    expect(indentSelection("  a\n  b", 2, 7, true)).toEqual({ value: "a\nb", start: 0, end: 3 });
+    expect(isEmptyPlan({ ...empty, imagesAdded: 1 })).toBe(false);
+    expect(planLines({ ...empty, imagesAdded: 2 })).toEqual(["фото додано або замінено: 2"]);
   });
 });

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Api, Deck, Folder } from "../lib/api";
 import { childFolders, countInside, folderDecks, folderPath, folderTree } from "../lib/decks";
 import { linkProps, navigate } from "../lib/route";
+import { ImportDialog } from "./ImportDialog";
 import { Icon, Modal } from "./Modal";
 
 type Props = {
@@ -15,6 +16,7 @@ type Props = {
 type Dialog =
   | { kind: "new-folder" }
   | { kind: "new-deck" }
+  | { kind: "import" }
   | { kind: "rename-folder"; folder: Folder }
   | { kind: "move"; item: { type: "folder"; folder: Folder } | { type: "deck"; deck: Deck } }
   | { kind: "delete-folder"; folder: Folder }
@@ -35,6 +37,9 @@ export function DeckBrowser({ api, folders, decks, folderId, onChanged }: Props)
         <div className="page-actions">
           <button className="ghost" onClick={() => setDialog({ kind: "new-folder" })}>
             <Icon name="folder" size={16} /> папка
+          </button>
+          <button className="ghost" onClick={() => setDialog({ kind: "import" })}>
+            <Icon name="plus" size={16} /> імпорт
           </button>
           <button className="primary" onClick={() => setDialog({ kind: "new-deck" })}>
             <Icon name="plus" size={16} /> колода
@@ -87,7 +92,14 @@ export function DeckBrowser({ api, folders, decks, folderId, onChanged }: Props)
                 <span className="browser-icon">
                   <Icon name="deck" size={28} />
                 </span>
-                <span className="browser-name">{d.name}</span>
+                <span className="browser-name">
+                  {d.name}
+                  {d.aiLocked && (
+                    <span className="ai-lock-badge" title="ШІ не може змінювати цю колоду">
+                      без ШІ
+                    </span>
+                  )}
+                </span>
                 <span className="muted small">{d.visibility === "public" ? "публічна" : d.visibility === "shared" ? "за посиланням" : d.description || "колода"}</span>
               </a>
               <ItemMenu
@@ -128,6 +140,17 @@ export function DeckBrowser({ api, folders, decks, folderId, onChanged }: Props)
             if (folderId) await api.decks.move(deck.id, folderId);
             await onChanged();
             navigate({ page: "deck", deck: deck.id, tab: "cards" });
+          }}
+        />
+      )}
+      {dialog?.kind === "import" && (
+        <ImportDialog
+          api={api}
+          target={{ kind: "new", folderId }}
+          onClose={() => setDialog(null)}
+          onImported={async (result) => {
+            await onChanged();
+            navigate({ page: "deck", deck: result.deckId, tab: "cards" });
           }}
         />
       )}

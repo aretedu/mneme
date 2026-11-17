@@ -203,6 +203,7 @@ function GeneralSettings({ api, deck, folders, onDeckChange, onChanged, onDelete
           зберегти
         </button>
       </div>
+      <AILockLine api={api} deck={deck} onDeckChange={onDeckChange} />
       <div className="settings-line">
         <div>
           <strong>Папка</strong>
@@ -247,6 +248,44 @@ function GeneralSettings({ api, deck, folders, onDeckChange, onChanged, onDelete
           }}
         />
       )}
+    </div>
+  );
+}
+
+function AILockLine({ api, deck, onDeckChange }: { api: Api; deck: Deck; onDeckChange: (d: Deck) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const toggle = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      onDeckChange(await api.decks.setAILock(deck.id, !deck.aiLocked));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="settings-line">
+      <div>
+        <strong>Не змінюється ШІ</strong>
+        <p className="muted small">ШІ-агенти через MCP зможуть лише читати колоду: без змін і видалення карток. Перемикати це можете тільки ви.</p>
+        {error && <p className="form-error">{error}</p>}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={deck.aiLocked}
+        aria-label="Не змінюється ШІ"
+        className={deck.aiLocked ? "switch on" : "switch"}
+        disabled={busy}
+        onClick={() => void toggle()}
+      >
+        <span className="switch-knob" />
+      </button>
     </div>
   );
 }

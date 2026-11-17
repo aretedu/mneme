@@ -135,6 +135,21 @@ export function HomePage({ api, user, decks }: Props) {
           </div>
         </article>
 
+        <article className="home-panel">
+          <div className="home-panel-head">
+            <span className="home-icon">
+              <Icon name="settings" size={22} />
+            </span>
+            <div>
+              <h2>ШІ-агенти</h2>
+              <p className="muted small">Claude, ChatGPT чи Cursor працюють з колодами через MCP, а навичка SKILL.md вчить будь-який чат формату mneme.</p>
+            </div>
+          </div>
+          <div className="row">
+            <PanelLink route={{ page: "agents" }}>підключити</PanelLink>
+          </div>
+        </article>
+
         {SOON.map((s) => (
           <article key={s.title} className="home-panel soon" aria-disabled="true">
             <div className="home-panel-head">

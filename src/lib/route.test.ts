@@ -16,6 +16,10 @@ describe("routes", () => {
     ["/shared/abcdefghijklmnopqrstu", "", { page: "shared", token: "abcdefghijklmnopqrstu" }],
     ["/deck/not-an-id", "", { page: "home" }],
     ["/anything", "", { page: "home" }],
+    ["/agents", "", { page: "agents" }],
+    ["/connect/X7KUTGIQJIQLJYWHTPCYPYGKCR", "", { page: "connect", request: "X7KUTGIQJIQLJYWHTPCYPYGKCR", error: null }],
+    ["/connect", "?error=invalid_client&error_description=unknown%20client_id", { page: "connect", request: null, error: "unknown client_id" }],
+    ["/connect/short", "", { page: "home" }],
   ])("parses %s%s", (path, search, route) => {
     expect(parseRoute(path, search)).toEqual(route);
   });
@@ -30,6 +34,8 @@ describe("routes", () => {
       { page: "registry", section: "plugins", q: "формула & код" },
       { page: "library", section: "files" },
       { page: "library", section: "characters" },
+      { page: "agents" },
+      { page: "connect", request: "X7KUTGIQJIQLJYWHTPCYPYGKCR", error: null },
     ];
     for (const route of routes) {
       const url = new URL(formatRoute(route), "http://x");

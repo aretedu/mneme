@@ -10,6 +10,8 @@ import { LibraryPage } from "./components/LibraryPage";
 import { DeckBrowser } from "./components/DeckBrowser";
 import { DeckPage } from "./components/DeckPage";
 import { HomePage } from "./components/HomePage";
+import { AgentsPage } from "./components/AgentsPage";
+import { ConnectPage } from "./components/ConnectPage";
 import { Sky } from "./components/Sky";
 import { Segmented } from "./components/Segmented";
 
@@ -163,7 +165,7 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
         <AccountMenu user={user} onSignOut={onSignOut} onDelete={onDelete} />
       </header>
 
-      <main className={route.page === "home" ? "bare" : undefined}>
+      <main className={route.page === "home" || route.page === "connect" ? "bare" : undefined}>
         {error && (
           <div className="notice" role="alert">
             <span>{error}</span>
@@ -184,6 +186,10 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
           <RegistryPage api={api} section={route.section} query={route.q} onCopied={(id) => void openCopied(id).catch(report)} />
         ) : route.page === "library" ? (
           <LibraryPage api={api} section={route.section} onChanged={() => undefined} />
+        ) : route.page === "agents" ? (
+          <AgentsPage api={api} />
+        ) : route.page === "connect" ? (
+          <ConnectPage api={api} request={route.request} error={route.error} />
         ) : loading ? (
           <p className="empty">завантаження…</p>
         ) : route.page === "home" ? (

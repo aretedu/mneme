@@ -127,7 +127,8 @@ export function isEmptyPlan(plan: DocumentPlan): boolean {
     plan.created === 0 &&
     plan.updated === 0 &&
     plan.deleted.length === 0 &&
-    plan.imagesRemoved === 0
+    plan.imagesRemoved === 0 &&
+    plan.imagesAdded === 0
   );
 }
 
@@ -139,33 +140,6 @@ export function planLines(plan: DocumentPlan): string[] {
   if (plan.updated > 0) lines.push(`змінених карток: ${plan.updated}`);
   if (plan.deleted.length > 0) lines.push(`видалених карток: ${plan.deleted.length}`);
   if (plan.imagesRemoved > 0) lines.push(`фото прибрано: ${plan.imagesRemoved}`);
+  if (plan.imagesAdded > 0) lines.push(`фото додано або замінено: ${plan.imagesAdded}`);
   return lines;
-}
-
-export function indentSelection(value: string, start: number, end: number, outdent: boolean): { value: string; start: number; end: number } {
-  const unit = "  ";
-  if (start === end && !outdent) {
-    return { value: value.slice(0, start) + unit + value.slice(end), start: start + unit.length, end: start + unit.length };
-  }
-  const lineStart = value.lastIndexOf("\n", start - 1) + 1;
-  const block = value.slice(lineStart, end);
-  const lines = block.split("\n");
-  let delta = 0;
-  let first = 0;
-  const changed = lines.map((line, i) => {
-    if (outdent) {
-      const removed = line.startsWith(unit) ? unit.length : line.startsWith(" ") ? 1 : 0;
-      if (i === 0) first = -removed;
-      delta -= removed;
-      return line.slice(removed);
-    }
-    if (i === 0) first = unit.length;
-    delta += unit.length;
-    return unit + line;
-  });
-  return {
-    value: value.slice(0, lineStart) + changed.join("\n") + value.slice(end),
-    start: Math.max(lineStart, start + first),
-    end: end + delta,
-  };
 }

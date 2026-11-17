@@ -1,28 +1,12 @@
-import type { TransferFormat } from "./api";
-
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
-const FORMATS: Record<string, TransferFormat> = {
-  csv: "csv",
-  tsv: "tsv",
-  txt: "tsv",
-  json: "json",
-  yaml: "yaml",
-  yml: "yaml",
-  zip: "zip",
-};
+export const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
 
-export function formatOf(filename: string): TransferFormat | null {
-  const dot = filename.lastIndexOf(".");
-  if (dot < 0) return null;
-  return FORMATS[filename.slice(dot + 1).toLowerCase()] ?? null;
-}
-
-export function baseName(filename: string): string {
-  const dot = filename.lastIndexOf(".");
-  const base = (dot > 0 ? filename.slice(0, dot) : filename).replace(/[_-]+/g, " ").trim();
-  return base.slice(0, 200);
+export function documentFileProblem(file: File): string | null {
+  if (!/\.json$/i.test(file.name) && file.type !== "application/json") return "Підходять лише файли .json.";
+  if (file.size > MAX_DOCUMENT_BYTES) return "Файл більший за 2 МБ.";
+  return null;
 }
 
 export function imageProblem(file: File): string | null {

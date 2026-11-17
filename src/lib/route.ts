@@ -10,7 +10,9 @@ export type Route =
   | { page: "deck"; deck: string; tab: DeckTab }
   | { page: "registry"; section: RegistrySection; q: string }
   | { page: "library"; section: LibrarySection }
-  | { page: "shared"; token: string };
+  | { page: "shared"; token: string }
+  | { page: "agents" }
+  | { page: "connect"; request: string | null; error: string | null };
 
 const ID = "[0-9a-fA-F-]{36}";
 
@@ -29,6 +31,12 @@ export function parseRoute(pathname: string, search = ""): Route {
     return { page: "library", section: (m[1] as LibrarySection | undefined) ?? "files" };
   }
   if ((m = /^\/shared\/([A-Za-z0-9_-]{20,128})$/.exec(path))) return { page: "shared", token: m[1]! };
+  if ((m = /^\/connect\/([A-Za-z0-9]{16,64})$/.exec(path))) return { page: "connect", request: m[1]!, error: null };
+  if (path === "/connect") {
+    const params = new URLSearchParams(search);
+    return { page: "connect", request: null, error: (params.get("error_description") || params.get("error") || "unknown").slice(0, 300) };
+  }
+  if (path === "/agents") return { page: "agents" };
   if (path === "/decks") return { page: "decks", folder: null };
   return { page: "home" };
 }
@@ -49,6 +57,10 @@ export function formatRoute(route: Route): string {
       return route.section === "files" ? "/library" : `/library/${route.section}`;
     case "shared":
       return `/shared/${encodeURIComponent(route.token)}`;
+    case "agents":
+      return "/agents";
+    case "connect":
+      return route.request ? `/connect/${encodeURIComponent(route.request)}` : `/connect?error=${encodeURIComponent(route.error ?? "")}`;
   }
 }
 

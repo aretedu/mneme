@@ -155,10 +155,11 @@ describe("createApi", () => {
   it("uploads raw bodies for images and imports", async () => {
     const { fetchFn, api } = setup(() => json(200, { id: "c" }));
     const image = new Blob(["png"], { type: "image/png" });
-    const file = new Blob(["a,b"]);
+    const doc = '{"format":"mneme-deck"}';
 
     await api.cards.setImage("c1", image);
-    await api.decks.importFile(file, "csv", { name: "Слова", deckId: DECK });
+    await api.decks.importDocument(doc, { name: "Слова", folderId: DECK });
+    await api.decks.importDocument(doc);
 
     const upload = fetchFn.mock.calls[0]!;
     expect(upload[0]).toBe("/api/cards/c1/image");
@@ -166,9 +167,10 @@ describe("createApi", () => {
     expect(upload[1].headers["Content-Type"]).toBe("image/png");
     expect(upload[1].body).toBe(image);
     const imported = fetchFn.mock.calls[1]!;
-    expect(imported[0]).toBe(`/api/decks/import?format=csv&deckId=${DECK}&name=%D0%A1%D0%BB%D0%BE%D0%B2%D0%B0`);
-    expect(imported[1].headers["Content-Type"]).toBe("application/octet-stream");
-    expect(imported[1].body).toBe(file);
+    expect(imported[0]).toBe(`/api/decks/import?folderId=${DECK}&name=%D0%A1%D0%BB%D0%BE%D0%B2%D0%B0`);
+    expect(imported[1].headers["Content-Type"]).toBe("application/json");
+    expect(imported[1].body).toBe(doc);
+    expect(fetchFn.mock.calls[2]![0]).toBe("/api/decks/import");
   });
 
   it("talks to the registry", async () => {
@@ -191,9 +193,11 @@ describe("createApi", () => {
     const { fetchFn, api } = setup(() => json(200, { id: DECK }));
 
     await api.decks.setVisibility(DECK, "shared");
+    await api.decks.setAILock(DECK, true);
 
     expect(call(fetchFn)).toMatchObject({ url: `/api/decks/${DECK}/visibility`, method: "PUT", body: { visibility: "shared" } });
-    expect(api.decks.exportUrl(DECK, "zip")).toBe(`/api/decks/${DECK}/export?format=zip`);
+    expect(call(fetchFn, 1)).toMatchObject({ url: `/api/decks/${DECK}/ai-lock`, method: "PUT", body: { locked: true } });
+    expect(api.decks.exportUrl(DECK)).toBe(`/api/decks/${DECK}/export`);
   });
 
   it("builds the sign-in url with a return path", () => {
@@ -223,7 +227,7 @@ describe("createApi", () => {
     const fetchFn = vi
       .fn()
       .mockResolvedValueOnce(new Response('{"cards":[]}', { status: 200, headers: { ETag: '"v1"' } }))
-      .mockResolvedValueOnce(json(200, { renamed: true, descriptionChanged: false, created: 0, updated: 0, deleted: [], imagesRemoved: 0, unchanged: 0 }))
+      .mockResolvedValueOnce(json(200, { renamed: true, descriptionChanged: false, created: 0, updated: 0, deleted: [], imagesRemoved: 0, imagesAdded: 0, unchanged: 0 }))
       .mockResolvedValueOnce(json(200, { plan: { renamed: true }, document: { cards: [] }, version: '"v2"' }));
     const api = createApi(vi.fn(), fetchFn, () => "UTC");
 

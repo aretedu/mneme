@@ -1,6 +1,10 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ApiError, type Api, type Deck, type DeckDocument, type DocumentPlan } from "../lib/api";
-import { indentSelection, isEmptyPlan, jsonProblem, planLines } from "../lib/document";
+import { formatJson } from "../lib/deckSchema";
+import { AssistantPanel } from "./AssistantPanel";
+import { isEmptyPlan, jsonProblem, planLines } from "../lib/document";
+
+const CodeEditor = lazy(() => import("./CodeEditor"));
 
 const SHOWN_DELETED = 8;
 
@@ -22,6 +26,9 @@ export function DocumentEditor({ api, deck, embedded, onApplied, onClose }: Prop
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [issues, setIssues] = useState(0);
+  const latest = useRef(text);
+  latest.current = text;
 
   useEffect(() => {
     let cancelled = false;
@@ -50,7 +57,8 @@ export function DocumentEditor({ api, deck, embedded, onApplied, onClose }: Prop
 
   const review = async () => {
     if (!original) return;
-    const problem = jsonProblem(text);
+    const current = latest.current;
+    const problem = jsonProblem(current);
     setSaved(false);
     if (problem) {
       setError(problem);
@@ -58,7 +66,7 @@ export function DocumentEditor({ api, deck, embedded, onApplied, onClose }: Prop
     }
     setError(null);
     try {
-      const next = await api.decks.planDocument(deck.id, { text, version: original.version });
+      const next = await api.decks.planDocument(deck.id, { text: current, version: original.version });
       setPlan(next);
       setPhase("review");
     } catch (e) {
@@ -98,21 +106,18 @@ export function DocumentEditor({ api, deck, embedded, onApplied, onClose }: Prop
     }
   };
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-      e.preventDefault();
-      void review();
+  const format = () => {
+    const current = latest.current;
+    const formatted = formatJson(current);
+    if (formatted === null) {
+      setError(jsonProblem(current));
       return;
     }
-    if (e.key !== "Tab") return;
-    e.preventDefault();
-    const el = e.currentTarget;
-    const next = indentSelection(el.value, el.selectionStart, el.selectionEnd, e.shiftKey);
-    setText(next.value);
-    requestAnimationFrame(() => {
-      el.selectionStart = next.start;
-      el.selectionEnd = next.end;
-    });
+    if (formatted !== current) {
+      latest.current = formatted;
+      setText(formatted);
+      setSaved(false);
+    }
   };
 
   const changed = original !== null && text !== original.text;
@@ -129,27 +134,30 @@ export function DocumentEditor({ api, deck, embedded, onApplied, onClose }: Prop
       )}
       <p className="muted small editor-hint">
         Уся колода як JSON. Картка без <code>id</code> буде створена, картка, якої немає в документі, буде видалена разом із
-        прогресом повторень, а без рядка <code>image</code> картка втратить фото. Фото додаються на самій картці.
+        прогресом повторень, а без рядка <code>image</code> картка втратить фото. У <code>image</code> можна вписати id файлу з
+        бібліотеки або https-посилання на зображення.
       </p>
 
       {phase === "loading" ? (
         !error && <p className="empty">завантаження…</p>
       ) : (
-        <textarea
-          className="field mono code"
-          value={text}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          readOnly={phase !== "edit"}
-          aria-label="колода в JSON"
-          onChange={(e) => {
-            setText(e.target.value);
-            setSaved(false);
-            if (!stale) setError(null);
-          }}
-          onKeyDown={onKeyDown}
-        />
+        <Suspense fallback={<div className="field code-fallback" aria-busy="true" />}>
+          <CodeEditor
+            value={text}
+            mode="edit"
+            label="колода в JSON"
+            readOnly={phase !== "edit"}
+            onChange={(next) => {
+              latest.current = next;
+              setText(next);
+              setSaved(false);
+              if (!stale) setError(null);
+            }}
+            onSubmit={() => void review()}
+            onFormat={format}
+            onIssues={setIssues}
+          />
+        </Suspense>
       )}
 
       {error && (
@@ -168,12 +176,29 @@ export function DocumentEditor({ api, deck, embedded, onApplied, onClose }: Prop
         </div>
       )}
 
+      {phase === "edit" && (
+        <AssistantPanel
+          api={api}
+          mode="edit"
+          document={text}
+          onApply={(next) => {
+            latest.current = next;
+            setText(next);
+            setSaved(false);
+          }}
+        />
+      )}
+
       {phase === "review" || phase === "saving" ? (
         plan && <PlanView plan={plan} busy={phase === "saving"} onApply={() => void apply()} onBack={() => setPhase("edit")} />
       ) : (
         phase === "edit" && (
-          <div className="row">
-            <span className="hint">{saved ? "збережено" : "Ctrl+Enter — переглянути зміни"}</span>
+          <div className="editor-toolbar">
+            <span className="hint">{saved ? "збережено" : "Ctrl+Enter — переглянути зміни · Shift+Alt+F — форматувати"}</span>
+            <span className={issues ? "issues-badge" : "issues-badge ok"}>{issues ? `помилок: ${issues}` : "без помилок"}</span>
+            <button className="ghost" onClick={format}>
+              форматувати
+            </button>
             <button className="ghost" disabled={!changed} onClick={() => original && setText(original.text)}>
               скинути
             </button>

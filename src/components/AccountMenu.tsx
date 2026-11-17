@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { User } from "../lib/api";
 import { initials } from "../lib/auth";
+import { navigate } from "../lib/route";
 
 type Props = {
   user: User;
@@ -71,6 +72,16 @@ export function AccountMenu({ user, onSignOut, onDelete }: Props) {
             </>
           ) : (
             <>
+              <button
+                className="link"
+                role="menuitem"
+                onClick={() => {
+                  setMode("closed");
+                  navigate({ page: "agents" });
+                }}
+              >
+                ШІ-агенти
+              </button>
               <button className="link" role="menuitem" disabled={busy} onClick={() => void run(onSignOut)}>
                 вийти
               </button>

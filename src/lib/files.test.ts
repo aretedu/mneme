@@ -1,23 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { baseName, formatOf, imageProblem, shareLink, sharedToken } from "./files";
+import { MAX_DOCUMENT_BYTES, documentFileProblem, imageProblem, shareLink, sharedToken } from "./files";
 
 describe("files", () => {
-  it.each([
-    ["deck.csv", "csv"],
-    ["Deck.TSV", "tsv"],
-    ["notes.txt", "tsv"],
-    ["a.b.json", "json"],
-    ["x.yml", "yaml"],
-    ["export.zip", "zip"],
-    ["virus.exe", null],
-    ["noext", null],
-  ])("formatOf(%s) = %s", (name, format) => {
-    expect(formatOf(name)).toBe(format);
-  });
-
-  it("derives a deck name from a file name", () => {
-    expect(baseName("english_b2-verbs.csv")).toBe("english b2 verbs");
-    expect(baseName(".hidden")).toBe(".hidden");
+  it("accepts only json deck files", () => {
+    expect(documentFileProblem(new File(["{}"], "deck.json", { type: "" }))).toBeNull();
+    expect(documentFileProblem(new File(["{}"], "Deck.JSON", { type: "" }))).toBeNull();
+    expect(documentFileProblem(new File(["{}"], "deck", { type: "application/json" }))).toBeNull();
+    expect(documentFileProblem(new File(["a,b"], "deck.csv", { type: "text/csv" }))).toMatch(/json/);
+    expect(documentFileProblem(new File([new Uint8Array(MAX_DOCUMENT_BYTES + 1)], "big.json"))).toMatch(/2 МБ/);
   });
 
   it("checks images before upload", () => {

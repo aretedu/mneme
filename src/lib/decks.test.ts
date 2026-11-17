@@ -14,6 +14,7 @@ const deck = (id: string, folderId: string | null): Deck => ({
   origin: null,
   copies: 0,
   folderId,
+  aiLocked: false,
   createdAt: "",
   updatedAt: "",
 });

@@ -11,6 +11,7 @@ export type Deck = {
   origin: { deckId: string; authorId: string } | null;
   copies: number;
   folderId: string | null;
+  aiLocked: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -262,12 +263,49 @@ export type RegistryDetail = RegistryDeck & {
   truncated: boolean;
 };
 
-export type TransferFormat = "csv" | "tsv" | "json" | "yaml" | "zip";
 
 export type Imported = {
   deckId: string;
   cards: number;
   created: boolean;
+};
+
+export type AgentScope = "read" | "write";
+
+export type ConnectRequest = {
+  id: string;
+  clientName: string;
+  redirectHost: string;
+  scope: AgentScope;
+  expiresAt: string;
+};
+
+export type AgentToken = {
+  id: string;
+  kind: "personal" | "oauth";
+  name: string;
+  scope: AgentScope;
+  prefix: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+};
+
+export type AssistantStatus = {
+  enabled: boolean;
+  remaining: number;
+  daily: number;
+};
+
+export type AssistantMessage = {
+  role: "user" | "model";
+  text: string;
+};
+
+export type AssistantAnswer = {
+  reply: string;
+  document: string | null;
+  remaining: number;
 };
 
 export type DriveUsage = {
@@ -305,6 +343,7 @@ export type DocumentPlan = {
   updated: number;
   deleted: { id: string; question: string }[];
   imagesRemoved: number;
+  imagesAdded: number;
   unchanged: number;
 };
 
@@ -407,7 +446,8 @@ export function createApi(
       setVisibility: (deckId: string, visibility: Visibility) =>
         request<Deck>("PUT", `/decks/${id(deckId)}/visibility`, { visibility }),
       rotateShareLink: (deckId: string) => request<Deck>("POST", `/decks/${id(deckId)}/share-link`),
-      exportUrl: (deckId: string, format: TransferFormat) => `/api/decks/${id(deckId)}/export?format=${format}`,
+      setAILock: (deckId: string, locked: boolean) => request<Deck>("PUT", `/decks/${id(deckId)}/ai-lock`, { locked }),
+      exportUrl: (deckId: string) => `/api/decks/${id(deckId)}/export`,
       document: async (deckId: string): Promise<DeckDocument> => {
         const res = await exchange("GET", `/api/decks/${id(deckId)}/document`);
         return { text: await res.text(), version: res.headers.get("ETag") ?? "" };
@@ -424,11 +464,13 @@ export function createApi(
         );
         return { plan: applied.plan, document: { text: JSON.stringify(applied.document, null, 2) + "\n", version: applied.version } };
       },
-      importFile: (file: Blob, format: TransferFormat, options: { deckId?: string; name?: string } = {}) => {
-        const params = new URLSearchParams({ format });
+      importDocument: (text: string, options: { deckId?: string; folderId?: string | null; name?: string } = {}) => {
+        const params = new URLSearchParams();
         if (options.deckId) params.set("deckId", options.deckId);
+        if (options.folderId) params.set("folderId", options.folderId);
         if (options.name) params.set("name", options.name);
-        return send<Imported>("POST", `/api/decks/import?${params}`, undefined, { data: file, type: "application/octet-stream" });
+        const query = params.size ? `?${params}` : "";
+        return send<Imported>("POST", `/api/decks/import${query}`, undefined, jsonText(text));
       },
     },
     cards: {
@@ -520,6 +562,21 @@ export function createApi(
         const deck = deckId ? `&deckId=${id(deckId)}` : "";
         return request<Stats>("GET", `/review/stats?days=${days}${deck}`);
       },
+    },
+    connect: {
+      get: (requestId: string) => request<ConnectRequest>("GET", `/users/connect/${id(requestId)}`),
+      decide: (requestId: string, approve: boolean, scope: AgentScope) =>
+        request<{ redirect: string }>("POST", `/users/connect/${id(requestId)}`, { approve, scope }),
+    },
+    agentTokens: {
+      list: async () => (await request<{ tokens: AgentToken[] }>("GET", "/users/agent-tokens")).tokens,
+      create: (name: string, scope: AgentScope) => request<{ secret: string; token: AgentToken }>("POST", "/users/agent-tokens", { name, scope }),
+      remove: (tokenId: string) => request<void>("DELETE", `/users/agent-tokens/${id(tokenId)}`),
+    },
+    assistant: {
+      status: () => request<AssistantStatus>("GET", "/assistant/status"),
+      ask: (mode: "edit" | "import", document: string, messages: AssistantMessage[]) =>
+        request<AssistantAnswer>("POST", "/assistant/editor", { mode, document, messages }),
     },
   };
 }
