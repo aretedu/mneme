@@ -1,0 +1,53 @@
+version: "3"
+
+vars:
+  BIN: bin/mneme-assistant
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  run:
+    desc: Run the service locally against the cards gRPC of the infra stack
+    env:
+      MNEME_HTTP_ADDR: '{{.MNEME_HTTP_ADDR | default "127.0.0.1:8086"}}'
+      MNEME_CARDS_GRPC_TARGET: '{{.MNEME_CARDS_GRPC_TARGET | default "127.0.0.1:9091"}}'
+      MNEME_PUBLIC_ORIGIN: '{{.MNEME_PUBLIC_ORIGIN | default "http://localhost:5173"}}'
+    cmds:
+      - go run ./cmd/assistant
+
+  build:
+    desc: Build the binary into {{.BIN}}
+    sources:
+      - go.mod
+      - go.sum
+      - cmd/**/*.go
+      - internal/**/*.go
+      - internal/skill/files/**
+    generates:
+      - '{{.BIN}}'
+    cmds:
+      - go build -trimpath -ldflags="-s -w" -o {{.BIN}} ./cmd/assistant
+
+  test:
+    desc: Run unit tests
+    cmds:
+      - go test ./...
+
+  test:race:
+    desc: Run unit tests with the race detector
+    cmds:
+      - go test -race ./...
+
+  lint:
+    desc: Check formatting and vet
+    cmds:
+      - test -z "$(gofmt -l cmd internal)" || (gofmt -l cmd internal && exit 1)
+      - go vet ./...
+
+  docker:
+    desc: Build the image (context is the parent folder with kit and contracts)
+    dir: ..
+    cmds:
+      - docker build -f assistant/Dockerfile -t mneme-assistant:local .

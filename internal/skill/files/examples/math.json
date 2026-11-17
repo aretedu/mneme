@@ -1,0 +1,50 @@
+{
+  "format": "mneme-deck",
+  "version": 1,
+  "deck": {
+    "name": "Геометрія: площі"
+  },
+  "cards": [
+    {
+      "question": "Площа круга радіуса r",
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "S = \\pi r^2",
+              "speak": "ес дорівнює пі ер квадрат"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Що виведе код?"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "python",
+              "code": "print(2 ** 10)"
+            }
+          }
+        ]
+      },
+      "answer": "1024"
+    }
+  ]
+}
