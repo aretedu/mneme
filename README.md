@@ -12,6 +12,7 @@ Shared Go code of mneme services. Only infrastructure, no product logic.
 | `telemetry` | OpenTelemetry setup: traces, metrics, logs over OTLP/HTTP, each off when its endpoint is empty |
 | `grpcx` | gRPC server and client with tracing and health |
 | `images` | safe image normalization: decode JPEG/PNG/WebP with size and pixel limits, EXIF orientation, resize, re-encode without metadata |
+| `fetch` | download from public https links only: private, loopback, link-local and reserved addresses are refused at dial time, redirects re-checked, size and content type limited |
 
 ```
 task test / task test:race / task lint
