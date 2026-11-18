@@ -29,7 +29,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 	require.Empty(t, cfg.Editor.GeminiAPIKey)
 	require.Equal(t, 50, cfg.Editor.DailyLimit)
 	require.Equal(t, 120*time.Second, cfg.HTTP.WriteTimeout)
-	require.Equal(t, "X-Agent-Scope", cfg.Auth.ScopeHeader)
+	require.Equal(t, "X-Agent-Scope", cfg.Agent.ScopeHeader)
 }
 
 func TestLoadConfigRejectsInvalidValues(t *testing.T) {

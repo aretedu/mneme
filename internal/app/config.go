@@ -3,46 +3,32 @@ package app
 import (
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/url"
 	"strings"
 	"time"
 
-	"github.com/caarlos0/env/v11"
-
-	"github.com/aretedu/mneme-kit/httpserver"
-	"github.com/aretedu/mneme-kit/logging"
-	"github.com/aretedu/mneme-kit/telemetry"
+	"github.com/aretedu/mneme-kit/service"
 )
 
-const (
-	envPrefix   = "MNEME_"
-	serviceName = "mneme-assistant"
-)
+const serviceName = "mneme-assistant"
+
+var defaults = map[string]string{
+	"MNEME_HTTP_READ_TIMEOUT":     "15s",
+	"MNEME_HTTP_WRITE_TIMEOUT":    "120s",
+	"MNEME_HTTP_SHUTDOWN_TIMEOUT": "15s",
+	"MNEME_CARDS_TIMEOUT":         "30s",
+}
 
 type Config struct {
-	Log          LogConfig        `envPrefix:"LOG_"`
-	HTTP         HTTPConfig       `envPrefix:"HTTP_"`
-	Auth         AuthConfig       `envPrefix:"AUTH_"`
-	Telemetry    telemetry.Config `envPrefix:"TELEMETRY_"`
-	Cards        ClientConfig     `envPrefix:"CARDS_"`
-	Editor       EditorConfig     `envPrefix:"EDITOR_"`
-	PublicOrigin string           `env:"PUBLIC_ORIGIN,required,notEmpty"`
+	service.Base
+	Agent        AgentConfig    `envPrefix:"AUTH_"`
+	Cards        service.Client `envPrefix:"CARDS_"`
+	Editor       EditorConfig   `envPrefix:"EDITOR_"`
+	PublicOrigin string         `env:"PUBLIC_ORIGIN,required,notEmpty"`
 }
 
-type LogConfig struct {
-	Level     slog.Level `env:"LEVEL" envDefault:"INFO"`
-	AddSource bool       `env:"ADD_SOURCE" envDefault:"false"`
-}
-
-type AuthConfig struct {
-	UserIDHeader string `env:"USER_ID_HEADER" envDefault:"X-User-ID"`
-	ScopeHeader  string `env:"SCOPE_HEADER" envDefault:"X-Agent-Scope"`
-}
-
-type ClientConfig struct {
-	GRPCTarget string        `env:"GRPC_TARGET,required,notEmpty"`
-	Timeout    time.Duration `env:"TIMEOUT" envDefault:"30s"`
+type AgentConfig struct {
+	ScopeHeader string `env:"SCOPE_HEADER" envDefault:"X-Agent-Scope"`
 }
 
 type EditorConfig struct {
@@ -56,35 +42,14 @@ type EditorConfig struct {
 	MaxOutputTokens  int           `env:"MAX_OUTPUT_TOKENS" envDefault:"32768"`
 }
 
-type HTTPConfig struct {
-	Addr              string        `env:"ADDR" envDefault:":8080"`
-	ReadHeaderTimeout time.Duration `env:"READ_HEADER_TIMEOUT" envDefault:"5s"`
-	ReadTimeout       time.Duration `env:"READ_TIMEOUT" envDefault:"15s"`
-	WriteTimeout      time.Duration `env:"WRITE_TIMEOUT" envDefault:"120s"`
-	IdleTimeout       time.Duration `env:"IDLE_TIMEOUT" envDefault:"60s"`
-	ShutdownTimeout   time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"15s"`
-	MaxHeaderBytes    int           `env:"MAX_HEADER_BYTES" envDefault:"16384"`
-}
-
 func LoadConfig(environment map[string]string) (Config, error) {
-	cfg, err := env.ParseAsWithOptions[Config](env.Options{Environment: environment, Prefix: envPrefix})
-	if err != nil {
-		return Config{}, fmt.Errorf("parse config: %w", err)
-	}
-	if cfg.Telemetry.ServiceName == "" {
-		cfg.Telemetry.ServiceName = serviceName
-	}
-	if err := cfg.Validate(); err != nil {
-		return Config{}, err
-	}
-	return cfg, nil
+	return service.Load[Config](serviceName, environment, defaults)
 }
 
 func (c Config) Validate() error {
 	return errors.Join(
-		c.HTTP.Server().Validate(),
-		c.Auth.Validate(),
-		c.Telemetry.Validate(),
+		c.Base.Validate(),
+		c.Agent.Validate(),
 		c.Cards.Validate("cards"),
 		c.Editor.Validate(),
 		validOrigin(c.PublicOrigin),
@@ -99,27 +64,9 @@ func validOrigin(raw string) error {
 	return nil
 }
 
-func (c LogConfig) Logging() logging.Config {
-	return logging.Config{Level: c.Level, AddSource: c.AddSource}
-}
-
-func (c AuthConfig) Validate() error {
-	if strings.TrimSpace(c.UserIDHeader) == "" || strings.TrimSpace(c.ScopeHeader) == "" {
-		return errors.New("auth config: user id and scope headers are required")
-	}
-	return nil
-}
-
-func (c ClientConfig) Validate(name string) error {
-	var errs []error
-	if strings.TrimSpace(c.GRPCTarget) == "" {
-		errs = append(errs, errors.New("grpc target is required"))
-	}
-	if c.Timeout <= 0 {
-		errs = append(errs, errors.New("timeout must be positive"))
-	}
-	if err := errors.Join(errs...); err != nil {
-		return fmt.Errorf("%s config: %w", name, err)
+func (c AgentConfig) Validate() error {
+	if strings.TrimSpace(c.ScopeHeader) == "" {
+		return errors.New("auth config: scope header is required")
 	}
 	return nil
 }
@@ -142,16 +89,4 @@ func (c EditorConfig) Validate() error {
 		return fmt.Errorf("editor config: %w", err)
 	}
 	return nil
-}
-
-func (c HTTPConfig) Server() httpserver.Config {
-	return httpserver.Config{
-		Addr:              c.Addr,
-		ReadHeaderTimeout: c.ReadHeaderTimeout,
-		ReadTimeout:       c.ReadTimeout,
-		WriteTimeout:      c.WriteTimeout,
-		IdleTimeout:       c.IdleTimeout,
-		ShutdownTimeout:   c.ShutdownTimeout,
-		MaxHeaderBytes:    c.MaxHeaderBytes,
-	}
 }
