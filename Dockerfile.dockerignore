@@ -5,6 +5,9 @@
 !contracts/go.mod
 !contracts/go.sum
 !contracts/gen/**
+!drive/go.mod
+!drive/go.sum
+!drive/client/**
 !audio/go.mod
 !audio/go.sum
 !audio/cmd/**
@@ -12,4 +15,3 @@
 !audio/scripts/**
 **/*_test.go
 **/mocks
-**/testdb

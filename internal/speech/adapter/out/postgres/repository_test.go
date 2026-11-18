@@ -11,8 +11,10 @@ import (
 
 	"github.com/aretedu/mneme-audio/internal/speech/adapter/out/postgres"
 	"github.com/aretedu/mneme-audio/internal/speech/domain"
-	"github.com/aretedu/mneme-audio/internal/testdb"
+	"github.com/aretedu/mneme-kit/pgtest"
 )
+
+const testDatabaseURLEnv = "MNEME_AUDIO_TEST_DATABASE_URL"
 
 var base = time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
 
@@ -21,7 +23,7 @@ func clip(owner uuid.UUID, hash, subject string) domain.Clip {
 }
 
 func TestCharacters(t *testing.T) {
-	repo := postgres.NewRepository(testdb.New(t, "migrations"))
+	repo := postgres.NewRepository(pgtest.New(t, testDatabaseURLEnv, "audio", "migrations"))
 	ctx := context.Background()
 	owner := uuid.NewV7()
 	c, err := domain.NewCharacter(uuid.NewV7(), owner, "Бабуся", "uk-tetiana", domain.Params{Speed: 0.85, Pitch: -1, Pause: 0.4, Expressiveness: 0.5}, base)
@@ -48,7 +50,7 @@ func TestCharacters(t *testing.T) {
 }
 
 func TestClipsReplaceBySubjectAndRelease(t *testing.T) {
-	repo := postgres.NewRepository(testdb.New(t, "migrations"))
+	repo := postgres.NewRepository(pgtest.New(t, testDatabaseURLEnv, "audio", "migrations"))
 	ctx := context.Background()
 	owner := uuid.NewV7()
 	first := clip(owner, "a", "cards/1/front")
@@ -85,7 +87,7 @@ func TestClipsReplaceBySubjectAndRelease(t *testing.T) {
 }
 
 func TestPublicCharacters(t *testing.T) {
-	repo := postgres.NewRepository(testdb.New(t, "migrations"))
+	repo := postgres.NewRepository(pgtest.New(t, testDatabaseURLEnv, "audio", "migrations"))
 	ctx := context.Background()
 	owner := uuid.NewV7()
 	a, err := domain.NewCharacter(uuid.NewV7(), owner, "Бабуся 100%", "uk-lada", domain.DefaultParams(), base)

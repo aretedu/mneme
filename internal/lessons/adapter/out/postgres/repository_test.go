@@ -11,13 +11,15 @@ import (
 
 	"github.com/aretedu/mneme-audio/internal/lessons/adapter/out/postgres"
 	"github.com/aretedu/mneme-audio/internal/lessons/domain"
-	"github.com/aretedu/mneme-audio/internal/testdb"
+	"github.com/aretedu/mneme-kit/pgtest"
 )
+
+const testDatabaseURLEnv = "MNEME_AUDIO_TEST_DATABASE_URL"
 
 var base = time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
 
 func TestJobLifecycle(t *testing.T) {
-	repo := postgres.NewRepository(testdb.New(t, "migrations"))
+	repo := postgres.NewRepository(pgtest.New(t, testDatabaseURLEnv, "audio", "migrations"))
 	ctx := context.Background()
 	owner, deck := uuid.NewV7(), uuid.NewV7()
 	script, err := domain.Script{Title: "Урок", Order: domain.OrderShuffle, Seed: 42}.Normalize(100)
@@ -85,7 +87,7 @@ func TestJobLifecycle(t *testing.T) {
 }
 
 func TestClaimHandsEachJobToOneWorker(t *testing.T) {
-	repo := postgres.NewRepository(testdb.New(t, "migrations"))
+	repo := postgres.NewRepository(pgtest.New(t, testDatabaseURLEnv, "audio", "migrations"))
 	ctx := context.Background()
 	for i := range 10 {
 		require.NoError(t, repo.Insert(ctx, domain.NewBundle(uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), domain.Bundle{}, base.Add(time.Duration(i)*time.Second))))
