@@ -1,0 +1,20 @@
+{
+  "feature": "cards-and-plugins",
+  "entries": [
+    { "repo": "cards", "path": "cards/internal/cards/module.go", "symbol": "New", "kind": "module", "description": "cards module and its API for review, registry, transfer and audio" },
+    { "repo": "cards", "path": "cards/internal/cards/adapter/in/rest", "symbol": "Routes", "kind": "http", "description": "/api/cards and /api/cards/{id}/image" },
+    { "repo": "cards", "path": "cards/internal/cards/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "create, update, delete, photos, CreateMany, ApplyDeck" },
+    { "repo": "cards", "path": "cards/internal/content/content.go", "symbol": "Normalize", "kind": "usecase", "description": "block document model and its limits" },
+    { "repo": "cards", "path": "cards/internal/plugins/registry.go", "symbol": "Registry", "kind": "module", "description": "plugin manifests and parameter checks" },
+    { "repo": "cards", "path": "cards/internal/plugins/builtin/builtin.go", "symbol": "", "kind": "config", "description": "math, code, cloze, voice manifests" },
+    { "repo": "cards", "path": "cards/internal/cards/adapter/out/drive/files.go", "symbol": "Files", "kind": "adapter", "description": "photos in drive through the shared drive client" },
+    { "repo": "cards", "path": "cards/internal/cards/adapter/out/processor", "symbol": "Processor", "kind": "adapter", "description": "image normalization" },
+    { "repo": "web", "path": "web/src/components/CardForm.tsx", "symbol": "CardForm", "kind": "component", "description": "card modal editor" },
+    { "repo": "web", "path": "web/src/components/SideEditor.tsx", "symbol": "SideEditor", "kind": "component", "description": "editor of one side's blocks" },
+    { "repo": "web", "path": "web/src/components/PluginForm.tsx", "symbol": "PluginForm", "kind": "component", "description": "form generated from a plugin schema" },
+    { "repo": "web", "path": "web/src/components/DocView.tsx", "symbol": "DocView", "kind": "component", "description": "renders a side, lazy KaTeX and highlight.js" },
+    { "repo": "web", "path": "web/src/components/CardsView.tsx", "symbol": "CardsView", "kind": "component", "description": "cards list of a deck" },
+    { "repo": "web", "path": "web/src/lib/content.ts", "symbol": "", "kind": "client", "description": "document helpers on the client" },
+    { "repo": "web", "path": "web/src/lib/plugins.ts", "symbol": "", "kind": "client", "description": "plugin manifest cache" }
+  ]
+}

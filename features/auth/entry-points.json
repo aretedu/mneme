@@ -1,0 +1,17 @@
+{
+  "feature": "auth",
+  "entries": [
+    { "repo": "users", "path": "users/internal/identity/module.go", "symbol": "New", "kind": "module", "description": "wires the Google provider, session service and handler" },
+    { "repo": "users", "path": "users/internal/identity/adapter/in/rest/handler.go", "symbol": "Routes", "kind": "http", "description": "login, callback, logout, status and the gateway session check" },
+    { "repo": "users", "path": "users/internal/identity/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "login attempts, session creation, sliding renewal" },
+    { "repo": "users", "path": "users/internal/identity/adapter/out/oidc/provider.go", "symbol": "New", "kind": "adapter", "description": "OpenID Connect client for Google" },
+    { "repo": "users", "path": "users/internal/identity/domain/session.go", "symbol": "SafeReturnTo", "kind": "usecase", "description": "open-redirect protection for return_to" },
+    { "repo": "users", "path": "users/internal/accounts/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "sign-in upsert, profile, deletion with hooks" },
+    { "repo": "users", "path": "users/internal/accounts/adapter/in/grpc/server.go", "symbol": "Server", "kind": "grpc", "description": "UserService: display names for other services" },
+    { "repo": "users", "path": "users/internal/app/app.go", "symbol": "build", "kind": "config", "description": "delete hook order across services" },
+    { "repo": "infra", "path": "infra/gateway/Caddyfile", "symbol": "signed_in", "kind": "config", "description": "forward_auth snippet used by every /api route" },
+    { "repo": "web", "path": "web/src/components/SignIn.tsx", "symbol": "SignIn", "kind": "component", "description": "sign-in screen" },
+    { "repo": "web", "path": "web/src/App.tsx", "symbol": "Screens", "kind": "page", "description": "session bootstrap via /auth/status and /api/users/me" },
+    { "repo": "web", "path": "web/src/components/AccountMenu.tsx", "symbol": "AccountMenu", "kind": "component", "description": "sign out, delete account, link to AI agents" }
+  ]
+}

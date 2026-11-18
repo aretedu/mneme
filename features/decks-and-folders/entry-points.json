@@ -1,0 +1,16 @@
+{
+  "feature": "decks-and-folders",
+  "entries": [
+    { "repo": "cards", "path": "cards/internal/decks/module.go", "symbol": "New", "kind": "module", "description": "decks module: routes and the API other modules use (Get, List, Folders, Move, OnDelete)" },
+    { "repo": "cards", "path": "cards/internal/decks/adapter/in/rest/handler.go", "symbol": "Routes", "kind": "http", "description": "deck and folder endpoints" },
+    { "repo": "cards", "path": "cards/internal/decks/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "create, update, move, ai lock, folders with limits" },
+    { "repo": "cards", "path": "cards/internal/decks/domain/folder.go", "symbol": "CheckPlacement", "kind": "usecase", "description": "cycle and depth rules for folders" },
+    { "repo": "cards", "path": "cards/internal/decks/adapter/out/postgres/queries/decks.sql", "symbol": "", "kind": "adapter", "description": "SQL for decks and folders" },
+    { "repo": "cards", "path": "cards/internal/decks/adapter/out/postgres/migrations", "symbol": "", "kind": "migration", "description": "decks, visibility, folders, ai_locked" },
+    { "repo": "web", "path": "web/src/components/DeckBrowser.tsx", "symbol": "DeckBrowser", "kind": "component", "description": "file-manager view, dialogs for name, move, confirm, import" },
+    { "repo": "web", "path": "web/src/components/DeckPage.tsx", "symbol": "DeckPage", "kind": "page", "description": "deck tabs and the settings dialog with the AI lock switch" },
+    { "repo": "web", "path": "web/src/components/HomePage.tsx", "symbol": "HomePage", "kind": "page", "description": "home dashboard with recent decks" },
+    { "repo": "web", "path": "web/src/lib/decks.ts", "symbol": "folderTree", "kind": "client", "description": "folder tree helpers" },
+    { "repo": "web", "path": "web/src/lib/route.ts", "symbol": "parseRoute", "kind": "client", "description": "URL routing for /decks, /deck/<id>/<tab>" }
+  ]
+}
