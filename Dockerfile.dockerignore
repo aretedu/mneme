@@ -5,6 +5,9 @@
 !contracts/go.mod
 !contracts/go.sum
 !contracts/gen/**
+!drive/go.mod
+!drive/go.sum
+!drive/client/**
 !cards/go.mod
 !cards/go.sum
 !cards/cmd/**

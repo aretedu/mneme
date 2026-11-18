@@ -13,6 +13,7 @@ import (
 	pluginsconfig "github.com/aretedu/mneme-cards/internal/plugins/config"
 	reviewconfig "github.com/aretedu/mneme-cards/internal/review/config"
 	"github.com/aretedu/mneme-kit/grpcx"
+	"github.com/aretedu/mneme-kit/service"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
 
@@ -38,26 +39,28 @@ func TestLoadConfigDefaults(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, app.Config{
-		Log: app.LogConfig{Level: slog.LevelInfo},
-		HTTP: app.HTTPConfig{
-			Addr:              ":8080",
-			ReadHeaderTimeout: 5 * time.Second,
-			ReadTimeout:       10 * time.Second,
-			WriteTimeout:      10 * time.Second,
-			IdleTimeout:       time.Minute,
-			ShutdownTimeout:   10 * time.Second,
-			MaxHeaderBytes:    16384,
+		Base: service.Base{
+			Log: service.Log{Level: slog.LevelInfo},
+			HTTP: service.HTTP{
+				Addr:              ":8080",
+				ReadHeaderTimeout: 5 * time.Second,
+				ReadTimeout:       10 * time.Second,
+				WriteTimeout:      10 * time.Second,
+				IdleTimeout:       time.Minute,
+				ShutdownTimeout:   10 * time.Second,
+				MaxHeaderBytes:    16384,
+			},
+			Auth: service.Auth{UserIDHeader: "X-User-ID"},
+			Telemetry: telemetry.Config{
+				ServiceName:      "mneme-cards",
+				Environment:      "local",
+				TraceSampleRatio: 1,
+				MetricsInterval:  15 * time.Second,
+			},
 		},
-		GRPC:  grpcx.ServerConfig{Addr: ":9090", ShutdownTimeout: 10 * time.Second},
-		Auth:  app.AuthConfig{UserIDHeader: "X-User-ID"},
-		Drive: app.DriveConfig{GRPCTarget: "drive:9090", Timeout: 30 * time.Second},
-		Users: app.UsersConfig{GRPCTarget: "users:9090", Timeout: 2 * time.Second},
-		Telemetry: telemetry.Config{
-			ServiceName:      "mneme-cards",
-			Environment:      "local",
-			TraceSampleRatio: 1,
-			MetricsInterval:  15 * time.Second,
-		},
+		GRPC:    grpcx.ServerConfig{Addr: ":9090", ShutdownTimeout: 10 * time.Second},
+		Drive:   service.Client{GRPCTarget: "drive:9090", Timeout: 30 * time.Second},
+		Users:   service.Client{GRPCTarget: "users:9090", Timeout: 2 * time.Second},
 		Cards:   cardsconfig.Config{MaxBodyBytes: 65536, MaxImageBytes: 10485760, DatabaseURL: databaseURL},
 		Decks:   decksconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
 		Plugins: pluginsconfig.Config{DatabaseURL: databaseURL},
@@ -92,29 +95,31 @@ func TestLoadConfigOverrides(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, app.Config{
-		Log: app.LogConfig{Level: slog.LevelDebug, AddSource: true},
-		HTTP: app.HTTPConfig{
-			Addr:              "127.0.0.1:9000",
-			ReadHeaderTimeout: time.Second,
-			ReadTimeout:       2 * time.Second,
-			WriteTimeout:      3 * time.Second,
-			IdleTimeout:       4 * time.Minute,
-			ShutdownTimeout:   5 * time.Second,
-			MaxHeaderBytes:    4096,
+		Base: service.Base{
+			Log: service.Log{Level: slog.LevelDebug, AddSource: true},
+			HTTP: service.HTTP{
+				Addr:              "127.0.0.1:9000",
+				ReadHeaderTimeout: time.Second,
+				ReadTimeout:       2 * time.Second,
+				WriteTimeout:      3 * time.Second,
+				IdleTimeout:       4 * time.Minute,
+				ShutdownTimeout:   5 * time.Second,
+				MaxHeaderBytes:    4096,
+			},
+			Auth: service.Auth{UserIDHeader: "X-Gateway-User"},
+			Telemetry: telemetry.Config{
+				ServiceName:      "mneme-test",
+				Environment:      "ci",
+				TracesEndpoint:   "http://traces:10428/insert/opentelemetry/v1/traces",
+				MetricsEndpoint:  "http://metrics:8428/opentelemetry/v1/metrics",
+				LogsEndpoint:     "http://logs:9428/insert/opentelemetry/v1/logs",
+				TraceSampleRatio: 0.25,
+				MetricsInterval:  5 * time.Second,
+			},
 		},
-		GRPC:  grpcx.ServerConfig{Addr: ":9090", ShutdownTimeout: 10 * time.Second},
-		Auth:  app.AuthConfig{UserIDHeader: "X-Gateway-User"},
-		Drive: app.DriveConfig{GRPCTarget: "drive:9090", Timeout: 30 * time.Second},
-		Users: app.UsersConfig{GRPCTarget: "users:9090", Timeout: 2 * time.Second},
-		Telemetry: telemetry.Config{
-			ServiceName:      "mneme-test",
-			Environment:      "ci",
-			TracesEndpoint:   "http://traces:10428/insert/opentelemetry/v1/traces",
-			MetricsEndpoint:  "http://metrics:8428/opentelemetry/v1/metrics",
-			LogsEndpoint:     "http://logs:9428/insert/opentelemetry/v1/logs",
-			TraceSampleRatio: 0.25,
-			MetricsInterval:  5 * time.Second,
-		},
+		GRPC:    grpcx.ServerConfig{Addr: ":9090", ShutdownTimeout: 10 * time.Second},
+		Drive:   service.Client{GRPCTarget: "drive:9090", Timeout: 30 * time.Second},
+		Users:   service.Client{GRPCTarget: "users:9090", Timeout: 2 * time.Second},
 		Cards:   cardsconfig.Config{MaxBodyBytes: 2048, MaxImageBytes: 10485760, DatabaseURL: databaseURL},
 		Decks:   decksconfig.Config{MaxBodyBytes: 1024, DatabaseURL: databaseURL},
 		Plugins: pluginsconfig.Config{DatabaseURL: databaseURL},
