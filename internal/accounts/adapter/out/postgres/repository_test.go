@@ -2,15 +2,14 @@ package postgres_test
 
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
+
+	"github.com/aretedu/mneme-kit/pgtest"
 
 	"github.com/aretedu/mneme-users/internal/accounts/adapter/out/postgres"
 	"github.com/aretedu/mneme-users/internal/accounts/domain"
@@ -24,48 +23,7 @@ var (
 
 func newDatabase(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-
-	databaseURL := os.Getenv(testDatabaseURLEnv)
-	if databaseURL == "" {
-		t.Skipf("%s is not set", testDatabaseURLEnv)
-	}
-
-	ctx := context.Background()
-	admin, err := pgxpool.New(ctx, databaseURL)
-	require.NoError(t, err)
-
-	schema := "accounts_test_" + strings.ReplaceAll(uuid.NewV7().String(), "-", "")
-	_, err = admin.Exec(ctx, "CREATE SCHEMA "+schema)
-	if err != nil {
-		admin.Close()
-	}
-	require.NoError(t, err)
-
-	t.Cleanup(func() {
-		_, dropErr := admin.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
-		admin.Close()
-		require.NoError(t, dropErr)
-	})
-
-	cfg, err := pgxpool.ParseConfig(databaseURL)
-	require.NoError(t, err)
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
-
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	require.NoError(t, err)
-	t.Cleanup(pool.Close)
-
-	migrations, err := filepath.Glob("migrations/*.up.sql")
-	require.NoError(t, err)
-	require.NotEmpty(t, migrations)
-	for _, file := range migrations {
-		migration, err := os.ReadFile(file)
-		require.NoError(t, err)
-		_, err = pool.Exec(ctx, string(migration))
-		require.NoError(t, err, file)
-	}
-
-	return pool
+	return pgtest.New(t, testDatabaseURLEnv, "accounts", "migrations")
 }
 
 func newRepository(t *testing.T) *postgres.Repository {
