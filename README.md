@@ -7,6 +7,13 @@ store on the library page. Shared Go code comes from [mneme-kit](../kit), gRPC
 contracts from [mneme-contracts](../contracts); the stack runs from
 [mneme-infra](../infra).
 
+
+Services that store files import `github.com/aretedu/mneme-drive/client`: one
+gRPC client for upload (chunked stream), download, copy and delete, with
+`ErrNotFound`, `ErrQuota` and `RejectedError`; each service maps those to its
+own domain errors. The package depends only on the contracts, so importing it
+does not pull the rest of drive into a build.
+
 ## module `files`
 
 - a file belongs to one owner and one service (`cards` now, `audio` later),
@@ -51,7 +58,7 @@ are `RESOURCE_EXHAUSTED`. Each owning service implements
 | `MNEME_FILES_MAX_PAGE_SIZE` | `100` |
 | `MNEME_OWNERS_GRPC_TARGETS` | required, `service=host:port,...`, e.g. `cards=cards:9090`; only these services may store files |
 | `MNEME_OWNERS_TIMEOUT` | `5s` |
-| `MNEME_STORAGE_ENDPOINT` / `_ACCESS_KEY` / `_SECRET_KEY` / `_BUCKET` / `_REGION` / `_USE_TLS` | S3; endpoint is `host:port` |
+| `MNEME_STORAGE_ENDPOINT` / `_ACCESS_KEY` / `_SECRET_KEY` / `_BUCKET` / `_REGION` / `_USE_TLS` | any S3-compatible store through `mneme-kit/objectstore`; endpoint is `host:port` |
 | `MNEME_AUTH_USER_ID_HEADER` | `X-User-ID` |
 | `MNEME_LOG_*`, `MNEME_HTTP_*`, `MNEME_TELEMETRY_*` | as in mneme-cards (service name `mneme-drive`) |
 

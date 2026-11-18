@@ -3,46 +3,28 @@ package app
 import (
 	"errors"
 	"fmt"
-	"log/slog"
 	"maps"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/caarlos0/env/v11"
-
-	"github.com/aretedu/mneme-drive/internal/files/adapter/out/objectstore"
 	filesconfig "github.com/aretedu/mneme-drive/internal/files/config"
 	"github.com/aretedu/mneme-drive/internal/files/domain"
 	"github.com/aretedu/mneme-kit/grpcx"
-	"github.com/aretedu/mneme-kit/httpserver"
-	"github.com/aretedu/mneme-kit/logging"
-	"github.com/aretedu/mneme-kit/telemetry"
+	"github.com/aretedu/mneme-kit/objectstore"
+	"github.com/aretedu/mneme-kit/service"
 )
 
-const (
-	envPrefix   = "MNEME_"
-	serviceName = "mneme-drive"
-)
+const serviceName = "mneme-drive"
+
+var defaults = map[string]string{"MNEME_HTTP_WRITE_TIMEOUT": "60s"}
 
 type Config struct {
-	Log       LogConfig          `envPrefix:"LOG_"`
-	HTTP      HTTPConfig         `envPrefix:"HTTP_"`
-	GRPC      grpcx.ServerConfig `envPrefix:"GRPC_"`
-	Auth      AuthConfig         `envPrefix:"AUTH_"`
-	Telemetry telemetry.Config   `envPrefix:"TELEMETRY_"`
-	Storage   objectstore.Config `envPrefix:"STORAGE_"`
-	Owners    OwnersConfig       `envPrefix:"OWNERS_"`
-	Files     filesconfig.Config `envPrefix:"FILES_"`
-}
-
-type LogConfig struct {
-	Level     slog.Level `env:"LEVEL" envDefault:"INFO"`
-	AddSource bool       `env:"ADD_SOURCE" envDefault:"false"`
-}
-
-type AuthConfig struct {
-	UserIDHeader string `env:"USER_ID_HEADER" envDefault:"X-User-ID"`
+	service.Base
+	GRPC    grpcx.ServerConfig `envPrefix:"GRPC_"`
+	Storage objectstore.Config `envPrefix:"STORAGE_"`
+	Owners  OwnersConfig       `envPrefix:"OWNERS_"`
+	Files   filesconfig.Config `envPrefix:"FILES_"`
 }
 
 type OwnersConfig struct {
@@ -50,51 +32,18 @@ type OwnersConfig struct {
 	Timeout time.Duration     `env:"TIMEOUT" envDefault:"5s"`
 }
 
-type HTTPConfig struct {
-	Addr              string        `env:"ADDR" envDefault:":8080"`
-	ReadHeaderTimeout time.Duration `env:"READ_HEADER_TIMEOUT" envDefault:"5s"`
-	ReadTimeout       time.Duration `env:"READ_TIMEOUT" envDefault:"10s"`
-	WriteTimeout      time.Duration `env:"WRITE_TIMEOUT" envDefault:"60s"`
-	IdleTimeout       time.Duration `env:"IDLE_TIMEOUT" envDefault:"60s"`
-	ShutdownTimeout   time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
-	MaxHeaderBytes    int           `env:"MAX_HEADER_BYTES" envDefault:"16384"`
-}
-
 func LoadConfig(environment map[string]string) (Config, error) {
-	cfg, err := env.ParseAsWithOptions[Config](env.Options{Environment: environment, Prefix: envPrefix})
-	if err != nil {
-		return Config{}, fmt.Errorf("parse config: %w", err)
-	}
-	if cfg.Telemetry.ServiceName == "" {
-		cfg.Telemetry.ServiceName = serviceName
-	}
-	if err := cfg.Validate(); err != nil {
-		return Config{}, err
-	}
-	return cfg, nil
+	return service.Load[Config](serviceName, environment, defaults)
 }
 
 func (c Config) Validate() error {
 	return errors.Join(
-		c.HTTP.Server().Validate(),
+		c.Base.Validate(),
 		c.GRPC.Validate(),
-		c.Auth.Validate(),
-		c.Telemetry.Validate(),
 		c.Storage.Validate(),
 		c.Owners.Validate(),
 		c.Files.Validate(),
 	)
-}
-
-func (c LogConfig) Logging() logging.Config {
-	return logging.Config{Level: c.Level, AddSource: c.AddSource}
-}
-
-func (c AuthConfig) Validate() error {
-	if strings.TrimSpace(c.UserIDHeader) == "" {
-		return errors.New("auth config: user id header is required")
-	}
-	return nil
 }
 
 func (c OwnersConfig) Services() []string {
@@ -121,16 +70,4 @@ func (c OwnersConfig) Validate() error {
 		return fmt.Errorf("owners config: %w", err)
 	}
 	return nil
-}
-
-func (c HTTPConfig) Server() httpserver.Config {
-	return httpserver.Config{
-		Addr:              c.Addr,
-		ReadHeaderTimeout: c.ReadHeaderTimeout,
-		ReadTimeout:       c.ReadTimeout,
-		WriteTimeout:      c.WriteTimeout,
-		IdleTimeout:       c.IdleTimeout,
-		ShutdownTimeout:   c.ShutdownTimeout,
-		MaxHeaderBytes:    c.MaxHeaderBytes,
-	}
 }
