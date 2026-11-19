@@ -18,6 +18,7 @@ type Config struct {
 	Cards    service.Client        `envPrefix:"CARDS_"`
 	Drive    service.Client        `envPrefix:"DRIVE_"`
 	Audio    service.Client        `envPrefix:"AUDIO_"`
+	Poetry   service.Client        `envPrefix:"POETRY_"`
 	Accounts accountsconfig.Config `envPrefix:"ACCOUNTS_"`
 	Identity identityconfig.Config `envPrefix:"IDENTITY_"`
 	Agents   agentsconfig.Config   `envPrefix:"AGENTS_"`
@@ -34,6 +35,7 @@ func (c Config) Validate() error {
 		c.Cards.Validate("cards"),
 		c.Drive.Validate("drive"),
 		c.Audio.Validate("audio"),
+		c.Poetry.Validate("poetry"),
 		c.Accounts.Validate(),
 		c.Identity.Validate(),
 		c.Agents.Validate(),

@@ -9,6 +9,7 @@ import (
 	audiov1 "github.com/aretedu/mneme-contracts/gen/go/mneme/audio/v1"
 	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
 	drivev1 "github.com/aretedu/mneme-contracts/gen/go/mneme/drive/v1"
+	poetryv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/poetry/v1"
 	"github.com/aretedu/mneme-users/internal/accounts"
 	accountsdomain "github.com/aretedu/mneme-users/internal/accounts/domain"
 	identityusecase "github.com/aretedu/mneme-users/internal/identity/usecase"
@@ -72,6 +73,20 @@ func (a audioData) Delete(ctx context.Context, userID uuid.UUID) error {
 	defer cancel()
 	if _, err := a.client.DeleteUserData(ctx, &audiov1.DeleteUserDataRequest{UserId: userID.String()}); err != nil {
 		return fmt.Errorf("delete audio data: %w", err)
+	}
+	return nil
+}
+
+type poetryData struct {
+	client  poetryv1.UserDataServiceClient
+	timeout time.Duration
+}
+
+func (p poetryData) Delete(ctx context.Context, userID uuid.UUID) error {
+	ctx, cancel := context.WithTimeout(ctx, p.timeout)
+	defer cancel()
+	if _, err := p.client.DeleteUserData(ctx, &poetryv1.DeleteUserDataRequest{UserId: userID.String()}); err != nil {
+		return fmt.Errorf("delete poetry data: %w", err)
 	}
 	return nil
 }
