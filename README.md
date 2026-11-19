@@ -11,7 +11,8 @@ will live here too once services start publishing events.
 | `mneme.cards.v1.DeckContentService` | cards | audio, to read the spoken text of a deck |
 | `mneme.cards.v1.AgentService` | cards | assistant, for the MCP tools of AI agents; refuses changes to decks locked against AI |
 | `mneme.audio.v1.UserDataService` | audio | users, when an account is deleted |
-| `mneme.drive.v1.FileService` | drive | services that store files (cards; audio later) |
+| `mneme.poetry.v1.UserDataService` | poetry | users, when an account is deleted |
+| `mneme.drive.v1.FileService` | drive | services that store files (cards, audio, poetry) |
 | `mneme.drive.v1.FileOwnerService` | every service storing files in drive | drive, before a user deletes a file |
 | `mneme.drive.v1.UserDataService` | drive | users, when an account is deleted |
 
