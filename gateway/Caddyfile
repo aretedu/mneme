@@ -74,6 +74,12 @@
 		reverse_proxy audio:8080
 	}
 
+	@poetry path /api/poetry/*
+	handle @poetry {
+		import signed_in
+		reverse_proxy poetry:8080
+	}
+
 	@drive path /api/drive/*
 	handle @drive {
 		import signed_in

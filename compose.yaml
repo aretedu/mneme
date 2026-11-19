@@ -97,6 +97,36 @@ services:
     volumes:
       - ../audio/internal/lessons/adapter/out/postgres/migrations:/migrations:ro
 
+  poetry-poems-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://poetry:poetry@postgres:5432/poetry?sslmode=disable&x-migrations-table=poems_schema_migrations", "up"]
+    volumes:
+      - ../poetry/internal/poems/adapter/out/postgres/migrations:/migrations:ro
+
+  poetry-stress-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://poetry:poetry@postgres:5432/poetry?sslmode=disable&x-migrations-table=stress_schema_migrations", "up"]
+    volumes:
+      - ../poetry/internal/stress/adapter/out/postgres/migrations:/migrations:ro
+
+  poetry-learning-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://poetry:poetry@postgres:5432/poetry?sslmode=disable&x-migrations-table=learning_schema_migrations", "up"]
+    volumes:
+      - ../poetry/internal/learning/adapter/out/postgres/migrations:/migrations:ro
+
+  poetry-associations-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://poetry:poetry@postgres:5432/poetry?sslmode=disable&x-migrations-table=associations_schema_migrations", "up"]
+    volumes:
+      - ../poetry/internal/associations/adapter/out/postgres/migrations:/migrations:ro
+
+  poetry-recordings-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://poetry:poetry@postgres:5432/poetry?sslmode=disable&x-migrations-table=recordings_schema_migrations", "up"]
+    volumes:
+      - ../poetry/internal/recordings/adapter/out/postgres/migrations:/migrations:ro
+
   oidc:
     image: ghcr.io/navikt/mock-oauth2-server:3.0.1
     environment:
@@ -127,6 +157,7 @@ services:
       MNEME_CARDS_GRPC_TARGET: cards:9090
       MNEME_DRIVE_GRPC_TARGET: drive:9090
       MNEME_AUDIO_GRPC_TARGET: audio:9090
+      MNEME_POETRY_GRPC_TARGET: poetry:9090
       MNEME_LOG_LEVEL: debug
       MNEME_TELEMETRY_SERVICE_NAME: mneme-users
       MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
@@ -245,7 +276,7 @@ services:
       MNEME_STORAGE_ACCESS_KEY: ${MNEME_STORAGE_ACCESS_KEY:-mneme-local}
       MNEME_STORAGE_SECRET_KEY: ${MNEME_STORAGE_SECRET_KEY:-mneme-local-secret}
       MNEME_STORAGE_BUCKET: mneme-drive
-      MNEME_OWNERS_GRPC_TARGETS: cards=cards:9090,audio=audio:9090
+      MNEME_OWNERS_GRPC_TARGETS: cards=cards:9090,audio=audio:9090,poetry=poetry:9090
       MNEME_LOG_LEVEL: debug
       MNEME_TELEMETRY_SERVICE_NAME: mneme-drive
       MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
@@ -312,6 +343,55 @@ services:
           memory: ${MNEME_AUDIO_MEMORY:-1536m}
     restart: unless-stopped
 
+  poetry:
+    build:
+      context: ..
+      dockerfile: poetry/Dockerfile
+    image: mneme-poetry:local
+    environment:
+      MNEME_POEMS_DATABASE_URL: postgres://poetry:poetry@postgres:5432/poetry?sslmode=disable
+      MNEME_STRESS_DATABASE_URL: postgres://poetry:poetry@postgres:5432/poetry?sslmode=disable
+      MNEME_LEARNING_DATABASE_URL: postgres://poetry:poetry@postgres:5432/poetry?sslmode=disable
+      MNEME_ASSOCIATIONS_DATABASE_URL: postgres://poetry:poetry@postgres:5432/poetry?sslmode=disable
+      MNEME_RECORDINGS_DATABASE_URL: postgres://poetry:poetry@postgres:5432/poetry?sslmode=disable
+      MNEME_DRIVE_GRPC_TARGET: drive:9090
+      MNEME_LOG_LEVEL: debug
+      MNEME_TELEMETRY_SERVICE_NAME: mneme-poetry
+      MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+      MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
+      MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
+    depends_on:
+      poetry-poems-migrate:
+        condition: service_completed_successfully
+      poetry-stress-migrate:
+        condition: service_completed_successfully
+      poetry-learning-migrate:
+        condition: service_completed_successfully
+      poetry-associations-migrate:
+        condition: service_completed_successfully
+      poetry-recordings-migrate:
+        condition: service_completed_successfully
+      drive:
+        condition: service_started
+      victoria-metrics:
+        condition: service_started
+      victoria-logs:
+        condition: service_started
+      victoria-traces:
+        condition: service_started
+    stop_grace_period: 20s
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: ${MNEME_POETRY_MEMORY:-256m}
+    restart: unless-stopped
+
   seed:
     image: curlimages/curl:8.11.1
     profiles: [tools]
@@ -355,6 +435,7 @@ services:
       - audio
       - cards
       - drive
+      - poetry
       - users
     restart: unless-stopped
 

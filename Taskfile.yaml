@@ -70,6 +70,11 @@ tasks:
     cmds:
       - docker compose exec postgres psql -U audio -d audio
 
+  psql:poetry:
+    desc: Open psql in the poetry database
+    cmds:
+      - docker compose exec postgres psql -U poetry -d poetry
+
   psql:drive:
     desc: Open psql in the drive database
     cmds:

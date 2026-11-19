@@ -5,6 +5,7 @@
     "mneme-users": ["ci / lint", "ci / test", "ci / integration", "ci / image"],
     "mneme-audio": ["ci / lint", "ci / test", "ci / integration", "ci / image"],
     "mneme-drive": ["ci / lint", "ci / test", "ci / integration", "ci / image"],
+    "mneme-poetry": ["ci / lint", "ci / test", "ci / integration", "ci / image"],
     "mneme-kit": ["ci / lint", "ci / test"],
     "mneme-contracts": ["ci / buf", "ci / generated"],
     "mneme-web": ["ci / build"],
