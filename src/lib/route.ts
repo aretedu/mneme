@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 export type DeckTab = "cards" | "review" | "stats";
 export type RegistrySection = "decks" | "plugins" | "characters";
 export type LibrarySection = "files" | "characters" | "plugins";
+export type PoemTab = "text" | "learn" | "pictures" | "audio";
 
 export type Route =
   | { page: "home" }
@@ -11,6 +12,10 @@ export type Route =
   | { page: "registry"; section: RegistrySection; q: string }
   | { page: "library"; section: LibrarySection }
   | { page: "shared"; token: string }
+  | { page: "poems"; folder: string | null }
+  | { page: "poem"; poem: string; tab: PoemTab }
+  | { page: "poem-new"; folder: string | null }
+  | { page: "poem-edit"; poem: string }
   | { page: "agents" }
   | { page: "connect"; request: string | null; error: string | null };
 
@@ -23,6 +28,16 @@ export function parseRoute(pathname: string, search = ""): Route {
   if ((m = new RegExp(`^/deck/(${ID})(?:/(cards|review|stats))?$`).exec(path))) {
     return { page: "deck", deck: m[1]!.toLowerCase(), tab: (m[2] as DeckTab | undefined) ?? "cards" };
   }
+  if ((m = new RegExp(`^/poems/f/(${ID})$`).exec(path))) return { page: "poems", folder: m[1]!.toLowerCase() };
+  if (path === "/poems/new") {
+    const folder = new URLSearchParams(search).get("folder");
+    return { page: "poem-new", folder: folder && new RegExp(`^${ID}$`).test(folder) ? folder.toLowerCase() : null };
+  }
+  if ((m = new RegExp(`^/poem/(${ID})/edit$`).exec(path))) return { page: "poem-edit", poem: m[1]!.toLowerCase() };
+  if ((m = new RegExp(`^/poem/(${ID})(?:/(learn|pictures|audio))?$`).exec(path))) {
+    return { page: "poem", poem: m[1]!.toLowerCase(), tab: (m[2] as PoemTab | undefined) ?? "text" };
+  }
+  if (path === "/poems") return { page: "poems", folder: null };
   if ((m = /^\/registry(?:\/(decks|plugins|characters))?$/.exec(path))) {
     const q = new URLSearchParams(search).get("q") ?? "";
     return { page: "registry", section: (m[1] as RegistrySection | undefined) ?? "decks", q: q.slice(0, 100) };
@@ -57,6 +72,14 @@ export function formatRoute(route: Route): string {
       return route.section === "files" ? "/library" : `/library/${route.section}`;
     case "shared":
       return `/shared/${encodeURIComponent(route.token)}`;
+    case "poems":
+      return route.folder ? `/poems/f/${route.folder}` : "/poems";
+    case "poem":
+      return route.tab === "text" ? `/poem/${route.poem}` : `/poem/${route.poem}/${route.tab}`;
+    case "poem-new":
+      return route.folder ? `/poems/new?folder=${route.folder}` : "/poems/new";
+    case "poem-edit":
+      return `/poem/${route.poem}/edit`;
     case "agents":
       return "/agents";
     case "connect":

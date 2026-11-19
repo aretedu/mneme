@@ -1,3 +1,5 @@
+import type { Drawing } from "./poetry";
+
 export type Visibility = "private" | "shared" | "public";
 
 export type Deck = {
@@ -352,6 +354,91 @@ export type DocumentApplied = {
   document: DeckDocument;
 };
 
+export type Authorship = "own" | "other";
+
+export type PoemSummary = {
+  id: string;
+  folderId: string | null;
+  title: string;
+  author: string;
+  authorship: Authorship;
+  language: "uk" | "en";
+  source: string;
+  voice: string;
+  firstLine: string;
+  stanzas: number;
+  lines: number;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Poem = PoemSummary & { text: string; stanzaKeys: string[] };
+
+export type PoemInput = {
+  title: string;
+  author: string;
+  authorship: Authorship;
+  language: "uk" | "en" | "";
+  source: string;
+  text: string;
+  voice: string;
+};
+
+export type StressFinding = {
+  line: number;
+  start: number;
+  end: number;
+  word: string;
+  options: string[];
+  status: "ambiguous" | "unknown";
+};
+
+export type StressAnalysis = { text: string; findings: StressFinding[] };
+
+export type StressStatus = { ready: boolean; words: number; loadedAt: string | null };
+
+export type LearningStanza = {
+  index: number;
+  key: string;
+  stage: string;
+  started: boolean;
+  hasImages: boolean;
+  dueAt: string | null;
+  repetitions: number;
+  lapses: number;
+  intervalDays: number;
+};
+
+export type LearningStep = { stanza: number; stanzaKey: string; mode: string; stanzas: number[] };
+
+export type Lesson = { stanzas: LearningStanza[]; next: LearningStep | null; nextDueAt: string | null };
+
+export type LearningOverview = { poemId: string; started: number; learned: number; due: number; nextDueAt: string | null };
+
+export type Association = {
+  id: string;
+  poemId: string;
+  lineStart: number;
+  lineEnd: number;
+  detached: boolean;
+  drawing: Drawing;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Recording = {
+  id: string;
+  poemId: string;
+  stanzaKey: string | null;
+  fileId: string;
+  url: string;
+  contentType: string;
+  size: number;
+  durationMs: number;
+  createdAt: string;
+};
+
 export const STORAGE_FULL = "Бібліотека заповнена. Видаліть непотрібні файли в бібліотеці, щоб звільнити місце.";
 
 export class ApiError extends Error {
@@ -517,6 +604,41 @@ export function createApi(
       update: (folderId: string, name: string, parentId: string | null) =>
         request<Folder>("PUT", `/folders/${id(folderId)}`, { name, parentId }),
       remove: (folderId: string) => request<void>("DELETE", `/folders/${id(folderId)}`),
+    },
+    poetry: {
+      poems: async () => (await request<{ poems: PoemSummary[] }>("GET", "/poetry/poems")).poems,
+      poem: (poemId: string) => request<Poem>("GET", `/poetry/poems/${id(poemId)}`),
+      create: (input: PoemInput & { folderId: string | null; autoStress: boolean }) => request<Poem>("POST", "/poetry/poems", input),
+      update: (poemId: string, input: PoemInput & { version: number; autoStress: boolean }) => request<Poem>("PUT", `/poetry/poems/${id(poemId)}`, input),
+      remove: (poemId: string) => request<void>("DELETE", `/poetry/poems/${id(poemId)}`),
+      move: (poemId: string, folderId: string | null) => request<PoemSummary>("PUT", `/poetry/poems/${id(poemId)}/folder`, { folderId }),
+      folders: async () => (await request<{ folders: Folder[] }>("GET", "/poetry/folders")).folders,
+      createFolder: (name: string, parentId: string | null) => request<Folder>("POST", "/poetry/folders", { name, parentId }),
+      updateFolder: (folderId: string, name: string, parentId: string | null) =>
+        request<Folder>("PUT", `/poetry/folders/${id(folderId)}`, { name, parentId }),
+      removeFolder: (folderId: string) => request<void>("DELETE", `/poetry/folders/${id(folderId)}`),
+      stressStatus: () => request<StressStatus>("GET", "/poetry/stress/status"),
+      analyze: (language: "uk" | "en", text: string) => request<StressAnalysis>("POST", "/poetry/stress/analyze", { language, text }),
+      lookup: async (list: string[]) => (await request<{ words: Record<string, number[][]> }>("POST", "/poetry/stress/lookup", { words: list })).words,
+      lesson: (poemId: string) => request<Lesson>("GET", `/poetry/poems/${id(poemId)}/learning`),
+      answer: (poemId: string, stanzaKey: string, mode: string, grade: Grade) =>
+        request<Lesson>("POST", `/poetry/poems/${id(poemId)}/learning/answers`, { stanzaKey, mode, grade }),
+      resetLearning: (poemId: string) => request<void>("DELETE", `/poetry/poems/${id(poemId)}/learning`),
+      overview: async () => (await request<{ poems: LearningOverview[] }>("GET", "/poetry/learning")).poems,
+      associations: async (poemId: string) =>
+        (await request<{ associations: Association[] }>("GET", `/poetry/poems/${id(poemId)}/associations`)).associations,
+      createAssociation: (poemId: string, lineStart: number, lineEnd: number, drawing: Drawing) =>
+        request<Association>("POST", `/poetry/poems/${id(poemId)}/associations`, { lineStart, lineEnd, drawing }),
+      updateAssociation: (associationId: string, patch: { lineStart?: number; lineEnd?: number; drawing?: Drawing }) =>
+        request<Association>("PUT", `/poetry/associations/${id(associationId)}`, patch),
+      removeAssociation: (associationId: string) => request<void>("DELETE", `/poetry/associations/${id(associationId)}`),
+      recordings: async (poemId: string) => (await request<{ recordings: Recording[] }>("GET", `/poetry/poems/${id(poemId)}/recordings`)).recordings,
+      upload: (poemId: string, audio: Blob, durationMs: number, stanzaKey: string | null) => {
+        const params = new URLSearchParams({ durationMs: String(Math.max(0, Math.round(durationMs))) });
+        if (stanzaKey) params.set("stanzaKey", stanzaKey);
+        return send<Recording>("POST", `/api/poetry/poems/${id(poemId)}/recordings?${params}`, undefined, { data: audio, type: audio.type.split(";")[0] || "audio/webm" });
+      },
+      removeRecording: (recordingId: string) => request<void>("DELETE", `/poetry/recordings/${id(recordingId)}`),
     },
     plugins: {
       list: async () => (await request<{ plugins: PluginManifest[] }>("GET", "/plugins")).plugins,

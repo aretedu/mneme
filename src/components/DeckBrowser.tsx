@@ -219,7 +219,7 @@ export function Breadcrumbs({ path, deck }: { path: Folder[]; deck?: string }) {
 
 type MenuItem = { label: string; run: () => void; danger?: boolean };
 
-function ItemMenu({ open, onToggle, items, onClose }: { open: boolean; onToggle: () => void; items: MenuItem[]; onClose: () => void }) {
+export function ItemMenu({ open, onToggle, items, onClose }: { open: boolean; onToggle: () => void; items: MenuItem[]; onClose: () => void }) {
   return (
     <div className="item-menu" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && onClose()}>
       <button className="icon-button menu-button" aria-haspopup="menu" aria-expanded={open} aria-label="дії" onClick={onToggle}>
@@ -286,7 +286,7 @@ export function NameDialog({ title, label, initial = "", submit, onClose, onSubm
   );
 }
 
-export function MoveDialog({ folders, exclude, current, title, onClose, onMove }: { folders: Folder[]; exclude?: string; current: string | null; title: string; onClose: () => void; onMove: (target: string | null) => Promise<void> }) {
+export function MoveDialog({ folders, exclude, current, title, rootLabel = "Колоди (корінь)", onClose, onMove }: { folders: Folder[]; exclude?: string; current: string | null; title: string; rootLabel?: string; onClose: () => void; onMove: (target: string | null) => Promise<void> }) {
   const [target, setTarget] = useState<string | null>(current);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -320,7 +320,7 @@ export function MoveDialog({ folders, exclude, current, title, onClose, onMove }
       <ul className="tree" role="listbox" aria-label="куди перемістити">
         <li>
           <button role="option" aria-selected={target === null} className={target === null ? "tree-row active" : "tree-row"} onClick={() => setTarget(null)}>
-            <Icon name="folder" size={16} /> Колоди (корінь)
+            <Icon name="folder" size={16} /> {rootLabel}
           </button>
         </li>
         {rows.map(({ folder, depth }) => (

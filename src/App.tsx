@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { createApi, type Author, type Deck, type Folder, type User } from "./lib/api";
 import { authErrorMessage, withoutAuthError } from "./lib/auth";
 import { navigate, useRoute, linkProps } from "./lib/route";
@@ -14,6 +14,8 @@ import { AgentsPage } from "./components/AgentsPage";
 import { ConnectPage } from "./components/ConnectPage";
 import { Sky } from "./components/Sky";
 import { Segmented } from "./components/Segmented";
+
+const PoetryArea = lazy(() => import("./components/PoetryArea").then((m) => ({ default: m.PoetryArea })));
 
 type Session = { state: "loading" } | { state: "signed-out" } | { state: "signed-in"; user: User };
 
@@ -83,7 +85,7 @@ type WorkspaceProps = {
   onDelete: () => Promise<void>;
 };
 
-type Top = "decks" | "registry" | "library";
+type Top = "decks" | "poems" | "registry" | "library";
 
 function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
   const route = useRoute();
@@ -138,7 +140,8 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
 
   const updateDeck = (deck: Deck) => setDecks((prev) => prev.map((d) => (d.id === deck.id ? deck : d)));
 
-  const top: Top | null = route.page === "registry" ? "registry" : route.page === "library" ? "library" : route.page === "decks" || route.page === "deck" ? "decks" : null;
+  const poetry = route.page === "poems" || route.page === "poem" || route.page === "poem-new" || route.page === "poem-edit";
+  const top: Top | null = route.page === "registry" ? "registry" : route.page === "library" ? "library" : route.page === "decks" || route.page === "deck" ? "decks" : poetry ? "poems" : null;
   const deck = route.page === "deck" ? decks.find((d) => d.id === route.deck) : undefined;
 
   const loadShared = useCallback(() => api.registry.shared(route.page === "shared" ? route.token : ""), [api, route]);
@@ -154,12 +157,13 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
           label="розділи"
           items={[
             { id: "decks", label: "колоди" },
+            { id: "poems", label: "вірші" },
             { id: "registry", label: "реєстр" },
             { id: "library", label: "бібліотека" },
           ]}
           active={top}
           onSelect={(next) =>
-            navigate(next === "decks" ? { page: "decks", folder: null } : next === "registry" ? { page: "registry", section: "decks", q: "" } : { page: "library", section: "files" })
+            navigate(next === "decks" ? { page: "decks", folder: null } : next === "poems" ? { page: "poems", folder: null } : next === "registry" ? { page: "registry", section: "decks", q: "" } : { page: "library", section: "files" })
           }
         />
         <AccountMenu user={user} onSignOut={onSignOut} onDelete={onDelete} />
@@ -186,6 +190,10 @@ function Workspace({ api, user, onSignOut, onDelete }: WorkspaceProps) {
           <RegistryPage api={api} section={route.section} query={route.q} onCopied={(id) => void openCopied(id).catch(report)} />
         ) : route.page === "library" ? (
           <LibraryPage api={api} section={route.section} onChanged={() => undefined} />
+        ) : poetry ? (
+          <Suspense fallback={<p className="empty">завантаження…</p>}>
+            <PoetryArea api={api} route={route} />
+          </Suspense>
         ) : route.page === "agents" ? (
           <AgentsPage api={api} />
         ) : route.page === "connect" ? (

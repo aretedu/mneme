@@ -43,3 +43,28 @@ describe("routes", () => {
     }
   });
 });
+
+describe("poem routes", () => {
+  const id = "0190aaaa-0000-7000-8000-000000000001";
+  it("round-trips poem pages", () => {
+    const routes = [
+      { page: "poems", folder: null },
+      { page: "poems", folder: id },
+      { page: "poem", poem: id, tab: "text" },
+      { page: "poem", poem: id, tab: "learn" },
+      { page: "poem", poem: id, tab: "pictures" },
+      { page: "poem", poem: id, tab: "audio" },
+      { page: "poem-new", folder: null },
+      { page: "poem-new", folder: id },
+      { page: "poem-edit", poem: id },
+    ] as const;
+    for (const route of routes) {
+      const url = new URL(formatRoute(route), "http://x");
+      expect(parseRoute(url.pathname, url.search)).toEqual(route);
+    }
+  });
+
+  it("ignores a bad folder in the new poem link", () => {
+    expect(parseRoute("/poems/new", "?folder=../x")).toEqual({ page: "poem-new", folder: null });
+  });
+});
