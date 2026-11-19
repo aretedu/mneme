@@ -1,0 +1,26 @@
+template: testify
+dir: "{{.InterfaceDir}}/mocks"
+filename: mocks.go
+pkgname: mocks
+structname: "Mock{{.InterfaceName}}"
+packages:
+  github.com/aretedu/mneme-poetry/internal/poems/usecase:
+    interfaces:
+      Repository:
+      Stresser:
+  github.com/aretedu/mneme-poetry/internal/stress/usecase:
+    interfaces:
+      Repository:
+  github.com/aretedu/mneme-poetry/internal/learning/usecase:
+    interfaces:
+      Repository:
+      Poems:
+  github.com/aretedu/mneme-poetry/internal/associations/usecase:
+    interfaces:
+      Repository:
+      Poems:
+  github.com/aretedu/mneme-poetry/internal/recordings/usecase:
+    interfaces:
+      Repository:
+      Poems:
+      Files:
