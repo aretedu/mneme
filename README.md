@@ -36,6 +36,7 @@ features/
 | [registry](features/registry/FEATURE.md) | sharing and publishing decks, plugins and characters, copies |
 | [library](features/library/FEATURE.md) | personal file storage, quotas, the library page |
 | [audio](features/audio/FEATURE.md) | speech for cards, characters, bundles, audio lessons |
+| [poetry](features/poetry/FEATURE.md) | poems, stress marks, staged learning, drawn associations, own recordings |
 | [ai-agents](features/ai-agents/FEATURE.md) | MCP server, OAuth and personal tokens, AI lock, SKILL.md |
 | [editor-assistant](features/editor-assistant/FEATURE.md) | Gemini chat that edits a deck document with the user |
 
@@ -49,6 +50,7 @@ features/
 | `cards` | decks, folders, cards, plugins, review, registry, import/export |
 | `drive` | files and quotas, the only S3 client |
 | `audio` | speech synthesis, characters, audio jobs |
+| `poetry` | poems, stress dictionary, learning, associations, recordings |
 | `assistant` | MCP server, SKILL.md, Gemini editor assistant |
 | `web` | the React app |
 | `infra` | compose stack, Caddy gateway, observability, seed data |

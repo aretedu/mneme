@@ -1,0 +1,24 @@
+{
+  "feature": "poetry",
+  "entries": [
+    { "repo": "poetry", "path": "poetry/internal/app/app.go", "symbol": "build", "kind": "module", "description": "wiring of the five modules, hooks and gRPC servers" },
+    { "repo": "poetry", "path": "poetry/internal/app/bridge.go", "symbol": "learningPoems", "kind": "adapter", "description": "how modules read each other without imports" },
+    { "repo": "poetry", "path": "poetry/internal/verse/verse.go", "symbol": "Parse", "kind": "usecase", "description": "text normalization, stanzas, words and keys" },
+    { "repo": "poetry", "path": "poetry/internal/poems/domain/poem.go", "symbol": "Edit", "kind": "usecase", "description": "poem validation and derived fields" },
+    { "repo": "poetry", "path": "poetry/internal/poems/usecase/service.go", "symbol": "Update", "kind": "usecase", "description": "versioned updates, auto stress, change hooks" },
+    { "repo": "poetry", "path": "poetry/internal/stress/usecase/service.go", "symbol": "Load", "kind": "usecase", "description": "dictionary loading and analysis" },
+    { "repo": "poetry", "path": "poetry/internal/stress/domain/stress.go", "symbol": "Analyze", "kind": "usecase", "description": "which words get marks and which go to the user" },
+    { "repo": "poetry", "path": "poetry/internal/learning/domain/progress.go", "symbol": "Next", "kind": "usecase", "description": "stages, SM-2 and the next step" },
+    { "repo": "poetry", "path": "poetry/internal/learning/adapter/out/postgres/repository.go", "symbol": "Answer", "kind": "adapter", "description": "locked answer transaction with the log" },
+    { "repo": "poetry", "path": "poetry/internal/associations/domain/association.go", "symbol": "Reanchor", "kind": "usecase", "description": "drawing validation and re-anchoring" },
+    { "repo": "poetry", "path": "poetry/internal/recordings/usecase/service.go", "symbol": "Create", "kind": "usecase", "description": "recording upload to drive" },
+    { "repo": "contracts", "path": "contracts/proto/mneme/poetry/v1/user_data.proto", "symbol": "UserDataService", "kind": "grpc", "description": "account deletion" },
+    { "repo": "web", "path": "web/src/components/PoetryArea.tsx", "symbol": "PoetryArea", "kind": "page", "description": "poetry section entry, data loading" },
+    { "repo": "web", "path": "web/src/components/LearnView.tsx", "symbol": "LearnView", "kind": "component", "description": "learning exercises per stage" },
+    { "repo": "web", "path": "web/src/components/PoemText.tsx", "symbol": "StressPicker", "kind": "component", "description": "manual stress marks" },
+    { "repo": "web", "path": "web/src/components/Sketch.tsx", "symbol": "SketchCanvas", "kind": "component", "description": "the drawing canvas" },
+    { "repo": "web", "path": "web/src/components/PoemAudio.tsx", "symbol": "Recorder", "kind": "component", "description": "own recordings" },
+    { "repo": "web", "path": "web/src/lib/poetry.ts", "symbol": "", "kind": "client", "description": "text helpers shared by the components" },
+    { "repo": "infra", "path": "infra/compose.yaml", "symbol": "poetry", "kind": "config", "description": "service, migrations and drive owner" }
+  ]
+}
