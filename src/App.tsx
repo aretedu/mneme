@@ -23,7 +23,6 @@ export function App() {
     <>
       <Sky />
       <Screens />
-      <FontPicker />
     </>
   );
 }
@@ -175,6 +174,7 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
             )
           }
         />
+        <FontPicker />
         <AccountMenu user={user} onSignOut={onSignOut} />
       </header>
 

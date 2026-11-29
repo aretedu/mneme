@@ -41,6 +41,12 @@ export function FontPicker() {
 
   return (
     <div className="font-picker" ref={root}>
+      <button className="font-toggle" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
+        <span className="font-toggle-icon" aria-hidden>
+          Aa
+        </span>
+        шрифти
+      </button>
       {open && (
         <div className="font-panel" role="dialog" aria-label="вибір шрифту">
           <div className="font-panel-head">
@@ -82,9 +88,6 @@ export function FontPicker() {
           </button>
         </div>
       )}
-      <button className="font-toggle" aria-expanded={open} aria-label="шрифт" title="шрифт" onClick={() => setOpen(!open)}>
-        Aa
-      </button>
     </div>
   );
 }
