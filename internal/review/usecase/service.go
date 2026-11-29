@@ -25,16 +25,25 @@ var (
 )
 
 type Service struct {
-	repo      Repository
-	cards     Cards
-	clock     Clock
-	newPerDay int
+	repo  Repository
+	cards Cards
+	clock Clock
+	opts  Options
 }
 
 var _ Review = (*Service)(nil)
 
-func NewService(repo Repository, cards Cards, clock Clock, newPerDay int) *Service {
-	return &Service{repo: repo, cards: cards, clock: clock, newPerDay: newPerDay}
+func NewService(repo Repository, cards Cards, clock Clock, opts Options) *Service {
+	if opts.Algorithm == "" || opts.Algorithm == domain.AlgorithmAuto {
+		opts.Algorithm = domain.AlgorithmFSRS
+	}
+	if opts.Defaults.Algorithm == "" {
+		opts.Defaults.Algorithm = domain.AlgorithmAuto
+	}
+	if opts.Defaults.Retention == 0 {
+		opts.Defaults.Retention = domain.DefaultRetention
+	}
+	return &Service{repo: repo, cards: cards, clock: clock, opts: opts}
 }
 
 func (s *Service) now() time.Time {
@@ -71,12 +80,21 @@ func (s *Service) Queue(ctx context.Context, userID uuid.UUID, query QueueQuery)
 		byCard[state.CardID] = state
 	}
 
+	if query.Mode == QueueStale {
+		return staleQueue(cards, byCard, query.Limit), nil
+	}
+
 	now := s.now()
 	var due, fresh []Item
+	retired := 0
 	for _, card := range cards {
 		state, ok := byCard[card.ID]
 		if !ok {
 			fresh = append(fresh, Item{Card: card, State: domain.NewState(userID, card.ID)})
+			continue
+		}
+		if state.IsRetired() {
+			retired++
 			continue
 		}
 		if state.IsDue(now) {
@@ -93,7 +111,7 @@ func (s *Service) Queue(ctx context.Context, userID uuid.UUID, query QueueQuery)
 		if err != nil {
 			return Queue{}, fmt.Errorf("count new cards introduced today: %w", err)
 		}
-		fresh = fresh[:min(len(fresh), max(0, s.newPerDay-introduced))]
+		fresh = fresh[:min(len(fresh), max(0, s.opts.NewPerDay-introduced))]
 	}
 
 	items := append(due, fresh...)
@@ -107,7 +125,30 @@ func (s *Service) Queue(ctx context.Context, userID uuid.UUID, query QueueQuery)
 		Due:      len(due),
 		New:      len(fresh),
 		NewTotal: newTotal,
+		Retired:  retired,
 	}, nil
+}
+
+func staleQueue(cards []Card, byCard map[uuid.UUID]domain.State, limit int) Queue {
+	items := make([]Item, 0, len(byCard))
+	for _, card := range cards {
+		if state, ok := byCard[card.ID]; ok && !state.IsNew() {
+			items = append(items, Item{Card: card, State: state})
+		}
+	}
+	slices.SortStableFunc(items, func(a, b Item) int {
+		if c := cmp.Compare(a.State.ReviewedAt.UnixMicro(), b.State.ReviewedAt.UnixMicro()); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.State.Reviews, b.State.Reviews)
+	})
+	retired := 0
+	for _, item := range items {
+		if item.State.IsRetired() {
+			retired++
+		}
+	}
+	return Queue{Items: items[:min(limit, len(items))], Due: len(items), Retired: retired}
 }
 
 func (s *Service) Answer(ctx context.Context, userID, cardID uuid.UUID, grade domain.Grade) (_ domain.State, err error) {
@@ -117,9 +158,15 @@ func (s *Service) Answer(ctx context.Context, userID, cardID uuid.UUID, grade do
 	))
 	defer func() { telemetry.End(span, err) }()
 
-	if _, err := s.cards.Get(ctx, userID, cardID); err != nil {
+	card, err := s.cards.Get(ctx, userID, cardID)
+	if err != nil {
 		return domain.State{}, fmt.Errorf("get card %s: %w", cardID, err)
 	}
+	settings, err := s.Settings(ctx, userID, card.DeckID)
+	if err != nil {
+		return domain.State{}, err
+	}
+	effective := settings.Settings.Resolve(s.opts.Algorithm)
 
 	state, ok, err := s.repo.Find(ctx, userID, cardID)
 	if err != nil {
@@ -130,15 +177,18 @@ func (s *Service) Answer(ctx context.Context, userID, cardID uuid.UUID, grade do
 	}
 
 	before := state
-	if err := state.Answer(grade, s.now()); err != nil {
+	state, err = domain.Review(state, grade, s.now(), effective)
+	if err != nil {
 		return domain.State{}, err
 	}
-	entry := domain.NewLogEntry(uuid.NewV7(), before, state, grade)
+	entry := domain.NewLogEntry(uuid.NewV7(), before, state, grade, effective.Algorithm)
 	if err := s.repo.Record(ctx, state, entry); err != nil {
 		return domain.State{}, fmt.Errorf("record review of card %s: %w", cardID, err)
 	}
 	answers.Add(ctx, 1, metric.WithAttributes(
 		attribute.String("mneme.grade", grade.String()),
+		attribute.String("mneme.algorithm", string(effective.Algorithm)),
+		attribute.Bool("mneme.retired", state.IsRetired()),
 		attribute.Bool("mneme.new", entry.WasNew),
 	))
 	span.SetAttributes(attribute.Int("mneme.interval_days", state.IntervalDays))
@@ -192,6 +242,83 @@ func (s *Service) Stats(ctx context.Context, userID uuid.UUID, query StatsQuery)
 
 	retention, ok := domain.Retention(days)
 	return Stats{Days: days, Today: days[len(days)-1], Retention: retention, HasRetention: ok}, nil
+}
+
+func (s *Service) States(ctx context.Context, userID uuid.UUID, deckID *uuid.UUID) (_ []domain.State, err error) {
+	ctx, span := tracer.Start(ctx, "review.States")
+	defer func() { telemetry.End(span, err) }()
+
+	cards, err := s.cards.List(ctx, userID, deckID)
+	if err != nil {
+		return nil, fmt.Errorf("list cards: %w", err)
+	}
+	if len(cards) == 0 {
+		return []domain.State{}, nil
+	}
+	ids := make([]uuid.UUID, 0, len(cards))
+	for _, card := range cards {
+		ids = append(ids, card.ID)
+	}
+	states, err := s.repo.ListByCards(ctx, userID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("list review states: %w", err)
+	}
+	return states, nil
+}
+
+func (s *Service) Restore(ctx context.Context, userID, cardID uuid.UUID) (_ domain.State, err error) {
+	ctx, span := tracer.Start(ctx, "review.Restore", trace.WithAttributes(attribute.String("mneme.card_id", cardID.String())))
+	defer func() { telemetry.End(span, err) }()
+
+	if _, err := s.cards.Get(ctx, userID, cardID); err != nil {
+		return domain.State{}, fmt.Errorf("get card %s: %w", cardID, err)
+	}
+	if _, err := s.repo.Restore(ctx, userID, cardID); err != nil {
+		return domain.State{}, err
+	}
+	state, ok, err := s.repo.Find(ctx, userID, cardID)
+	if err != nil {
+		return domain.State{}, fmt.Errorf("find review state of card %s: %w", cardID, err)
+	}
+	if !ok {
+		return domain.NewState(userID, cardID), nil
+	}
+	return state, nil
+}
+
+func (s *Service) Settings(ctx context.Context, userID, deckID uuid.UUID) (DeckSettings, error) {
+	stored, ok, err := s.repo.Settings(ctx, userID, deckID)
+	if err != nil {
+		return DeckSettings{}, err
+	}
+	if !ok {
+		stored = s.opts.Defaults
+	}
+	return DeckSettings{Settings: stored, Effective: stored.Resolve(s.opts.Algorithm).Algorithm, Custom: ok}, nil
+}
+
+func (s *Service) SaveSettings(ctx context.Context, userID, deckID uuid.UUID, settings domain.Settings) (_ DeckSettings, err error) {
+	ctx, span := tracer.Start(ctx, "review.SaveSettings", trace.WithAttributes(attribute.String("mneme.algorithm", string(settings.Algorithm))))
+	defer func() { telemetry.End(span, err) }()
+
+	if err := settings.Validate(); err != nil {
+		return DeckSettings{}, err
+	}
+	exists, err := s.cards.DeckExists(ctx, userID, deckID)
+	if err != nil {
+		return DeckSettings{}, fmt.Errorf("check deck %s: %w", deckID, err)
+	}
+	if !exists {
+		return DeckSettings{}, domain.ErrDeckNotFound
+	}
+	if err := s.repo.SaveSettings(ctx, userID, deckID, settings, s.now()); err != nil {
+		return DeckSettings{}, err
+	}
+	return DeckSettings{Settings: settings, Effective: settings.Resolve(s.opts.Algorithm).Algorithm, Custom: true}, nil
+}
+
+func (s *Service) ForgetDeck(ctx context.Context, userID, deckID uuid.UUID) error {
+	return s.repo.DeleteSettings(ctx, userID, deckID)
 }
 
 func locationOrUTC(loc *time.Location) *time.Location {

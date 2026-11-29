@@ -5,6 +5,7 @@ import "errors"
 var (
 	ErrCardNotFound = errors.New("card not found")
 	ErrInvalid      = errors.New("invalid review")
+	ErrDeckNotFound = errors.New("deck not found")
 )
 
 type ValidationError struct {

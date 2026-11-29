@@ -62,6 +62,11 @@ func (r *Repository) Record(ctx context.Context, state domain.State, entry domai
 			Lapses:       int32(state.Lapses),
 			DueAt:        state.DueAt,
 			ReviewedAt:   state.ReviewedAt,
+			Stability:    state.Stability,
+			Difficulty:   state.Difficulty,
+			Streak:       int32(state.Streak),
+			Reviews:      int32(state.Reviews),
+			RetiredAt:    optionalTime(state.RetiredAt),
 		})
 		if err != nil {
 			return fmt.Errorf("upsert review state: %w", err)
@@ -77,12 +82,56 @@ func (r *Repository) Record(ctx context.Context, state domain.State, entry domai
 			IntervalDays:         int32(entry.IntervalDays),
 			Ease:                 entry.Ease,
 			ReviewedAt:           entry.ReviewedAt,
+			Algorithm:            string(entry.Algorithm),
+			Stability:            entry.Stability,
+			Difficulty:           entry.Difficulty,
 		})
 		if err != nil {
 			return fmt.Errorf("insert review log: %w", err)
 		}
 		return nil
 	})
+}
+
+func (r *Repository) Restore(ctx context.Context, userID, cardID uuid.UUID) (bool, error) {
+	n, err := r.queries.RestoreReviewState(ctx, dbgen.RestoreReviewStateParams{UserID: userID, CardID: cardID})
+	if err != nil {
+		return false, fmt.Errorf("restore review state: %w", err)
+	}
+	return n > 0, nil
+}
+
+func (r *Repository) Settings(ctx context.Context, userID, deckID uuid.UUID) (domain.Settings, bool, error) {
+	row, err := r.queries.GetReviewSettings(ctx, dbgen.GetReviewSettingsParams{UserID: userID, DeckID: deckID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Settings{}, false, nil
+	}
+	if err != nil {
+		return domain.Settings{}, false, fmt.Errorf("select review settings: %w", err)
+	}
+	return domain.Settings{Algorithm: domain.Algorithm(row.Algorithm), RetireAfter: int(row.RetireAfter), Retention: row.Retention}, true, nil
+}
+
+func (r *Repository) SaveSettings(ctx context.Context, userID, deckID uuid.UUID, settings domain.Settings, at time.Time) error {
+	err := r.queries.UpsertReviewSettings(ctx, dbgen.UpsertReviewSettingsParams{
+		UserID:      userID,
+		DeckID:      deckID,
+		Algorithm:   string(settings.Algorithm),
+		RetireAfter: int32(settings.RetireAfter),
+		Retention:   settings.Retention,
+		UpdatedAt:   at,
+	})
+	if err != nil {
+		return fmt.Errorf("upsert review settings: %w", err)
+	}
+	return nil
+}
+
+func (r *Repository) DeleteSettings(ctx context.Context, userID, deckID uuid.UUID) error {
+	if err := r.queries.DeleteReviewSettings(ctx, dbgen.DeleteReviewSettingsParams{UserID: userID, DeckID: deckID}); err != nil {
+		return fmt.Errorf("delete review settings: %w", err)
+	}
+	return nil
 }
 
 func (r *Repository) DeleteByCards(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) error {
@@ -161,7 +210,26 @@ func toDomain(row dbgen.ReviewState) domain.State {
 		IntervalDays: int(row.IntervalDays),
 		Repetitions:  int(row.Repetitions),
 		Lapses:       int(row.Lapses),
+		Stability:    row.Stability,
+		Difficulty:   row.Difficulty,
+		Streak:       int(row.Streak),
+		Reviews:      int(row.Reviews),
 		DueAt:        row.DueAt.UTC(),
 		ReviewedAt:   row.ReviewedAt.UTC(),
+		RetiredAt:    valueTime(row.RetiredAt),
 	}
+}
+
+func optionalTime(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
+}
+
+func valueTime(t *time.Time) time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	return t.UTC()
 }

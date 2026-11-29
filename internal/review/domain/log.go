@@ -14,10 +14,13 @@ type LogEntry struct {
 	PreviousIntervalDays int
 	IntervalDays         int
 	Ease                 float64
+	Algorithm            Algorithm
+	Stability            float64
+	Difficulty           float64
 	ReviewedAt           time.Time
 }
 
-func NewLogEntry(id uuid.UUID, before, after State, grade Grade) LogEntry {
+func NewLogEntry(id uuid.UUID, before, after State, grade Grade, algorithm Algorithm) LogEntry {
 	return LogEntry{
 		ID:                   id,
 		UserID:               after.UserID,
@@ -27,6 +30,9 @@ func NewLogEntry(id uuid.UUID, before, after State, grade Grade) LogEntry {
 		PreviousIntervalDays: before.IntervalDays,
 		IntervalDays:         after.IntervalDays,
 		Ease:                 after.Ease,
+		Algorithm:            algorithm,
+		Stability:            after.Stability,
+		Difficulty:           after.Difficulty,
 		ReviewedAt:           after.ReviewedAt,
 	}
 }

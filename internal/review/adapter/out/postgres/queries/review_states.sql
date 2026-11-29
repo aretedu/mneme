@@ -1,31 +1,41 @@
 -- name: GetReviewState :one
-SELECT user_id, card_id, ease, interval_days, repetitions, lapses, due_at, reviewed_at
+SELECT user_id, card_id, ease, interval_days, repetitions, lapses, due_at, reviewed_at, stability, difficulty, streak, reviews, retired_at
 FROM review_states
 WHERE user_id = $1 AND card_id = $2;
 
 -- name: ListReviewStatesByCards :many
-SELECT user_id, card_id, ease, interval_days, repetitions, lapses, due_at, reviewed_at
+SELECT user_id, card_id, ease, interval_days, repetitions, lapses, due_at, reviewed_at, stability, difficulty, streak, reviews, retired_at
 FROM review_states
 WHERE user_id = $1 AND card_id = ANY(sqlc.arg(card_ids)::uuid[]);
 
 -- name: UpsertReviewState :exec
-INSERT INTO review_states (user_id, card_id, ease, interval_days, repetitions, lapses, due_at, reviewed_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO review_states (user_id, card_id, ease, interval_days, repetitions, lapses, due_at, reviewed_at, stability, difficulty, streak, reviews, retired_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (user_id, card_id) DO UPDATE
 SET ease = EXCLUDED.ease,
     interval_days = EXCLUDED.interval_days,
     repetitions = EXCLUDED.repetitions,
     lapses = EXCLUDED.lapses,
     due_at = EXCLUDED.due_at,
-    reviewed_at = EXCLUDED.reviewed_at;
+    reviewed_at = EXCLUDED.reviewed_at,
+    stability = EXCLUDED.stability,
+    difficulty = EXCLUDED.difficulty,
+    streak = EXCLUDED.streak,
+    reviews = EXCLUDED.reviews,
+    retired_at = EXCLUDED.retired_at;
+
+-- name: RestoreReviewState :execrows
+UPDATE review_states
+SET retired_at = NULL, streak = 0
+WHERE user_id = $1 AND card_id = $2;
 
 -- name: DeleteReviewStatesByCards :exec
 DELETE FROM review_states
 WHERE user_id = $1 AND card_id = ANY(sqlc.arg(card_ids)::uuid[]);
 
 -- name: InsertReviewLog :exec
-INSERT INTO review_log (id, user_id, card_id, grade, was_new, previous_interval_days, interval_days, ease, reviewed_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+INSERT INTO review_log (id, user_id, card_id, grade, was_new, previous_interval_days, interval_days, ease, reviewed_at, algorithm, stability, difficulty)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
 
 -- name: DeleteReviewLogByCards :exec
 DELETE FROM review_log

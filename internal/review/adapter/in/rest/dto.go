@@ -13,6 +13,21 @@ type answerRequest struct {
 	Grade string `json:"grade"`
 }
 
+type settingsRequest struct {
+	Algorithm   string  `json:"algorithm"`
+	RetireAfter int     `json:"retireAfter"`
+	Retention   float64 `json:"retention"`
+}
+
+type settingsResponse struct {
+	Algorithm   string   `json:"algorithm"`
+	Effective   string   `json:"effective"`
+	RetireAfter int      `json:"retireAfter"`
+	Retention   float64  `json:"retention"`
+	Custom      bool     `json:"custom"`
+	Algorithms  []string `json:"algorithms"`
+}
+
 type stateResponse struct {
 	CardID       uuid.UUID  `json:"cardId"`
 	New          bool       `json:"new"`
@@ -20,8 +35,14 @@ type stateResponse struct {
 	IntervalDays int        `json:"intervalDays"`
 	Repetitions  int        `json:"repetitions"`
 	Lapses       int        `json:"lapses"`
+	Stability    float64    `json:"stability"`
+	Difficulty   float64    `json:"difficulty"`
+	Streak       int        `json:"streak"`
+	Reviews      int        `json:"reviews"`
+	Retired      bool       `json:"retired"`
 	DueAt        *time.Time `json:"dueAt"`
 	ReviewedAt   *time.Time `json:"reviewedAt"`
+	RetiredAt    *time.Time `json:"retiredAt"`
 }
 
 type itemResponse struct {
@@ -45,6 +66,7 @@ type queueResponse struct {
 	Due      int            `json:"due"`
 	New      int            `json:"new"`
 	NewTotal int            `json:"newTotal"`
+	Retired  int            `json:"retired"`
 	Cards    []itemResponse `json:"cards"`
 }
 
@@ -71,12 +93,36 @@ func toStateResponse(state domain.State) stateResponse {
 		IntervalDays: state.IntervalDays,
 		Repetitions:  state.Repetitions,
 		Lapses:       state.Lapses,
+		Stability:    state.Stability,
+		Difficulty:   state.Difficulty,
+		Streak:       state.Streak,
+		Reviews:      state.Reviews,
+		Retired:      state.IsRetired(),
 	}
 	if !state.IsNew() {
 		out.DueAt = &state.DueAt
 		out.ReviewedAt = &state.ReviewedAt
 	}
+	if state.IsRetired() {
+		out.RetiredAt = &state.RetiredAt
+	}
 	return out
+}
+
+func toSettingsResponse(s usecase.DeckSettings) settingsResponse {
+	algorithms := make([]string, 0, len(domain.Algorithms)+1)
+	algorithms = append(algorithms, string(domain.AlgorithmAuto))
+	for _, a := range domain.Algorithms {
+		algorithms = append(algorithms, string(a))
+	}
+	return settingsResponse{
+		Algorithm:   string(s.Settings.Algorithm),
+		Effective:   string(s.Effective),
+		RetireAfter: s.Settings.RetireAfter,
+		Retention:   s.Settings.Retention,
+		Custom:      s.Custom,
+		Algorithms:  algorithms,
+	}
 }
 
 func toQueueResponse(queue usecase.Queue) queueResponse {
@@ -93,7 +139,7 @@ func toQueueResponse(queue usecase.Queue) queueResponse {
 			State:   toStateResponse(item.State),
 		})
 	}
-	return queueResponse{Due: queue.Due, New: queue.New, NewTotal: queue.NewTotal, Cards: cards}
+	return queueResponse{Due: queue.Due, New: queue.New, NewTotal: queue.NewTotal, Retired: queue.Retired, Cards: cards}
 }
 
 func toDayResponse(day domain.DayStats) dayResponse {

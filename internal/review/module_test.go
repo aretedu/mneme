@@ -43,6 +43,7 @@ func TestAnswerStoresScheduledState(t *testing.T) {
 	card := usecase.Card{ID: uuid.New(), DeckID: uuid.New(), Title: "Q", Content: "A"}
 	var saved domain.State
 	cards.EXPECT().Get(mock.Anything, testUser, card.ID).Return(card, nil).Once()
+	repo.EXPECT().Settings(mock.Anything, testUser, card.DeckID).Return(domain.Settings{}, false, nil).Once()
 	repo.EXPECT().Find(mock.Anything, testUser, card.ID).Return(domain.State{}, false, nil).Once()
 	repo.EXPECT().Record(mock.Anything, mock.Anything, mock.Anything).
 		Run(func(_ context.Context, state domain.State, _ domain.LogEntry) { saved = state }).
@@ -56,7 +57,8 @@ func TestAnswerStoresScheduledState(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Equal(t, card.ID, saved.CardID)
-	require.Equal(t, testTime.AddDate(0, 0, 1), saved.DueAt)
+	require.Equal(t, testTime.AddDate(0, 0, 3), saved.DueAt)
+	require.InDelta(t, domain.FSRSDefaultWeights[2], saved.Stability, 1e-9)
 }
 
 func TestForgetGoesThroughToRepository(t *testing.T) {

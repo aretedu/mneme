@@ -114,7 +114,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err != nil {
 		return service.App{}, fmt.Errorf("init cards module: %w", err)
 	}
-	reviewModule, err := review.New(cfg.Review, reviewPool, reviewCards{cards: cardsModule})
+	reviewModule, err := review.New(cfg.Review, reviewPool, reviewCards{cards: cardsModule, decks: decksModule})
 	if err != nil {
 		return service.App{}, fmt.Errorf("init review module: %w", err)
 	}
@@ -139,6 +139,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	)
 
 	decksModule.OnDelete(cardsModule.DeleteByDeck)
+	decksModule.OnDelete(reviewModule.ForgetDeck)
 	cardsModule.OnDelete(reviewModule.Forget)
 
 	slog.InfoContext(ctx, "modules ready", "modules", []string{"plugins", "decks", "cards", "review", "registry", "transfer"})

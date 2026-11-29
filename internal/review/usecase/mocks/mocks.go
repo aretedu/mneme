@@ -200,6 +200,302 @@ func (_c *MockReview_Queue_Call) RunAndReturn(run func(ctx context.Context, user
 	return _c
 }
 
+// Restore provides a mock function for the type MockReview
+func (_mock *MockReview) Restore(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (domain.State, error) {
+	ret := _mock.Called(ctx, userID, cardID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Restore")
+	}
+
+	var r0 domain.State
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (domain.State, error)); ok {
+		return returnFunc(ctx, userID, cardID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) domain.State); ok {
+		r0 = returnFunc(ctx, userID, cardID)
+	} else {
+		r0 = ret.Get(0).(domain.State)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, cardID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReview_Restore_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Restore'
+type MockReview_Restore_Call struct {
+	*mock.Call
+}
+
+// Restore is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - cardID uuid.UUID
+func (_e *MockReview_Expecter) Restore(ctx any, userID any, cardID any) *MockReview_Restore_Call {
+	return &MockReview_Restore_Call{Call: _e.mock.On("Restore", ctx, userID, cardID)}
+}
+
+func (_c *MockReview_Restore_Call) Run(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID)) *MockReview_Restore_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReview_Restore_Call) Return(state domain.State, err error) *MockReview_Restore_Call {
+	_c.Call.Return(state, err)
+	return _c
+}
+
+func (_c *MockReview_Restore_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (domain.State, error)) *MockReview_Restore_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveSettings provides a mock function for the type MockReview
+func (_mock *MockReview) SaveSettings(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, settings domain.Settings) (usecase.DeckSettings, error) {
+	ret := _mock.Called(ctx, userID, deckID, settings)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveSettings")
+	}
+
+	var r0 usecase.DeckSettings
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, domain.Settings) (usecase.DeckSettings, error)); ok {
+		return returnFunc(ctx, userID, deckID, settings)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, domain.Settings) usecase.DeckSettings); ok {
+		r0 = returnFunc(ctx, userID, deckID, settings)
+	} else {
+		r0 = ret.Get(0).(usecase.DeckSettings)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, domain.Settings) error); ok {
+		r1 = returnFunc(ctx, userID, deckID, settings)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReview_SaveSettings_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveSettings'
+type MockReview_SaveSettings_Call struct {
+	*mock.Call
+}
+
+// SaveSettings is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - settings domain.Settings
+func (_e *MockReview_Expecter) SaveSettings(ctx any, userID any, deckID any, settings any) *MockReview_SaveSettings_Call {
+	return &MockReview_SaveSettings_Call{Call: _e.mock.On("SaveSettings", ctx, userID, deckID, settings)}
+}
+
+func (_c *MockReview_SaveSettings_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, settings domain.Settings)) *MockReview_SaveSettings_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 domain.Settings
+		if args[3] != nil {
+			arg3 = args[3].(domain.Settings)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReview_SaveSettings_Call) Return(deckSettings usecase.DeckSettings, err error) *MockReview_SaveSettings_Call {
+	_c.Call.Return(deckSettings, err)
+	return _c
+}
+
+func (_c *MockReview_SaveSettings_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, settings domain.Settings) (usecase.DeckSettings, error)) *MockReview_SaveSettings_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Settings provides a mock function for the type MockReview
+func (_mock *MockReview) Settings(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (usecase.DeckSettings, error) {
+	ret := _mock.Called(ctx, userID, deckID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Settings")
+	}
+
+	var r0 usecase.DeckSettings
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (usecase.DeckSettings, error)); ok {
+		return returnFunc(ctx, userID, deckID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) usecase.DeckSettings); ok {
+		r0 = returnFunc(ctx, userID, deckID)
+	} else {
+		r0 = ret.Get(0).(usecase.DeckSettings)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, deckID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReview_Settings_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Settings'
+type MockReview_Settings_Call struct {
+	*mock.Call
+}
+
+// Settings is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+func (_e *MockReview_Expecter) Settings(ctx any, userID any, deckID any) *MockReview_Settings_Call {
+	return &MockReview_Settings_Call{Call: _e.mock.On("Settings", ctx, userID, deckID)}
+}
+
+func (_c *MockReview_Settings_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID)) *MockReview_Settings_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReview_Settings_Call) Return(deckSettings usecase.DeckSettings, err error) *MockReview_Settings_Call {
+	_c.Call.Return(deckSettings, err)
+	return _c
+}
+
+func (_c *MockReview_Settings_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (usecase.DeckSettings, error)) *MockReview_Settings_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// States provides a mock function for the type MockReview
+func (_mock *MockReview) States(ctx context.Context, userID uuid.UUID, deckID *uuid.UUID) ([]domain.State, error) {
+	ret := _mock.Called(ctx, userID, deckID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for States")
+	}
+
+	var r0 []domain.State
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *uuid.UUID) ([]domain.State, error)); ok {
+		return returnFunc(ctx, userID, deckID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *uuid.UUID) []domain.State); ok {
+		r0 = returnFunc(ctx, userID, deckID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.State)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, *uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, deckID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReview_States_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'States'
+type MockReview_States_Call struct {
+	*mock.Call
+}
+
+// States is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID *uuid.UUID
+func (_e *MockReview_Expecter) States(ctx any, userID any, deckID any) *MockReview_States_Call {
+	return &MockReview_States_Call{Call: _e.mock.On("States", ctx, userID, deckID)}
+}
+
+func (_c *MockReview_States_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID *uuid.UUID)) *MockReview_States_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 *uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(*uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReview_States_Call) Return(states []domain.State, err error) *MockReview_States_Call {
+	_c.Call.Return(states, err)
+	return _c
+}
+
+func (_c *MockReview_States_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID *uuid.UUID) ([]domain.State, error)) *MockReview_States_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Stats provides a mock function for the type MockReview
 func (_mock *MockReview) Stats(ctx context.Context, userID uuid.UUID, query usecase.StatsQuery) (usecase.Stats, error) {
 	ret := _mock.Called(ctx, userID, query)
@@ -306,6 +602,78 @@ type MockCards_Expecter struct {
 
 func (_m *MockCards) EXPECT() *MockCards_Expecter {
 	return &MockCards_Expecter{mock: &_m.Mock}
+}
+
+// DeckExists provides a mock function for the type MockCards
+func (_mock *MockCards) DeckExists(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (bool, error) {
+	ret := _mock.Called(ctx, userID, deckID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeckExists")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (bool, error)); ok {
+		return returnFunc(ctx, userID, deckID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) bool); ok {
+		r0 = returnFunc(ctx, userID, deckID)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, deckID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCards_DeckExists_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeckExists'
+type MockCards_DeckExists_Call struct {
+	*mock.Call
+}
+
+// DeckExists is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+func (_e *MockCards_Expecter) DeckExists(ctx any, userID any, deckID any) *MockCards_DeckExists_Call {
+	return &MockCards_DeckExists_Call{Call: _e.mock.On("DeckExists", ctx, userID, deckID)}
+}
+
+func (_c *MockCards_DeckExists_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID)) *MockCards_DeckExists_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCards_DeckExists_Call) Return(b bool, err error) *MockCards_DeckExists_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockCards_DeckExists_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (bool, error)) *MockCards_DeckExists_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // Get provides a mock function for the type MockCards
@@ -717,6 +1085,69 @@ func (_c *MockRepository_DeleteByCards_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// DeleteSettings provides a mock function for the type MockRepository
+func (_mock *MockRepository) DeleteSettings(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) error {
+	ret := _mock.Called(ctx, userID, deckID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteSettings")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, userID, deckID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_DeleteSettings_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteSettings'
+type MockRepository_DeleteSettings_Call struct {
+	*mock.Call
+}
+
+// DeleteSettings is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+func (_e *MockRepository_Expecter) DeleteSettings(ctx any, userID any, deckID any) *MockRepository_DeleteSettings_Call {
+	return &MockRepository_DeleteSettings_Call{Call: _e.mock.On("DeleteSettings", ctx, userID, deckID)}
+}
+
+func (_c *MockRepository_DeleteSettings_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID)) *MockRepository_DeleteSettings_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_DeleteSettings_Call) Return(err error) *MockRepository_DeleteSettings_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_DeleteSettings_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) error) *MockRepository_DeleteSettings_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Find provides a mock function for the type MockRepository
 func (_mock *MockRepository) Find(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (domain.State, bool, error) {
 	ret := _mock.Called(ctx, userID, cardID)
@@ -928,6 +1359,231 @@ func (_c *MockRepository_Record_Call) Return(err error) *MockRepository_Record_C
 }
 
 func (_c *MockRepository_Record_Call) RunAndReturn(run func(ctx context.Context, state domain.State, entry domain.LogEntry) error) *MockRepository_Record_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Restore provides a mock function for the type MockRepository
+func (_mock *MockRepository) Restore(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (bool, error) {
+	ret := _mock.Called(ctx, userID, cardID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Restore")
+	}
+
+	var r0 bool
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (bool, error)); ok {
+		return returnFunc(ctx, userID, cardID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) bool); ok {
+		r0 = returnFunc(ctx, userID, cardID)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID, cardID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_Restore_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Restore'
+type MockRepository_Restore_Call struct {
+	*mock.Call
+}
+
+// Restore is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - cardID uuid.UUID
+func (_e *MockRepository_Expecter) Restore(ctx any, userID any, cardID any) *MockRepository_Restore_Call {
+	return &MockRepository_Restore_Call{Call: _e.mock.On("Restore", ctx, userID, cardID)}
+}
+
+func (_c *MockRepository_Restore_Call) Run(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID)) *MockRepository_Restore_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_Restore_Call) Return(b bool, err error) *MockRepository_Restore_Call {
+	_c.Call.Return(b, err)
+	return _c
+}
+
+func (_c *MockRepository_Restore_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (bool, error)) *MockRepository_Restore_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveSettings provides a mock function for the type MockRepository
+func (_mock *MockRepository) SaveSettings(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, settings domain.Settings, at time.Time) error {
+	ret := _mock.Called(ctx, userID, deckID, settings, at)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveSettings")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, domain.Settings, time.Time) error); ok {
+		r0 = returnFunc(ctx, userID, deckID, settings, at)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_SaveSettings_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveSettings'
+type MockRepository_SaveSettings_Call struct {
+	*mock.Call
+}
+
+// SaveSettings is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - settings domain.Settings
+//   - at time.Time
+func (_e *MockRepository_Expecter) SaveSettings(ctx any, userID any, deckID any, settings any, at any) *MockRepository_SaveSettings_Call {
+	return &MockRepository_SaveSettings_Call{Call: _e.mock.On("SaveSettings", ctx, userID, deckID, settings, at)}
+}
+
+func (_c *MockRepository_SaveSettings_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, settings domain.Settings, at time.Time)) *MockRepository_SaveSettings_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 domain.Settings
+		if args[3] != nil {
+			arg3 = args[3].(domain.Settings)
+		}
+		var arg4 time.Time
+		if args[4] != nil {
+			arg4 = args[4].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_SaveSettings_Call) Return(err error) *MockRepository_SaveSettings_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_SaveSettings_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, settings domain.Settings, at time.Time) error) *MockRepository_SaveSettings_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Settings provides a mock function for the type MockRepository
+func (_mock *MockRepository) Settings(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (domain.Settings, bool, error) {
+	ret := _mock.Called(ctx, userID, deckID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Settings")
+	}
+
+	var r0 domain.Settings
+	var r1 bool
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (domain.Settings, bool, error)); ok {
+		return returnFunc(ctx, userID, deckID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) domain.Settings); ok {
+		r0 = returnFunc(ctx, userID, deckID)
+	} else {
+		r0 = ret.Get(0).(domain.Settings)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) bool); ok {
+		r1 = returnFunc(ctx, userID, deckID)
+	} else {
+		r1 = ret.Get(1).(bool)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r2 = returnFunc(ctx, userID, deckID)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockRepository_Settings_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Settings'
+type MockRepository_Settings_Call struct {
+	*mock.Call
+}
+
+// Settings is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+func (_e *MockRepository_Expecter) Settings(ctx any, userID any, deckID any) *MockRepository_Settings_Call {
+	return &MockRepository_Settings_Call{Call: _e.mock.On("Settings", ctx, userID, deckID)}
+}
+
+func (_c *MockRepository_Settings_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID)) *MockRepository_Settings_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_Settings_Call) Return(settings domain.Settings, b bool, err error) *MockRepository_Settings_Call {
+	_c.Call.Return(settings, b, err)
+	return _c
+}
+
+func (_c *MockRepository_Settings_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (domain.Settings, bool, error)) *MockRepository_Settings_Call {
 	_c.Call.Return(run)
 	return _c
 }

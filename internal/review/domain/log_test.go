@@ -15,7 +15,7 @@ func TestNewLogEntry(t *testing.T) {
 	after := before
 	require.NoError(t, after.Answer(domain.GradeEasy, now))
 
-	entry := domain.NewLogEntry(id, before, after, domain.GradeEasy)
+	entry := domain.NewLogEntry(id, before, after, domain.GradeEasy, domain.AlgorithmSM2)
 
 	require.Equal(t, domain.LogEntry{
 		ID:                   id,
@@ -26,6 +26,7 @@ func TestNewLogEntry(t *testing.T) {
 		PreviousIntervalDays: 6,
 		IntervalDays:         21,
 		Ease:                 after.Ease,
+		Algorithm:            domain.AlgorithmSM2,
 		ReviewedAt:           now,
 	}, entry)
 }
@@ -35,7 +36,7 @@ func TestNewLogEntryForNewCard(t *testing.T) {
 	after := before
 	require.NoError(t, after.Answer(domain.GradeGood, now))
 
-	entry := domain.NewLogEntry(uuid.New(), before, after, domain.GradeGood)
+	entry := domain.NewLogEntry(uuid.New(), before, after, domain.GradeGood, domain.AlgorithmSM2)
 
 	require.True(t, entry.WasNew)
 	require.Zero(t, entry.PreviousIntervalDays)

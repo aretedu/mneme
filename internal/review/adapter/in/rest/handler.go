@@ -37,6 +37,101 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("GET /api/review/queue", handle(h.queue))
 	mux.Handle("POST /api/review/cards/{id}", handle(h.answer))
 	mux.Handle("GET /api/review/stats", handle(h.stats))
+	mux.Handle("GET /api/review/states", handle(h.states))
+	mux.Handle("POST /api/review/cards/{id}/restore", handle(h.restore))
+	mux.Handle("GET /api/review/settings", handle(h.settings))
+	mux.Handle("PUT /api/review/settings", handle(h.saveSettings))
+}
+
+func (h *Handler) states(w http.ResponseWriter, r *http.Request) error {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
+		return err
+	}
+	deckID, err := deckFilter(r)
+	if err != nil {
+		return err
+	}
+	states, err := h.review.States(r.Context(), userID, deckID)
+	if err != nil {
+		return err
+	}
+	out := make([]stateResponse, 0, len(states))
+	for _, state := range states {
+		out = append(out, toStateResponse(state))
+	}
+	return httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h *Handler) restore(w http.ResponseWriter, r *http.Request) error {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
+		return err
+	}
+	cardID, ok := httpx.PathUUID(r, "id")
+	if !ok {
+		return domain.ErrCardNotFound
+	}
+	state, err := h.review.Restore(r.Context(), userID, cardID)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, toStateResponse(state))
+}
+
+func (h *Handler) settings(w http.ResponseWriter, r *http.Request) error {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
+		return err
+	}
+	deckID, err := requiredDeck(r)
+	if err != nil {
+		return err
+	}
+	settings, err := h.review.Settings(r.Context(), userID, deckID)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, toSettingsResponse(settings))
+}
+
+func (h *Handler) saveSettings(w http.ResponseWriter, r *http.Request) error {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
+		return err
+	}
+	deckID, err := requiredDeck(r)
+	if err != nil {
+		return err
+	}
+	req, err := httpx.DecodeJSON[settingsRequest](w, r, h.maxBodyBytes)
+	if err != nil {
+		return err
+	}
+	algorithm, err := domain.ParseAlgorithm(req.Algorithm)
+	if err != nil {
+		return err
+	}
+	settings, err := h.review.SaveSettings(r.Context(), userID, deckID, domain.Settings{
+		Algorithm:   algorithm,
+		RetireAfter: req.RetireAfter,
+		Retention:   req.Retention,
+	})
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, toSettingsResponse(settings))
+}
+
+func requiredDeck(r *http.Request) (uuid.UUID, error) {
+	deckID, err := deckFilter(r)
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	if deckID == nil {
+		return uuid.Nil(), httpx.NewError(http.StatusBadRequest, "deck id is required")
+	}
+	return *deckID, nil
 }
 
 func handle(fn httpx.HandlerFunc) http.Handler {
@@ -115,7 +210,15 @@ func queueQuery(r *http.Request) (usecase.QueueQuery, error) {
 	if err != nil {
 		return usecase.QueueQuery{}, err
 	}
-	return usecase.QueueQuery{DeckID: deckID, Limit: limit, Location: loc}, nil
+	mode := usecase.QueueMode(r.URL.Query().Get("mode"))
+	switch mode {
+	case "":
+		mode = usecase.QueueDue
+	case usecase.QueueDue, usecase.QueueStale:
+	default:
+		return usecase.QueueQuery{}, httpx.NewError(http.StatusBadRequest, "mode must be due or stale")
+	}
+	return usecase.QueueQuery{DeckID: deckID, Limit: limit, Location: loc, Mode: mode}, nil
 }
 
 func statsQuery(r *http.Request) (usecase.StatsQuery, error) {
@@ -174,6 +277,9 @@ func timezone(r *http.Request) (*time.Location, error) {
 }
 
 func mapError(err error) *httpx.Error {
+	if errors.Is(err, domain.ErrDeckNotFound) {
+		return httpx.NewError(http.StatusNotFound, domain.ErrDeckNotFound.Error())
+	}
 	if errors.Is(err, domain.ErrCardNotFound) {
 		return httpx.NewError(http.StatusNotFound, domain.ErrCardNotFound.Error())
 	}

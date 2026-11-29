@@ -1,7 +1,7 @@
 ## mneme-cards
 
 Flashcards with spaced repetition for the mneme platform: decks, cards with photos,
-SM-2 review, a deck registry and import/export. One service, five modules. Shared Go code lives in
+spaced repetition review, a deck registry and import/export. One service, five modules. Shared Go code lives in
 [mneme-kit](../kit), the local stack (postgres, gateway, observability) in [mneme-infra](../infra),
 the UI in [mneme-web](../web).
 
@@ -11,11 +11,11 @@ the UI in [mneme-web](../web).
 - `internal/app` — config loading (`config.go`), dependency wiring, middleware chain, run, graceful shutdown (`app.go`)
 - `internal/<module>/module.go` — module constructor, routes and the API other modules may use
 - modules: `plugins` (card extensions), `decks` (with visibility), `cards` (every card belongs to one deck, at most one photo),
-  `review` (SM-2 scheduling), `registry` (public and shared decks, copies),
+  `review` (FSRS, SM-2 or Leitner scheduling per deck), `registry` (public and shared decks, copies),
   `transfer` (import/export; parsers in `internal/transfer/format`)
 - modules never import each other; `internal/app` wires them through consumer-side ports
   (`bridge.go` adapts cards for review) and delete hooks:
-  deleting a deck deletes its cards, deleting a card deletes its review state
+  deleting a deck deletes its cards, deleting a card deletes its review state, deleting a deck drops its review settings
 - infrastructure code (http server, middleware, auth header, logging, postgres, telemetry) comes from `mneme-kit`
 - `.sqlc.yaml`, `.mockery.yaml` — codegen configs in the project root
 
@@ -49,6 +49,9 @@ state belongs to a user; other users' data behaves as not found.
 | `MNEME_REVIEW_DATABASE_URL` | required |
 | `MNEME_REVIEW_MAX_BODY_BYTES` | `65536` |
 | `MNEME_REVIEW_NEW_CARDS_PER_DAY` | `20` |
+| `MNEME_REVIEW_ALGORITHM` | `fsrs` (`sm2`, `leitner`), used by decks set to `auto` |
+| `MNEME_REVIEW_RETIRE_AFTER` | `0` (never), default for decks without settings |
+| `MNEME_REVIEW_RETENTION` | `0.9`, default FSRS target |
 | `MNEME_CARDS_MAX_IMAGE_BYTES` | `10485760` |
 | `MNEME_DRIVE_GRPC_TARGET` | required, mneme-drive gRPC (photo files) |
 | `MNEME_DRIVE_TIMEOUT` | `30s` |
@@ -79,7 +82,10 @@ so the URLs may point to one database or to separate ones.
 | `GET` | `/api/cards?deckId=` | `deckId` is optional |
 | `POST` | `/api/cards` | `{"deckId","title","content"}` or `{"deckId","front","back"}` documents, unknown deck → 422 |
 | `GET` `PUT` `DELETE` | `/api/cards/{id}` | `PUT` may move the card to another deck |
-| `GET` | `/api/review/queue?deckId=&limit=` | due cards (oldest first), then new ones; `limit` 1..100, default 20 |
+| `GET` | `/api/review/queue?deckId=&limit=&mode=` | `due` (default): due cards (oldest first), then new ones, retired skipped; `stale`: reviewed cards, least recently reviewed first; `limit` 1..100, default 20 |
+| `GET` | `/api/review/states?deckId=` | review states of the deck's cards (reviews, streak, retired, last review) |
+| `POST` | `/api/review/cards/{id}/restore` | bring a retired card back into review |
+| `GET` `PUT` | `/api/review/settings?deckId=` | `{"algorithm":"auto"\|"fsrs"\|"sm2"\|"leitner","retireAfter":0..20,"retention":0.7..0.97}`; GET also returns `effective`, `custom` and `algorithms` |
 | `GET` | `/api/review/stats?deckId=&days=` | per-day reviews, again and new cards, today, retention; `days` 1..365, default 30 |
 | `POST` | `/api/review/cards/{id}` | `{"grade":"again"\|"hard"\|"good"\|"easy"}` → new state |
 | `PUT` `GET` `DELETE` | `/api/cards/{id}/image` | `PUT` takes the raw image (`Content-Type` jpeg, png or webp) |
@@ -124,7 +130,7 @@ author, where it may be placed (inline, block) and a parameter schema
 default, length, range, enum values and pattern). The server validates every
 node against its schema and rejects unknown parameters, so clients build
 their editors from `GET /api/plugins`. Built-in plugins add server hooks for
-plain text, spoken text and voice; rendering happens on the client as a pure
+plain text and spoken text; rendering happens on the client as a pure
 function of the parameters, which is the contract a future user-written
 plugin language will target. Built-ins:
 
@@ -133,15 +139,14 @@ plugin language will target. Built-ins:
 | `math` | inline, block | `latex` (no `\href`, `\url`, macros, includes), `speak` |
 | `code` | block | `language` (enum), `code` |
 | `cloze` | inline | `answer`, `hint`: hidden on the front during review |
-| `voice` | block | `voice` (`voice:<id>` or `character:<uuid>`), `text`, `autoplay` |
 
 `GET /api/registry/plugins?q=` lists published plugins with the caller's
 install state; installs live in the plugins module (`user_plugins`). The editor
 offers installed plugins only, while documents are validated against every
 available plugin, so copied decks keep working. `mneme.cards.v1.DeckContentService`
 gives audio the spoken text of every side (math is read by its `speak`
-text, code is skipped, cloze is read in full) and the voice of the side's
-`voice` block.
+text, code is skipped, cloze is read in full) for audio lessons. The former `voice` plugin is gone:
+migrations drop its blocks from cards and its install rows.
 
 ## photos
 
@@ -203,11 +208,26 @@ Input is treated as hostile:
   cards cannot be created; at most 2 imports run at once, others wait 5 s and get 429
 - export filenames are derived from the deck name with letters and digits only
 
-Scheduling is SM-2: ease starts at 2.5 (min 1.3), good gives 1 → 6 → interval × ease days,
-hard −0.15 ease and ×1.2, easy +0.15 ease and ×1.3, again −0.2 ease, counts a lapse
-and brings the card back in 10 minutes.
-Every answer is also appended to `review_log` (grade, previous and new interval, ease)
-in the same transaction as the state update; deleting a card deletes its history.
+Scheduling is pluggable per deck (`review_settings`, one row per user and deck; no row
+means the defaults). Every algorithm brings an `again` card back in 10 minutes and counts
+a lapse when it had been learned:
+
+| id | algorithm | how |
+| --- | --- | --- |
+| `fsrs` | FSRS-5 (Ye et al., 2022–2024; the scheduler of Anki ≥ 23.10) | stability and difficulty per card, default weights, interval = time until recall probability falls to the deck's `retention` (0.70–0.97, default 0.90); same-day answers use the short-term formula; SM-2 states are taken over by mapping interval → stability and ease → difficulty |
+| `sm2` | SuperMemo-2 (Woźniak, 1990) | ease starts at 2.5 (min 1.3), good gives 1 → 6 → interval × ease days, hard −0.15 ease and ×1.2, easy +0.15 ease and ×1.3, again −0.2 ease |
+| `leitner` | Leitner boxes (1972) | boxes of 1, 3, 7, 14, 30, 60, 120, 240 days; good moves one box up, easy two, hard stays, again goes back to the start |
+| `auto` | | the service default `MNEME_REVIEW_ALGORITHM` (`fsrs`) |
+
+Retiring: after `retireAfter` consecutive good/easy answers (0 = never, up to 20) a card
+leaves the due queue but stays in the deck; `again` resets the streak and brings a
+retired card back, `POST /api/review/cards/{id}/restore` does the same by hand. Every
+state keeps `reviews` (answers in total), `streak` and `reviewedAt`; the `stale` queue
+returns every reviewed card, retired ones included, least recently reviewed first.
+
+Every answer is also appended to `review_log` (grade, previous and new interval, ease,
+algorithm, stability, difficulty) in the same transaction as the state update, so FSRS
+weights can later be fitted per user; deleting a card deletes its history.
 
 "Today" is the day in the `X-Timezone` request header (IANA name, the frontend sends
 the browser's zone; UTC when absent, 400 when unknown). The queue shows at most
@@ -230,7 +250,7 @@ Traces, metrics and logs are pushed over OTLP/HTTP when the
   deletion cascade; every log line carries `trace_id` and `span_id`
 - metrics: `http.server.*` by route and status, `db.client.operation.duration`
   by module and query, pgx pool stats, Go runtime, and domain counters
-  `mneme.review.answers{mneme.grade,mneme.new}`, `mneme.{decks,cards}.{created,deleted}`,
+  `mneme.review.answers{mneme.grade,mneme.new,mneme.algorithm,mneme.retired}`, `mneme.{decks,cards}.{created,deleted}`,
   `mneme.cards.images_stored`, `mneme.decks.{copied,visibility_changes}`,
   `mneme.transfer.imports{mneme.outcome}`, `mneme.transfer.exports`
 

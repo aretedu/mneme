@@ -64,7 +64,7 @@ func TestQueue(t *testing.T) {
 	due := usecase.Card{ID: uuid.New(), DeckID: testDeck, Title: "Q2", Content: "A2"}
 	dueState := domain.NewState(testUser, due.ID)
 	require.NoError(t, dueState.Answer(domain.GradeGood, testTime))
-	review.EXPECT().Queue(mock.Anything, testUser, usecase.QueueQuery{DeckID: &testDeck, Limit: 5, Location: time.UTC}).
+	review.EXPECT().Queue(mock.Anything, testUser, usecase.QueueQuery{DeckID: &testDeck, Limit: 5, Location: time.UTC, Mode: usecase.QueueDue}).
 		Return(usecase.Queue{
 			Items: []usecase.Item{
 				{Card: due, State: dueState},
@@ -82,26 +82,29 @@ func TestQueue(t *testing.T) {
 		"due": 1,
 		"new": 3,
 		"newTotal": 7,
+		"retired": 0,
 		"cards": [
 			{"id":%q,"deckId":%q,"title":"Q2","content":"A2","front":{"blocks":[]},"back":{"blocks":[]},"image":null,"state":{
 				"cardId":%q,"new":false,"ease":2.5,"intervalDays":1,"repetitions":1,"lapses":0,
-				"dueAt":"2026-11-04T12:00:00Z","reviewedAt":"2026-11-03T12:00:00Z"}},
+				"stability":0,"difficulty":0,"streak":1,"reviews":1,"retired":false,
+				"dueAt":"2026-11-04T12:00:00Z","reviewedAt":"2026-11-03T12:00:00Z","retiredAt":null}},
 			{"id":%q,"deckId":%q,"title":"Q1","content":"A1","front":{"blocks":[]},"back":{"blocks":[]},"image":null,"state":{
 				"cardId":%q,"new":true,"ease":2.5,"intervalDays":0,"repetitions":0,"lapses":0,
-				"dueAt":null,"reviewedAt":null}}
+				"stability":0,"difficulty":0,"streak":0,"reviews":0,"retired":false,
+				"dueAt":null,"reviewedAt":null,"retiredAt":null}}
 		]
 	}`, due.ID, testDeck, due.ID, fresh.ID, testDeck, fresh.ID), rec.Body.String())
 }
 
 func TestQueueDefaults(t *testing.T) {
 	mux, review := newMux(t)
-	review.EXPECT().Queue(mock.Anything, testUser, usecase.QueueQuery{Limit: rest.DefaultQueueLimit, Location: time.UTC}).
+	review.EXPECT().Queue(mock.Anything, testUser, usecase.QueueQuery{Limit: rest.DefaultQueueLimit, Location: time.UTC, Mode: usecase.QueueDue}).
 		Return(usecase.Queue{}, nil).Once()
 
 	rec := do(mux, http.MethodGet, "/api/review/queue", "")
 
 	require.Equal(t, http.StatusOK, rec.Code)
-	require.JSONEq(t, `{"due":0,"new":0,"newTotal":0,"cards":[]}`, rec.Body.String())
+	require.JSONEq(t, `{"due":0,"new":0,"newTotal":0,"retired":0,"cards":[]}`, rec.Body.String())
 }
 
 func TestQueueRejectsInvalidParameters(t *testing.T) {
@@ -228,8 +231,78 @@ func TestAnswer(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.JSONEq(t, fmt.Sprintf(`{
 		"cardId":%q,"new":false,"ease":2.65,"intervalDays":4,"repetitions":1,"lapses":0,
-		"dueAt":"2026-11-07T12:00:00Z","reviewedAt":"2026-11-03T12:00:00Z"
+		"stability":0,"difficulty":0,"streak":1,"reviews":1,"retired":false,
+		"dueAt":"2026-11-07T12:00:00Z","reviewedAt":"2026-11-03T12:00:00Z","retiredAt":null
 	}`, cardID), rec.Body.String())
+}
+
+func TestQueueStaleMode(t *testing.T) {
+	mux, review := newMux(t)
+	review.EXPECT().Queue(mock.Anything, testUser, usecase.QueueQuery{Limit: rest.DefaultQueueLimit, Location: time.UTC, Mode: usecase.QueueStale}).
+		Return(usecase.Queue{}, nil).Once()
+
+	rec := do(mux, http.MethodGet, "/api/review/queue?mode=stale", "")
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, http.StatusBadRequest, do(mux, http.MethodGet, "/api/review/queue?mode=random", "").Code)
+}
+
+func TestSettings(t *testing.T) {
+	mux, review := newMux(t)
+	review.EXPECT().Settings(mock.Anything, testUser, testDeck).Return(usecase.DeckSettings{
+		Settings:  domain.Settings{Algorithm: domain.AlgorithmAuto, Retention: 0.9},
+		Effective: domain.AlgorithmFSRS,
+	}, nil).Once()
+
+	rec := do(mux, http.MethodGet, "/api/review/settings?deckId="+testDeck.String(), "")
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.JSONEq(t, `{"algorithm":"auto","effective":"fsrs","retireAfter":0,"retention":0.9,"custom":false,"algorithms":["auto","sm2","fsrs","leitner"]}`, rec.Body.String())
+	require.Equal(t, http.StatusBadRequest, do(mux, http.MethodGet, "/api/review/settings", "").Code)
+}
+
+func TestSaveSettings(t *testing.T) {
+	mux, review := newMux(t)
+	want := domain.Settings{Algorithm: domain.AlgorithmLeitner, RetireAfter: 3, Retention: 0.85}
+	review.EXPECT().SaveSettings(mock.Anything, testUser, testDeck, want).
+		Return(usecase.DeckSettings{Settings: want, Effective: domain.AlgorithmLeitner, Custom: true}, nil).Once()
+
+	rec := do(mux, http.MethodPut, "/api/review/settings?deckId="+testDeck.String(), `{"algorithm":"leitner","retireAfter":3,"retention":0.85}`)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), `"custom":true`)
+	require.Equal(t, http.StatusUnprocessableEntity, do(mux, http.MethodPut, "/api/review/settings?deckId="+testDeck.String(), `{"algorithm":"anki"}`).Code)
+}
+
+func TestSaveSettingsUnknownDeck(t *testing.T) {
+	mux, review := newMux(t)
+	review.EXPECT().SaveSettings(mock.Anything, testUser, testDeck, mock.Anything).Return(usecase.DeckSettings{}, domain.ErrDeckNotFound).Once()
+
+	rec := do(mux, http.MethodPut, "/api/review/settings?deckId="+testDeck.String(), `{"algorithm":"auto","retention":0.9}`)
+
+	require.Equal(t, http.StatusNotFound, rec.Code)
+}
+
+func TestRestore(t *testing.T) {
+	mux, review := newMux(t)
+	cardID := uuid.New()
+	review.EXPECT().Restore(mock.Anything, testUser, cardID).Return(domain.NewState(testUser, cardID), nil).Once()
+
+	rec := do(mux, http.MethodPost, "/api/review/cards/"+cardID.String()+"/restore", "")
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), `"retired":false`)
+}
+
+func TestStates(t *testing.T) {
+	mux, review := newMux(t)
+	state := domain.NewState(testUser, uuid.New())
+	review.EXPECT().States(mock.Anything, testUser, &testDeck).Return([]domain.State{state}, nil).Once()
+
+	rec := do(mux, http.MethodGet, "/api/review/states?deckId="+testDeck.String(), "")
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), state.CardID.String())
 }
 
 func TestAnswerRejectsUnknownGrade(t *testing.T) {

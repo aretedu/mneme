@@ -8,12 +8,15 @@ import (
 	"github.com/aretedu/mneme-cards/internal/cards"
 	cardsdomain "github.com/aretedu/mneme-cards/internal/cards/domain"
 	cardsusecase "github.com/aretedu/mneme-cards/internal/cards/usecase"
+	"github.com/aretedu/mneme-cards/internal/decks"
+	decksdomain "github.com/aretedu/mneme-cards/internal/decks/domain"
 	reviewdomain "github.com/aretedu/mneme-cards/internal/review/domain"
 	reviewusecase "github.com/aretedu/mneme-cards/internal/review/usecase"
 )
 
 type reviewCards struct {
 	cards *cards.Module
+	decks *decks.Module
 }
 
 var _ reviewusecase.Cards = reviewCards{}
@@ -40,6 +43,17 @@ func (r reviewCards) List(ctx context.Context, userID uuid.UUID, deckID *uuid.UU
 		out = append(out, toReviewCard(card))
 	}
 	return out, nil
+}
+
+func (r reviewCards) DeckExists(ctx context.Context, userID, deckID uuid.UUID) (bool, error) {
+	_, err := r.decks.Get(ctx, userID, deckID)
+	if errors.Is(err, decksdomain.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func toReviewCard(card cardsdomain.Card) reviewusecase.Card {

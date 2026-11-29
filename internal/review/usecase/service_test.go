@@ -35,7 +35,7 @@ func newFixture(t *testing.T) fixture {
 
 	repo := mocks.NewMockRepository(t)
 	cards := mocks.NewMockCards(t)
-	svc := usecase.NewService(repo, cards, func() time.Time { return testTime }, newPerDay)
+	svc := usecase.NewService(repo, cards, func() time.Time { return testTime }, usecase.Options{NewPerDay: newPerDay, Algorithm: domain.AlgorithmSM2})
 	return fixture{svc: svc, repo: repo, cards: cards}
 }
 
@@ -163,6 +163,7 @@ func TestAnswerNewCardCreatesState(t *testing.T) {
 		logged domain.LogEntry
 	)
 	f.cards.EXPECT().Get(mock.Anything, testUser, card.ID).Return(card, nil).Once()
+	f.repo.EXPECT().Settings(mock.Anything, testUser, testDeck).Return(domain.Settings{}, false, nil).Once()
 	f.repo.EXPECT().Find(mock.Anything, testUser, card.ID).Return(domain.State{}, false, nil).Once()
 	f.repo.EXPECT().Record(mock.Anything, mock.Anything, mock.Anything).
 		Run(func(_ context.Context, state domain.State, entry domain.LogEntry) {
@@ -176,7 +177,7 @@ func TestAnswerNewCardCreatesState(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, saved, state)
 	require.NotEqual(t, uuid.Nil(), logged.ID)
-	require.Equal(t, domain.NewLogEntry(logged.ID, domain.NewState(testUser, card.ID), state, domain.GradeGood), logged)
+	require.Equal(t, domain.NewLogEntry(logged.ID, domain.NewState(testUser, card.ID), state, domain.GradeGood, domain.AlgorithmSM2), logged)
 	require.Equal(t, testUser, state.UserID)
 	require.Equal(t, card.ID, state.CardID)
 	require.Equal(t, 1, state.Repetitions)
@@ -190,6 +191,7 @@ func TestAnswerAdvancesExistingState(t *testing.T) {
 	card := newCard("a")
 	existing := stateDueAt(card, testTime)
 	f.cards.EXPECT().Get(mock.Anything, testUser, card.ID).Return(card, nil).Once()
+	f.repo.EXPECT().Settings(mock.Anything, testUser, testDeck).Return(domain.Settings{}, false, nil).Once()
 	f.repo.EXPECT().Find(mock.Anything, testUser, card.ID).Return(existing, true, nil).Once()
 	f.repo.EXPECT().Record(mock.Anything, mock.Anything, mock.Anything).
 		Run(func(_ context.Context, _ domain.State, entry domain.LogEntry) {
@@ -223,6 +225,7 @@ func TestAnswerInvalidGradeIsNotStored(t *testing.T) {
 	f := newFixture(t)
 	card := newCard("a")
 	f.cards.EXPECT().Get(mock.Anything, testUser, card.ID).Return(card, nil).Once()
+	f.repo.EXPECT().Settings(mock.Anything, testUser, testDeck).Return(domain.Settings{}, false, nil).Once()
 	f.repo.EXPECT().Find(mock.Anything, testUser, card.ID).Return(domain.State{}, false, nil).Once()
 
 	_, err := f.svc.Answer(ctx, testUser, card.ID, domain.Grade(9))
@@ -238,6 +241,7 @@ func TestAnswerRepositoryFailures(t *testing.T) {
 	t.Run("find", func(t *testing.T) {
 		f := newFixture(t)
 		f.cards.EXPECT().Get(mock.Anything, testUser, card.ID).Return(card, nil).Once()
+		f.repo.EXPECT().Settings(mock.Anything, testUser, testDeck).Return(domain.Settings{}, false, nil).Once()
 		f.repo.EXPECT().Find(mock.Anything, testUser, card.ID).Return(domain.State{}, false, errBoom).Once()
 
 		_, err := f.svc.Answer(ctx, testUser, card.ID, domain.GradeGood)
@@ -248,6 +252,7 @@ func TestAnswerRepositoryFailures(t *testing.T) {
 	t.Run("record", func(t *testing.T) {
 		f := newFixture(t)
 		f.cards.EXPECT().Get(mock.Anything, testUser, card.ID).Return(card, nil).Once()
+		f.repo.EXPECT().Settings(mock.Anything, testUser, testDeck).Return(domain.Settings{}, false, nil).Once()
 		f.repo.EXPECT().Find(mock.Anything, testUser, card.ID).Return(domain.State{}, false, nil).Once()
 		f.repo.EXPECT().Record(mock.Anything, mock.Anything, mock.Anything).Return(errBoom).Once()
 
@@ -408,4 +413,139 @@ func TestStatsFailures(t *testing.T) {
 
 		require.ErrorIs(t, err, errBoom)
 	})
+}
+
+func TestQueueSkipsRetiredCards(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	due, retired := newCard("due"), newCard("retired")
+	retiredState := stateDueAt(retired, testTime.Add(-time.Hour))
+	retiredState.RetiredAt = testTime.AddDate(0, 0, -5)
+	f.cards.EXPECT().List(mock.Anything, testUser, &testDeck).Return([]usecase.Card{due, retired}, nil).Once()
+	f.repo.EXPECT().ListByCards(mock.Anything, testUser, mock.Anything).Return([]domain.State{stateDueAt(due, testTime), retiredState}, nil).Once()
+
+	queue, err := f.svc.Queue(ctx, testUser, usecase.QueueQuery{DeckID: &testDeck, Limit: 10})
+
+	require.NoError(t, err)
+	require.Equal(t, []usecase.Card{due}, itemCards(queue.Items))
+	require.Equal(t, 1, queue.Retired)
+}
+
+func TestStaleQueueOrdersByLastReviewIncludingRetired(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	recent, oldest, middle, fresh := newCard("recent"), newCard("oldest"), newCard("middle"), newCard("fresh")
+	at := func(card usecase.Card, daysAgo int, retired bool) domain.State {
+		s := stateDueAt(card, testTime.AddDate(0, 0, 30))
+		s.ReviewedAt = testTime.AddDate(0, 0, -daysAgo)
+		if retired {
+			s.RetiredAt = s.ReviewedAt
+		}
+		return s
+	}
+	f.cards.EXPECT().List(mock.Anything, testUser, &testDeck).Return([]usecase.Card{recent, oldest, middle, fresh}, nil).Once()
+	f.repo.EXPECT().ListByCards(mock.Anything, testUser, mock.Anything).Return([]domain.State{
+		at(recent, 1, false), at(oldest, 90, true), at(middle, 20, false),
+	}, nil).Once()
+
+	queue, err := f.svc.Queue(ctx, testUser, usecase.QueueQuery{DeckID: &testDeck, Limit: 2, Mode: usecase.QueueStale})
+
+	require.NoError(t, err)
+	require.Equal(t, []usecase.Card{oldest, middle}, itemCards(queue.Items))
+	require.Equal(t, 3, queue.Due)
+	require.Equal(t, 1, queue.Retired)
+	require.Zero(t, queue.New)
+}
+
+func TestAnswerUsesDeckSettings(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	card := newCard("a")
+	f.cards.EXPECT().Get(mock.Anything, testUser, card.ID).Return(card, nil).Once()
+	f.repo.EXPECT().Settings(mock.Anything, testUser, testDeck).
+		Return(domain.Settings{Algorithm: domain.AlgorithmLeitner, RetireAfter: 1, Retention: 0.9}, true, nil).Once()
+	f.repo.EXPECT().Find(mock.Anything, testUser, card.ID).Return(domain.State{}, false, nil).Once()
+	f.repo.EXPECT().Record(mock.Anything, mock.Anything, mock.Anything).
+		Run(func(_ context.Context, _ domain.State, entry domain.LogEntry) {
+			require.Equal(t, domain.AlgorithmLeitner, entry.Algorithm)
+		}).
+		Return(nil).Once()
+
+	state, err := f.svc.Answer(ctx, testUser, card.ID, domain.GradeGood)
+
+	require.NoError(t, err)
+	require.True(t, state.IsRetired())
+	require.Equal(t, 1, state.IntervalDays)
+}
+
+func TestSettingsFallBackToDefaults(t *testing.T) {
+	f := newFixture(t)
+	f.repo.EXPECT().Settings(mock.Anything, testUser, testDeck).Return(domain.Settings{}, false, nil).Once()
+
+	got, err := f.svc.Settings(context.Background(), testUser, testDeck)
+
+	require.NoError(t, err)
+	require.False(t, got.Custom)
+	require.Equal(t, domain.AlgorithmAuto, got.Settings.Algorithm)
+	require.Equal(t, domain.AlgorithmSM2, got.Effective)
+	require.Equal(t, domain.DefaultRetention, got.Settings.Retention)
+}
+
+func TestSaveSettings(t *testing.T) {
+	ctx := context.Background()
+	want := domain.Settings{Algorithm: domain.AlgorithmAuto, RetireAfter: 3, Retention: 0.85}
+
+	t.Run("stores", func(t *testing.T) {
+		f := newFixture(t)
+		f.cards.EXPECT().DeckExists(mock.Anything, testUser, testDeck).Return(true, nil).Once()
+		f.repo.EXPECT().SaveSettings(mock.Anything, testUser, testDeck, want, testTime).Return(nil).Once()
+
+		got, err := f.svc.SaveSettings(ctx, testUser, testDeck, want)
+
+		require.NoError(t, err)
+		require.True(t, got.Custom)
+		require.Equal(t, domain.AlgorithmSM2, got.Effective)
+	})
+
+	t.Run("unknown deck", func(t *testing.T) {
+		f := newFixture(t)
+		f.cards.EXPECT().DeckExists(mock.Anything, testUser, testDeck).Return(false, nil).Once()
+
+		_, err := f.svc.SaveSettings(ctx, testUser, testDeck, want)
+
+		require.ErrorIs(t, err, domain.ErrDeckNotFound)
+	})
+
+	t.Run("invalid", func(t *testing.T) {
+		f := newFixture(t)
+
+		_, err := f.svc.SaveSettings(ctx, testUser, testDeck, domain.Settings{Algorithm: domain.AlgorithmFSRS, Retention: 2})
+
+		require.ErrorIs(t, err, domain.ErrInvalid)
+	})
+}
+
+func TestRestore(t *testing.T) {
+	f := newFixture(t)
+	card := newCard("a")
+	f.cards.EXPECT().Get(mock.Anything, testUser, card.ID).Return(card, nil).Once()
+	f.repo.EXPECT().Restore(mock.Anything, testUser, card.ID).Return(true, nil).Once()
+	f.repo.EXPECT().Find(mock.Anything, testUser, card.ID).Return(stateDueAt(card, testTime), true, nil).Once()
+
+	state, err := f.svc.Restore(context.Background(), testUser, card.ID)
+
+	require.NoError(t, err)
+	require.False(t, state.IsRetired())
+}
+
+func TestStatesOfDeck(t *testing.T) {
+	f := newFixture(t)
+	card := newCard("a")
+	f.cards.EXPECT().List(mock.Anything, testUser, &testDeck).Return([]usecase.Card{card}, nil).Once()
+	f.repo.EXPECT().ListByCards(mock.Anything, testUser, ids(card)).Return([]domain.State{stateDueAt(card, testTime)}, nil).Once()
+
+	states, err := f.svc.States(context.Background(), testUser, &testDeck)
+
+	require.NoError(t, err)
+	require.Len(t, states, 1)
 }

@@ -35,12 +35,33 @@ type Queue struct {
 	Due      int
 	New      int
 	NewTotal int
+	Retired  int
 }
+
+type QueueMode string
+
+const (
+	QueueDue   QueueMode = "due"
+	QueueStale QueueMode = "stale"
+)
 
 type QueueQuery struct {
 	DeckID   *uuid.UUID
 	Limit    int
 	Location *time.Location
+	Mode     QueueMode
+}
+
+type DeckSettings struct {
+	Settings  domain.Settings
+	Effective domain.Algorithm
+	Custom    bool
+}
+
+type Options struct {
+	NewPerDay int
+	Defaults  domain.Settings
+	Algorithm domain.Algorithm
 }
 
 type StatsQuery struct {
@@ -60,11 +81,16 @@ type Review interface {
 	Queue(ctx context.Context, userID uuid.UUID, query QueueQuery) (Queue, error)
 	Answer(ctx context.Context, userID, cardID uuid.UUID, grade domain.Grade) (domain.State, error)
 	Stats(ctx context.Context, userID uuid.UUID, query StatsQuery) (Stats, error)
+	States(ctx context.Context, userID uuid.UUID, deckID *uuid.UUID) ([]domain.State, error)
+	Restore(ctx context.Context, userID, cardID uuid.UUID) (domain.State, error)
+	Settings(ctx context.Context, userID, deckID uuid.UUID) (DeckSettings, error)
+	SaveSettings(ctx context.Context, userID, deckID uuid.UUID, settings domain.Settings) (DeckSettings, error)
 }
 
 type Cards interface {
 	Get(ctx context.Context, userID, cardID uuid.UUID) (Card, error)
 	List(ctx context.Context, userID uuid.UUID, deckID *uuid.UUID) ([]Card, error)
+	DeckExists(ctx context.Context, userID, deckID uuid.UUID) (bool, error)
 }
 
 type Repository interface {
@@ -74,6 +100,10 @@ type Repository interface {
 	DeleteByCards(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) error
 	CountIntroduced(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time) (int, error)
 	Daily(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time, loc *time.Location) ([]domain.DayStats, error)
+	Restore(ctx context.Context, userID, cardID uuid.UUID) (bool, error)
+	Settings(ctx context.Context, userID, deckID uuid.UUID) (domain.Settings, bool, error)
+	SaveSettings(ctx context.Context, userID, deckID uuid.UUID, settings domain.Settings, at time.Time) error
+	DeleteSettings(ctx context.Context, userID, deckID uuid.UUID) error
 }
 
 type Clock func() time.Time

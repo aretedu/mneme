@@ -64,7 +64,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 		Cards:   cardsconfig.Config{MaxBodyBytes: 65536, MaxImageBytes: 10485760, DatabaseURL: databaseURL},
 		Decks:   decksconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
 		Plugins: pluginsconfig.Config{DatabaseURL: databaseURL},
-		Review:  reviewconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL, NewCardsPerDay: 20},
+		Review:  reviewconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL, NewCardsPerDay: 20, Algorithm: "fsrs", Retention: 0.9},
 	}, cfg)
 }
 
@@ -123,7 +123,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 		Cards:   cardsconfig.Config{MaxBodyBytes: 2048, MaxImageBytes: 10485760, DatabaseURL: databaseURL},
 		Decks:   decksconfig.Config{MaxBodyBytes: 1024, DatabaseURL: databaseURL},
 		Plugins: pluginsconfig.Config{DatabaseURL: databaseURL},
-		Review:  reviewconfig.Config{MaxBodyBytes: 512, DatabaseURL: databaseURL, NewCardsPerDay: 5},
+		Review:  reviewconfig.Config{MaxBodyBytes: 512, DatabaseURL: databaseURL, NewCardsPerDay: 5, Algorithm: "fsrs", Retention: 0.9},
 	}, cfg)
 }
 

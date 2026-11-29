@@ -34,7 +34,7 @@ func newRepository(t *testing.T) *postgres.Repository {
 
 func record(t *testing.T, repo *postgres.Repository, before, after domain.State, grade domain.Grade) error {
 	t.Helper()
-	return repo.Record(context.Background(), after, domain.NewLogEntry(uuid.NewV7(), before, after, grade))
+	return repo.Record(context.Background(), after, domain.NewLogEntry(uuid.NewV7(), before, after, grade, domain.AlgorithmSM2))
 }
 
 func countLog(t *testing.T, db *pgxpool.Pool, userID, cardID uuid.UUID) int {
@@ -120,7 +120,7 @@ func TestSchemaEnforcesStateRules(t *testing.T) {
 	state := answered(t, owner, uuid.NewV7(), domain.GradeGood, base)
 	state.Ease = 1.0
 
-	require.Error(t, repo.Record(ctx, state, domain.NewLogEntry(uuid.NewV7(), domain.NewState(owner, state.CardID), state, domain.GradeGood)))
+	require.Error(t, repo.Record(ctx, state, domain.NewLogEntry(uuid.NewV7(), domain.NewState(owner, state.CardID), state, domain.GradeGood, domain.AlgorithmSM2)))
 }
 
 func TestRepositoryRecordWritesLogAtomically(t *testing.T) {
@@ -135,7 +135,7 @@ func TestRepositoryRecordWritesLogAtomically(t *testing.T) {
 
 	second := first
 	require.NoError(t, second.Answer(domain.GradeEasy, base.Add(24*time.Hour)))
-	err := repo.Record(ctx, second, domain.NewLogEntry(uuid.NewV7(), first, second, domain.Grade(0)))
+	err := repo.Record(ctx, second, domain.NewLogEntry(uuid.NewV7(), first, second, domain.Grade(0), domain.AlgorithmSM2))
 
 	require.Error(t, err)
 	require.Equal(t, 1, countLog(t, db, owner, cardID))
@@ -228,4 +228,58 @@ func TestRepositoryDailyGroupsByLocalDay(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, later, 1)
 	require.Equal(t, 1, later[0].Reviews)
+}
+
+func TestRepositoryKeepsSchedulingFieldsAndRestores(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	before := domain.NewState(owner, uuid.NewV7())
+	state, err := domain.Review(before, domain.GradeGood, base, domain.Settings{Algorithm: domain.AlgorithmFSRS, RetireAfter: 1, Retention: 0.9})
+	require.NoError(t, err)
+	require.True(t, state.IsRetired())
+	require.NoError(t, repo.Record(ctx, state, domain.NewLogEntry(uuid.NewV7(), before, state, domain.GradeGood, domain.AlgorithmFSRS)))
+
+	got, ok, err := repo.Find(ctx, owner, state.CardID)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, state, got)
+
+	restored, err := repo.Restore(ctx, owner, state.CardID)
+	require.NoError(t, err)
+	require.True(t, restored)
+	got, _, err = repo.Find(ctx, owner, state.CardID)
+	require.NoError(t, err)
+	require.False(t, got.IsRetired())
+	require.Zero(t, got.Streak)
+
+	missing, err := repo.Restore(ctx, owner, uuid.NewV7())
+	require.NoError(t, err)
+	require.False(t, missing)
+}
+
+func TestRepositorySettings(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	deck := uuid.NewV7()
+
+	_, ok, err := repo.Settings(ctx, owner, deck)
+	require.NoError(t, err)
+	require.False(t, ok)
+
+	first := domain.Settings{Algorithm: domain.AlgorithmLeitner, RetireAfter: 3, Retention: 0.85}
+	require.NoError(t, repo.SaveSettings(ctx, owner, deck, first, base))
+	second := domain.Settings{Algorithm: domain.AlgorithmAuto, RetireAfter: 0, Retention: 0.9}
+	require.NoError(t, repo.SaveSettings(ctx, owner, deck, second, base.Add(time.Hour)))
+
+	got, ok, err := repo.Settings(ctx, owner, deck)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, second, got)
+
+	require.Error(t, repo.SaveSettings(ctx, owner, deck, domain.Settings{Algorithm: "anki", Retention: 0.9}, base))
+
+	require.NoError(t, repo.DeleteSettings(ctx, owner, deck))
+	_, ok, err = repo.Settings(ctx, owner, deck)
+	require.NoError(t, err)
+	require.False(t, ok)
 }

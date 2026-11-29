@@ -129,7 +129,7 @@ func (q *Queries) DeleteReviewStatesByCards(ctx context.Context, arg DeleteRevie
 }
 
 const getReviewState = `-- name: GetReviewState :one
-SELECT user_id, card_id, ease, interval_days, repetitions, lapses, due_at, reviewed_at
+SELECT user_id, card_id, ease, interval_days, repetitions, lapses, due_at, reviewed_at, stability, difficulty, streak, reviews, retired_at
 FROM review_states
 WHERE user_id = $1 AND card_id = $2
 `
@@ -151,13 +151,18 @@ func (q *Queries) GetReviewState(ctx context.Context, arg GetReviewStateParams) 
 		&i.Lapses,
 		&i.DueAt,
 		&i.ReviewedAt,
+		&i.Stability,
+		&i.Difficulty,
+		&i.Streak,
+		&i.Reviews,
+		&i.RetiredAt,
 	)
 	return i, err
 }
 
 const insertReviewLog = `-- name: InsertReviewLog :exec
-INSERT INTO review_log (id, user_id, card_id, grade, was_new, previous_interval_days, interval_days, ease, reviewed_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO review_log (id, user_id, card_id, grade, was_new, previous_interval_days, interval_days, ease, reviewed_at, algorithm, stability, difficulty)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type InsertReviewLogParams struct {
@@ -170,6 +175,9 @@ type InsertReviewLogParams struct {
 	IntervalDays         int32
 	Ease                 float64
 	ReviewedAt           time.Time
+	Algorithm            string
+	Stability            float64
+	Difficulty           float64
 }
 
 func (q *Queries) InsertReviewLog(ctx context.Context, arg InsertReviewLogParams) error {
@@ -183,12 +191,15 @@ func (q *Queries) InsertReviewLog(ctx context.Context, arg InsertReviewLogParams
 		arg.IntervalDays,
 		arg.Ease,
 		arg.ReviewedAt,
+		arg.Algorithm,
+		arg.Stability,
+		arg.Difficulty,
 	)
 	return err
 }
 
 const listReviewStatesByCards = `-- name: ListReviewStatesByCards :many
-SELECT user_id, card_id, ease, interval_days, repetitions, lapses, due_at, reviewed_at
+SELECT user_id, card_id, ease, interval_days, repetitions, lapses, due_at, reviewed_at, stability, difficulty, streak, reviews, retired_at
 FROM review_states
 WHERE user_id = $1 AND card_id = ANY($2::uuid[])
 `
@@ -216,6 +227,11 @@ func (q *Queries) ListReviewStatesByCards(ctx context.Context, arg ListReviewSta
 			&i.Lapses,
 			&i.DueAt,
 			&i.ReviewedAt,
+			&i.Stability,
+			&i.Difficulty,
+			&i.Streak,
+			&i.Reviews,
+			&i.RetiredAt,
 		); err != nil {
 			return nil, err
 		}
@@ -227,16 +243,40 @@ func (q *Queries) ListReviewStatesByCards(ctx context.Context, arg ListReviewSta
 	return items, nil
 }
 
+const restoreReviewState = `-- name: RestoreReviewState :execrows
+UPDATE review_states
+SET retired_at = NULL, streak = 0
+WHERE user_id = $1 AND card_id = $2
+`
+
+type RestoreReviewStateParams struct {
+	UserID uuid.UUID
+	CardID uuid.UUID
+}
+
+func (q *Queries) RestoreReviewState(ctx context.Context, arg RestoreReviewStateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreReviewState, arg.UserID, arg.CardID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const upsertReviewState = `-- name: UpsertReviewState :exec
-INSERT INTO review_states (user_id, card_id, ease, interval_days, repetitions, lapses, due_at, reviewed_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO review_states (user_id, card_id, ease, interval_days, repetitions, lapses, due_at, reviewed_at, stability, difficulty, streak, reviews, retired_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (user_id, card_id) DO UPDATE
 SET ease = EXCLUDED.ease,
     interval_days = EXCLUDED.interval_days,
     repetitions = EXCLUDED.repetitions,
     lapses = EXCLUDED.lapses,
     due_at = EXCLUDED.due_at,
-    reviewed_at = EXCLUDED.reviewed_at
+    reviewed_at = EXCLUDED.reviewed_at,
+    stability = EXCLUDED.stability,
+    difficulty = EXCLUDED.difficulty,
+    streak = EXCLUDED.streak,
+    reviews = EXCLUDED.reviews,
+    retired_at = EXCLUDED.retired_at
 `
 
 type UpsertReviewStateParams struct {
@@ -248,6 +288,11 @@ type UpsertReviewStateParams struct {
 	Lapses       int32
 	DueAt        time.Time
 	ReviewedAt   time.Time
+	Stability    float64
+	Difficulty   float64
+	Streak       int32
+	Reviews      int32
+	RetiredAt    *time.Time
 }
 
 func (q *Queries) UpsertReviewState(ctx context.Context, arg UpsertReviewStateParams) error {
@@ -260,6 +305,11 @@ func (q *Queries) UpsertReviewState(ctx context.Context, arg UpsertReviewStatePa
 		arg.Lapses,
 		arg.DueAt,
 		arg.ReviewedAt,
+		arg.Stability,
+		arg.Difficulty,
+		arg.Streak,
+		arg.Reviews,
+		arg.RetiredAt,
 	)
 	return err
 }

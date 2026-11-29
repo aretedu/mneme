@@ -20,6 +20,18 @@ type ReviewLog struct {
 	IntervalDays         int32
 	Ease                 float64
 	ReviewedAt           time.Time
+	Algorithm            string
+	Stability            float64
+	Difficulty           float64
+}
+
+type ReviewSetting struct {
+	UserID      uuid.UUID
+	DeckID      uuid.UUID
+	Algorithm   string
+	RetireAfter int32
+	Retention   float64
+	UpdatedAt   time.Time
 }
 
 type ReviewState struct {
@@ -31,4 +43,9 @@ type ReviewState struct {
 	Lapses       int32
 	DueAt        time.Time
 	ReviewedAt   time.Time
+	Stability    float64
+	Difficulty   float64
+	Streak       int32
+	Reviews      int32
+	RetiredAt    *time.Time
 }
