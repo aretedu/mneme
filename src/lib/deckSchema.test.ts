@@ -41,7 +41,7 @@ describe("deck schema", () => {
       { path: ["format"], message: 'format має бути "mneme-deck"' },
       { path: ["version"], message: "version має бути 1" },
       { path: ["deck", "color"], key: true, message: "невідоме поле «color»" },
-      { path: ["deck", "name"], message: "назва колоди порожня" },
+      { path: ["deck", "name"], message: "назва набору порожня" },
       { path: ["cards", 0, "answer"], message: "відповідь порожня" },
       { path: ["cards", 1, "image"], message: "посилання має починатися з https://" },
       { path: ["cards", 2, "html"], key: true, message: "невідоме поле «html»" },
@@ -53,7 +53,7 @@ describe("deck schema", () => {
 
   it("differs between editing and importing", () => {
     const noName = { format: "mneme-deck", version: 1, deck: {}, cards: [] };
-    expect(validateDeck(noName, "edit").map((i) => i.message)).toContain("назва колоди порожня");
+    expect(validateDeck(noName, "edit").map((i) => i.message)).toContain("назва набору порожня");
     expect(validateDeck(noName, "import").map((i) => i.message)).toEqual(["немає жодної картки"]);
     expect(validateDeck(deck([{ id: "anything", question: "q", answer: "a" }]), "import")).toEqual([]);
   });

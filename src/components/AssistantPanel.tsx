@@ -91,7 +91,7 @@ export function AssistantPanel({ api, mode, document, onApply }: Props) {
           <div className="assistant-log" ref={log}>
             {entries.length === 0 && (
               <p className="muted small">
-                {mode === "import" ? "Опишіть колоду: тему, мову, кількість карток. Можна вставити текст, з якого зробити картки." : "Попросіть змінити колоду: «додай 10 карток про …», «виправ помилки у відповідях», «переклади питання англійською»."}
+                {mode === "import" ? "Опишіть набір: тему, мову, кількість карток. Можна вставити текст, з якого зробити картки." : "Попросіть змінити набір: «додай 10 карток про …», «виправ помилки у відповідях», «переклади питання англійською»."}
               </p>
             )}
             {entries.map((entry, i) => (
@@ -110,7 +110,7 @@ export function AssistantPanel({ api, mode, document, onApply }: Props) {
               rows={2}
               value={draft}
               maxLength={4000}
-              placeholder="напишіть, що зробити з колодою"
+              placeholder="напишіть, що зробити з набором"
               disabled={busy || status.remaining === 0}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -159,7 +159,7 @@ function Proposal({ before, after, mode, onDecide }: { before: string; after: st
         ))}
       </div>
       <p className="muted small">
-        {mode === "edit" ? "Застосування лише оновить текст у редакторі; у колоду зміни потраплять після «переглянути зміни» і «застосувати»." : "Застосування оновить текст для імпорту; колода з'явиться після «створити колоду»."}
+        {mode === "edit" ? "Застосування лише оновить текст у редакторі; у набір зміни потраплять після «переглянути зміни» і «застосувати»." : "Застосування оновить текст для імпорту; набір з'явиться після «створити набір»."}
       </p>
       <div className="row">
         <button className="ghost" onClick={() => onDecide(false)}>

@@ -4,9 +4,9 @@ import { shareLink } from "../lib/files";
 import { ImportDialog } from "./ImportDialog";
 
 const VISIBILITY: { value: Visibility; label: string; hint: string }[] = [
-  { value: "private", label: "приватна", hint: "бачите лише ви" },
+  { value: "private", label: "приватний", hint: "бачите лише ви" },
   { value: "shared", label: "за посиланням", hint: "бачать ті, кому ви дали посилання" },
-  { value: "public", label: "публічна", hint: "є в реєстрі, будь-хто може скопіювати" },
+  { value: "public", label: "публічний", hint: "є в реєстрі, будь-хто може скопіювати" },
 ];
 
 type ShareProps = {
@@ -36,7 +36,7 @@ export function SharePanel({ api, deck, onChange }: ShareProps) {
 
   return (
     <div className="panel">
-      <div className="choices" role="radiogroup" aria-label="доступ до колоди">
+      <div className="choices" role="radiogroup" aria-label="доступ до картоки">
         {VISIBILITY.map((v) => (
           <button
             key={v.value}
@@ -88,7 +88,7 @@ export function FilesPanel({ api, deck, onImported }: FilesProps) {
       <div className="settings-line">
         <div>
           <strong>Експорт</strong>
-          <p className="muted small">Уся колода одним JSON-файлом. Фото записуються як id файлів вашої бібліотеки.</p>
+          <p className="muted small">Увесь набір одним JSON-файлом. Фото записуються як id файлів вашої бібліотеки.</p>
         </div>
         <a className="ghost panel-link" href={api.decks.exportUrl(deck.id)} download>
           завантажити .json
@@ -97,7 +97,7 @@ export function FilesPanel({ api, deck, onImported }: FilesProps) {
       <div className="settings-line">
         <div>
           <strong>Імпорт</strong>
-          <p className="muted small">Додати картки з JSON-файлу mneme-deck у цю колоду. Нову колоду з файлу створюйте кнопкою «імпорт» у списку колод.</p>
+          <p className="muted small">Додати картки з JSON-файлу mneme-deck у цей набір. Новий набір з файлу створюйте кнопкою «імпорт» у списку наборів.</p>
         </div>
         <button className="ghost" onClick={() => (setImporting(true), setMessage(null))}>
           додати з JSON

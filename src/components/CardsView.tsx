@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import type { Api, Card, CardInput, Deck } from "../lib/api";
+import type { Api, Card, CardInput, Deck, ReviewState } from "../lib/api";
+import { formatSeen } from "../lib/review";
 import { AnimatePresence, motion } from "motion/react";
 import { CardForm, type ImageChange } from "./CardForm";
 import { DrumItem, TiltSurface } from "./Drum";
-import { DocView, SideSpeak } from "./DocView";
+import { DocView } from "./DocView";
 import { Icon, Modal } from "./Modal";
 
 const ENTER = { opacity: 0, y: -12, filter: "blur(4px)" };
@@ -26,6 +27,7 @@ export function CardsView({ api, deckId, decks, createSignal, onError }: Props) 
   const [editing, setEditing] = useState<Editing>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [states, setStates] = useState<Map<string, ReviewState>>(new Map());
 
   useEffect(() => {
     if (createSignal > 0) setEditing({ kind: "new" });
@@ -45,6 +47,10 @@ export function CardsView({ api, deckId, decks, createSignal, onError }: Props) 
         onError(e);
       })
       .finally(() => !cancelled && setLoading(false));
+    api.review
+      .states(deckId)
+      .then((list) => !cancelled && setStates(new Map(list.map((st) => [st.cardId, st]))))
+      .catch(() => !cancelled && setStates(new Map()));
     return () => {
       cancelled = true;
     };
@@ -76,6 +82,17 @@ export function CardsView({ api, deckId, decks, createSignal, onError }: Props) 
     setEditing(null);
   };
 
+  const restore = async (id: string) => {
+    try {
+      const state = await api.review.restore(id);
+      setStates((prev) => new Map(prev).set(id, state));
+    } catch (e) {
+      onError(e);
+    }
+  };
+
+  const retiredCount = [...states.values()].filter((st) => st.retired).length;
+
   const remove = async (id: string) => {
     setConfirming(null);
     try {
@@ -89,13 +106,16 @@ export function CardsView({ api, deckId, decks, createSignal, onError }: Props) 
   return (
     <section className="stack">
       <div className="list-head">
-        <span className="muted">{loading ? "завантаження…" : `${cards.length} ${plural(cards.length)}`}</span>
-        {cards.length > 3 && <input className="field search" placeholder="пошук у колоді" value={query} onChange={(e) => setQuery(e.target.value)} />}
+        <span className="muted">
+          {loading ? "завантаження…" : `${cards.length} ${plural(cards.length)}`}
+          {!loading && retiredCount > 0 && ` · вивчено ${retiredCount}`}
+        </span>
+        {cards.length > 3 && <input className="field search" placeholder="пошук у наборі" value={query} onChange={(e) => setQuery(e.target.value)} />}
       </div>
 
       {!loading && cards.length === 0 && (
         <div className="empty">
-          <p>У колоді поки порожньо.</p>
+          <p>У наборі поки порожньо.</p>
           <button className="primary" onClick={() => setEditing({ kind: "new" })}>
             <Icon name="plus" size={16} /> створити першу картку
           </button>
@@ -106,18 +126,13 @@ export function CardsView({ api, deckId, decks, createSignal, onError }: Props) 
         <AnimatePresence initial={false} mode="popLayout">
           {visible.map((card) => (
             <motion.li key={card.id} layout="position" className="drum-row" initial={ENTER} animate={SHOWN} exit={LEAVE}>
-              <DrumItem>
+              <DrumItem flat>
                 <TiltSurface className="card-tile">
                   {card.image && <img className="card-thumb" src={card.image.url} alt="" loading="lazy" />}
                   <div className="card-body">
-                    <div className="side-row">
-                      <DocView doc={card.front} className="doc-front" />
-                      <SideSpeak api={api} doc={card.front} subject={`cards/${card.id}/front`} label="озвучити питання" />
-                    </div>
-                    <div className="side-row">
-                      <DocView doc={card.back} className="doc-back" />
-                      <SideSpeak api={api} doc={card.back} subject={`cards/${card.id}/back`} label="озвучити відповідь" />
-                    </div>
+                    <DocView doc={card.front} className="doc-front" />
+                    <DocView doc={card.back} className="doc-back" />
+                    <CardReviewLine state={states.get(card.id)} onRestore={() => void restore(card.id)} />
                   </div>
                   <div className="card-actions">
                     {confirming === card.id ? (
@@ -166,6 +181,21 @@ export function CardsView({ api, deckId, decks, createSignal, onError }: Props) 
         </Modal>
       )}
     </section>
+  );
+}
+
+function CardReviewLine({ state, onRestore }: { state: ReviewState | undefined; onRestore: () => void }) {
+  if (!state || state.new) return null;
+  return (
+    <div className="card-review">
+      {state.retired && <span className="tag retired">вивчена</span>}
+      <span className="muted small">{formatSeen(state.reviewedAt)}</span>
+      {state.retired && (
+        <button className="link small" onClick={onRestore}>
+          повернути в повторення
+        </button>
+      )}
+    </div>
   );
 }
 

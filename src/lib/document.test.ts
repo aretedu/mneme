@@ -29,7 +29,7 @@ describe("document helpers", () => {
     expect(isEmptyPlan(empty)).toBe(true);
     const plan = { ...empty, renamed: true, created: 2, deleted: [{ id: "x", question: "q" }], imagesRemoved: 1 };
     expect(isEmptyPlan(plan)).toBe(false);
-    expect(planLines(plan)).toEqual(["назва колоди зміниться", "нових карток: 2", "видалених карток: 1", "фото прибрано: 1"]);
+    expect(planLines(plan)).toEqual(["назва набору зміниться", "нових карток: 2", "видалених карток: 1", "фото прибрано: 1"]);
     expect(isEmptyPlan({ ...empty, imagesAdded: 1 })).toBe(false);
     expect(planLines({ ...empty, imagesAdded: 2 })).toEqual(["фото додано або замінено: 2"]);
   });

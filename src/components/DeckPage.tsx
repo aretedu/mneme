@@ -8,14 +8,16 @@ import { Breadcrumbs, ConfirmDialog, MoveDialog } from "./DeckBrowser";
 import { FilesPanel, SharePanel } from "./DeckTools";
 import { DocumentEditor } from "./DocumentEditor";
 import { Icon, Modal } from "./Modal";
+import { ReviewSettingsPanel } from "./ReviewSettings";
 import { ReviewView } from "./ReviewView";
 import { Segmented } from "./Segmented";
 import { StatsView } from "./StatsView";
 
-type Section = "general" | "access" | "files" | "audio" | "json";
+type Section = "general" | "review" | "access" | "files" | "audio" | "json";
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "general", label: "загальне" },
+  { id: "review", label: "повторення" },
   { id: "access", label: "доступ" },
   { id: "files", label: "імпорт і експорт" },
   { id: "audio", label: "аудіо" },
@@ -41,12 +43,17 @@ export function DeckPage({ api, deck, decks, folders, tab, originAuthor, onChang
   const path = folderPath(folders, deck.folderId);
 
   return (
-    <section className="stack deck-page">
+    <section className="stack deck-page" data-tab={tab}>
+      <Breadcrumbs path={path} deck={deck.name} />
       <div className="page-head">
-        <Breadcrumbs path={path} deck={deck.name} />
+        <div className="page-title deck-title">
+          <h1 className="section-title">{deck.name}</h1>
+          {deck.description && <p className="muted">{deck.description}</p>}
+          {deck.origin && <p className="muted small">на основі набору {originAuthor ? `від ${originAuthor.displayName}` : "іншого автора"}</p>}
+        </div>
         <div className="page-actions">
-          <button className="ghost" onClick={() => setSettings("general")} aria-label="налаштування колоди">
-            <Icon name="settings" size={16} /> налаштування
+          <button className="ghost" onClick={() => setSettings("general")} aria-label="налаштування набору">
+            <Icon name="settings" size={16} /> <span className="button-label">налаштування</span>
           </button>
           <button
             className="primary"
@@ -55,19 +62,13 @@ export function DeckPage({ api, deck, decks, folders, tab, originAuthor, onChang
               setCreateSignal((n) => n + 1);
             }}
           >
-            <Icon name="plus" size={16} /> картка
+            <Icon name="plus" size={16} /> <span className="button-label">картка</span>
           </button>
         </div>
       </div>
 
-      <div className="deck-title">
-        <h1 className="section-title">{deck.name}</h1>
-        {deck.description && <p className="muted">{deck.description}</p>}
-        {deck.origin && <p className="muted small">на основі колоди {originAuthor ? `від ${originAuthor.displayName}` : "іншого автора"}</p>}
-      </div>
-
       <Segmented
-        label="вкладки колоди"
+        label="вкладки набору"
         className="deck-tabs"
         items={[
           { id: "cards", label: "картки" },
@@ -128,6 +129,7 @@ function DeckSettings({ api, deck, folders, section, onSection, onClose, onDeckC
         </nav>
         <div className="settings-body">
           {section === "general" && <GeneralSettings api={api} deck={deck} folders={folders} onDeckChange={onDeckChange} onChanged={onChanged} onDeleted={onClose} />}
+          {section === "review" && <ReviewSettingsPanel api={api} deck={deck} />}
           {section === "access" && <SharePanel api={api} deck={deck} onChange={onDeckChange} />}
           {section === "files" && (
             <FilesPanel
@@ -207,7 +209,7 @@ function GeneralSettings({ api, deck, folders, onDeckChange, onChanged, onDelete
       <div className="settings-line">
         <div>
           <strong>Папка</strong>
-          <p className="muted small">{path.length ? path.map((f) => f.name).join(" / ") : "Колоди (корінь)"}</p>
+          <p className="muted small">{path.length ? path.map((f) => f.name).join(" / ") : "Картки (корінь)"}</p>
         </div>
         <button className="ghost" onClick={() => setMoving(true)}>
           перемістити
@@ -215,7 +217,7 @@ function GeneralSettings({ api, deck, folders, onDeckChange, onChanged, onDelete
       </div>
       <div className="settings-line danger-zone">
         <div>
-          <strong>Видалити колоду</strong>
+          <strong>Видалити набір</strong>
           <p className="muted small">Картки, фото й прогрес повторень зникнуть назавжди.</p>
         </div>
         <button className="ghost danger-text" onClick={() => setDeleting(true)}>
@@ -237,8 +239,8 @@ function GeneralSettings({ api, deck, folders, onDeckChange, onChanged, onDelete
       {deleting && (
         <ConfirmDialog
           title={`Видалити «${deck.name}»?`}
-          text="Це назавжди видалить колоду з усіма картками, фото та прогресом повторень."
-          confirm="видалити колоду"
+          text="Це назавжди видалить набір з усіма картками, фото та прогресом повторень."
+          confirm="видалити набір"
           onClose={() => setDeleting(false)}
           onConfirm={async () => {
             await api.decks.remove(deck.id);
@@ -272,7 +274,7 @@ function AILockLine({ api, deck, onDeckChange }: { api: Api; deck: Deck; onDeckC
     <div className="settings-line">
       <div>
         <strong>Не змінюється ШІ</strong>
-        <p className="muted small">ШІ-агенти через MCP зможуть лише читати колоду: без змін і видалення карток. Перемикати це можете тільки ви.</p>
+        <p className="muted small">ШІ-агенти через MCP зможуть лише читати набір: без змін і видалення карток. Перемикати це можете тільки ви.</p>
         {error && <p className="form-error">{error}</p>}
       </div>
       <button

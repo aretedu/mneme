@@ -1,15 +1,23 @@
-import type { Grade, Queue, QueueItem } from "./api";
+import type { Algorithm, Grade, Queue, QueueItem } from "./api";
 
 export const GRADES: readonly { grade: Grade; label: string; key: string }[] = [
-  { grade: "again", label: "знову", key: "1" },
-  { grade: "hard", label: "важко", key: "2" },
-  { grade: "good", label: "добре", key: "3" },
-  { grade: "easy", label: "легко", key: "4" },
+  { grade: "again", label: "ще раз", key: "1" },
+  { grade: "good", label: "знаю", key: "2" },
 ];
 
+const KEYS: Record<string, Grade> = { "1": "again", ArrowLeft: "again", "2": "good", ArrowRight: "good", Enter: "good", " ": "good" };
+
 export function gradeForKey(key: string): Grade | null {
-  if (key === "Enter" || key === " ") return "good";
-  return GRADES.find((g) => g.key === key)?.grade ?? null;
+  return KEYS[key] ?? null;
+}
+
+export const SWIPE_RATIO = 0.28;
+
+export function swipeGrade(dx: number, width: number): Grade | null {
+  const limit = Math.max(72, width * SWIPE_RATIO);
+  if (dx <= -limit) return "again";
+  if (dx >= limit) return "good";
+  return null;
 }
 
 export type Session = {
@@ -17,6 +25,7 @@ export type Session = {
   due: number;
   fresh: number;
   waiting: number;
+  retired: number;
   reviewed: number;
 };
 
@@ -26,6 +35,7 @@ export function startSession(queue: Queue, reviewed = 0): Session {
     due: queue.due,
     fresh: queue.new,
     waiting: Math.max(0, queue.newTotal - queue.new),
+    retired: queue.retired ?? 0,
     reviewed,
   };
 }
@@ -65,4 +75,50 @@ export function sessionProgress(session: Session): number {
 
 export function pileDepth(remaining: number): number {
   return Math.max(0, Math.min(3, remaining - 1));
+}
+
+const DAY_MS = 86_400_000;
+
+export function daysSince(iso: string | null, now: Date = new Date()): number | null {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return null;
+  return Math.max(0, Math.floor((now.getTime() - t) / DAY_MS));
+}
+
+export function formatSeen(iso: string | null, now: Date = new Date()): string {
+  const days = daysSince(iso, now);
+  if (days === null) return "ще не бачили";
+  if (days === 0) return "бачили сьогодні";
+  if (days === 1) return "бачили вчора";
+  if (days < 30) return `бачили ${days} ${dayWord(days)} тому`;
+  if (days < 365) {
+    const months = Math.round(days / 30);
+    return `бачили ${months} ${monthWord(months)} тому`;
+  }
+  const years = Math.round(days / 365);
+  return `бачили ${years} ${yearWord(years)} тому`;
+}
+
+function pick(n: number, one: string, few: string, many: string): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return one;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+  return many;
+}
+
+const dayWord = (n: number) => pick(n, "день", "дні", "днів");
+const monthWord = (n: number) => pick(n, "місяць", "місяці", "місяців");
+const yearWord = (n: number) => pick(n, "рік", "роки", "років");
+
+export const ALGORITHMS: { id: Algorithm; label: string; hint: string }[] = [
+  { id: "auto", label: "за замовчуванням", hint: "система обирає сама" },
+  { id: "fsrs", label: "FSRS", hint: "модель пам'яті: стабільність і складність кожної картки, найточніші інтервали" },
+  { id: "sm2", label: "SM-2", hint: "класика SuperMemo та Anki: коефіцієнт легкості й зростаючі інтервали" },
+  { id: "leitner", label: "Лейтнер", hint: "коробки 1, 3, 7, 14, 30… днів: «знаю» — далі, «ще раз» — на початок" },
+];
+
+export function algorithmLabel(id: Algorithm): string {
+  return ALGORITHMS.find((a) => a.id === id)?.label ?? id;
 }

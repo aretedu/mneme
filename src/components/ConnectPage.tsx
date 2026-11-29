@@ -62,7 +62,7 @@ export function ConnectPage({ api, request, error }: Props) {
           <>
             <h1 className="section-title">Доступ для «{pending.clientName}»</h1>
             <p>
-              Застосунок хоче працювати з вашими колодами mneme через MCP. Після дозволу вас поверне на <strong className="mono">{pending.redirectHost}</strong>.
+              Застосунок хоче працювати з вашими картками mneme через MCP. Після дозволу вас поверне на <strong className="mono">{pending.redirectHost}</strong>.
             </p>
             <fieldset className="scope-choice">
               <legend className="small muted">що дозволити</legend>
@@ -70,14 +70,14 @@ export function ConnectPage({ api, request, error }: Props) {
                 <input type="radio" name="scope" checked={scope === "read"} onChange={() => setScope("read")} />
                 <span>
                   <strong>Лише читання</strong>
-                  <span className="muted small">бачити колоди й картки</span>
+                  <span className="muted small">бачити набори й картки</span>
                 </span>
               </label>
               <label className={scope === "write" ? "scope-option active" : pending.scope === "read" ? "scope-option disabled" : "scope-option"}>
                 <input type="radio" name="scope" checked={scope === "write"} disabled={pending.scope === "read"} onChange={() => setScope("write")} />
                 <span>
                   <strong>Читання і зміни</strong>
-                  <span className="muted small">створювати, змінювати й видаляти картки та колоди, крім позначених «Не змінюється ШІ»</span>
+                  <span className="muted small">створювати, змінювати й видаляти картки та набори, крім позначених «Не змінюється ШІ»</span>
                 </span>
               </label>
             </fieldset>

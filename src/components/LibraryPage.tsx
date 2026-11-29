@@ -14,6 +14,12 @@ type Props = {
 export function LibraryPage({ api, section, onChanged }: Props) {
   return (
     <section className="stack library-page">
+      <div className="page-head">
+        <div className="page-title">
+          <h1 className="section-title">Бібліотека</h1>
+          <p className="muted small">Ваші файли, персонажі озвучки й встановлені плагіни</p>
+        </div>
+      </div>
       <Segmented
         label="розділи бібліотеки"
         className="deck-tabs"
@@ -28,7 +34,6 @@ export function LibraryPage({ api, section, onChanged }: Props) {
       {section === "files" && <LibraryView api={api} onChanged={onChanged} />}
       {section === "characters" && (
         <div className="stack">
-          <h2 className="section-title">персонажі</h2>
           <Characters api={api} />
           <p className="muted small">
             Більше персонажів — у <a {...linkProps({ page: "registry", section: "characters", q: "" })}>реєстрі</a>.
@@ -37,7 +42,6 @@ export function LibraryPage({ api, section, onChanged }: Props) {
       )}
       {section === "plugins" && (
         <div className="stack">
-          <h2 className="section-title">плагіни</h2>
           <p className="muted small">
             Встановлені плагіни доступні в редакторі карток. Нові можна знайти в{" "}
             <a {...linkProps({ page: "registry", section: "plugins", q: "" })}>реєстрі</a>.

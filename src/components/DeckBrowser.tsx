@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, type DragEvent } from "react";
 import type { Api, Deck, Folder } from "../lib/api";
-import { childFolders, countInside, folderDecks, folderPath, folderTree } from "../lib/decks";
+import { canDrop, childFolders, countInside, folderDecks, folderPath, folderTree, type DragItem } from "../lib/decks";
 import { linkProps, navigate } from "../lib/route";
 import { ImportDialog } from "./ImportDialog";
 import { Icon, Modal } from "./Modal";
@@ -29,11 +29,79 @@ export function DeckBrowser({ api, folders, decks, folderId, onChanged }: Props)
   const current = path[path.length - 1] ?? null;
   const subfolders = childFolders(folders, folderId);
   const here = folderDecks(decks, folderId);
+  const [dragging, setDragging] = useState<DragItem | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const [moveError, setMoveError] = useState<string | null>(null);
+
+  const drop = async (target: string | null) => {
+    const item = dragging;
+    setDragging(null);
+    setOver(null);
+    if (!item || !canDrop(folders, decks, item, target)) return;
+    setMoveError(null);
+    try {
+      if (item.type === "folder") {
+        const folder = folders.find((f) => f.id === item.id)!;
+        await api.folders.update(folder.id, folder.name, target);
+      } else {
+        await api.decks.move(item.id, target);
+      }
+      await onChanged();
+    } catch (e) {
+      setMoveError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const dropTarget = (target: string | null) => {
+    const key = target ?? "root";
+    return {
+      onDragOver: (e: DragEvent) => {
+        if (!dragging || !canDrop(folders, decks, dragging, target)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        if (over !== key) setOver(key);
+      },
+      onDragLeave: (e: DragEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node) && over === key) setOver(null);
+      },
+      onDrop: (e: DragEvent) => {
+        e.preventDefault();
+        void drop(target);
+      },
+      "data-drop": over === key ? "over" : dragging && canDrop(folders, decks, dragging, target) ? "ready" : undefined,
+    };
+  };
+
+  const dragSource = (item: DragItem) => ({
+    draggable: true,
+    onDragStart: (e: DragEvent) => {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", item.id);
+      setMenu(null);
+      setDragging(item);
+    },
+    onDragEnd: () => {
+      setDragging(null);
+      setOver(null);
+    },
+    "data-dragging": dragging?.id === item.id ? "" : undefined,
+  });
 
   return (
     <section className="stack browser">
+      {(current || dragging) && <Breadcrumbs path={path} dropTarget={dropTarget} />}
+      {moveError && (
+        <p className="form-error" role="alert">
+          {moveError}
+        </p>
+      )}
       <div className="page-head">
-        <Breadcrumbs path={path} />
+        <div className="page-title">
+          <h1 className="section-title">{current ? current.name : "Картки"}</h1>
+          <p className="muted small">
+            {[subfolders.length > 0 && `${subfolders.length} ${folderWord(subfolders.length)}`, (here.length > 0 || subfolders.length === 0) && `${here.length} ${deckWord(here.length)}`].filter(Boolean).join(" · ")}
+          </p>
+        </div>
         <div className="page-actions">
           <button className="ghost" onClick={() => setDialog({ kind: "new-folder" })}>
             <Icon name="folder" size={16} /> папка
@@ -42,27 +110,28 @@ export function DeckBrowser({ api, folders, decks, folderId, onChanged }: Props)
             <Icon name="plus" size={16} /> імпорт
           </button>
           <button className="primary" onClick={() => setDialog({ kind: "new-deck" })}>
-            <Icon name="plus" size={16} /> колода
+            <Icon name="plus" size={16} /> набір
           </button>
         </div>
       </div>
 
-      {current && (
-        <a className="link back-link" {...linkProps({ page: "decks", folder: current.parentId })}>
-          <Icon name="back" size={14} /> назад
-        </a>
-      )}
-
       {subfolders.length === 0 && here.length === 0 ? (
         <div className="empty">
-          <p>{current ? "Папка порожня." : "Тут будуть ваші колоди. Створіть першу або папку, щоб їх групувати."}</p>
+          <span className="empty-icon">
+            <Icon name="deck" size={26} />
+          </span>
+          <p className="empty-title">{current ? "Папка порожня" : "Ще немає наборів"}</p>
+          <p>{current ? "Додайте сюди набір або вкладену папку." : "Створіть перший набір або імпортуйте готовий з JSON."}</p>
+          <button className="primary" onClick={() => setDialog({ kind: "new-deck" })}>
+            <Icon name="plus" size={16} /> набір
+          </button>
         </div>
       ) : (
         <ul className="browser-grid">
           {subfolders.map((f) => {
             const inside = countInside(folders, decks, f.id);
             return (
-              <li key={f.id} className="browser-item folder-item">
+              <li key={f.id} className="browser-item folder-item" {...dragSource({ type: "folder", id: f.id })} {...dropTarget(f.id)}>
                 <a className="browser-link" {...linkProps({ page: "decks", folder: f.id })}>
                   <span className="browser-icon">
                     <Icon name="folder" size={28} />
@@ -87,7 +156,7 @@ export function DeckBrowser({ api, folders, decks, folderId, onChanged }: Props)
             );
           })}
           {here.map((d) => (
-            <li key={d.id} className="browser-item deck-item">
+            <li key={d.id} className="browser-item deck-item" {...dragSource({ type: "deck", id: d.id })}>
               <a className="browser-link" {...linkProps({ page: "deck", deck: d.id, tab: "cards" })}>
                 <span className="browser-icon">
                   <Icon name="deck" size={28} />
@@ -95,12 +164,12 @@ export function DeckBrowser({ api, folders, decks, folderId, onChanged }: Props)
                 <span className="browser-name">
                   {d.name}
                   {d.aiLocked && (
-                    <span className="ai-lock-badge" title="ШІ не може змінювати цю колоду">
+                    <span className="ai-lock-badge" title="ШІ не може змінювати цей набір">
                       без ШІ
                     </span>
                   )}
                 </span>
-                <span className="muted small">{d.visibility === "public" ? "публічна" : d.visibility === "shared" ? "за посиланням" : d.description || "колода"}</span>
+                <span className="muted small">{d.visibility === "public" ? "публічний" : d.visibility === "shared" ? "за посиланням" : d.description || "набір"}</span>
               </a>
               <ItemMenu
                 open={menu === d.id}
@@ -131,8 +200,8 @@ export function DeckBrowser({ api, folders, decks, folderId, onChanged }: Props)
       )}
       {dialog?.kind === "new-deck" && (
         <NameDialog
-          title="Нова колода"
-          label="назва колоди"
+          title="Новий набір"
+          label="назва набору"
           submit="створити"
           onClose={() => setDialog(null)}
           onSubmit={async (name) => {
@@ -184,7 +253,7 @@ export function DeckBrowser({ api, folders, decks, folderId, onChanged }: Props)
       {dialog?.kind === "delete-folder" && (
         <ConfirmDialog
           title={`Видалити папку «${dialog.folder.name}»?`}
-          text="Видалити можна лише порожню папку. Колоди не видаляються разом із папкою."
+          text="Видалити можна лише порожню папку. Набори не видаляються разом із папкою."
           confirm="видалити"
           onClose={() => setDialog(null)}
           onConfirm={async () => {
@@ -197,14 +266,25 @@ export function DeckBrowser({ api, folders, decks, folderId, onChanged }: Props)
   );
 }
 
-export function Breadcrumbs({ path, deck }: { path: Folder[]; deck?: string }) {
+type DropProps = Record<string, unknown>;
+
+export function Breadcrumbs({ path, deck, dropTarget }: { path: Folder[]; deck?: string; dropTarget?: (target: string | null) => DropProps }) {
+  const drop = (target: string | null) => (dropTarget ? dropTarget(target) : {});
   return (
     <nav className="breadcrumbs" aria-label="шлях">
-      <a {...linkProps({ page: "decks", folder: null })}>Колоди</a>
+      <a {...linkProps({ page: "decks", folder: null })} {...drop(null)}>
+        Картки
+      </a>
       {path.map((f, i) => (
         <span key={f.id} className="crumb">
           <Icon name="chevron" size={14} />
-          {i === path.length - 1 && !deck ? <span aria-current="page">{f.name}</span> : <a {...linkProps({ page: "decks", folder: f.id })}>{f.name}</a>}
+          {i === path.length - 1 && !deck ? (
+            <span aria-current="page">{f.name}</span>
+          ) : (
+            <a {...linkProps({ page: "decks", folder: f.id })} {...drop(f.id)}>
+              {f.name}
+            </a>
+          )}
         </span>
       ))}
       {deck && (
@@ -286,7 +366,7 @@ export function NameDialog({ title, label, initial = "", submit, onClose, onSubm
   );
 }
 
-export function MoveDialog({ folders, exclude, current, title, rootLabel = "Колоди (корінь)", onClose, onMove }: { folders: Folder[]; exclude?: string; current: string | null; title: string; rootLabel?: string; onClose: () => void; onMove: (target: string | null) => Promise<void> }) {
+export function MoveDialog({ folders, exclude, current, title, rootLabel = "Картки (корінь)", onClose, onMove }: { folders: Folder[]; exclude?: string; current: string | null; title: string; rootLabel?: string; onClose: () => void; onMove: (target: string | null) => Promise<void> }) {
   const [target, setTarget] = useState<string | null>(current);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -380,10 +460,18 @@ export function ConfirmDialog({ title, text, confirm, onClose, onConfirm }: { ti
   );
 }
 
+function folderWord(n: number): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return "папка";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "папки";
+  return "папок";
+}
+
 function deckWord(n: number): string {
   const mod10 = n % 10;
   const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return "колода";
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "колоди";
-  return "колод";
+  if (mod10 === 1 && mod100 !== 11) return "набір";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "набори";
+  return "наборів";
 }

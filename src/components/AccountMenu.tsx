@@ -1,28 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import type { User } from "../lib/api";
 import { initials } from "../lib/auth";
-import { navigate } from "../lib/route";
 
 type Props = {
   user: User;
   onSignOut: () => Promise<void>;
-  onDelete: () => Promise<void>;
 };
 
-type Mode = "closed" | "open" | "confirm";
-
-export function AccountMenu({ user, onSignOut, onDelete }: Props) {
-  const [mode, setMode] = useState<Mode>("closed");
+export function AccountMenu({ user, onSignOut }: Props) {
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (mode === "closed") return;
+    if (!open) return;
     const onPointer = (e: PointerEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setMode("closed");
+      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMode("closed");
+      if (e.key === "Escape") setOpen(false);
     };
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
@@ -30,66 +26,33 @@ export function AccountMenu({ user, onSignOut, onDelete }: Props) {
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("keydown", onKey);
     };
-  }, [mode]);
+  }, [open]);
 
-  const run = async (action: () => Promise<void>) => {
+  const signOut = async () => {
     setBusy(true);
     try {
-      await action();
+      await onSignOut();
     } finally {
       setBusy(false);
-      setMode("closed");
+      setOpen(false);
     }
   };
 
   return (
     <div className="account" ref={root}>
-      <button
-        className="avatar-button"
-        aria-haspopup="menu"
-        aria-expanded={mode !== "closed"}
-        title={user.displayName}
-        onClick={() => setMode(mode === "closed" ? "open" : "closed")}
-      >
+      <button className="avatar-button" aria-haspopup="menu" aria-expanded={open} title={user.displayName} onClick={() => setOpen(!open)}>
         {user.avatarUrl ? (
           <img className="avatar" src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />
         ) : (
           <span className="avatar">{initials(user.displayName)}</span>
         )}
       </button>
-      {mode !== "closed" && (
+      {open && (
         <div className="account-menu" role="menu">
           <p className="account-name">{user.displayName}</p>
-          {mode === "confirm" ? (
-            <>
-              <p className="muted small">Видалити акаунт разом з усіма колодами і картками? Це незворотно.</p>
-              <button className="link danger" role="menuitem" disabled={busy} onClick={() => void run(onDelete)}>
-                так, видалити
-              </button>
-              <button className="link" role="menuitem" onClick={() => setMode("open")}>
-                ні
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                className="link"
-                role="menuitem"
-                onClick={() => {
-                  setMode("closed");
-                  navigate({ page: "agents" });
-                }}
-              >
-                ШІ-агенти
-              </button>
-              <button className="link" role="menuitem" disabled={busy} onClick={() => void run(onSignOut)}>
-                вийти
-              </button>
-              <button className="link danger" role="menuitem" onClick={() => setMode("confirm")}>
-                видалити акаунт
-              </button>
-            </>
-          )}
+          <button className="link" role="menuitem" disabled={busy} onClick={() => void signOut()}>
+            вийти
+          </button>
         </div>
       )}
     </div>

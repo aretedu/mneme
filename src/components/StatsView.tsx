@@ -41,7 +41,7 @@ export function StatsView({ api, deckId, deckName, onError }: Props) {
           onClick={() => setScope("deck")}
           title={deckName}
         >
-          ця колода
+          цей набір
         </button>
         <button
           role="radio"
@@ -49,7 +49,7 @@ export function StatsView({ api, deckId, deckName, onError }: Props) {
           className={scope === "all" ? "scope-option active" : "scope-option"}
           onClick={() => setScope("all")}
         >
-          усі колоди
+          усі набори
         </button>
       </div>
 

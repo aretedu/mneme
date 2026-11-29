@@ -80,9 +80,15 @@ describe("createApi", () => {
 
     await api.review.queue(DECK, 20);
     await api.review.answer("c1", "hard");
+    await api.review.queue(DECK, 5, "stale");
+    await api.review.restore("c1");
+    await api.review.saveSettings(DECK, { algorithm: "leitner", retireAfter: 3, retention: 0.9 });
 
-    expect(call(fetchFn, 0)).toMatchObject({ url: `/api/review/queue?deckId=${DECK}&limit=20`, method: "GET" });
+    expect(call(fetchFn, 0)).toMatchObject({ url: `/api/review/queue?deckId=${DECK}&limit=20&mode=due`, method: "GET" });
     expect(call(fetchFn, 1)).toMatchObject({ url: "/api/review/cards/c1", method: "POST", body: { grade: "hard" } });
+    expect(call(fetchFn, 2)).toMatchObject({ url: `/api/review/queue?deckId=${DECK}&limit=5&mode=stale` });
+    expect(call(fetchFn, 3)).toMatchObject({ url: "/api/review/cards/c1/restore", method: "POST" });
+    expect(call(fetchFn, 4)).toMatchObject({ url: `/api/review/settings?deckId=${DECK}`, method: "PUT", body: { algorithm: "leitner", retireAfter: 3, retention: 0.9 } });
   });
 
   it("fetches stats for a deck or for everything", async () => {

@@ -102,16 +102,6 @@ export type Character = {
   updatedAt: string;
 };
 
-export type Clip = {
-  id: string;
-  fileId: string;
-  url: string;
-  voice: string;
-  text: string;
-  durationMs: number;
-  size: number;
-};
-
 export type LessonStep = { say?: "front" | "back"; pause?: number; voice?: string; repeat?: number };
 
 export type LessonScript = {
@@ -127,14 +117,13 @@ export type LessonScript = {
 
 export type AudioJob = {
   id: string;
-  kind: "lesson" | "bundle";
+  kind: "lesson";
   deckId: string;
   title: string;
   status: "queued" | "running" | "done" | "failed" | "canceled";
   progress: number;
   fileId: string | null;
   url?: string;
-  clips: number;
   durationMs: number;
   error?: string;
   createdAt: string;
@@ -183,9 +172,28 @@ export type ReviewState = {
   intervalDays: number;
   repetitions: number;
   lapses: number;
+  stability: number;
+  difficulty: number;
+  streak: number;
+  reviews: number;
+  retired: boolean;
   dueAt: string | null;
   reviewedAt: string | null;
+  retiredAt: string | null;
 };
+
+export type Algorithm = "auto" | "fsrs" | "sm2" | "leitner";
+
+export type ReviewSettings = {
+  algorithm: Algorithm;
+  effective: Exclude<Algorithm, "auto">;
+  retireAfter: number;
+  retention: number;
+  custom: boolean;
+  algorithms: Algorithm[];
+};
+
+export type QueueMode = "due" | "stale";
 
 export type QueueItem = {
   id: string;
@@ -202,6 +210,7 @@ export type Queue = {
   due: number;
   new: number;
   newTotal: number;
+  retired: number;
   cards: QueueItem[];
 };
 
@@ -662,8 +671,6 @@ export function createApi(
         return (await request<{ characters: Character[] }>("GET", `/audio/registry/characters?${params}`)).characters;
       },
       copyCharacter: (characterId: string) => request<Character>("POST", `/audio/registry/characters/${id(characterId)}/copy`),
-      speak: (input: { text: string; voice?: string; params?: Partial<VoiceParams>; subject?: string }) =>
-        request<{ clip: Clip; cached: boolean }>("POST", "/audio/speech", input),
       preview: async (input: { text: string; voice?: string; params?: Partial<VoiceParams> }) => {
         const res = await exchange("POST", "/api/audio/preview", input);
         return res.blob();
@@ -671,19 +678,22 @@ export function createApi(
       jobs: async () => (await request<{ jobs: AudioJob[] }>("GET", "/audio/jobs")).jobs,
       job: (jobId: string) => request<AudioJob>("GET", `/audio/jobs/${id(jobId)}`),
       removeJob: (jobId: string) => request<void>("DELETE", `/audio/jobs/${id(jobId)}`),
-      bundle: (deckId: string, bundle: { front?: string; back?: string }) =>
-        request<AudioJob>("POST", "/audio/bundles", { deckId, bundle }),
       lesson: (deckId: string, script: LessonScript) => request<AudioJob>("POST", "/audio/lessons", { deckId, script }),
     },
     review: {
-      queue: (deckId: string, limit: number) =>
-        request<Queue>("GET", `/review/queue?deckId=${id(deckId)}&limit=${limit}`),
+      queue: (deckId: string, limit: number, mode: QueueMode = "due") =>
+        request<Queue>("GET", `/review/queue?deckId=${id(deckId)}&limit=${limit}&mode=${mode}`),
       answer: (cardId: string, grade: Grade) =>
         request<ReviewState>("POST", `/review/cards/${id(cardId)}`, { grade }),
       stats: (deckId: string | null, days: number) => {
         const deck = deckId ? `&deckId=${id(deckId)}` : "";
         return request<Stats>("GET", `/review/stats?days=${days}${deck}`);
       },
+      states: (deckId: string) => request<ReviewState[]>("GET", `/review/states?deckId=${id(deckId)}`),
+      restore: (cardId: string) => request<ReviewState>("POST", `/review/cards/${id(cardId)}/restore`),
+      settings: (deckId: string) => request<ReviewSettings>("GET", `/review/settings?deckId=${id(deckId)}`),
+      saveSettings: (deckId: string, input: { algorithm: Algorithm; retireAfter: number; retention: number }) =>
+        request<ReviewSettings>("PUT", `/review/settings?deckId=${id(deckId)}`, input),
     },
     connect: {
       get: (requestId: string) => request<ConnectRequest>("GET", `/users/connect/${id(requestId)}`),

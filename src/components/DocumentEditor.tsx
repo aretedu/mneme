@@ -49,7 +49,7 @@ export function DocumentEditor({ api, deck, embedded, onApplied, onClose }: Prop
   const fail = (e: unknown) => {
     if (e instanceof ApiError && e.status === 412) {
       setStale(true);
-      setError("Колоду змінили, поки ви редагували.");
+      setError("Набір змінили, поки ви редагували.");
     } else {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -133,7 +133,7 @@ export function DocumentEditor({ api, deck, embedded, onApplied, onClose }: Prop
         </div>
       )}
       <p className="muted small editor-hint">
-        Уся колода як JSON. Картка без <code>id</code> буде створена, картка, якої немає в документі, буде видалена разом із
+        Увесь набір як JSON. Картка без <code>id</code> буде створена, картка, якої немає в документі, буде видалена разом із
         прогресом повторень, а без рядка <code>image</code> картка втратить фото. У <code>image</code> можна вписати id файлу з
         бібліотеки або https-посилання на зображення.
       </p>
@@ -145,7 +145,7 @@ export function DocumentEditor({ api, deck, embedded, onApplied, onClose }: Prop
           <CodeEditor
             value={text}
             mode="edit"
-            label="колода в JSON"
+            label="набір у JSON"
             readOnly={phase !== "edit"}
             onChange={(next) => {
               latest.current = next;

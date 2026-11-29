@@ -65,7 +65,7 @@ export function LibraryView({ api, onChanged }: Props) {
   return (
     <section className="stack library">
       <div className="list-head">
-        <h2 className="section-title">бібліотека</h2>
+        <h2 className="subhead">Файли</h2>
         <div className="choices-inline" role="radiogroup" aria-label="сортування">
           {SORTS.map((s) => (
             <button
@@ -87,7 +87,10 @@ export function LibraryView({ api, onChanged }: Props) {
       {loading && files.length === 0 ? (
         <p className="empty">завантаження…</p>
       ) : files.length === 0 ? (
-        <p className="empty">Тут з'являться ваші файли: фото карток, а згодом і озвучка.</p>
+        <div className="empty">
+          <p className="empty-title">Файлів ще немає</p>
+          <p>Тут з'являться фото карток, озвучка й записи віршів.</p>
+        </div>
       ) : (
         <ul className="files">
           {files.map((file) => (

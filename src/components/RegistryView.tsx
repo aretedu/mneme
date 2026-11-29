@@ -67,7 +67,10 @@ export function RegistryView({ api, query, onCopied }: Props) {
       {loading && decks.length === 0 ? (
         <p className="empty">завантаження…</p>
       ) : decks.length === 0 ? (
-        <p className="empty">{query ? "Колод за цим запитом немає." : "Поки що ніхто не опублікував колод."}</p>
+        <div className="empty">
+          <p className="empty-title">{query ? "Нічого не знайдено" : "Реєстр поки порожній"}</p>
+          <p>{query ? "Спробуйте інший запит." : "Опублікуйте свій набір у його налаштуваннях, і він з'явиться тут."}</p>
+        </div>
       ) : (
         <ul className="shelf">
           {decks.map((deck) => (
@@ -81,7 +84,7 @@ export function RegistryView({ api, query, onCopied }: Props) {
                   <span>{deck.author?.displayName ?? "невідомий автор"}</span>
                   <span>карток: {deck.cards}</span>
                   <span>копій: {deck.copies}</span>
-                  {deck.origin && <span>на основі колоди {deck.origin.author?.displayName ?? "іншого автора"}</span>}
+                  {deck.origin && <span>на основі набору {deck.origin.author?.displayName ?? "іншого автора"}</span>}
                 </span>
               </button>
             </div>
@@ -151,7 +154,7 @@ export function DeckPreview({ load, copy, onBack, onCopied }: PreviewProps) {
               {deck.description && <p className="muted">{deck.description}</p>}
               <p className="meta">
                 <span>автор: {deck.author?.displayName ?? "невідомий"}</span>
-                {deck.origin && <span>на основі колоди {deck.origin.author?.displayName ?? "іншого автора"}</span>}
+                {deck.origin && <span>на основі набору {deck.origin.author?.displayName ?? "іншого автора"}</span>}
                 <span>карток: {deck.cards}</span>
               </p>
             </div>

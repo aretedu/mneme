@@ -10,7 +10,8 @@ type Props = {
   decks: Deck[];
 };
 
-const SOON: { title: string; text: string; icon: IconName }[] = [
+const SOON: { title: string; text?: string; icon: IconName }[] = [
+  { title: "Вірші", icon: "poem" },
   { title: "Числа", text: "Запам'ятовування довгих чисел, дат і телефонів через образи та системи кодування.", icon: "search" },
   { title: "Обличчя та імена", text: "Тренування асоціацій між обличчями, іменами та фактами про людей.", icon: "deck" },
   { title: "Палац пам'яті", text: "Розміщення інформації в знайомих місцях і прогулянка маршрутом, щоб згадати.", icon: "folder" },
@@ -63,11 +64,11 @@ export function HomePage({ api, user, decks }: Props) {
             </span>
             <div>
               <h2>Картки</h2>
-              <p className="muted small">Інтервальні повторення з формулами, кодом і озвучкою.</p>
+              <p className="muted small">Інтервальні повторення з формулами, кодом і аудіоуроками.</p>
             </div>
           </div>
           <dl className="home-stats">
-            <Stat label="колод" value={decks.length} />
+            <Stat label="наборів" value={decks.length} />
             <Stat label="повторено сьогодні" value={stats?.today.reviews ?? "—"} />
             <Stat label="за тиждень" value={stats ? week : "—"} />
             <Stat label="точність" value={stats?.retention == null ? "—" : `${Math.round(stats.retention * 100)}%`} />
@@ -89,82 +90,65 @@ export function HomePage({ api, user, decks }: Props) {
           )}
           <div className="row">
             <PanelLink route={{ page: "decks", folder: null }} primary>
-              {decks.length ? "до колод" : "створити першу колоду"}
+              {decks.length ? "до карток" : "створити перший набір"}
             </PanelLink>
           </div>
         </article>
 
-        <article className="home-panel">
-          <div className="home-panel-head">
-            <span className="home-icon">
-              <Icon name="folder" size={22} />
-            </span>
-            <div>
-              <h2>Бібліотека</h2>
-              <p className="muted small">Фото, озвучка, персонажі й плагіни.</p>
-            </div>
-          </div>
-          {usage && (
-            <div className="usage">
-              <div className="usage-numbers">
-                <span className="usage-used small-used">{formatBytes(usage.usedBytes)}</span>
-                <span className="muted small">з {formatBytes(usage.quotaBytes)}</span>
-              </div>
-              <div className="usage-track">
-                <div className="usage-fill" style={{ width: `${Math.max(usageShare(usage.usedBytes, usage.quotaBytes) * 100, usage.usedBytes > 0 ? 1 : 0)}%` }} />
-              </div>
-            </div>
-          )}
-          <div className="row">
-            <PanelLink route={{ page: "library", section: "files" }}>відкрити</PanelLink>
-          </div>
-        </article>
-
-        <article className="home-panel">
-          <div className="home-panel-head">
-            <span className="home-icon">
-              <Icon name="search" size={22} />
-            </span>
-            <div>
-              <h2>Реєстр</h2>
-              <p className="muted small">Готові колоди, плагіни й персонажі від інших.</p>
-            </div>
-          </div>
-          <div className="row">
-            <PanelLink route={{ page: "registry", section: "decks", q: "" }}>переглянути</PanelLink>
-          </div>
-        </article>
-
-        <article className="home-panel">
-          <div className="home-panel-head">
-            <span className="home-icon">
-              <Icon name="settings" size={22} />
-            </span>
-            <div>
-              <h2>ШІ-агенти</h2>
-              <p className="muted small">Claude, ChatGPT чи Cursor працюють з колодами через MCP, а навичка SKILL.md вчить будь-який чат формату mneme.</p>
-            </div>
-          </div>
-          <div className="row">
-            <PanelLink route={{ page: "agents" }}>підключити</PanelLink>
-          </div>
-        </article>
-
-        {SOON.map((s) => (
-          <article key={s.title} className="home-panel soon" aria-disabled="true">
-            <div className="home-panel-head">
-              <span className="home-icon">
-                <Icon name={s.icon} size={22} />
-              </span>
-              <div>
-                <h2>{s.title}</h2>
-                <p className="muted small">{s.text}</p>
-              </div>
-            </div>
-            <span className="soon-badge">незабаром</span>
-          </article>
-        ))}
       </div>
+
+      <nav className="home-links" aria-label="ще в mneme">
+        <a className="home-link" {...linkProps({ page: "library", section: "files" })}>
+          <span className="home-icon">
+            <Icon name="folder" size={20} />
+          </span>
+          <span className="home-link-text">
+            <span className="home-link-title">Бібліотека</span>
+            <span className="muted small">{usage ? `${formatBytes(usage.usedBytes)} з ${formatBytes(usage.quotaBytes)}` : "Фото, озвучка, персонажі й плагіни"}</span>
+            {usage && (
+              <span className="usage-track">
+                <span className="usage-fill" style={{ width: `${Math.max(usageShare(usage.usedBytes, usage.quotaBytes) * 100, usage.usedBytes > 0 ? 1 : 0)}%` }} />
+              </span>
+            )}
+          </span>
+          <Icon name="chevron" size={16} />
+        </a>
+        <a className="home-link" {...linkProps({ page: "registry", section: "decks", q: "" })}>
+          <span className="home-icon">
+            <Icon name="search" size={20} />
+          </span>
+          <span className="home-link-text">
+            <span className="home-link-title">Реєстр</span>
+            <span className="muted small">Готові набори, плагіни й персонажі від інших</span>
+          </span>
+          <Icon name="chevron" size={16} />
+        </a>
+        <a className="home-link" {...linkProps({ page: "agents" })}>
+          <span className="home-icon">
+            <Icon name="spark" size={20} />
+          </span>
+          <span className="home-link-text">
+            <span className="home-link-title">ШІ</span>
+            <span className="muted small">Claude, ChatGPT чи Cursor працюють з наборами карток через MCP</span>
+          </span>
+          <Icon name="chevron" size={16} />
+        </a>
+      </nav>
+
+      <section className="home-soon" aria-labelledby="home-soon-title">
+        <h2 id="home-soon-title">Незабаром</h2>
+        <ul>
+          {SOON.map((item) => (
+            <li key={item.title}>
+              <Icon name={item.icon} size={16} />
+              <span>
+                <strong>{item.title}</strong>
+                {item.text && <span className="muted small">{item.text}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </section>
   );
 }

@@ -61,7 +61,7 @@ export function ImportDialog({ api, target, onClose, onImported }: Props) {
 
   return (
     <Modal
-      title={target.kind === "new" ? "Імпорт колоди" : `Додати картки в «${target.deckName}»`}
+      title={target.kind === "new" ? "Імпорт набору" : `Додати картки в «${target.deckName}»`}
       onClose={onClose}
       wide
       footer={
@@ -70,7 +70,7 @@ export function ImportDialog({ api, target, onClose, onImported }: Props) {
             скасувати
           </button>
           <button className="primary" disabled={!text.trim() || busy} onClick={() => void run()}>
-            {busy ? "імпортую…" : target.kind === "new" ? "створити колоду" : "додати картки"}
+            {busy ? "імпортую…" : target.kind === "new" ? "створити набір" : "додати картки"}
           </button>
         </>
       }
@@ -92,7 +92,7 @@ export function ImportDialog({ api, target, onClose, onImported }: Props) {
             <CodeEditor
               value={text}
               mode="import"
-              label="колода в JSON для імпорту"
+              label="набір у JSON для імпорту"
               placeholder='{"format":"mneme-deck","version":1,"deck":{"name":"Слова"},"cards":[{"question":"cat","answer":"кіт"}]}'
               onChange={(next) => {
                 setText(next);
@@ -108,7 +108,7 @@ export function ImportDialog({ api, target, onClose, onImported }: Props) {
         </p>
         {target.kind === "new" && (
           <label className="field-label">
-            <span className="small muted">назва колоди (за замовчуванням — з файлу)</span>
+            <span className="small muted">назва набору (за замовчуванням — з файлу)</span>
             <input className="field" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
           </label>
         )}

@@ -98,7 +98,7 @@ export function validateDeck(value: unknown, mode: DeckMode): Issue[] {
     unknownKeys(deck, DECK_KEYS, ["deck"], issues);
     const name = text(deck.name, ["deck", "name"], issues, LIMITS.name);
     if (mode === "edit" && (name === null || name.trim() === "")) {
-      issues.push({ path: deck.name === undefined ? ["deck"] : ["deck", "name"], message: "назва колоди порожня" });
+      issues.push({ path: deck.name === undefined ? ["deck"] : ["deck", "name"], message: "назва набору порожня" });
     }
     text(deck.description, ["deck", "description"], issues, LIMITS.description);
   }

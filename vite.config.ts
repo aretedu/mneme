@@ -1,8 +1,21 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from "vite";
+import { defineConfig, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 
 const apiTarget = process.env.MNEME_API ?? "http://localhost";
+const apiOrigin = new URL(apiTarget).origin;
+
+const backend: ProxyOptions = {
+  target: apiTarget,
+  changeOrigin: true,
+  configure: (proxy) => {
+    proxy.on("proxyReq", (req) => {
+      if (req.getHeader("origin")) req.setHeader("origin", apiOrigin);
+    });
+  },
+};
+
+const proxy = { "/api": backend, "/auth": backend };
 
 export default defineConfig({
   plugins: [react()],
@@ -12,17 +25,6 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
   },
-  server: {
-    port: 5173,
-    proxy: {
-      "/api": { target: apiTarget, changeOrigin: true },
-      "/auth": { target: apiTarget, changeOrigin: true },
-    },
-  },
-  preview: {
-    proxy: {
-      "/api": { target: apiTarget, changeOrigin: true },
-      "/auth": { target: apiTarget, changeOrigin: true },
-    },
-  },
+  server: { port: 5173, proxy },
+  preview: { proxy },
 });

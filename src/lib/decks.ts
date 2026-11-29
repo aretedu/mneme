@@ -59,3 +59,15 @@ export function countInside(folders: readonly Folder[], decks: readonly Deck[], 
     decks: decks.filter((d) => d.folderId && all.has(d.folderId)).length,
   };
 }
+
+export type DragItem = { type: "folder"; id: string } | { type: "deck"; id: string };
+
+export function canDrop(folders: readonly Folder[], decks: readonly Deck[], item: DragItem, target: string | null): boolean {
+  if (item.type === "deck") {
+    const deck = decks.find((d) => d.id === item.id);
+    return deck !== undefined && (deck.folderId ?? null) !== target;
+  }
+  const folder = folders.find((f) => f.id === item.id);
+  if (!folder || folder.parentId === target) return false;
+  return target === null || !descendants(folders, folder.id).has(target);
+}

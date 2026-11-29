@@ -80,7 +80,7 @@ export function AgentsPage({ api }: Props) {
         <h1 className="section-title">ШІ-агенти</h1>
       </div>
       <p className="muted">
-        Підключіть Claude, ChatGPT, Cursor чи іншого агента до своїх колод через MCP: він зможе читати, створювати й змінювати картки. Колоди з позначкою «Не змінюється ШІ» агент лише читає.
+        Підключіть Claude, ChatGPT, Cursor чи іншого агента до своїх наборів карток через MCP: він зможе читати, створювати й змінювати картки. Набори з позначкою «Не змінюється ШІ» агент лише читає.
       </p>
 
       <div className="settings-line agents-block">
@@ -105,7 +105,7 @@ export function AgentsPage({ api }: Props) {
         <div className="stack">
           <strong>Навичка для будь-якого чату</strong>
           <p className="muted small">
-            SKILL.md пояснює ШІ формат колоди mneme. Додайте навичку в Claude або дайте посилання будь-якому агенту, і він згенерує JSON, який можна імпортувати на сторінці колод.
+            SKILL.md пояснює ШІ формат набору карток mneme. Додайте навичку в Claude або дайте посилання будь-якому агенту, і він згенерує JSON, який можна імпортувати на сторінці карток.
           </p>
           <div className="row start">
             <a className="primary panel-link" href="/skill/mneme-decks-skill.zip" download>
@@ -170,7 +170,7 @@ export function AgentsPage({ api }: Props) {
       {revoking && (
         <ConfirmDialog
           title={`Відкликати «${revoking.name}»?`}
-          text={revoking.kind === "oauth" ? "Застосунок втратить доступ до колод, доки ви не підключите його знову." : "Агенти з цим токеном одразу втратять доступ."}
+          text={revoking.kind === "oauth" ? "Застосунок втратить доступ до карток, доки ви не підключите його знову." : "Агенти з цим токеном одразу втратять доступ."}
           confirm="відкликати"
           onClose={() => setRevoking(null)}
           onConfirm={async () => {

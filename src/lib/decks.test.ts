@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Deck, Folder } from "./api";
-import { childFolders, countInside, folderDecks, folderPath, folderTree } from "./decks";
+import { canDrop, childFolders, countInside, folderDecks, folderPath, folderTree } from "./decks";
 
 const folder = (id: string, parentId: string | null, name = id): Folder => ({ id, parentId, name, createdAt: "", updatedAt: "" });
 
@@ -43,5 +43,25 @@ describe("folders", () => {
   it("builds a tree without the moved folder", () => {
     expect(folderTree(folders).map((r) => `${r.depth}:${r.folder.id}`)).toEqual(["0:math", "0:lang", "1:en", "1:de"]);
     expect(folderTree(folders, "lang").map((r) => r.folder.id)).toEqual(["math"]);
+  });
+});
+
+describe("canDrop", () => {
+  const folders = [folder("a", null), folder("b", "a"), folder("c", "b"), folder("d", null)];
+  const decks = [deck("x", "a"), deck("y", null)];
+
+  it("moves decks anywhere except where they already are", () => {
+    expect(canDrop(folders, decks, { type: "deck", id: "x" }, "d")).toBe(true);
+    expect(canDrop(folders, decks, { type: "deck", id: "x" }, null)).toBe(true);
+    expect(canDrop(folders, decks, { type: "deck", id: "x" }, "a")).toBe(false);
+    expect(canDrop(folders, decks, { type: "deck", id: "missing" }, "a")).toBe(false);
+  });
+
+  it("never moves a folder into itself or its descendants", () => {
+    expect(canDrop(folders, decks, { type: "folder", id: "a" }, "a")).toBe(false);
+    expect(canDrop(folders, decks, { type: "folder", id: "a" }, "c")).toBe(false);
+    expect(canDrop(folders, decks, { type: "folder", id: "b" }, "a")).toBe(false);
+    expect(canDrop(folders, decks, { type: "folder", id: "b" }, "d")).toBe(true);
+    expect(canDrop(folders, decks, { type: "folder", id: "c" }, null)).toBe(true);
   });
 });
