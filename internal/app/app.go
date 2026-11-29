@@ -12,8 +12,8 @@ import (
 
 	"github.com/aretedu/mneme-audio/internal/lessons"
 	"github.com/aretedu/mneme-audio/internal/lessons/adapter/out/cards"
+	"github.com/aretedu/mneme-audio/internal/lessons/adapter/out/drive"
 	"github.com/aretedu/mneme-audio/internal/speech"
-	"github.com/aretedu/mneme-audio/internal/speech/adapter/out/drive"
 	"github.com/aretedu/mneme-audio/internal/speech/adapter/out/espeak"
 	"github.com/aretedu/mneme-audio/internal/speech/adapter/out/ffmpeg"
 	"github.com/aretedu/mneme-audio/internal/speech/adapter/out/sherpa"
@@ -93,7 +93,6 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		Engine:     engine,
 		Phonemizer: phonemizer,
 		Encoder:    codec,
-		Files:      files,
 	})
 	if err != nil {
 		return service.App{}, fmt.Errorf("init speech module: %w", err)
@@ -102,7 +101,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		Decks:   cards.NewDecks(cardsv1.NewDeckContentServiceClient(cardsConn), cfg.Cards.Timeout),
 		Speech:  lessonSpeech{speech: speechModule},
 		Encoder: lessonEncoder{encoder: codec},
-		Files:   lessonFiles{files: files},
+		Files:   files,
 	})
 	if err != nil {
 		return service.App{}, fmt.Errorf("init lessons module: %w", err)
@@ -118,7 +117,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	lessonsModule.Routes(mux)
 
 	srv := grpcx.NewServer()
-	drivev1.RegisterFileOwnerServiceServer(srv, fileOwner{speech: speechModule, lessons: lessonsModule})
+	drivev1.RegisterFileOwnerServiceServer(srv, fileOwner{lessons: lessonsModule})
 	audiov1.RegisterUserDataServiceServer(srv, userData{speech: speechModule, lessons: lessonsModule})
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 	return service.App{HTTP: Handler(*cfg, mux), GRPC: srv, GRPCConfig: cfg.GRPC, Workers: []func(context.Context) error{lessonsModule.Run}}, nil

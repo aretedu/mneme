@@ -1,8 +1,6 @@
 package domain
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"math"
@@ -243,58 +241,4 @@ func (r VoiceRef) String() string {
 		return "voice:" + r.VoiceID
 	}
 	return ""
-}
-
-type Clip struct {
-	ID         uuid.UUID
-	OwnerID    uuid.UUID
-	Hash       string
-	FileID     uuid.UUID
-	Subject    string
-	VoiceID    string
-	Text       string
-	DurationMs int64
-	Size       int64
-	CreatedAt  time.Time
-}
-
-const (
-	maxSubject   = 200
-	clipTextKeep = 200
-)
-
-func CleanSubject(raw string) (string, error) {
-	raw = strings.TrimSpace(raw)
-	if len(raw) > maxSubject {
-		return "", invalid("subject is longer than %d bytes", maxSubject)
-	}
-	for _, r := range raw {
-		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_/:.", r)) {
-			return "", invalid("subject may contain only letters, digits and - _ / : .")
-		}
-	}
-	return raw, nil
-}
-
-func ClipText(text string) string {
-	text = strings.Join(strings.Fields(text), " ")
-	if utf8.RuneCountInString(text) <= clipTextKeep {
-		return text
-	}
-	return string([]rune(text)[:clipTextKeep-1]) + "…"
-}
-
-func ClipHash(voice Voice, params Params, text string) string {
-	sum := sha256.New()
-	fmt.Fprintf(sum, "v1\x00%s\x00%s\x00%d\x00%s\x00%.3f\x00%.3f\x00%.3f\x00%.3f\x00%s",
-		voice.ID, voice.SHA256, voice.Speaker, voice.Phonemes, params.Speed, params.Pitch, params.Pause, params.Expressiveness, text)
-	return hex.EncodeToString(sum.Sum(nil))
-}
-
-func ClipName(text string) string {
-	short := ClipText(text)
-	if r := []rune(short); len(r) > 80 {
-		short = string(r[:79]) + "…"
-	}
-	return "Озвучка: " + short
 }

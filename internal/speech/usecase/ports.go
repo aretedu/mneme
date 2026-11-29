@@ -41,11 +41,6 @@ type Stream interface {
 	Abort()
 }
 
-type Files interface {
-	Store(ctx context.Context, ownerID uuid.UUID, name, contentType string, data []byte) (uuid.UUID, error)
-	Delete(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID) error
-}
-
 type Repository interface {
 	ListCharacters(ctx context.Context, ownerID uuid.UUID) ([]domain.Character, error)
 	GetCharacter(ctx context.Context, ownerID, id uuid.UUID) (domain.Character, error)
@@ -57,28 +52,17 @@ type Repository interface {
 	GetPublic(ctx context.Context, id uuid.UUID) (domain.Character, error)
 	ListPublic(ctx context.Context, query string, limit, offset int) ([]domain.Character, error)
 	IncrementCopies(ctx context.Context, id uuid.UUID) error
-
-	FindClip(ctx context.Context, ownerID uuid.UUID, hash string) (domain.Clip, error)
-	InsertClip(ctx context.Context, clip domain.Clip) (replaced []domain.Clip, err error)
-	ReleaseFiles(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID) (int, error)
-	DeleteOwner(ctx context.Context, ownerID uuid.UUID) (characters, clips int, err error)
+	DeleteOwner(ctx context.Context, ownerID uuid.UUID) (int, error)
 }
 
 type SpeechRequest struct {
-	Text    string
-	Voice   domain.VoiceRef
-	Params  domain.ParamsPatch
-	Subject string
-}
-
-type Speech struct {
-	Clip   domain.Clip
-	Cached bool
+	Text   string
+	Voice  domain.VoiceRef
+	Params domain.ParamsPatch
 }
 
 type Speaker interface {
 	Voices() []domain.Voice
-	Speak(ctx context.Context, ownerID uuid.UUID, req SpeechRequest) (Speech, error)
 	Preview(ctx context.Context, ownerID uuid.UUID, req SpeechRequest) ([]byte, error)
 	Render(ctx context.Context, ownerID uuid.UUID, req SpeechRequest) (Audio, error)
 

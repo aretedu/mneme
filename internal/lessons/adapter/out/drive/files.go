@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"uuid"
 
-	"github.com/aretedu/mneme-audio/internal/speech/domain"
-	"github.com/aretedu/mneme-audio/internal/speech/usecase"
+	"github.com/aretedu/mneme-audio/internal/lessons/domain"
+	"github.com/aretedu/mneme-audio/internal/lessons/usecase"
 	"github.com/aretedu/mneme-drive/client"
 )
 
@@ -24,10 +24,6 @@ func NewFiles(c *client.Client) Files {
 func (f Files) Store(ctx context.Context, ownerID uuid.UUID, name, contentType string, data []byte) (uuid.UUID, error) {
 	id, err := f.client.Store(ctx, ownerID, name, contentType, data)
 	return id, mapError(err)
-}
-
-func (f Files) Delete(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID) error {
-	return mapError(f.client.Delete(ctx, ownerID, fileIDs))
 }
 
 func mapError(err error) error {

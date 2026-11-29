@@ -9,7 +9,6 @@ packages:
       Engine:
       Phonemizer:
       Encoder:
-      Files:
       Repository:
       Speaker:
   github.com/aretedu/mneme-audio/internal/lessons/usecase:

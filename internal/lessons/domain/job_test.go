@@ -50,14 +50,3 @@ func TestScriptRejects(t *testing.T) {
 		})
 	}
 }
-
-func TestBundle(t *testing.T) {
-	b, err := domain.Bundle{}.Normalize()
-	require.NoError(t, err)
-	require.Equal(t, []domain.Side{domain.Front, domain.Back}, b.Sides)
-
-	_, err = domain.Bundle{Sides: []domain.Side{domain.Front, domain.Front}}.Normalize()
-	require.ErrorIs(t, err, domain.ErrInvalid)
-	_, err = domain.Bundle{Sides: []domain.Side{"top"}}.Normalize()
-	require.ErrorIs(t, err, domain.ErrInvalid)
-}

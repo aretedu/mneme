@@ -119,85 +119,12 @@ func (r *Repository) DeleteCharacter(ctx context.Context, ownerID, id uuid.UUID)
 	return nil
 }
 
-func (r *Repository) FindClip(ctx context.Context, ownerID uuid.UUID, hash string) (domain.Clip, error) {
-	row, err := r.queries.FindClip(ctx, dbgen.FindClipParams{OwnerID: ownerID, Hash: hash})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.Clip{}, domain.ErrNotFound
-	}
+func (r *Repository) DeleteOwner(ctx context.Context, ownerID uuid.UUID) (int, error) {
+	n, err := r.queries.DeleteOwnerCharacters(ctx, ownerID)
 	if err != nil {
-		return domain.Clip{}, fmt.Errorf("select clip: %w", err)
-	}
-	return toClip(row), nil
-}
-
-func (r *Repository) InsertClip(ctx context.Context, clip domain.Clip) ([]domain.Clip, error) {
-	var replaced []domain.Clip
-	tx, err := r.db.Begin(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("begin transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	q := r.queries.WithTx(tx)
-	n, err := q.InsertClip(ctx, dbgen.InsertClipParams{
-		ID:         clip.ID,
-		OwnerID:    clip.OwnerID,
-		Hash:       clip.Hash,
-		FileID:     clip.FileID,
-		Subject:    clip.Subject,
-		VoiceID:    clip.VoiceID,
-		Text:       clip.Text,
-		DurationMs: clip.DurationMs,
-		SizeBytes:  clip.Size,
-		CreatedAt:  clip.CreatedAt,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("insert clip: %w", err)
-	}
-	if n == 0 {
-		return nil, domain.ErrConflict
-	}
-	if clip.Subject != "" {
-		rows, err := q.DeleteSubjectClips(ctx, dbgen.DeleteSubjectClipsParams{OwnerID: clip.OwnerID, Subject: clip.Subject, ID: clip.ID})
-		if err != nil {
-			return nil, fmt.Errorf("replace clips of subject: %w", err)
-		}
-		for _, row := range rows {
-			replaced = append(replaced, toClip(row))
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return nil, fmt.Errorf("commit transaction: %w", err)
-	}
-	return replaced, nil
-}
-
-func (r *Repository) ReleaseFiles(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID) (int, error) {
-	n, err := r.queries.DeleteClipsByFiles(ctx, dbgen.DeleteClipsByFilesParams{OwnerID: ownerID, FileIds: fileIDs})
-	if err != nil {
-		return 0, fmt.Errorf("delete clips by files: %w", err)
+		return 0, fmt.Errorf("delete characters: %w", err)
 	}
 	return int(n), nil
-}
-
-func (r *Repository) DeleteOwner(ctx context.Context, ownerID uuid.UUID) (int, int, error) {
-	tx, err := r.db.Begin(ctx)
-	if err != nil {
-		return 0, 0, fmt.Errorf("begin transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	q := r.queries.WithTx(tx)
-	characters, err := q.DeleteOwnerCharacters(ctx, ownerID)
-	if err != nil {
-		return 0, 0, fmt.Errorf("delete characters: %w", err)
-	}
-	clips, err := q.DeleteOwnerClips(ctx, ownerID)
-	if err != nil {
-		return 0, 0, fmt.Errorf("delete clips: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return 0, 0, fmt.Errorf("commit transaction: %w", err)
-	}
-	return int(characters), int(clips), nil
 }
 
 func toCharacter(row dbgen.Character) domain.Character {
@@ -288,19 +215,4 @@ func (r *Repository) IncrementCopies(ctx context.Context, id uuid.UUID) error {
 
 func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.TrimSpace(s))
-}
-
-func toClip(row dbgen.Clip) domain.Clip {
-	return domain.Clip{
-		ID:         row.ID,
-		OwnerID:    row.OwnerID,
-		Hash:       row.Hash,
-		FileID:     row.FileID,
-		Subject:    row.Subject,
-		VoiceID:    row.VoiceID,
-		Text:       row.Text,
-		DurationMs: row.DurationMs,
-		Size:       row.SizeBytes,
-		CreatedAt:  row.CreatedAt.UTC(),
-	}
 }

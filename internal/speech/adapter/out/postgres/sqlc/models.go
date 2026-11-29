@@ -29,16 +29,3 @@ type Character struct {
 	OriginCharacterID *uuid.UUID
 	OriginAuthorID    *uuid.UUID
 }
-
-type Clip struct {
-	ID         uuid.UUID
-	OwnerID    uuid.UUID
-	Hash       string
-	FileID     uuid.UUID
-	Subject    string
-	VoiceID    string
-	Text       string
-	DurationMs int64
-	SizeBytes  int64
-	CreatedAt  time.Time
-}

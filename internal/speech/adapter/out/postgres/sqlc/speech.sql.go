@@ -40,24 +40,6 @@ func (q *Queries) DeleteCharacter(ctx context.Context, arg DeleteCharacterParams
 	return result.RowsAffected(), nil
 }
 
-const deleteClipsByFiles = `-- name: DeleteClipsByFiles :execrows
-DELETE FROM clips
-WHERE owner_id = $1 AND file_id = ANY($2::uuid[])
-`
-
-type DeleteClipsByFilesParams struct {
-	OwnerID uuid.UUID
-	FileIds []uuid.UUID
-}
-
-func (q *Queries) DeleteClipsByFiles(ctx context.Context, arg DeleteClipsByFilesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteClipsByFiles, arg.OwnerID, arg.FileIds)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const deleteOwnerCharacters = `-- name: DeleteOwnerCharacters :execrows
 DELETE FROM characters WHERE owner_id = $1
 `
@@ -68,90 +50,6 @@ func (q *Queries) DeleteOwnerCharacters(ctx context.Context, ownerID uuid.UUID) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const deleteOwnerClips = `-- name: DeleteOwnerClips :execrows
-DELETE FROM clips WHERE owner_id = $1
-`
-
-func (q *Queries) DeleteOwnerClips(ctx context.Context, ownerID uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOwnerClips, ownerID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const deleteSubjectClips = `-- name: DeleteSubjectClips :many
-DELETE FROM clips
-WHERE owner_id = $1 AND subject = $2 AND id <> $3
-RETURNING id, owner_id, hash, file_id, subject, voice_id, text, duration_ms, size_bytes, created_at
-`
-
-type DeleteSubjectClipsParams struct {
-	OwnerID uuid.UUID
-	Subject string
-	ID      uuid.UUID
-}
-
-func (q *Queries) DeleteSubjectClips(ctx context.Context, arg DeleteSubjectClipsParams) ([]Clip, error) {
-	rows, err := q.db.Query(ctx, deleteSubjectClips, arg.OwnerID, arg.Subject, arg.ID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []Clip{}
-	for rows.Next() {
-		var i Clip
-		if err := rows.Scan(
-			&i.ID,
-			&i.OwnerID,
-			&i.Hash,
-			&i.FileID,
-			&i.Subject,
-			&i.VoiceID,
-			&i.Text,
-			&i.DurationMs,
-			&i.SizeBytes,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const findClip = `-- name: FindClip :one
-SELECT id, owner_id, hash, file_id, subject, voice_id, text, duration_ms, size_bytes, created_at
-FROM clips
-WHERE owner_id = $1 AND hash = $2
-`
-
-type FindClipParams struct {
-	OwnerID uuid.UUID
-	Hash    string
-}
-
-func (q *Queries) FindClip(ctx context.Context, arg FindClipParams) (Clip, error) {
-	row := q.db.QueryRow(ctx, findClip, arg.OwnerID, arg.Hash)
-	var i Clip
-	err := row.Scan(
-		&i.ID,
-		&i.OwnerID,
-		&i.Hash,
-		&i.FileID,
-		&i.Subject,
-		&i.VoiceID,
-		&i.Text,
-		&i.DurationMs,
-		&i.SizeBytes,
-		&i.CreatedAt,
-	)
-	return i, err
 }
 
 const getCharacter = `-- name: GetCharacter :one
@@ -276,44 +174,6 @@ func (q *Queries) InsertCharacter(ctx context.Context, arg InsertCharacterParams
 		arg.OriginAuthorID,
 	)
 	return err
-}
-
-const insertClip = `-- name: InsertClip :execrows
-INSERT INTO clips (id, owner_id, hash, file_id, subject, voice_id, text, duration_ms, size_bytes, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-ON CONFLICT (owner_id, hash) DO NOTHING
-`
-
-type InsertClipParams struct {
-	ID         uuid.UUID
-	OwnerID    uuid.UUID
-	Hash       string
-	FileID     uuid.UUID
-	Subject    string
-	VoiceID    string
-	Text       string
-	DurationMs int64
-	SizeBytes  int64
-	CreatedAt  time.Time
-}
-
-func (q *Queries) InsertClip(ctx context.Context, arg InsertClipParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertClip,
-		arg.ID,
-		arg.OwnerID,
-		arg.Hash,
-		arg.FileID,
-		arg.Subject,
-		arg.VoiceID,
-		arg.Text,
-		arg.DurationMs,
-		arg.SizeBytes,
-		arg.CreatedAt,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const listCharacters = `-- name: ListCharacters :many

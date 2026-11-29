@@ -18,7 +18,6 @@ type Deps struct {
 	Engine     usecase.Engine
 	Phonemizer usecase.Phonemizer
 	Encoder    usecase.Encoder
-	Files      usecase.Files
 }
 
 type Module struct {
@@ -34,16 +33,12 @@ func NewWith(cfg config.Config, repo usecase.Repository, deps Deps, clock usecas
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	service := usecase.NewService(cfg, deps.Voices, deps.Engine, deps.Phonemizer, deps.Encoder, deps.Files, repo, clock)
+	service := usecase.NewService(cfg, deps.Voices, deps.Engine, deps.Phonemizer, deps.Encoder, repo, clock)
 	return &Module{service: service, rest: rest.NewHandler(service, service.DefaultVoice, cfg.MaxBodyBytes)}, nil
 }
 
 func (m *Module) Routes(mux *http.ServeMux) {
 	m.rest.Routes(mux)
-}
-
-func (m *Module) Speak(ctx context.Context, ownerID uuid.UUID, req usecase.SpeechRequest) (usecase.Speech, error) {
-	return m.service.Speak(ctx, ownerID, req)
 }
 
 func (m *Module) Render(ctx context.Context, ownerID uuid.UUID, req usecase.SpeechRequest) (usecase.Audio, error) {
@@ -54,10 +49,6 @@ func (m *Module) DefaultVoice(language string) string {
 	return m.service.DefaultVoice(language)
 }
 
-func (m *Module) ReleaseFiles(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID) (int, error) {
-	return m.service.ReleaseFiles(ctx, ownerID, fileIDs)
-}
-
-func (m *Module) DeleteUserData(ctx context.Context, ownerID uuid.UUID) (int, int, error) {
+func (m *Module) DeleteUserData(ctx context.Context, ownerID uuid.UUID) (int, error) {
 	return m.service.DeleteUserData(ctx, ownerID)
 }

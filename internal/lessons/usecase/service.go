@@ -22,8 +22,6 @@ const (
 	instrumentation = "github.com/aretedu/mneme-audio/internal/lessons"
 	listLimit       = 50
 	progressEvery   = time.Second
-	busyRetries     = 20
-	busyBackoff     = 500 * time.Millisecond
 )
 
 var (
@@ -82,17 +80,6 @@ func (s *Service) CreateLesson(ctx context.Context, ownerID, deckID uuid.UUID, s
 		return domain.Job{}, err
 	}
 	return s.enqueue(ctx, domain.NewLesson(uuid.NewV7(), ownerID, deckID, script, s.now()))
-}
-
-func (s *Service) CreateBundle(ctx context.Context, ownerID, deckID uuid.UUID, bundle domain.Bundle) (domain.Job, error) {
-	bundle, err := bundle.Normalize()
-	if err != nil {
-		return domain.Job{}, err
-	}
-	if err := s.admit(ctx, ownerID, deckID); err != nil {
-		return domain.Job{}, err
-	}
-	return s.enqueue(ctx, domain.NewBundle(uuid.NewV7(), ownerID, deckID, bundle, s.now()))
 }
 
 func (s *Service) Get(ctx context.Context, ownerID, id uuid.UUID) (domain.Job, error) {
@@ -232,8 +219,6 @@ func (s *Service) execute(parent context.Context, job domain.Job) {
 	switch job.Kind {
 	case domain.KindLesson:
 		err = s.lesson(ctx, &job)
-	case domain.KindBundle:
-		err = s.bundle(ctx, &job)
 	default:
 		err = fmt.Errorf("unknown job kind %q", job.Kind)
 	}
@@ -314,7 +299,7 @@ func (s *Service) lesson(ctx context.Context, job *domain.Job) (err error) {
 					if side.Text == "" {
 						continue
 					}
-					voice := first(step.Voice, fallback, side.Voice)
+					voice := first(step.Voice, fallback)
 					audio, err := cache.get(voice, side.Text, func() (Audio, error) {
 						return s.speech.Render(ctx, job.OwnerID, side.Text, voice)
 					})
@@ -338,7 +323,7 @@ func (s *Service) lesson(ctx context.Context, job *domain.Job) (err error) {
 			done++
 			if time.Since(lastProgress) >= progressEvery {
 				lastProgress = time.Now()
-				s.progress(ctx, job.ID, done*99/total, 0)
+				s.progress(ctx, job.ID, done*99/total)
 			}
 		}
 	}
@@ -359,59 +344,8 @@ func (s *Service) lesson(ctx context.Context, job *domain.Job) (err error) {
 	return nil
 }
 
-func (s *Service) bundle(ctx context.Context, job *domain.Job) error {
-	bundle := *job.Bundle
-	deck, err := s.decks.Cards(ctx, job.OwnerID, job.DeckID, s.cfg.MaxCards)
-	if err != nil {
-		return err
-	}
-	if len(deck.Cards) == 0 {
-		return domain.ErrEmptyDeck
-	}
-	job.Title = deck.Name
-	lastProgress := time.Now()
-	for i, card := range deck.Cards {
-		for _, which := range bundle.Sides {
-			side, fallback := card.Front, bundle.Front
-			if which == domain.Back {
-				side, fallback = card.Back, bundle.Back
-			}
-			if side.Text == "" {
-				continue
-			}
-			err := s.speakWithRetry(ctx, job.OwnerID, side.Text, first(fallback, side.Voice), domain.SubjectOf(card.ID, which))
-			if errors.Is(err, domain.ErrNothingToSay) {
-				continue
-			}
-			if err != nil {
-				return fmt.Errorf("card %d: %w", i+1, err)
-			}
-			job.Clips++
-		}
-		if time.Since(lastProgress) >= progressEvery {
-			lastProgress = time.Now()
-			s.progress(ctx, job.ID, (i+1)*99/len(deck.Cards), job.Clips)
-		}
-	}
-	return nil
-}
-
-func (s *Service) speakWithRetry(ctx context.Context, owner uuid.UUID, text, voice, subject string) error {
-	for attempt := 0; ; attempt++ {
-		err := s.speech.Speak(ctx, owner, text, voice, subject)
-		if !errors.Is(err, domain.ErrBusy) || attempt >= busyRetries {
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(busyBackoff):
-		}
-	}
-}
-
-func (s *Service) progress(ctx context.Context, id uuid.UUID, progress, clips int) {
-	if err := s.repo.Progress(context.WithoutCancel(ctx), id, min(progress, 99), clips, s.now()); err != nil {
+func (s *Service) progress(ctx context.Context, id uuid.UUID, progress int) {
+	if err := s.repo.Progress(context.WithoutCancel(ctx), id, min(progress, 99), s.now()); err != nil {
 		slog.WarnContext(ctx, "save audio job progress failed", "job_id", id.String(), "err", err)
 	}
 }

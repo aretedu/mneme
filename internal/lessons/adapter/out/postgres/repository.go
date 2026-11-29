@@ -105,8 +105,8 @@ func (r *Repository) Requeue(ctx context.Context, now time.Time) (int, error) {
 	return int(n), nil
 }
 
-func (r *Repository) Progress(ctx context.Context, id uuid.UUID, progress, clips int, now time.Time) error {
-	if err := r.queries.SetProgress(ctx, dbgen.SetProgressParams{ID: id, Progress: int32(progress), Clips: int32(clips), UpdatedAt: now}); err != nil {
+func (r *Repository) Progress(ctx context.Context, id uuid.UUID, progress int, now time.Time) error {
+	if err := r.queries.SetProgress(ctx, dbgen.SetProgressParams{ID: id, Progress: int32(progress), UpdatedAt: now}); err != nil {
 		return fmt.Errorf("update progress: %w", err)
 	}
 	return nil
@@ -117,7 +117,6 @@ func (r *Repository) Finish(ctx context.Context, job domain.Job, now time.Time) 
 		Status:     string(job.Status),
 		Progress:   int32(job.Progress),
 		FileID:     job.FileID,
-		Clips:      int32(job.Clips),
 		DurationMs: job.DurationMs,
 		Error:      job.Error,
 		Title:      job.Title,
@@ -166,8 +165,6 @@ func encodeConfig(job domain.Job) ([]byte, error) {
 	switch job.Kind {
 	case domain.KindLesson:
 		v = job.Script
-	case domain.KindBundle:
-		v = job.Bundle
 	default:
 		return nil, fmt.Errorf("unknown job kind %q", job.Kind)
 	}
@@ -188,7 +185,6 @@ func toDomain(row dbgen.Job) (domain.Job, error) {
 		Status:     domain.Status(row.Status),
 		Progress:   int(row.Progress),
 		FileID:     row.FileID,
-		Clips:      int(row.Clips),
 		DurationMs: row.DurationMs,
 		Error:      row.Error,
 		CreatedAt:  row.CreatedAt.UTC(),
@@ -203,12 +199,6 @@ func toDomain(row dbgen.Job) (domain.Job, error) {
 			return domain.Job{}, fmt.Errorf("decode lesson script: %w", err)
 		}
 		job.Script = &script
-	case domain.KindBundle:
-		var bundle domain.Bundle
-		if err := json.Unmarshal(row.Config, &bundle); err != nil {
-			return domain.Job{}, fmt.Errorf("decode bundle: %w", err)
-		}
-		job.Bundle = &bundle
 	}
 	return job, nil
 }

@@ -41,7 +41,7 @@ WHERE id = (
     FOR UPDATE SKIP LOCKED
     LIMIT 1
 )
-RETURNING id, owner_id, kind, deck_id, title, config, status, progress, file_id, clips, duration_ms, error, created_at, updated_at, started_at, finished_at
+RETURNING id, owner_id, kind, deck_id, title, config, status, progress, file_id, duration_ms, error, created_at, updated_at, started_at, finished_at
 `
 
 func (q *Queries) ClaimJob(ctx context.Context, now time.Time) (Job, error) {
@@ -57,7 +57,6 @@ func (q *Queries) ClaimJob(ctx context.Context, now time.Time) (Job, error) {
 		&i.Status,
 		&i.Progress,
 		&i.FileID,
-		&i.Clips,
 		&i.DurationMs,
 		&i.Error,
 		&i.CreatedAt,
@@ -111,16 +110,15 @@ func (q *Queries) DeleteOwnerJobs(ctx context.Context, ownerID uuid.UUID) (int64
 const finishJob = `-- name: FinishJob :execrows
 UPDATE jobs
 SET status = $1::text, progress = $2::integer, file_id = $3::uuid,
-    clips = $4::integer, duration_ms = $5::bigint, error = $6::text,
-    title = $7::text, updated_at = $8, finished_at = $8
-WHERE id = $9 AND status IN ('queued', 'running')
+    duration_ms = $4::bigint, error = $5::text,
+    title = $6::text, updated_at = $7, finished_at = $7
+WHERE id = $8 AND status IN ('queued', 'running')
 `
 
 type FinishJobParams struct {
 	Status     string
 	Progress   int32
 	FileID     *uuid.UUID
-	Clips      int32
 	DurationMs int64
 	Error      string
 	Title      string
@@ -133,7 +131,6 @@ func (q *Queries) FinishJob(ctx context.Context, arg FinishJobParams) (int64, er
 		arg.Status,
 		arg.Progress,
 		arg.FileID,
-		arg.Clips,
 		arg.DurationMs,
 		arg.Error,
 		arg.Title,
@@ -147,7 +144,7 @@ func (q *Queries) FinishJob(ctx context.Context, arg FinishJobParams) (int64, er
 }
 
 const getJob = `-- name: GetJob :one
-SELECT id, owner_id, kind, deck_id, title, config, status, progress, file_id, clips, duration_ms, error, created_at, updated_at, started_at, finished_at
+SELECT id, owner_id, kind, deck_id, title, config, status, progress, file_id, duration_ms, error, created_at, updated_at, started_at, finished_at
 FROM jobs
 WHERE owner_id = $1 AND id = $2
 `
@@ -170,7 +167,6 @@ func (q *Queries) GetJob(ctx context.Context, arg GetJobParams) (Job, error) {
 		&i.Status,
 		&i.Progress,
 		&i.FileID,
-		&i.Clips,
 		&i.DurationMs,
 		&i.Error,
 		&i.CreatedAt,
@@ -212,7 +208,7 @@ func (q *Queries) InsertJob(ctx context.Context, arg InsertJobParams) error {
 }
 
 const listJobs = `-- name: ListJobs :many
-SELECT id, owner_id, kind, deck_id, title, config, status, progress, file_id, clips, duration_ms, error, created_at, updated_at, started_at, finished_at
+SELECT id, owner_id, kind, deck_id, title, config, status, progress, file_id, duration_ms, error, created_at, updated_at, started_at, finished_at
 FROM jobs
 WHERE owner_id = $1
 ORDER BY created_at DESC, id DESC
@@ -243,7 +239,6 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, erro
 			&i.Status,
 			&i.Progress,
 			&i.FileID,
-			&i.Clips,
 			&i.DurationMs,
 			&i.Error,
 			&i.CreatedAt,
@@ -294,23 +289,17 @@ func (q *Queries) RequeueRunning(ctx context.Context, updatedAt time.Time) (int6
 }
 
 const setProgress = `-- name: SetProgress :exec
-UPDATE jobs SET progress = $2, clips = $3, updated_at = $4
+UPDATE jobs SET progress = $2, updated_at = $3
 WHERE id = $1 AND status = 'running'
 `
 
 type SetProgressParams struct {
 	ID        uuid.UUID
 	Progress  int32
-	Clips     int32
 	UpdatedAt time.Time
 }
 
 func (q *Queries) SetProgress(ctx context.Context, arg SetProgressParams) error {
-	_, err := q.db.Exec(ctx, setProgress,
-		arg.ID,
-		arg.Progress,
-		arg.Clips,
-		arg.UpdatedAt,
-	)
+	_, err := q.db.Exec(ctx, setProgress, arg.ID, arg.Progress, arg.UpdatedAt)
 	return err
 }

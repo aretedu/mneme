@@ -17,7 +17,6 @@ type Audio struct {
 
 type Side struct {
 	Text     string
-	Voice    string
 	Language string
 }
 
@@ -39,7 +38,6 @@ type Decks interface {
 
 type Speech interface {
 	Render(ctx context.Context, ownerID uuid.UUID, text, voice string) (Audio, error)
-	Speak(ctx context.Context, ownerID uuid.UUID, text, voice, subject string) error
 }
 
 type Stream interface {
@@ -63,7 +61,7 @@ type Repository interface {
 	List(ctx context.Context, ownerID uuid.UUID, limit int) ([]domain.Job, error)
 	Claim(ctx context.Context, now time.Time) (domain.Job, bool, error)
 	Requeue(ctx context.Context, now time.Time) (int, error)
-	Progress(ctx context.Context, id uuid.UUID, progress, clips int, now time.Time) error
+	Progress(ctx context.Context, id uuid.UUID, progress int, now time.Time) error
 	Finish(ctx context.Context, job domain.Job, now time.Time) error
 	Cancel(ctx context.Context, ownerID, id uuid.UUID, now time.Time) (bool, error)
 	Delete(ctx context.Context, ownerID, id uuid.UUID) (bool, error)
@@ -73,7 +71,6 @@ type Repository interface {
 
 type Jobs interface {
 	CreateLesson(ctx context.Context, ownerID, deckID uuid.UUID, script domain.Script) (domain.Job, error)
-	CreateBundle(ctx context.Context, ownerID, deckID uuid.UUID, bundle domain.Bundle) (domain.Job, error)
 	Get(ctx context.Context, ownerID, id uuid.UUID) (domain.Job, error)
 	List(ctx context.Context, ownerID uuid.UUID) ([]domain.Job, error)
 	Remove(ctx context.Context, ownerID, id uuid.UUID) error

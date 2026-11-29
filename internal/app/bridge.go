@@ -38,15 +38,6 @@ func (l lessonSpeech) Render(ctx context.Context, ownerID uuid.UUID, text, voice
 	return lessonsusecase.Audio{Samples: audio.Samples, Rate: audio.Rate}, nil
 }
 
-func (l lessonSpeech) Speak(ctx context.Context, ownerID uuid.UUID, text, voice, subject string) error {
-	ref, err := speechdomain.ParseVoiceRef(voice)
-	if err != nil {
-		return mapSpeechError(err)
-	}
-	_, err = l.speech.Speak(ctx, ownerID, speechusecase.SpeechRequest{Text: text, Voice: ref, Subject: subject})
-	return mapSpeechError(err)
-}
-
 func mapSpeechError(err error) error {
 	switch {
 	case err == nil:
@@ -73,21 +64,8 @@ func (l lessonEncoder) Stream(ctx context.Context, rate int) (lessonsusecase.Str
 	return l.encoder.Stream(ctx, rate)
 }
 
-type lessonFiles struct {
-	files speechusecase.Files
-}
-
-func (l lessonFiles) Store(ctx context.Context, ownerID uuid.UUID, name, contentType string, data []byte) (uuid.UUID, error) {
-	id, err := l.files.Store(ctx, ownerID, name, contentType, data)
-	if errors.Is(err, speechdomain.ErrStorageFull) {
-		return uuid.UUID{}, fmt.Errorf("%w: %w", lessonsdomain.ErrStorageFull, err)
-	}
-	return id, err
-}
-
 type fileOwner struct {
 	drivev1.UnimplementedFileOwnerServiceServer
-	speech  *speech.Module
 	lessons *lessons.Module
 }
 
@@ -107,15 +85,11 @@ func (f fileOwner) ReleaseFiles(ctx context.Context, req *drivev1.ReleaseFilesRe
 		}
 		ids = append(ids, id)
 	}
-	clips, err := f.speech.ReleaseFiles(ctx, owner, ids)
-	if err != nil {
-		return nil, err
-	}
 	jobs, err := f.lessons.ReleaseFiles(ctx, owner, ids)
 	if err != nil {
 		return nil, err
 	}
-	return &drivev1.ReleaseFilesResponse{Released: int64(clips + jobs)}, nil
+	return &drivev1.ReleaseFilesResponse{Released: int64(jobs)}, nil
 }
 
 type userData struct {
@@ -133,12 +107,12 @@ func (u userData) DeleteUserData(ctx context.Context, req *audiov1.DeleteUserDat
 	if err != nil {
 		return nil, err
 	}
-	characters, clips, err := u.speech.DeleteUserData(ctx, owner)
+	characters, err := u.speech.DeleteUserData(ctx, owner)
 	if err != nil {
 		return nil, err
 	}
-	slog.InfoContext(ctx, "user audio data deleted", "user_id", owner.String(), "characters", characters, "clips", clips, "jobs", jobs)
-	return &audiov1.DeleteUserDataResponse{Characters: int64(characters), Clips: int64(clips), Jobs: int64(jobs)}, nil
+	slog.InfoContext(ctx, "user audio data deleted", "user_id", owner.String(), "characters", characters, "jobs", jobs)
+	return &audiov1.DeleteUserDataResponse{Characters: int64(characters), Jobs: int64(jobs)}, nil
 }
 
 func parseID(raw string) (uuid.UUID, error) {

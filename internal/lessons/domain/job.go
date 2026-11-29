@@ -38,7 +38,6 @@ type Kind string
 
 const (
 	KindLesson Kind = "lesson"
-	KindBundle Kind = "bundle"
 )
 
 type Status string
@@ -178,40 +177,6 @@ func (s Script) Normalize(maxCards int) (Script, error) {
 	return s, nil
 }
 
-type Bundle struct {
-	Front string `json:"front,omitempty"`
-	Back  string `json:"back,omitempty"`
-	Sides []Side `json:"sides"`
-}
-
-func (b Bundle) Normalize() (Bundle, error) {
-	var problems []string
-	if err := voiceRef(b.Front); err != "" {
-		problems = append(problems, "front voice "+err)
-	}
-	if err := voiceRef(b.Back); err != "" {
-		problems = append(problems, "back voice "+err)
-	}
-	if len(b.Sides) == 0 {
-		b.Sides = []Side{Front, Back}
-	}
-	seen := map[Side]bool{}
-	for _, side := range b.Sides {
-		if side != Front && side != Back {
-			problems = append(problems, "sides must be front or back")
-			continue
-		}
-		if seen[side] {
-			problems = append(problems, "sides must not repeat")
-		}
-		seen[side] = true
-	}
-	if len(problems) > 0 {
-		return Bundle{}, &ValidationError{Message: strings.Join(problems, "; ")}
-	}
-	return b, nil
-}
-
 type Job struct {
 	ID         uuid.UUID
 	OwnerID    uuid.UUID
@@ -219,11 +184,9 @@ type Job struct {
 	DeckID     uuid.UUID
 	Title      string
 	Script     *Script
-	Bundle     *Bundle
 	Status     Status
 	Progress   int
 	FileID     *uuid.UUID
-	Clips      int
 	DurationMs int64
 	Error      string
 	CreatedAt  time.Time
@@ -234,14 +197,6 @@ type Job struct {
 
 func NewLesson(id, owner, deck uuid.UUID, script Script, now time.Time) Job {
 	return Job{ID: id, OwnerID: owner, Kind: KindLesson, DeckID: deck, Title: script.Title, Script: &script, Status: StatusQueued, CreatedAt: now, UpdatedAt: now}
-}
-
-func NewBundle(id, owner, deck uuid.UUID, bundle Bundle, now time.Time) Job {
-	return Job{ID: id, OwnerID: owner, Kind: KindBundle, DeckID: deck, Bundle: &bundle, Status: StatusQueued, CreatedAt: now, UpdatedAt: now}
-}
-
-func SubjectOf(cardID uuid.UUID, side Side) string {
-	return "cards/" + cardID.String() + "/" + string(side)
 }
 
 func bad(v, limit float64) bool {

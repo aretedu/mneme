@@ -47,5 +47,5 @@ func (d Decks) Cards(ctx context.Context, ownerID, deckID uuid.UUID, limit int) 
 }
 
 func side(s *cardsv1.SpokenSide) usecase.Side {
-	return usecase.Side{Text: s.GetText(), Voice: s.GetVoice(), Language: s.GetLanguage()}
+	return usecase.Side{Text: s.GetText(), Language: s.GetLanguage()}
 }

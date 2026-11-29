@@ -25,9 +25,9 @@ func TestJobLifecycle(t *testing.T) {
 	script, err := domain.Script{Title: "Урок", Order: domain.OrderShuffle, Seed: 42}.Normalize(100)
 	require.NoError(t, err)
 	lesson := domain.NewLesson(uuid.NewV7(), owner, deck, script, base)
-	bundle := domain.NewBundle(uuid.NewV7(), owner, deck, domain.Bundle{Sides: []domain.Side{domain.Back}}, base.Add(time.Second))
+	second := domain.NewLesson(uuid.NewV7(), owner, deck, script, base.Add(time.Second))
 	require.NoError(t, repo.Insert(ctx, lesson))
-	require.NoError(t, repo.Insert(ctx, bundle))
+	require.NoError(t, repo.Insert(ctx, second))
 
 	active, err := repo.CountActive(ctx, owner)
 	require.NoError(t, err)
@@ -40,7 +40,7 @@ func TestJobLifecycle(t *testing.T) {
 	require.Equal(t, domain.StatusRunning, claimed.Status)
 	require.Equal(t, script, *claimed.Script)
 
-	require.NoError(t, repo.Progress(ctx, lesson.ID, 40, 3, base.Add(2*time.Minute)))
+	require.NoError(t, repo.Progress(ctx, lesson.ID, 40, base.Add(2*time.Minute)))
 	n, err := repo.Requeue(ctx, base.Add(3*time.Minute))
 	require.NoError(t, err)
 	require.Equal(t, 1, n)
@@ -60,7 +60,7 @@ func TestJobLifecycle(t *testing.T) {
 	require.Equal(t, &fileID, got.FileID)
 	require.NotNil(t, got.FinishedAt)
 
-	canceled, err := repo.Cancel(ctx, owner, bundle.ID, base.Add(6*time.Minute))
+	canceled, err := repo.Cancel(ctx, owner, second.ID, base.Add(6*time.Minute))
 	require.NoError(t, err)
 	require.True(t, canceled)
 	_, ok, err = repo.Claim(ctx, base.Add(7*time.Minute))
@@ -73,7 +73,7 @@ func TestJobLifecycle(t *testing.T) {
 	list, err := repo.List(ctx, owner, 10)
 	require.NoError(t, err)
 	require.Len(t, list, 2)
-	require.Equal(t, bundle.ID, list[0].ID)
+	require.Equal(t, second.ID, list[0].ID)
 	require.Nil(t, list[1].FileID)
 
 	deleted, err := repo.Delete(ctx, owner, lesson.ID)
@@ -89,8 +89,10 @@ func TestJobLifecycle(t *testing.T) {
 func TestClaimHandsEachJobToOneWorker(t *testing.T) {
 	repo := postgres.NewRepository(pgtest.New(t, testDatabaseURLEnv, "audio", "migrations"))
 	ctx := context.Background()
+	script, err := domain.Script{Title: "Урок"}.Normalize(100)
+	require.NoError(t, err)
 	for i := range 10 {
-		require.NoError(t, repo.Insert(ctx, domain.NewBundle(uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), domain.Bundle{}, base.Add(time.Duration(i)*time.Second))))
+		require.NoError(t, repo.Insert(ctx, domain.NewLesson(uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), script, base.Add(time.Duration(i)*time.Second))))
 	}
 	var mu sync.Mutex
 	seen := map[uuid.UUID]int{}

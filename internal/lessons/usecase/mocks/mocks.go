@@ -242,81 +242,6 @@ func (_c *MockSpeech_Render_Call) RunAndReturn(run func(ctx context.Context, own
 	return _c
 }
 
-// Speak provides a mock function for the type MockSpeech
-func (_mock *MockSpeech) Speak(ctx context.Context, ownerID uuid.UUID, text string, voice string, subject string) error {
-	ret := _mock.Called(ctx, ownerID, text, voice, subject)
-
-	if len(ret) == 0 {
-		panic("no return value specified for Speak")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, string, string) error); ok {
-		r0 = returnFunc(ctx, ownerID, text, voice, subject)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockSpeech_Speak_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Speak'
-type MockSpeech_Speak_Call struct {
-	*mock.Call
-}
-
-// Speak is a helper method to define mock.On call
-//   - ctx context.Context
-//   - ownerID uuid.UUID
-//   - text string
-//   - voice string
-//   - subject string
-func (_e *MockSpeech_Expecter) Speak(ctx any, ownerID any, text any, voice any, subject any) *MockSpeech_Speak_Call {
-	return &MockSpeech_Speak_Call{Call: _e.mock.On("Speak", ctx, ownerID, text, voice, subject)}
-}
-
-func (_c *MockSpeech_Speak_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, text string, voice string, subject string)) *MockSpeech_Speak_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 string
-		if args[2] != nil {
-			arg2 = args[2].(string)
-		}
-		var arg3 string
-		if args[3] != nil {
-			arg3 = args[3].(string)
-		}
-		var arg4 string
-		if args[4] != nil {
-			arg4 = args[4].(string)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-			arg3,
-			arg4,
-		)
-	})
-	return _c
-}
-
-func (_c *MockSpeech_Speak_Call) Return(err error) *MockSpeech_Speak_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockSpeech_Speak_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, text string, voice string, subject string) error) *MockSpeech_Speak_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // NewMockStream creates a new instance of MockStream. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
 // The first argument is typically a *testing.T value.
 func NewMockStream(t interface {
@@ -1375,16 +1300,16 @@ func (_c *MockRepository_List_Call) RunAndReturn(run func(ctx context.Context, o
 }
 
 // Progress provides a mock function for the type MockRepository
-func (_mock *MockRepository) Progress(ctx context.Context, id uuid.UUID, progress int, clips int, now time.Time) error {
-	ret := _mock.Called(ctx, id, progress, clips, now)
+func (_mock *MockRepository) Progress(ctx context.Context, id uuid.UUID, progress int, now time.Time) error {
+	ret := _mock.Called(ctx, id, progress, now)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Progress")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int, int, time.Time) error); ok {
-		r0 = returnFunc(ctx, id, progress, clips, now)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int, time.Time) error); ok {
+		r0 = returnFunc(ctx, id, progress, now)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -1400,13 +1325,12 @@ type MockRepository_Progress_Call struct {
 //   - ctx context.Context
 //   - id uuid.UUID
 //   - progress int
-//   - clips int
 //   - now time.Time
-func (_e *MockRepository_Expecter) Progress(ctx any, id any, progress any, clips any, now any) *MockRepository_Progress_Call {
-	return &MockRepository_Progress_Call{Call: _e.mock.On("Progress", ctx, id, progress, clips, now)}
+func (_e *MockRepository_Expecter) Progress(ctx any, id any, progress any, now any) *MockRepository_Progress_Call {
+	return &MockRepository_Progress_Call{Call: _e.mock.On("Progress", ctx, id, progress, now)}
 }
 
-func (_c *MockRepository_Progress_Call) Run(run func(ctx context.Context, id uuid.UUID, progress int, clips int, now time.Time)) *MockRepository_Progress_Call {
+func (_c *MockRepository_Progress_Call) Run(run func(ctx context.Context, id uuid.UUID, progress int, now time.Time)) *MockRepository_Progress_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1420,20 +1344,15 @@ func (_c *MockRepository_Progress_Call) Run(run func(ctx context.Context, id uui
 		if args[2] != nil {
 			arg2 = args[2].(int)
 		}
-		var arg3 int
+		var arg3 time.Time
 		if args[3] != nil {
-			arg3 = args[3].(int)
-		}
-		var arg4 time.Time
-		if args[4] != nil {
-			arg4 = args[4].(time.Time)
+			arg3 = args[3].(time.Time)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
-			arg4,
 		)
 	})
 	return _c
@@ -1444,7 +1363,7 @@ func (_c *MockRepository_Progress_Call) Return(err error) *MockRepository_Progre
 	return _c
 }
 
-func (_c *MockRepository_Progress_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, progress int, clips int, now time.Time) error) *MockRepository_Progress_Call {
+func (_c *MockRepository_Progress_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, progress int, now time.Time) error) *MockRepository_Progress_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1627,84 +1546,6 @@ type MockJobs_Expecter struct {
 
 func (_m *MockJobs) EXPECT() *MockJobs_Expecter {
 	return &MockJobs_Expecter{mock: &_m.Mock}
-}
-
-// CreateBundle provides a mock function for the type MockJobs
-func (_mock *MockJobs) CreateBundle(ctx context.Context, ownerID uuid.UUID, deckID uuid.UUID, bundle domain.Bundle) (domain.Job, error) {
-	ret := _mock.Called(ctx, ownerID, deckID, bundle)
-
-	if len(ret) == 0 {
-		panic("no return value specified for CreateBundle")
-	}
-
-	var r0 domain.Job
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, domain.Bundle) (domain.Job, error)); ok {
-		return returnFunc(ctx, ownerID, deckID, bundle)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, domain.Bundle) domain.Job); ok {
-		r0 = returnFunc(ctx, ownerID, deckID, bundle)
-	} else {
-		r0 = ret.Get(0).(domain.Job)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, domain.Bundle) error); ok {
-		r1 = returnFunc(ctx, ownerID, deckID, bundle)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockJobs_CreateBundle_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateBundle'
-type MockJobs_CreateBundle_Call struct {
-	*mock.Call
-}
-
-// CreateBundle is a helper method to define mock.On call
-//   - ctx context.Context
-//   - ownerID uuid.UUID
-//   - deckID uuid.UUID
-//   - bundle domain.Bundle
-func (_e *MockJobs_Expecter) CreateBundle(ctx any, ownerID any, deckID any, bundle any) *MockJobs_CreateBundle_Call {
-	return &MockJobs_CreateBundle_Call{Call: _e.mock.On("CreateBundle", ctx, ownerID, deckID, bundle)}
-}
-
-func (_c *MockJobs_CreateBundle_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, deckID uuid.UUID, bundle domain.Bundle)) *MockJobs_CreateBundle_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 uuid.UUID
-		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
-		}
-		var arg2 uuid.UUID
-		if args[2] != nil {
-			arg2 = args[2].(uuid.UUID)
-		}
-		var arg3 domain.Bundle
-		if args[3] != nil {
-			arg3 = args[3].(domain.Bundle)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-			arg3,
-		)
-	})
-	return _c
-}
-
-func (_c *MockJobs_CreateBundle_Call) Return(job domain.Job, err error) *MockJobs_CreateBundle_Call {
-	_c.Call.Return(job, err)
-	return _c
-}
-
-func (_c *MockJobs_CreateBundle_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, deckID uuid.UUID, bundle domain.Bundle) (domain.Job, error)) *MockJobs_CreateBundle_Call {
-	_c.Call.Return(run)
-	return _c
 }
 
 // CreateLesson provides a mock function for the type MockJobs

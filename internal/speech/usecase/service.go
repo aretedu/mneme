@@ -2,7 +2,6 @@ package usecase
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -26,10 +25,8 @@ const (
 )
 
 var (
-	tracer      = telemetry.Tracer(instrumentation)
-	spoken      = telemetry.Counter(instrumentation, "mneme.audio.spoken_seconds", "s", "Seconds of speech synthesized, by voice and purpose")
-	cacheHits   = telemetry.Counter(instrumentation, "mneme.audio.cache_hits", "{clip}", "Speech requests answered from stored clips")
-	synthesized = telemetry.Counter(instrumentation, "mneme.audio.clips", "{clip}", "Clips synthesized and stored")
+	tracer = telemetry.Tracer(instrumentation)
+	spoken = telemetry.Counter(instrumentation, "mneme.audio.spoken_seconds", "s", "Seconds of speech synthesized, by voice and purpose")
 )
 
 type Service struct {
@@ -38,7 +35,6 @@ type Service struct {
 	engine     Engine
 	phonemizer Phonemizer
 	encoder    Encoder
-	files      Files
 	repo       Repository
 	clock      Clock
 	cfg        config.Config
@@ -47,14 +43,13 @@ type Service struct {
 
 var _ Speaker = (*Service)(nil)
 
-func NewService(cfg config.Config, voices []domain.Voice, engine Engine, phonemizer Phonemizer, encoder Encoder, files Files, repo Repository, clock Clock) *Service {
+func NewService(cfg config.Config, voices []domain.Voice, engine Engine, phonemizer Phonemizer, encoder Encoder, repo Repository, clock Clock) *Service {
 	s := &Service{
 		voices:     make(map[string]domain.Voice, len(voices)),
 		ordered:    voices,
 		engine:     engine,
 		phonemizer: phonemizer,
 		encoder:    encoder,
-		files:      files,
 		repo:       repo,
 		clock:      clock,
 		cfg:        cfg,
@@ -72,81 +67,6 @@ func (s *Service) Voices() []domain.Voice {
 
 func (s *Service) now() time.Time {
 	return s.clock().UTC().Truncate(time.Microsecond)
-}
-
-func (s *Service) Speak(ctx context.Context, ownerID uuid.UUID, req SpeechRequest) (_ Speech, err error) {
-	ctx, span := tracer.Start(ctx, "speech.Speak")
-	defer func() { telemetry.End(span, err) }()
-
-	if err := s.checkText(req.Text, s.cfg.MaxTextRunes); err != nil {
-		return Speech{}, err
-	}
-	subject, err := domain.CleanSubject(req.Subject)
-	if err != nil {
-		return Speech{}, err
-	}
-	voice, params, err := s.resolve(ctx, ownerID, req)
-	if err != nil {
-		return Speech{}, err
-	}
-	hash := domain.ClipHash(voice, params, req.Text)
-	if clip, err := s.repo.FindClip(ctx, ownerID, hash); err == nil {
-		cacheHits.Add(ctx, 1)
-		return Speech{Clip: clip, Cached: true}, nil
-	} else if !errors.Is(err, domain.ErrNotFound) {
-		return Speech{}, err
-	}
-
-	release, err := s.acquire(ctx, s.cfg.QueueWait)
-	if err != nil {
-		return Speech{}, err
-	}
-	audio, err := s.render(ctx, voice, params, req.Text)
-	release()
-	if err != nil {
-		return Speech{}, err
-	}
-	data, err := s.encoder.Encode(ctx, audio)
-	if err != nil {
-		return Speech{}, fmt.Errorf("encode speech: %w", err)
-	}
-	fileID, err := s.files.Store(ctx, ownerID, domain.ClipName(req.Text), contentType, data)
-	if err != nil {
-		return Speech{}, err
-	}
-	clip := domain.Clip{
-		ID:         uuid.NewV7(),
-		OwnerID:    ownerID,
-		Hash:       hash,
-		FileID:     fileID,
-		Subject:    subject,
-		VoiceID:    voice.ID,
-		Text:       domain.ClipText(req.Text),
-		DurationMs: audio.Duration().Milliseconds(),
-		Size:       int64(len(data)),
-		CreatedAt:  s.now(),
-	}
-	replaced, err := s.repo.InsertClip(ctx, clip)
-	if errors.Is(err, domain.ErrConflict) {
-		s.dropFiles(ctx, ownerID, []uuid.UUID{fileID})
-		existing, findErr := s.repo.FindClip(ctx, ownerID, hash)
-		if findErr != nil {
-			return Speech{}, findErr
-		}
-		return Speech{Clip: existing, Cached: true}, nil
-	}
-	if err != nil {
-		s.dropFiles(ctx, ownerID, []uuid.UUID{fileID})
-		return Speech{}, err
-	}
-	old := make([]uuid.UUID, 0, len(replaced))
-	for _, c := range replaced {
-		old = append(old, c.FileID)
-	}
-	s.dropFiles(ctx, ownerID, old)
-	synthesized.Add(ctx, 1)
-	spoken.Add(ctx, int64(audio.Duration().Seconds()+0.5), metric.WithAttributes(attribute.String("mneme.voice", voice.ID), attribute.String("mneme.purpose", "clip")))
-	return Speech{Clip: clip}, nil
 }
 
 func (s *Service) Preview(ctx context.Context, ownerID uuid.UUID, req SpeechRequest) ([]byte, error) {
@@ -190,14 +110,7 @@ func (s *Service) Render(ctx context.Context, ownerID uuid.UUID, req SpeechReque
 	return audio, err
 }
 
-func (s *Service) ReleaseFiles(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID) (int, error) {
-	if len(fileIDs) == 0 {
-		return 0, nil
-	}
-	return s.repo.ReleaseFiles(ctx, ownerID, fileIDs)
-}
-
-func (s *Service) DeleteUserData(ctx context.Context, ownerID uuid.UUID) (int, int, error) {
+func (s *Service) DeleteUserData(ctx context.Context, ownerID uuid.UUID) (int, error) {
 	return s.repo.DeleteOwner(ctx, ownerID)
 }
 
@@ -399,15 +312,6 @@ func (s *Service) acquire(ctx context.Context, wait time.Duration) (func(), erro
 		return nil, domain.ErrBusy
 	case <-ctx.Done():
 		return nil, ctx.Err()
-	}
-}
-
-func (s *Service) dropFiles(ctx context.Context, ownerID uuid.UUID, ids []uuid.UUID) {
-	if len(ids) == 0 {
-		return
-	}
-	if err := s.files.Delete(context.WithoutCancel(ctx), ownerID, ids); err != nil {
-		slog.WarnContext(ctx, "audio files left behind", "files", len(ids), "err", err)
 	}
 }
 

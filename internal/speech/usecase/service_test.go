@@ -28,7 +28,6 @@ type fixture struct {
 	engine     *mocks.MockEngine
 	phonemizer *mocks.MockPhonemizer
 	encoder    *mocks.MockEncoder
-	files      *mocks.MockFiles
 	repo       *mocks.MockRepository
 }
 
@@ -38,11 +37,10 @@ func newFixture(t *testing.T) fixture {
 		engine:     mocks.NewMockEngine(t),
 		phonemizer: mocks.NewMockPhonemizer(t),
 		encoder:    mocks.NewMockEncoder(t),
-		files:      mocks.NewMockFiles(t),
 		repo:       mocks.NewMockRepository(t),
 	}
 	cfg := config.Config{DatabaseURL: "x", ModelsDir: "m", Threads: 1, LoadedModels: 1, Concurrency: 1, QueueWait: 50 * time.Millisecond, MaxTextRunes: 100, MaxPreviewRunes: 20, MaxCharacters: 2, MaxBodyBytes: 1, EspeakPath: "e", FFmpegPath: "f", OpusBitrate: "24k"}
-	f.svc = usecase.NewService(cfg, []domain.Voice{lada, joe}, f.engine, f.phonemizer, f.encoder, f.files, f.repo, func() time.Time { return now })
+	f.svc = usecase.NewService(cfg, []domain.Voice{lada, joe}, f.engine, f.phonemizer, f.encoder, f.repo, func() time.Time { return now })
 	return f
 }
 
@@ -54,10 +52,8 @@ func audio(seconds float64) usecase.Audio {
 	return usecase.Audio{Samples: make([]float32, int(seconds*22050)), Rate: 22050}
 }
 
-func TestSpeakSynthesizesStoresAndReplacesSubject(t *testing.T) {
+func TestRenderSplitsSentencesAndPauses(t *testing.T) {
 	f := newFixture(t)
-	fileID, oldFile := uuid.NewV7(), uuid.NewV7()
-	f.repo.EXPECT().FindClip(mock.Anything, owner, mock.Anything).Return(domain.Clip{}, domain.ErrNotFound).Once()
 	f.engine.EXPECT().Tokens(lada).Return(ukrainianTokens, nil)
 	var said []string
 	f.engine.EXPECT().Generate(mock.Anything, lada, mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, _ domain.Voice, ph []rune, p domain.Params) (usecase.Audio, error) {
@@ -65,86 +61,44 @@ func TestSpeakSynthesizesStoresAndReplacesSubject(t *testing.T) {
 		require.Equal(t, 1.0, p.Speed)
 		return audio(1), nil
 	}).Twice()
-	f.encoder.EXPECT().Encode(mock.Anything, mock.MatchedBy(func(a usecase.Audio) bool {
-		return a.Duration() > 2*time.Second && a.Duration() < 2600*time.Millisecond
-	})).Return([]byte("ogg"), nil).Once()
-	f.files.EXPECT().Store(mock.Anything, owner, "Озвучка: Привіт, світе! Друге речення [pause 0.2]", "audio/ogg", []byte("ogg")).Return(fileID, nil).Once()
-	f.repo.EXPECT().InsertClip(mock.Anything, mock.MatchedBy(func(c domain.Clip) bool {
-		return c.FileID == fileID && c.Subject == "cards/1/front" && c.VoiceID == "uk-lada" && c.Size == 3
-	})).Return([]domain.Clip{{FileID: oldFile}}, nil).Once()
-	f.files.EXPECT().Delete(mock.Anything, owner, []uuid.UUID{oldFile}).Return(nil).Once()
 
-	got, err := f.svc.Speak(context.Background(), owner, usecase.SpeechRequest{Text: "Привіт, світе! Друге речення [pause 0.2]", Subject: "cards/1/front"})
+	got, err := f.svc.Render(context.Background(), owner, usecase.SpeechRequest{Text: "Привіт, світе! Друге речення [pause 0.2]"})
 
 	require.NoError(t, err)
-	require.False(t, got.Cached)
 	require.Equal(t, []string{"привіт, світе!", "друге речення"}, said)
+	require.Greater(t, got.Duration(), 2*time.Second)
+	require.Less(t, got.Duration(), 2600*time.Millisecond)
 }
 
-func TestSpeakReturnsCachedClip(t *testing.T) {
-	f := newFixture(t)
-	clip := domain.Clip{ID: uuid.NewV7(), FileID: uuid.NewV7()}
-	f.repo.EXPECT().FindClip(mock.Anything, owner, mock.Anything).Return(clip, nil).Once()
-
-	got, err := f.svc.Speak(context.Background(), owner, usecase.SpeechRequest{Text: "привіт"})
-
-	require.NoError(t, err)
-	require.True(t, got.Cached)
-	require.Equal(t, clip, got.Clip)
-}
-
-func TestSpeakEnglishThroughEspeakWithCharacter(t *testing.T) {
+func TestRenderEnglishThroughEspeakWithCharacter(t *testing.T) {
 	f := newFixture(t)
 	character := domain.Character{ID: uuid.NewV7(), OwnerID: owner, VoiceID: "en-joe", Params: domain.Params{Speed: 1.2, Pitch: 2, Pause: 0.1, Expressiveness: 1}}
 	f.repo.EXPECT().GetCharacter(mock.Anything, owner, character.ID).Return(character, nil).Once()
-	f.repo.EXPECT().FindClip(mock.Anything, owner, mock.Anything).Return(domain.Clip{}, domain.ErrNotFound).Once()
 	f.phonemizer.EXPECT().Phonemize(mock.Anything, "en-us", "Hello").Return("həlˈoʊ", nil).Once()
 	f.phonemizer.EXPECT().Phonemize(mock.Anything, "en-us", "world").Return("wˈɜːld", nil).Once()
 	f.engine.EXPECT().Generate(mock.Anything, joe, []rune("həlˈoʊ, wˈɜːld!"), domain.Params{Speed: 1.2, Pitch: 2, Pause: 0.1, Expressiveness: 1}).Return(audio(1), nil).Once()
 	f.encoder.EXPECT().Shift(mock.Anything, mock.Anything, 2.0).Return(audio(1), nil).Once()
-	f.encoder.EXPECT().Encode(mock.Anything, mock.Anything).Return([]byte("ogg"), nil).Once()
-	f.files.EXPECT().Store(mock.Anything, owner, mock.Anything, "audio/ogg", mock.Anything).Return(uuid.NewV7(), nil).Once()
-	f.repo.EXPECT().InsertClip(mock.Anything, mock.Anything).Return(nil, nil).Once()
 
-	_, err := f.svc.Speak(context.Background(), owner, usecase.SpeechRequest{Text: "Hello, world!", Voice: domain.VoiceRef{CharacterID: &character.ID}})
+	_, err := f.svc.Render(context.Background(), owner, usecase.SpeechRequest{Text: "Hello, world!", Voice: domain.VoiceRef{CharacterID: &character.ID}})
 
 	require.NoError(t, err)
 }
 
-func TestSpeakLostRaceKeepsExistingClip(t *testing.T) {
-	f := newFixture(t)
-	fileID := uuid.NewV7()
-	existing := domain.Clip{ID: uuid.NewV7(), FileID: uuid.NewV7()}
-	f.repo.EXPECT().FindClip(mock.Anything, owner, mock.Anything).Return(domain.Clip{}, domain.ErrNotFound).Once()
-	f.engine.EXPECT().Tokens(lada).Return(ukrainianTokens, nil)
-	f.engine.EXPECT().Generate(mock.Anything, lada, mock.Anything, mock.Anything).Return(audio(1), nil).Once()
-	f.encoder.EXPECT().Encode(mock.Anything, mock.Anything).Return([]byte("ogg"), nil).Once()
-	f.files.EXPECT().Store(mock.Anything, owner, mock.Anything, "audio/ogg", mock.Anything).Return(fileID, nil).Once()
-	f.repo.EXPECT().InsertClip(mock.Anything, mock.Anything).Return(nil, domain.ErrConflict).Once()
-	f.files.EXPECT().Delete(mock.Anything, owner, []uuid.UUID{fileID}).Return(nil).Once()
-	f.repo.EXPECT().FindClip(mock.Anything, owner, mock.Anything).Return(existing, nil).Once()
-
-	got, err := f.svc.Speak(context.Background(), owner, usecase.SpeechRequest{Text: "привіт"})
-
-	require.NoError(t, err)
-	require.Equal(t, existing, got.Clip)
-}
-
-func TestSpeakRejects(t *testing.T) {
+func TestRenderRejects(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	_, err := f.svc.Speak(ctx, owner, usecase.SpeechRequest{Text: strings.Repeat("а", 101)})
+	_, err := f.svc.Render(ctx, owner, usecase.SpeechRequest{Text: strings.Repeat("а", 101)})
 	require.ErrorIs(t, err, domain.ErrTooLong)
-	_, err = f.svc.Speak(ctx, owner, usecase.SpeechRequest{Text: "   "})
+	_, err = f.svc.Render(ctx, owner, usecase.SpeechRequest{Text: "   "})
 	require.ErrorIs(t, err, domain.ErrNothingToSay)
-	_, err = f.svc.Speak(ctx, owner, usecase.SpeechRequest{Text: "x", Subject: "bad subject!"})
-	require.ErrorIs(t, err, domain.ErrInvalid)
-	_, err = f.svc.Speak(ctx, owner, usecase.SpeechRequest{Text: "x", Voice: domain.VoiceRef{VoiceID: "nope"}})
+	_, err = f.svc.Render(ctx, owner, usecase.SpeechRequest{Text: "x", Voice: domain.VoiceRef{VoiceID: "nope"}})
 	require.ErrorIs(t, err, domain.ErrVoiceMissing)
 	fast := 9.0
-	_, err = f.svc.Speak(ctx, owner, usecase.SpeechRequest{Text: "x", Params: domain.ParamsPatch{Speed: &fast}})
+	_, err = f.svc.Render(ctx, owner, usecase.SpeechRequest{Text: "x", Params: domain.ParamsPatch{Speed: &fast}})
 	require.ErrorIs(t, err, domain.ErrInvalid)
+	_, err = f.svc.Preview(ctx, owner, usecase.SpeechRequest{Text: strings.Repeat("а", 21)})
+	require.ErrorIs(t, err, domain.ErrTooLong)
 }
 
 func TestPunctuationOnlyHasNothingToSay(t *testing.T) {

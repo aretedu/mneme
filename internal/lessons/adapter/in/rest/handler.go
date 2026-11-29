@@ -26,7 +26,6 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("GET /api/audio/jobs/{id}", handle(h.get))
 	mux.Handle("DELETE /api/audio/jobs/{id}", handle(h.remove))
 	mux.Handle("POST /api/audio/lessons", handle(h.createLesson))
-	mux.Handle("POST /api/audio/bundles", handle(h.createBundle))
 }
 
 func handle(fn httpx.HandlerFunc) http.Handler {
@@ -38,11 +37,6 @@ type lessonRequest struct {
 	Script domain.Script `json:"script"`
 }
 
-type bundleRequest struct {
-	DeckID uuid.UUID     `json:"deckId"`
-	Bundle domain.Bundle `json:"bundle"`
-}
-
 type jobResponse struct {
 	ID         uuid.UUID      `json:"id"`
 	Kind       domain.Kind    `json:"kind"`
@@ -52,11 +46,9 @@ type jobResponse struct {
 	Progress   int            `json:"progress"`
 	FileID     *uuid.UUID     `json:"fileId"`
 	URL        string         `json:"url,omitempty"`
-	Clips      int            `json:"clips"`
 	DurationMs int64          `json:"durationMs"`
 	Error      string         `json:"error,omitempty"`
 	Script     *domain.Script `json:"script,omitempty"`
-	Bundle     *domain.Bundle `json:"bundle,omitempty"`
 	CreatedAt  time.Time      `json:"createdAt"`
 	FinishedAt *time.Time     `json:"finishedAt"`
 }
@@ -64,7 +56,7 @@ type jobResponse struct {
 func toResponse(j domain.Job) jobResponse {
 	out := jobResponse{
 		ID: j.ID, Kind: j.Kind, DeckID: j.DeckID, Title: j.Title, Status: j.Status, Progress: j.Progress,
-		FileID: j.FileID, Clips: j.Clips, DurationMs: j.DurationMs, Error: j.Error, Script: j.Script, Bundle: j.Bundle,
+		FileID: j.FileID, DurationMs: j.DurationMs, Error: j.Error, Script: j.Script,
 		CreatedAt: j.CreatedAt, FinishedAt: j.FinishedAt,
 	}
 	if j.FileID != nil {
@@ -131,22 +123,6 @@ func (h *Handler) createLesson(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	job, err := h.jobs.CreateLesson(r.Context(), userID, req.DeckID, req.Script)
-	if err != nil {
-		return err
-	}
-	return httpx.WriteJSON(w, http.StatusAccepted, toResponse(job))
-}
-
-func (h *Handler) createBundle(w http.ResponseWriter, r *http.Request) error {
-	userID, err := auth.RequireUserID(r.Context())
-	if err != nil {
-		return err
-	}
-	req, err := httpx.DecodeJSON[bundleRequest](w, r, h.maxBodyBytes)
-	if err != nil {
-		return err
-	}
-	job, err := h.jobs.CreateBundle(r.Context(), userID, req.DeckID, req.Bundle)
 	if err != nil {
 		return err
 	}

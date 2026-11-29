@@ -2,7 +2,6 @@ package usecase_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 	"uuid"
@@ -56,7 +55,7 @@ func seconds(s float64) usecase.Audio {
 
 func twoCards() usecase.Deck {
 	return usecase.Deck{Name: "Тварини", Cards: []usecase.Card{
-		{ID: uuid.NewV7(), Front: usecase.Side{Text: "cat"}, Back: usecase.Side{Text: "кіт", Voice: "voice:uk-mykyta"}},
+		{ID: uuid.NewV7(), Front: usecase.Side{Text: "cat"}, Back: usecase.Side{Text: "кіт"}},
 		{ID: uuid.NewV7(), Front: usecase.Side{Text: "dog"}, Back: usecase.Side{Text: ""}},
 	}}
 }
@@ -68,7 +67,7 @@ func run(t *testing.T, f fixture, job domain.Job) domain.Job {
 	f.repo.EXPECT().Requeue(mock.Anything, now).Return(0, nil).Once()
 	f.repo.EXPECT().Claim(mock.Anything, now).Return(job, true, nil).Once()
 	f.repo.EXPECT().Claim(mock.Anything, now).Return(domain.Job{}, false, nil).Maybe()
-	f.repo.EXPECT().Progress(mock.Anything, job.ID, mock.Anything, mock.Anything, now).Return(nil).Maybe()
+	f.repo.EXPECT().Progress(mock.Anything, job.ID, mock.Anything, now).Return(nil).Maybe()
 	f.repo.EXPECT().Finish(mock.Anything, mock.Anything, now).Run(func(_ context.Context, j domain.Job, _ time.Time) {
 		finished = j
 		cancel()
@@ -86,7 +85,7 @@ func run(t *testing.T, f fixture, job domain.Job) domain.Job {
 
 func TestLessonRendersStepsRepeatsAndGaps(t *testing.T) {
 	f := newFixture(t, defaultConfig())
-	script, err := domain.Script{Repeat: 2, Gap: 1, Front: "voice:en-joe", Steps: []domain.Step{{Say: domain.Front, Repeat: 2}, {Pause: 0.5}, {Say: domain.Back}}}.Normalize(100)
+	script, err := domain.Script{Repeat: 2, Gap: 1, Front: "voice:en-joe", Back: "voice:uk-mykyta", Steps: []domain.Step{{Say: domain.Front, Repeat: 2}, {Pause: 0.5}, {Say: domain.Back}}}.Normalize(100)
 	require.NoError(t, err)
 	job := domain.NewLesson(uuid.NewV7(), owner, deck, script, now)
 	f.decks.EXPECT().Cards(mock.Anything, owner, deck, 100).Return(twoCards(), nil).Once()
@@ -148,25 +147,6 @@ func TestLessonStopsAtMaxDuration(t *testing.T) {
 	require.Contains(t, got.Error, "too long")
 }
 
-func TestBundleSpeaksEverySideWithSubjects(t *testing.T) {
-	f := newFixture(t, defaultConfig())
-	bundle, err := domain.Bundle{Front: "voice:en-joe"}.Normalize()
-	require.NoError(t, err)
-	job := domain.NewBundle(uuid.NewV7(), owner, deck, bundle, now)
-	cards := twoCards()
-	f.decks.EXPECT().Cards(mock.Anything, owner, deck, 100).Return(cards, nil).Once()
-	f.speech.EXPECT().Speak(mock.Anything, owner, "cat", "voice:en-joe", domain.SubjectOf(cards.Cards[0].ID, domain.Front)).Return(nil).Once()
-	f.speech.EXPECT().Speak(mock.Anything, owner, "кіт", "voice:uk-mykyta", domain.SubjectOf(cards.Cards[0].ID, domain.Back)).Return(errors.Join(domain.ErrBusy)).Once()
-	f.speech.EXPECT().Speak(mock.Anything, owner, "кіт", "voice:uk-mykyta", domain.SubjectOf(cards.Cards[0].ID, domain.Back)).Return(nil).Once()
-	f.speech.EXPECT().Speak(mock.Anything, owner, "dog", "voice:en-joe", domain.SubjectOf(cards.Cards[1].ID, domain.Front)).Return(domain.ErrNothingToSay).Once()
-
-	got := run(t, f, job)
-
-	require.Equal(t, domain.StatusDone, got.Status)
-	require.Equal(t, 2, got.Clips)
-	require.Equal(t, "Тварини", got.Title)
-}
-
 func TestCreateLessonLimitsActiveJobs(t *testing.T) {
 	f := newFixture(t, defaultConfig())
 	f.repo.EXPECT().CountActive(mock.Anything, owner).Return(2, nil).Once()
@@ -191,7 +171,7 @@ func TestCreateLessonChecksDeckAndShuffles(t *testing.T) {
 
 	f.repo.EXPECT().CountActive(mock.Anything, owner).Return(0, nil).Once()
 	f.decks.EXPECT().Cards(mock.Anything, owner, deck, 1).Return(usecase.Deck{}, domain.ErrDeckNotFound).Once()
-	_, err = f.svc.CreateBundle(context.Background(), owner, deck, domain.Bundle{})
+	_, err = f.svc.CreateLesson(context.Background(), owner, deck, domain.Script{})
 	require.ErrorIs(t, err, domain.ErrDeckNotFound)
 }
 

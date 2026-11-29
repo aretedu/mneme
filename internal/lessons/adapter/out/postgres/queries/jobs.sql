@@ -6,12 +6,12 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, $8);
 SELECT count(*) FROM jobs WHERE owner_id = $1 AND status IN ('queued', 'running');
 
 -- name: GetJob :one
-SELECT id, owner_id, kind, deck_id, title, config, status, progress, file_id, clips, duration_ms, error, created_at, updated_at, started_at, finished_at
+SELECT id, owner_id, kind, deck_id, title, config, status, progress, file_id, duration_ms, error, created_at, updated_at, started_at, finished_at
 FROM jobs
 WHERE owner_id = $1 AND id = $2;
 
 -- name: ListJobs :many
-SELECT id, owner_id, kind, deck_id, title, config, status, progress, file_id, clips, duration_ms, error, created_at, updated_at, started_at, finished_at
+SELECT id, owner_id, kind, deck_id, title, config, status, progress, file_id, duration_ms, error, created_at, updated_at, started_at, finished_at
 FROM jobs
 WHERE owner_id = $1
 ORDER BY created_at DESC, id DESC
@@ -27,20 +27,20 @@ WHERE id = (
     FOR UPDATE SKIP LOCKED
     LIMIT 1
 )
-RETURNING id, owner_id, kind, deck_id, title, config, status, progress, file_id, clips, duration_ms, error, created_at, updated_at, started_at, finished_at;
+RETURNING id, owner_id, kind, deck_id, title, config, status, progress, file_id, duration_ms, error, created_at, updated_at, started_at, finished_at;
 
 -- name: RequeueRunning :execrows
 UPDATE jobs SET status = 'queued', progress = 0, started_at = NULL, updated_at = $1
 WHERE status = 'running';
 
 -- name: SetProgress :exec
-UPDATE jobs SET progress = $2, clips = $3, updated_at = $4
+UPDATE jobs SET progress = $2, updated_at = $3
 WHERE id = $1 AND status = 'running';
 
 -- name: FinishJob :execrows
 UPDATE jobs
 SET status = sqlc.arg(status)::text, progress = sqlc.arg(progress)::integer, file_id = sqlc.narg(file_id)::uuid,
-    clips = sqlc.arg(clips)::integer, duration_ms = sqlc.arg(duration_ms)::bigint, error = sqlc.arg(error)::text,
+    duration_ms = sqlc.arg(duration_ms)::bigint, error = sqlc.arg(error)::text,
     title = sqlc.arg(title)::text, updated_at = sqlc.arg(now), finished_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND status IN ('queued', 'running');
 

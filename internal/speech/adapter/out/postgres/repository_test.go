@@ -2,7 +2,6 @@ package postgres_test
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -17,10 +16,6 @@ import (
 const testDatabaseURLEnv = "MNEME_AUDIO_TEST_DATABASE_URL"
 
 var base = time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
-
-func clip(owner uuid.UUID, hash, subject string) domain.Clip {
-	return domain.Clip{ID: uuid.NewV7(), OwnerID: owner, Hash: strings.Repeat(hash, 64)[:64], FileID: uuid.NewV7(), Subject: subject, VoiceID: "uk-lada", Text: "t", DurationMs: 10, Size: 5, CreatedAt: base}
-}
 
 func TestCharacters(t *testing.T) {
 	repo := postgres.NewRepository(pgtest.New(t, testDatabaseURLEnv, "audio", "migrations"))
@@ -47,43 +42,11 @@ func TestCharacters(t *testing.T) {
 
 	require.NoError(t, repo.DeleteCharacter(ctx, owner, c.ID))
 	require.ErrorIs(t, repo.DeleteCharacter(ctx, owner, c.ID), domain.ErrNotFound)
-}
 
-func TestClipsReplaceBySubjectAndRelease(t *testing.T) {
-	repo := postgres.NewRepository(pgtest.New(t, testDatabaseURLEnv, "audio", "migrations"))
-	ctx := context.Background()
-	owner := uuid.NewV7()
-	first := clip(owner, "a", "cards/1/front")
-	second := clip(owner, "b", "cards/1/front")
-	loose := clip(owner, "c", "")
-
-	replaced, err := repo.InsertClip(ctx, first)
+	require.NoError(t, repo.InsertCharacter(ctx, c))
+	deleted, err := repo.DeleteOwner(ctx, owner)
 	require.NoError(t, err)
-	require.Empty(t, replaced)
-	replaced, err = repo.InsertClip(ctx, second)
-	require.NoError(t, err)
-	require.Equal(t, []domain.Clip{first}, replaced)
-	_, err = repo.InsertClip(ctx, loose)
-	require.NoError(t, err)
-
-	dup := clip(owner, "b", "")
-	_, err = repo.InsertClip(ctx, dup)
-	require.ErrorIs(t, err, domain.ErrConflict)
-
-	found, err := repo.FindClip(ctx, owner, second.Hash)
-	require.NoError(t, err)
-	require.Equal(t, second, found)
-	_, err = repo.FindClip(ctx, owner, first.Hash)
-	require.ErrorIs(t, err, domain.ErrNotFound)
-
-	released, err := repo.ReleaseFiles(ctx, owner, []uuid.UUID{second.FileID, uuid.NewV7()})
-	require.NoError(t, err)
-	require.Equal(t, 1, released)
-
-	characters, clips, err := repo.DeleteOwner(ctx, owner)
-	require.NoError(t, err)
-	require.Zero(t, characters)
-	require.Equal(t, 1, clips)
+	require.Equal(t, 1, deleted)
 }
 
 func TestPublicCharacters(t *testing.T) {

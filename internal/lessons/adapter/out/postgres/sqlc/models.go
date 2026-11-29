@@ -20,7 +20,6 @@ type Job struct {
 	Status     string
 	Progress   int32
 	FileID     *uuid.UUID
-	Clips      int32
 	DurationMs int64
 	Error      string
 	CreatedAt  time.Time

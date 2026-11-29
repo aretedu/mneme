@@ -1,7 +1,7 @@
 ## mneme-audio
 
-Speech for mneme: a speak button for flash cards, whole-deck audio bundles and
-audio lessons rendered from a script. Synthesis runs on the CPU with open
+Speech for mneme: audio lessons rendered from a deck and a script, plus voice
+characters and short previews to choose them. Synthesis runs on the CPU with open
 models; files are Opus and live in [mneme-drive](../drive), so they count
 against the user's library quota and can be deleted from the library. Shared Go
 code comes from [mneme-kit](../kit), contracts from
@@ -46,15 +46,12 @@ table already has `sample_file_id` and `consent_at` for voice cloning, which
 needs a cloning engine (sherpa-onnx also runs ZipVoice and Pocket TTS) and is
 not enabled.
 
-## clips, bundles and lessons
+## lessons
 
-- `POST /api/audio/speech` stores a clip keyed by the hash of text, voice and
-  parameters, so the same request is answered from the library. A `subject`
-  (for example `cards/<card>/front`) keeps one clip per subject: a new text
-  replaces and deletes the old file.
-- `POST /api/audio/preview` returns audio without storing it (≤ 300 characters).
-- `POST /api/audio/bundles` is a background job that stores a clip for every
-  side of every card of a deck, with the same subjects the speak button uses.
+Audio lessons are the only audio a user keeps; nothing is synthesized per card.
+
+- `POST /api/audio/preview` returns audio without storing it (≤ 300 characters),
+  used to pick a voice or a character.
 - `POST /api/audio/lessons` renders one Opus file from a script: card order
   (`deck`, `shuffle`, `reverse`), limit, passes, gap between cards, default
   front and back voices and up to 12 steps per card
@@ -80,9 +77,7 @@ when an account is deleted.
 | `PUT /api/audio/characters/{id}/public` | `{"public":bool}`: publish in the registry |
 | `GET /api/audio/registry/characters?q=&limit=&offset=` | public characters with their author |
 | `POST /api/audio/registry/characters/{id}/copy` | copy to the caller, credit keeps the first author |
-| `POST /api/audio/speech` | `{"text","voice","params","subject"}` → stored clip and its library URL |
-| `POST /api/audio/preview` | same body → `audio/ogg` |
-| `POST /api/audio/bundles` | `{"deckId","bundle":{"front","back","sides"}}` → job |
+| `POST /api/audio/preview` | `{"text","voice","params"}` → `audio/ogg` |
 | `POST /api/audio/lessons` | `{"deckId","script":{...}}` → job |
 | `GET /api/audio/jobs`, `GET/DELETE /api/audio/jobs/{id}` | jobs |
 

@@ -32,7 +32,6 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("PUT /api/audio/characters/{id}/public", handle(h.publishCharacter))
 	mux.Handle("GET /api/audio/registry/characters", handle(h.browseCharacters))
 	mux.Handle("POST /api/audio/registry/characters/{id}/copy", handle(h.copyCharacter))
-	mux.Handle("POST /api/audio/speech", handle(h.speak))
 	mux.Handle("POST /api/audio/preview", handle(h.preview))
 }
 
@@ -81,25 +80,9 @@ type originResponse struct {
 }
 
 type speechRequest struct {
-	Text    string             `json:"text"`
-	Voice   string             `json:"voice"`
-	Params  domain.ParamsPatch `json:"params"`
-	Subject string             `json:"subject"`
-}
-
-type clipResponse struct {
-	ID         uuid.UUID `json:"id"`
-	FileID     uuid.UUID `json:"fileId"`
-	URL        string    `json:"url"`
-	Voice      string    `json:"voice"`
-	Text       string    `json:"text"`
-	DurationMs int64     `json:"durationMs"`
-	Size       int64     `json:"size"`
-}
-
-type speechResponse struct {
-	Clip   clipResponse `json:"clip"`
-	Cached bool         `json:"cached"`
+	Text   string             `json:"text"`
+	Voice  string             `json:"voice"`
+	Params domain.ParamsPatch `json:"params"`
 }
 
 func (h *Handler) voices(w http.ResponseWriter, r *http.Request) error {
@@ -187,30 +170,6 @@ func (h *Handler) deleteCharacter(w http.ResponseWriter, r *http.Request) error 
 	return nil
 }
 
-func (h *Handler) speak(w http.ResponseWriter, r *http.Request) error {
-	userID, req, err := h.speechRequest(w, r)
-	if err != nil {
-		return err
-	}
-	speech, err := h.speech.Speak(r.Context(), userID, req)
-	if err != nil {
-		return err
-	}
-	c := speech.Clip
-	return httpx.WriteJSON(w, http.StatusOK, speechResponse{
-		Cached: speech.Cached,
-		Clip: clipResponse{
-			ID:         c.ID,
-			FileID:     c.FileID,
-			URL:        "/api/drive/files/" + c.FileID.String() + "/content",
-			Voice:      c.VoiceID,
-			Text:       c.Text,
-			DurationMs: c.DurationMs,
-			Size:       c.Size,
-		},
-	})
-}
-
 func (h *Handler) preview(w http.ResponseWriter, r *http.Request) error {
 	userID, req, err := h.speechRequest(w, r)
 	if err != nil {
@@ -244,7 +203,7 @@ func (h *Handler) speechRequest(w http.ResponseWriter, r *http.Request) (uuid.UU
 	if err != nil {
 		return uuid.UUID{}, usecase.SpeechRequest{}, err
 	}
-	return userID, usecase.SpeechRequest{Text: body.Text, Voice: ref, Params: body.Params, Subject: body.Subject}, nil
+	return userID, usecase.SpeechRequest{Text: body.Text, Voice: ref, Params: body.Params}, nil
 }
 
 func toCharacter(c domain.Character) characterResponse {
