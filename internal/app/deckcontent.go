@@ -55,8 +55,8 @@ func (d deckContent) ListDeckCards(ctx context.Context, req *cardsv1.ListDeckCar
 		front, back := d.cards.Spoken(card)
 		resp.Cards = append(resp.Cards, &cardsv1.DeckCard{
 			Id:    card.ID.String(),
-			Front: &cardsv1.SpokenSide{Text: front.Text, Voice: front.Voice, Language: front.Language},
-			Back:  &cardsv1.SpokenSide{Text: back.Text, Voice: back.Voice, Language: back.Language},
+			Front: &cardsv1.SpokenSide{Text: front.Text, Language: front.Language},
+			Back:  &cardsv1.SpokenSide{Text: back.Text, Language: back.Language},
 		})
 	}
 	return resp, nil

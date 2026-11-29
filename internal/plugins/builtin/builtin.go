@@ -18,7 +18,7 @@ var codeLanguages = []string{"plain", "go", "javascript", "typescript", "python"
 var codeLabels = []string{"текст", "Go", "JavaScript", "TypeScript", "Python", "Java", "Kotlin", "Swift", "C", "C++", "C#", "Rust", "PHP", "Ruby", "SQL", "Bash", "JSON", "YAML", "XML/HTML", "CSS", "Markdown"}
 
 func Manifests() []domain.Manifest {
-	return []domain.Manifest{math(), code(), cloze(), voice()}
+	return []domain.Manifest{math(), code(), cloze()}
 }
 
 func math() domain.Manifest {
@@ -83,28 +83,6 @@ func cloze() domain.Manifest {
 		Hooks: domain.Hooks{
 			Plain:  func(p content.Params) string { return domain.String(p, "answer") },
 			Spoken: func(p content.Params) string { return domain.String(p, "answer") },
-		},
-	}
-}
-
-func voice() domain.Manifest {
-	return domain.Manifest{
-		ID:          "voice",
-		Version:     1,
-		Name:        "Озвучка",
-		Description: "Кнопка, що читає цю сторону картки вибраним голосом або персонажем.",
-		Author:      author,
-		Builtin:     true,
-		Placements:  []content.Placement{content.Block},
-		Fields: []domain.Field{
-			{Name: "voice", Type: domain.TypeString, Label: "голос або персонаж", Hint: "порожньо — голос за мовою тексту", MaxLength: 80, Pattern: `^(voice:[a-z0-9-]{1,40}|character:[0-9a-f-]{36})$`, Widget: "voice"},
-			{Name: "text", Type: domain.TypeText, Label: "що прочитати", Hint: "порожньо — текст сторони", MaxLength: 1000},
-			{Name: "autoplay", Type: domain.TypeBoolean, Label: "грати одразу під час повторення", Default: false},
-		},
-		Hooks: domain.Hooks{
-			Plain:  func(content.Params) string { return "" },
-			Spoken: func(p content.Params) string { return domain.String(p, "text") },
-			Voice:  func(p content.Params) string { return domain.String(p, "voice") },
 		},
 	}
 }

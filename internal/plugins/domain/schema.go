@@ -57,7 +57,6 @@ type Hooks struct {
 	Check  func(params content.Params) error
 	Plain  func(params content.Params) string
 	Spoken func(params content.Params) string
-	Voice  func(params content.Params) string
 }
 
 func Float(v float64) *float64 {

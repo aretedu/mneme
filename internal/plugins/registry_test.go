@@ -31,7 +31,7 @@ func TestBuiltins(t *testing.T) {
 		require.True(t, p.Builtin)
 		require.Equal(t, "mneme", p.Author)
 	}
-	require.Equal(t, []string{"math", "code", "cloze", "voice"}, ids)
+	require.Equal(t, []string{"math", "code", "cloze"}, ids)
 	raw, err := json.Marshal(m.List())
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), "Hooks")
@@ -56,10 +56,9 @@ func TestCheckParams(t *testing.T) {
 		{"code language enum", "code", content.Block, content.Params{"code": "x", "language": "cobol"}, nil, "must be one of"},
 		{"cloze", "cloze", content.Inline, content.Params{"answer": "Київ", "hint": ""}, content.Params{"answer": "Київ"}, ""},
 		{"cloze one line", "cloze", content.Inline, content.Params{"answer": "a\nb"}, nil, "must be one line"},
-		{"voice ref", "voice", content.Block, content.Params{"voice": "voice:uk-lada"}, content.Params{"voice": "voice:uk-lada", "autoplay": false}, ""},
-		{"voice bad ref", "voice", content.Block, content.Params{"voice": "javascript:x"}, nil, "wrong format"},
+		{"voice is gone", "voice", content.Block, content.Params{}, nil, "not available"},
 		{"unknown param", "cloze", content.Inline, content.Params{"answer": "a", "onclick": "x"}, nil, `unknown parameter "onclick"`},
-		{"wrong type", "voice", content.Block, content.Params{"autoplay": "yes"}, nil, "must be true or false"},
+		{"wrong type", "cloze", content.Inline, content.Params{"answer": 5}, nil, "must be"},
 		{"unknown plugin", "iframe", content.Block, content.Params{}, nil, "not available"},
 	}
 	for _, tc := range tests {
@@ -90,21 +89,18 @@ func TestDocumentWithPlugins(t *testing.T) {
 		}},
 		{Type: content.BlockParagraph, Content: []content.Node{{Type: content.NodeText, Text: "   "}}},
 		{Type: content.BlockPlugin, Plugin: "code", Version: 1, Params: content.Params{"code": "x := 1", "language": "go"}},
-		{Type: content.BlockPlugin, Plugin: "voice", Version: 1, Params: content.Params{"voice": "voice:uk-mykyta"}},
 	}}
 
 	out, err := content.Normalize(doc, m, content.DefaultLimits())
 
 	require.NoError(t, err)
-	require.Len(t, out.Blocks, 3)
+	require.Len(t, out.Blocks, 2)
 	require.Equal(t, "Площа круга: ", out.Blocks[0].Content[0].Text)
 	require.Len(t, out.Blocks[0].Content, 4)
 	require.Equal(t, "Площа круга: $\\pi r^2$, столиця — Київ\nx := 1", content.Plain(out, m))
-	text, voice := content.Spoken(out, m)
-	require.Equal(t, "Площа круга: пі ер квадрат, столиця — Київ", text)
-	require.Equal(t, "voice:uk-mykyta", voice)
+	require.Equal(t, "Площа круга: пі ер квадрат, столиця — Київ", content.Spoken(out, m))
 	require.False(t, content.IsPlain(out))
-	require.Equal(t, map[string]bool{"math": true, "cloze": true, "code": true, "voice": true}, content.Uses(out))
+	require.Equal(t, map[string]bool{"math": true, "cloze": true, "code": true}, content.Uses(out))
 }
 
 func TestDocumentRejects(t *testing.T) {

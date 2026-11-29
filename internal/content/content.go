@@ -70,7 +70,6 @@ type Plugins interface {
 	Check(plugin string, version int, placement Placement, params Params) (Params, error)
 	Plain(plugin string, params Params) string
 	Spoken(plugin string, params Params) string
-	Voice(plugin string, params Params) string
 }
 
 type Limits struct {
@@ -243,7 +242,7 @@ func Plain(doc Document, plugins Plugins) string {
 	return strings.Join(lines, "\n")
 }
 
-func Spoken(doc Document, plugins Plugins) (text, voice string) {
+func Spoken(doc Document, plugins Plugins) string {
 	parts := make([]string, 0, len(doc.Blocks))
 	for _, b := range doc.Blocks {
 		switch b.Type {
@@ -260,15 +259,12 @@ func Spoken(doc Document, plugins Plugins) (text, voice string) {
 				parts = append(parts, s)
 			}
 		case BlockPlugin:
-			if voice == "" {
-				voice = plugins.Voice(b.Plugin, b.Params)
-			}
 			if s := strings.TrimSpace(plugins.Spoken(b.Plugin, b.Params)); s != "" {
 				parts = append(parts, s)
 			}
 		}
 	}
-	return strings.Join(parts, "\n"), voice
+	return strings.Join(parts, "\n")
 }
 
 func Uses(doc Document) map[string]bool {

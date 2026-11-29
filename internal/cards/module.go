@@ -106,14 +106,11 @@ func (m *Module) RegisterGRPC(srv grpc.ServiceRegistrar) {
 
 type SpokenSide struct {
 	Text     string
-	Voice    string
 	Language string
 }
 
 func (m *Module) Spoken(card domain.Card) (SpokenSide, SpokenSide) {
-	front, frontVoice := content.Spoken(card.Front, m.plugins)
-	back, backVoice := content.Spoken(card.Back, m.plugins)
-	return SpokenSide{Text: front, Voice: frontVoice}, SpokenSide{Text: back, Voice: backVoice}
+	return SpokenSide{Text: content.Spoken(card.Front, m.plugins)}, SpokenSide{Text: content.Spoken(card.Back, m.plugins)}
 }
 
 func (m *Module) OnDelete(hook func(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) error) {
