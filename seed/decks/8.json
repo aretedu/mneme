@@ -1,0 +1,253 @@
+{
+  "format": "mneme-deck",
+  "version": 1,
+  "deck": {
+    "name": "Хімія: реакції та формули",
+    "description": "Пропуски й хімічні формули в одній колоді."
+  },
+  "cards": [
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Формула води: "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "H₂O",
+                  "hint": "дві частини водню"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\mathrm{H_2O}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Горіння водню"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\mathrm{2H_2 + O_2 \\to 2H_2O}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Фотосинтез"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\mathrm{6CO_2 + 6H_2O \\xrightarrow{h\\nu} C_6H_{12}O_6 + 6O_2}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Нейтралізація: кислота + луг → "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "сіль і вода"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\mathrm{HCl + NaOH \\to NaCl + H_2O}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Число Авогадро"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "N_A \\approx 6.022 \\cdot 10^{23}\\ \\text{моль}^{-1}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Кількість речовини"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "n = \\frac{m}{M}"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "маса "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "m"
+                }
+              },
+              {
+                "type": "text",
+                "text": ", молярна маса "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "M"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "pH нейтрального розчину дорівнює "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "7"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\mathrm{pH} = -\\lg[\\mathrm{H^+}]"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

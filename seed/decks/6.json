@@ -1,0 +1,360 @@
+{
+  "format": "mneme-deck",
+  "version": 1,
+  "deck": {
+    "name": "Математичний аналіз: похідні",
+    "description": "Таблиця похідних і правила диференціювання."
+  },
+  "cards": [
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Похідна степеня "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "(x^n)'"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "n x^{n-1}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Похідна "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "(e^x)'"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "e^x"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Похідна "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "(\\ln x)'"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\frac{1}{x}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Похідна "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "(\\sin x)'"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\cos x"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Похідна "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "(\\cos x)'"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "-\\sin x"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Похідна "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "(\\tan x)'"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\frac{1}{\\cos^2 x}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Похідна "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "(a^x)'"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "a^x \\ln a"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Правило добутку "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "(uv)'"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "u'v + uv'"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Правило частки "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "\\left(\\frac{u}{v}\\right)'"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\frac{u'v - uv'}{v^2}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Похідна складеної функції "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "f(g(x))'"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "f'(g(x)) \\cdot g'(x)"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

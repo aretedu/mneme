@@ -40,6 +40,13 @@ tasks:
       - docker compose exec -T postgres psql -U users -d users -v ON_ERROR_STOP=1 -q -c "INSERT INTO users (id, display_name, avatar_url, created_at, updated_at) VALUES ('{{.SEED_USER}}', 'mneme', '', now(), now()) ON CONFLICT (id) DO NOTHING"
       - MNEME_SEED_USER={{.SEED_USER}} docker compose run --rm --no-deps seed
 
+  seed:test:
+    desc: 'Import the test decks from ../cards/test into an account, e.g. task seed:test USER_ID=<uuid> (safe to run again)'
+    requires:
+      vars: [USER_ID]
+    cmds:
+      - MNEME_TEST_USER={{.USER_ID}} docker compose run --rm --no-deps test-decks
+
   migrate:cards:
     desc: Apply migrations of every cards module
     cmds:

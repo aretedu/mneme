@@ -1,0 +1,291 @@
+{
+  "format": "mneme-deck",
+  "version": 1,
+  "deck": {
+    "name": "Python: колекції та цикли",
+    "description": "Що виведе код і як записати типові конструкції."
+  },
+  "cards": [
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Що виведе?"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "python",
+              "code": "nums = [1, 2, 3]\nprint([n * n for n in nums])"
+            }
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "[1, 4, 9]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Як пройти список з індексами?"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "python",
+              "code": "for i, item in enumerate(items):\n    print(i, item)"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Що виведе?"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "python",
+              "code": "d = {'a': 1}\nprint(d.get('b', 0))"
+            }
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "0"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "get повертає значення за замовчуванням"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Як пройти два списки разом?"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "python",
+              "code": "for name, age in zip(names, ages):\n    print(name, age)"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Що виведе?"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "python",
+              "code": "s = 'mneme'\nprint(s[::-1])"
+            }
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "emenm"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Як порахувати слова?"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "python",
+              "code": "from collections import Counter\nCounter(text.split()).most_common(3)"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Чим кортеж відрізняється від списку?"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Кортеж "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "незмінний"
+                }
+              },
+              {
+                "type": "text",
+                "text": ", тому може бути ключем словника."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Що виведе?"
+              }
+            ]
+          },
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "python",
+              "code": "print({x % 3 for x in range(10)})"
+            }
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "{0, 1, 2}"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

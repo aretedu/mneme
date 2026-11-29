@@ -1,0 +1,280 @@
+{
+  "format": "mneme-deck",
+  "version": 1,
+  "deck": {
+    "name": "Фізика: механіка",
+    "description": "Основні закони механіки з позначеннями."
+  },
+  "cards": [
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Другий закон Ньютона"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\vec{F} = m\\vec{a}"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "сила "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "F"
+                }
+              },
+              {
+                "type": "text",
+                "text": ", маса "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "m"
+                }
+              },
+              {
+                "type": "text",
+                "text": ", прискорення "
+              },
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "a"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Кінетична енергія"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "E_k = \\frac{m v^2}{2}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Потенціальна енергія в полі тяжіння"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "E_p = m g h"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "plugin",
+                "plugin": "math",
+                "version": 1,
+                "params": {
+                  "latex": "g \\approx 9.8\\ \\text{м/с}^2"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Шлях при рівноприскореному русі"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "s = v_0 t + \\frac{a t^2}{2}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Закон всесвітнього тяжіння"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "F = G \\frac{m_1 m_2}{r^2}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Імпульс тіла"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\vec{p} = m\\vec{v}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Робота сили"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "A = F s \\cos\\alpha"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Період математичного маятника"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "T = 2\\pi\\sqrt{\\frac{l}{g}}"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -17,15 +17,6 @@
                 "text": "cat"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:en-kristin",
-              "autoplay": true
-            }
           }
         ]
       },
@@ -39,15 +30,6 @@
                 "text": "кіт"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:uk-tetiana",
-              "autoplay": false
-            }
           }
         ]
       }
@@ -63,15 +45,6 @@
                 "text": "dog"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:en-kristin",
-              "autoplay": true
-            }
           }
         ]
       },
@@ -85,15 +58,6 @@
                 "text": "собака"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:uk-tetiana",
-              "autoplay": false
-            }
           }
         ]
       }
@@ -109,15 +73,6 @@
                 "text": "fox"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:en-kristin",
-              "autoplay": true
-            }
           }
         ]
       },
@@ -131,15 +86,6 @@
                 "text": "лисиця"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:uk-tetiana",
-              "autoplay": false
-            }
           }
         ]
       }
@@ -155,15 +101,6 @@
                 "text": "owl"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:en-kristin",
-              "autoplay": true
-            }
           }
         ]
       },
@@ -177,15 +114,6 @@
                 "text": "сова"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:uk-tetiana",
-              "autoplay": false
-            }
           }
         ]
       }
@@ -201,15 +129,6 @@
                 "text": "horse"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:en-kristin",
-              "autoplay": true
-            }
           }
         ]
       },
@@ -223,15 +142,6 @@
                 "text": "кінь"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:uk-tetiana",
-              "autoplay": false
-            }
           }
         ]
       }
@@ -247,15 +157,6 @@
                 "text": "bear"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:en-kristin",
-              "autoplay": true
-            }
           }
         ]
       },
@@ -269,15 +170,6 @@
                 "text": "ведмідь"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:uk-tetiana",
-              "autoplay": false
-            }
           }
         ]
       }
@@ -293,15 +185,6 @@
                 "text": "rabbit"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:en-kristin",
-              "autoplay": true
-            }
           }
         ]
       },
@@ -315,15 +198,6 @@
                 "text": "кролик"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:uk-tetiana",
-              "autoplay": false
-            }
           }
         ]
       }
@@ -339,15 +213,6 @@
                 "text": "squirrel"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:en-kristin",
-              "autoplay": true
-            }
           }
         ]
       },
@@ -361,15 +226,6 @@
                 "text": "білка"
               }
             ]
-          },
-          {
-            "type": "plugin",
-            "plugin": "voice",
-            "version": 1,
-            "params": {
-              "voice": "voice:uk-tetiana",
-              "autoplay": false
-            }
           }
         ]
       }

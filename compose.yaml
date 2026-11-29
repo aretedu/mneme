@@ -402,6 +402,15 @@ services:
       - cards
       - audio
 
+  test-decks:
+    image: curlimages/curl:8.11.1
+    profiles: [tools]
+    entrypoint: ["sh", "/test/load.sh", "${MNEME_TEST_USER:-}", "/test"]
+    volumes:
+      - ../cards/test:/test:ro
+    depends_on:
+      - cards
+
   rustfs:
     image: rustfs/rustfs:1.0.3
     environment:
