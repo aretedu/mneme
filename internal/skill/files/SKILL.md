@@ -1,6 +1,6 @@
 ---
 name: mneme-decks
-description: Create, convert and edit flashcard decks for mneme, a spaced repetition platform. Use when the user wants flashcards, a deck to import into mneme, or changes to an existing mneme deck JSON; produces a mneme-deck JSON document with questions, answers, formulas, code, cloze gaps, voice and photo links.
+description: Create, convert and edit flashcard decks for mneme, a spaced repetition platform. Use when the user wants flashcards, a deck to import into mneme, or changes to an existing mneme deck JSON; produces a mneme-deck JSON document with questions, answers, formulas, code, cloze gaps and photo links.
 ---
 
 # mneme decks
@@ -48,7 +48,7 @@ list of problems per card:
 ## Rich sides
 
 Use `front` instead of `question` and `back` instead of `answer` when a side
-needs a formula, code, a gap or a voice button. A side is a document of blocks:
+needs a formula, code or a gap. A side is a document of blocks:
 
 ```json
 { "blocks": [
@@ -70,11 +70,9 @@ needs a formula, code, a gap or a voice button. A side is a document of blocks:
 | `math` | inline or block | `latex` (required, up to 2000 chars, KaTeX syntax; `\href`, `\url`, `\def`, `\newcommand` and similar are refused), `speak` (optional, how to read it aloud) |
 | `code` | block | `code` (required, up to 4000 chars, spaces kept), `language`: `plain`, `go`, `javascript`, `typescript`, `python`, `java`, `kotlin`, `swift`, `c`, `cpp`, `csharp`, `rust`, `php`, `ruby`, `sql`, `bash`, `json`, `yaml`, `xml`, `css`, `markdown` |
 | `cloze` | inline | `answer` (required, up to 300 chars, hidden until the card is turned), `hint` (optional, up to 100) |
-| `voice` | block | `voice` (optional: `voice:uk-lada`, `voice:uk-mykyta`, `voice:uk-tetiana`, `voice:en-kristin`, `voice:en-norman`, `voice:en-joe`, `voice:en-alba`, or `character:<id>` of the user's character), `text` (optional, what to read; empty reads the side), `autoplay` (optional boolean) |
 
-Every card side already gets a speaker button with a default voice for its
-language, so add `voice` only for a specific voice, different text or
-autoplay.
+There is no voice or audio plugin: speech is made only as audio lessons from a
+whole deck, outside the deck JSON.
 
 Inside JSON strings backslashes must be doubled: LaTeX `\frac{a}{b}` is
 written `"\\frac{a}{b}"`.

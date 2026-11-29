@@ -97,7 +97,7 @@ func (m *Module) server(write bool) *mcp.Server {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "get_deck_format",
 		Title:       "Deck format guide",
-		Description: "Return the guide for writing mneme-deck JSON documents: fields, limits, formulas, code, cloze gaps, voice and photos. Read it before creating or editing cards.",
+		Description: "Return the guide for writing mneme-deck JSON documents: fields, limits, formulas, code, cloze gaps and photos. Read it before creating or editing cards.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(false)},
 	}, track(m, "get_deck_format", m.format))
 	if !write {

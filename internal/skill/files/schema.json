@@ -69,7 +69,7 @@
           "required": ["type", "plugin", "version", "params"],
           "properties": {
             "type": { "const": "plugin" },
-            "plugin": { "enum": ["math", "code", "voice"] },
+            "plugin": { "enum": ["math", "code"] },
             "version": { "const": 1 },
             "params": { "type": "object" }
           }
