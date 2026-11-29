@@ -133,7 +133,7 @@ export function LearnView({ api, poem, associations, recordings, player }: Props
               <span className="muted small"> · строфа {step.stanza + 1}</span>
             </div>
             <div className="learn-listen">
-              <PlayButton player={player} id={`learn-${stepKey}`} texts={step.stanzas.map((i) => textOf(stanzas[i]))} parts={step.stanzas.map((i) => `s${i}`)} label="прослухати" compact />
+              <PlayButton player={player} id={`learn-${stepKey}`} texts={step.stanzas.map((i) => textOf(stanzas[i]))} label="прослухати" compact />
               {recordings
                 .filter((r) => r.stanzaKey === step.stanzaKey)
                 .slice(0, 1)

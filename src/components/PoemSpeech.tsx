@@ -53,20 +53,24 @@ export function usePlayer(api: Api, voice: string, subject: string) {
     });
 
   const speak = useCallback(
-    async (id: string, texts: string[], parts?: string[]) => {
+    async (id: string, texts: string[]) => {
       stop();
       const token = ++run.current;
       setPlaying(id);
       setError(null);
       try {
-        for (const [i, text] of texts.entries()) {
+        for (const text of texts) {
           if (token !== run.current) return;
           if (!text.trim()) continue;
           setLoading(true);
-          const part = parts?.[i];
-          const { clip } = await api.audio.speak({ text: toSpeech(text), voice: voice || undefined, subject: part ? `${subject}/${part}` : subject });
+          const blob = await api.audio.preview({ text: toSpeech(text), voice: voice || undefined });
           setLoading(false);
-          await playUrl(clip.url, token);
+          const url = URL.createObjectURL(blob);
+          try {
+            await playUrl(url, token);
+          } finally {
+            URL.revokeObjectURL(url);
+          }
         }
       } catch (e) {
         if (token === run.current) setError(e instanceof Error ? e.message : String(e));
@@ -102,13 +106,13 @@ export function usePlayer(api: Api, voice: string, subject: string) {
 
 export type Player = ReturnType<typeof usePlayer>;
 
-export function PlayButton({ player, id, texts, parts, url, label, compact }: { player: Player; id: string; texts?: string[]; parts?: string[]; url?: string; label: string; compact?: boolean }) {
+export function PlayButton({ player, id, texts, url, label, compact }: { player: Player; id: string; texts?: string[]; url?: string; label: string; compact?: boolean }) {
   const active = player.playing === id;
   const busy = active && player.loading;
   const toggle = () => {
     if (active) player.stop();
     else if (url) void player.play(id, url);
-    else void player.speak(id, texts ?? [], parts);
+    else void player.speak(id, texts ?? []);
   };
   if (compact) {
     return (

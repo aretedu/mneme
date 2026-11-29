@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import type { Api, BlockNode, Doc, InlineNode, Params, PluginManifest } from "../lib/api";
+import type { BlockNode, Doc, InlineNode, Params, PluginManifest } from "../lib/api";
 import { cleanInline, defaults, moveBlock } from "../lib/content";
 import { CodeView, MathView } from "./DocView";
 import { PluginForm } from "./PluginForm";
@@ -9,7 +9,6 @@ type Editing =
   | { kind: "inline"; paragraph: number; key: string | null; manifest: PluginManifest; params: Params };
 
 type Props = {
-  api: Api;
   doc: Doc;
   plugins: PluginManifest[];
   placeholder: string;
@@ -17,7 +16,7 @@ type Props = {
   autoFocus?: boolean;
 };
 
-export function SideEditor({ api, doc, plugins, placeholder, onChange, autoFocus }: Props) {
+export function SideEditor({ doc, plugins, placeholder, onChange, autoFocus }: Props) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [focused, setFocused] = useState(0);
   const paragraphs = useRef(new Map<number, ParagraphHandle>());
@@ -112,7 +111,6 @@ export function SideEditor({ api, doc, plugins, placeholder, onChange, autoFocus
 
       {editing && (
         <PluginForm
-          api={api}
           manifest={editing.manifest}
           params={editing.params}
           display={editing.kind === "block"}
@@ -170,13 +168,6 @@ function BlockPreview({ block, name }: { block: Extract<BlockNode, { type: "plug
       return <MathView latex={s("latex")} display />;
     case "code":
       return <CodeView code={s("code")} language={s("language")} />;
-    case "voice":
-      return (
-        <span className="muted">
-          ▶ озвучка{s("voice") ? ` · ${s("voice").replace(/^voice:/, "").replace(/^character:.*/, "персонаж")}` : ""}
-          {p.autoplay === true ? " · одразу" : ""}
-        </span>
-      );
     default:
       return <span className="muted">{name}</span>;
   }

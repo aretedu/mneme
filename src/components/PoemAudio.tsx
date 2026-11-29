@@ -66,7 +66,7 @@ export function PoemAudio({ api, poem, recordings, player, onSave, onChanged, on
               </option>
             ))}
           </select>
-          <PlayButton player={player} id="audio-all" texts={stanzas.map((s) => s.lines.map((l) => l.text).join("\n"))} parts={stanzas.map((s) => `s${s.index}`)} label="прослухати" />
+          <PlayButton player={player} id="audio-all" texts={stanzas.map((s) => s.lines.map((l) => l.text).join("\n"))} label="прослухати" />
         </div>
       </div>
 

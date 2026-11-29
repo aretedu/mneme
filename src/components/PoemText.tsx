@@ -37,7 +37,7 @@ export function PoemText({ api, poem, associations, player, onSave, onError }: P
   return (
     <div className="stack poem-text">
       <div className="poem-toolbar">
-        <PlayButton player={player} id="all" texts={stanzas.map((s) => s.lines.map((l) => l.text).join("\n"))} parts={stanzas.map((s) => `s${s.index}`)} label="прослухати весь вірш" />
+        <PlayButton player={player} id="all" texts={stanzas.map((s) => s.lines.map((l) => l.text).join("\n"))} label="прослухати весь вірш" />
         <label className="check small">
           <input type="checkbox" checked={marks} onChange={(e) => setMarks(e.target.checked)} /> показувати наголоси
         </label>
@@ -53,7 +53,7 @@ export function PoemText({ api, poem, associations, player, onSave, onError }: P
         {stanzas.map((s) => (
           <div key={s.index} className="stanza">
             <div className="stanza-tools">
-              <PlayButton player={player} id={`stanza-${s.index}`} texts={[s.lines.map((l) => l.text).join("\n")]} parts={[`s${s.index}`]} label={`прослухати строфу ${s.index + 1}`} compact />
+              <PlayButton player={player} id={`stanza-${s.index}`} texts={[s.lines.map((l) => l.text).join("\n")]} label={`прослухати строфу ${s.index + 1}`} compact />
             </div>
             <div className="stanza-lines">
               {s.lines.map((line) => (

@@ -35,8 +35,20 @@ export function PoemBrowser({ api, folders, poems, progress, folderId, onChanged
 
   return (
     <section className="stack browser">
+      {current && <PoemBreadcrumbs path={path} />}
       <div className="page-head">
-        <PoemBreadcrumbs path={path} />
+        <div className="page-title">
+          <h1 className="section-title">{current ? current.name : "Вірші"}</h1>
+          <p className="muted small">
+            {due > 0 && !current ? (
+              <>
+                сьогодні до повторення строф: <strong>{due}</strong>
+              </>
+            ) : (
+              "Вивчення напам'ять по строфах"
+            )}
+          </p>
+        </div>
         <div className="page-actions">
           <button className="ghost" onClick={() => setDialog({ kind: "new-folder" })}>
             <Icon name="folder" size={16} /> папка
@@ -47,21 +59,16 @@ export function PoemBrowser({ api, folders, poems, progress, folderId, onChanged
         </div>
       </div>
 
-      {!current && due > 0 && (
-        <p className="poem-due muted">
-          сьогодні до повторення строф: <strong>{due}</strong>
-        </p>
-      )}
-
-      {current && (
-        <a className="link back-link" {...linkProps({ page: "poems", folder: current.parentId })}>
-          <Icon name="back" size={14} /> назад
-        </a>
-      )}
-
       {subfolders.length === 0 && here.length === 0 ? (
         <div className="empty">
-          <p>{current ? "Папка порожня." : "Тут будуть вірші, які ви вчите напам'ять. Додайте перший."}</p>
+          <span className="empty-icon">
+            <Icon name="poem" size={26} />
+          </span>
+          <p className="empty-title">{current ? "Папка порожня" : "Ще немає віршів"}</p>
+          <p>Вставте текст, і mneme розставить наголоси та розіб'є його на строфи для вивчення.</p>
+          <button className="primary" onClick={() => navigate({ page: "poem-new", folder: folderId })}>
+            <Icon name="plus" size={16} /> вірш
+          </button>
         </div>
       ) : (
         <ul className="browser-grid">

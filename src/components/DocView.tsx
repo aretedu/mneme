@@ -1,7 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { Api, Doc, InlineNode, Params } from "../lib/api";
-import { spokenText, voiceBlock } from "../lib/content";
-import { Icon } from "./Modal";
+import { useEffect, useState, type ReactNode } from "react";
+import type { Doc, InlineNode, Params } from "../lib/api";
 
 type Katex = typeof import("katex").default;
 type Hljs = typeof import("highlight.js/lib/core").default;
@@ -104,100 +102,13 @@ export function CodeView({ code, language }: { code: string; language: string })
   );
 }
 
-type SpeakProps = {
-  api: Api;
-  text: string;
-  voice?: string;
-  subject?: string;
-  autoplay?: boolean;
-  label?: string;
-  compact?: boolean;
-};
-
-export function SpeakButton({ api, text, voice, subject, autoplay, label = "озвучити", compact }: SpeakProps) {
-  const [state, setState] = useState<"idle" | "loading" | "playing">("idle");
-  const [error, setError] = useState<string | null>(null);
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const started = useRef(false);
-
-  const play = async () => {
-    if (!text.trim()) return;
-    if (state === "playing") {
-      audio.current?.pause();
-      setState("idle");
-      return;
-    }
-    setState("loading");
-    setError(null);
-    try {
-      const { clip } = await api.audio.speak({ text, voice: voice || undefined, subject });
-      const el = new Audio(clip.url);
-      audio.current = el;
-      el.onended = () => setState("idle");
-      el.onerror = () => setState("idle");
-      await el.play();
-      setState("playing");
-    } catch (e) {
-      setState("idle");
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  useEffect(() => {
-    if (autoplay && !started.current) {
-      started.current = true;
-      void play();
-    }
-    return () => audio.current?.pause();
-  }, []);
-
-  if (compact) {
-    return (
-      <button
-        type="button"
-        className={state === "playing" ? "speak-icon active" : "speak-icon"}
-        disabled={state === "loading" || !text.trim()}
-        onClick={(e) => {
-          e.stopPropagation();
-          void play();
-        }}
-        title={error ?? label}
-        aria-label={label}
-      >
-        {state === "loading" ? <span className="spinner" /> : <Icon name={state === "playing" ? "stop" : "speaker"} size={16} />}
-      </button>
-    );
-  }
-
-  return (
-    <span className="speak">
-      <button
-        type="button"
-        className={state === "playing" ? "link speak-button active" : "link speak-button"}
-        disabled={state === "loading" || !text.trim()}
-        onClick={(e) => {
-          e.stopPropagation();
-          void play();
-        }}
-        title={error ?? label}
-        aria-label={label}
-      >
-        {state === "loading" ? "…" : state === "playing" ? "■ стоп" : "▶ " + label}
-      </button>
-      {error && <span className="form-error small">{error}</span>}
-    </span>
-  );
-}
-
 export type DocViewProps = {
   doc: Doc;
   reveal?: boolean;
-  speech?: { api: Api; subject?: string; autoplay?: boolean } | null;
   className?: string;
 };
 
-export function DocView({ doc, reveal = true, speech, className }: DocViewProps) {
-  const voice = voiceBlock(doc);
+export function DocView({ doc, reveal = true, className }: DocViewProps) {
   return (
     <div className={className ? `doc ${className}` : "doc"}>
       {doc.blocks.map((block, i) => {
@@ -215,19 +126,6 @@ export function DocView({ doc, reveal = true, speech, className }: DocViewProps)
             return <MathView key={i} latex={str(block.params, "latex")} display />;
           case "code":
             return <CodeView key={i} code={str(block.params, "code")} language={str(block.params, "language")} />;
-          case "voice":
-            if (!speech) return null;
-            return (
-              <div key={i} className="doc-voice">
-                <SpeakButton
-                  api={speech.api}
-                  text={voice?.text || spokenText(doc)}
-                  voice={voice?.voice}
-                  subject={speech.subject}
-                  autoplay={speech.autoplay && voice?.autoplay}
-                />
-              </div>
-            );
           default:
             return (
               <p key={i} className="plugin-missing">
@@ -254,11 +152,4 @@ function Inline({ node, reveal }: { node: InlineNode; reveal: boolean }): ReactN
     default:
       return <span className="plugin-missing">[{node.plugin}]</span>;
   }
-}
-
-export function SideSpeak({ api, doc, subject, label, autoplay }: { api: Api; doc: Doc; subject: string; label: string; autoplay?: boolean }) {
-  const voice = voiceBlock(doc);
-  const text = voice?.text || spokenText(doc);
-  if (!text.trim()) return null;
-  return <SpeakButton key={subject} api={api} text={text} voice={voice?.voice} subject={subject} label={label} autoplay={autoplay && voice?.autoplay} compact />;
 }

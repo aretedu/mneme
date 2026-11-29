@@ -3,7 +3,7 @@ import type { Api, Author, Character, PluginManifest, Voice } from "../lib/api";
 import { invalidatePlugins } from "../lib/plugins";
 import { navigate, type RegistrySection } from "../lib/route";
 import { Icon } from "./Modal";
-import { loadVoices } from "./PluginForm";
+import { loadVoices } from "../lib/voices";
 import { RegistryView } from "./RegistryView";
 import { Segmented } from "./Segmented";
 
@@ -30,17 +30,20 @@ export function RegistryPage({ api, section, query, onCopied }: Props) {
   return (
     <section className="stack registry-page">
       <div className="page-head">
-        <h1 className="section-title">реєстр</h1>
+        <div className="page-title">
+          <h1 className="section-title">Реєстр</h1>
+          <p className="muted small">Набори, плагіни й персонажі, якими поділилися інші</p>
+        </div>
         <label className="search-box">
           <Icon name="search" size={16} />
-          <input className="field search" placeholder="шукати колоди, плагіни, персонажів" value={draft} maxLength={100} onChange={(e) => search(e.target.value)} aria-label="пошук у реєстрі" />
+          <input className="field search" placeholder="шукати набори, плагіни, персонажів" value={draft} maxLength={100} onChange={(e) => search(e.target.value)} aria-label="пошук у реєстрі" />
         </label>
       </div>
       <Segmented
         label="розділи реєстру"
         className="deck-tabs"
         items={[
-          { id: "decks", label: "колоди" },
+          { id: "decks", label: "набори" },
           { id: "plugins", label: "плагіни" },
           { id: "characters", label: "персонажі" },
         ]}

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api, AudioJob, Character, Deck, LessonScript, LessonStep, Voice, VoiceParams } from "../lib/api";
-import { loadVoices, VoicePicker } from "./PluginForm";
+import { loadVoices } from "../lib/voices";
+import { plainText } from "../lib/content";
+import { characterLanguage, dominantLanguage, languageName, mismatchWarning, voiceLanguage, type Language } from "../lib/voiceLanguage";
 import { linkProps } from "../lib/route";
 
 const POLL_MS = 2000;
@@ -76,7 +78,6 @@ export function AudioPanel({ api, deck, embedded, onClose }: Props) {
         </div>
       )}
       {error && <p className="form-error">{error}</p>}
-      <BundleForm api={api} onStart={(front, back) => run(() => api.audio.bundle(deck.id, { front, back }))} />
       <LessonForm api={api} deck={deck} onStart={(script) => run(() => api.audio.lesson(deck.id, script))} />
       <JobList jobs={jobs} onRemove={(id) => run(async () => {
         await api.audio.removeJob(id);
@@ -90,41 +91,6 @@ export function AudioPanel({ api, deck, embedded, onClose }: Props) {
   );
 }
 
-function BundleForm({ api, onStart }: { api: Api; onStart: (front: string, back: string) => Promise<void> }) {
-  const [front, setFront] = useState("");
-  const [back, setBack] = useState("");
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="panel">
-      <strong>Озвучити всю колоду</strong>
-      <p className="muted small">Кожна сторона кожної картки отримає готову озвучку, кнопка ▶ на картках грає одразу. Файли з'являться в бібліотеці.</p>
-      <div className="audio-grid">
-        <label className="small">
-          голос питань
-          <VoicePicker api={api} value={front} onChange={setFront} />
-        </label>
-        <label className="small">
-          голос відповідей
-          <VoicePicker api={api} value={back} onChange={setBack} />
-        </label>
-      </div>
-      <div className="row">
-        <button
-          className="primary"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            await onStart(front, back);
-            setBusy(false);
-          }}
-        >
-          {busy ? "…" : "озвучити"}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function LessonForm({ api, deck, onStart }: { api: Api; deck: Deck; onStart: (script: LessonScript) => Promise<void> }) {
   const [title, setTitle] = useState(deck.name);
   const [order, setOrder] = useState<LessonScript["order"]>("deck");
@@ -135,14 +101,45 @@ function LessonForm({ api, deck, onStart }: { api: Api; deck: Deck; onStart: (sc
   const [limit, setLimit] = useState(0);
   const [front, setFront] = useState("");
   const [back, setBack] = useState("");
+  const [split, setSplit] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const steps = PRESETS.find((p) => p.id === preset)!.steps(pause);
+  const [sides, setSides] = useState<{ front: Language | null; back: Language | null }>({ front: null, back: null });
+  const [catalog, setCatalog] = useState<{ voices: Voice[]; characters: Character[] }>({ voices: [], characters: [] });
+
+  useEffect(() => {
+    let cancelled = false;
+    api.cards
+      .list(deck.id)
+      .then((cards) => {
+        if (cancelled) return;
+        setSides({ front: dominantLanguage(cards.map((c) => plainText(c.front))), back: dominantLanguage(cards.map((c) => plainText(c.back))) });
+      })
+      .catch(() => undefined);
+    loadVoices(api)
+      .then((o) => !cancelled && setCatalog(o))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [api, deck.id]);
+
+  const who = (value: string) => {
+    const c = catalog.characters.find((x) => `character:${x.id}` === value);
+    return c ? `персонаж «${c.name}»` : "голос";
+  };
+  const answers = split ? back : front;
+  const warnings = [
+    mismatchWarning("Питання", sides.front, voiceLanguage(front, catalog.voices, catalog.characters), who(front)),
+    mismatchWarning("Відповіді", sides.back, voiceLanguage(answers, catalog.voices, catalog.characters), who(answers)),
+  ].filter((w): w is string => w !== null);
+  const bilingual = sides.front && sides.back && sides.front !== sides.back && !split;
 
   return (
     <div className="panel">
       <strong>Аудіоурок</strong>
-      <p className="muted small">Один файл для прослуховування без екрана: картки за сценарієм, з паузами, повторами й різними голосами.</p>
+      <p className="muted small">Один файл для прослуховування без екрана: персонаж читає картки за сценарієм, з паузами й повторами. Файл з'явиться в бібліотеці.</p>
       <div className="audio-grid">
         <label className="small">
           назва
@@ -161,7 +158,7 @@ function LessonForm({ api, deck, onStart }: { api: Api; deck: Deck; onStart: (sc
         <label className="small">
           порядок
           <select className="field compact" value={order} onChange={(e) => setOrder(e.target.value as LessonScript["order"])}>
-            <option value="deck">як у колоді</option>
+            <option value="deck">як у наборі</option>
             <option value="shuffle">перемішати</option>
             <option value="reverse">з кінця</option>
           </select>
@@ -171,21 +168,37 @@ function LessonForm({ api, deck, onStart }: { api: Api; deck: Deck; onStart: (sc
         <NumberField label="пауза між картками, с" value={gap} min={0} max={10} step={0.5} onChange={setGap} />
         <NumberField label="карток (0 — усі)" value={limit} min={0} max={300} step={1} onChange={setLimit} />
         <label className="small">
-          голос питань
-          <VoicePicker api={api} value={front} onChange={setFront} />
+          {split ? "персонаж питань" : "персонаж"}
+          <CharacterPicker api={api} value={front} language={sides.front} onChange={setFront} />
         </label>
-        <label className="small">
-          голос відповідей
-          <VoicePicker api={api} value={back} onChange={setBack} />
-        </label>
+        {split && (
+          <label className="small">
+            персонаж відповідей
+            <CharacterPicker api={api} value={back} language={sides.back} onChange={setBack} />
+          </label>
+        )}
       </div>
+      <label className="check small">
+        <input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} />
+        інший персонаж для відповідей
+      </label>
+      {bilingual && front !== "" && (
+        <p className="notice-inline info small">
+          Питання {languageName(sides.front!)}, відповіді {languageName(sides.back!)}. Один персонаж говорить лише однією мовою: увімкніть «інший персонаж для відповідей».
+        </p>
+      )}
+      {warnings.map((w) => (
+        <p key={w} className="notice-inline small" role="alert">
+          {w}
+        </p>
+      ))}
       <div className="row">
         <button
           className="primary"
           disabled={busy}
           onClick={async () => {
             setBusy(true);
-            await onStart({ title, order, limit, repeat, gap, front: front || undefined, back: back || undefined, steps });
+            await onStart({ title, order, limit, repeat, gap, front: front || undefined, back: answers || undefined, steps });
             setBusy(false);
           }}
         >
@@ -193,6 +206,39 @@ function LessonForm({ api, deck, onStart }: { api: Api; deck: Deck; onStart: (sc
         </button>
       </div>
     </div>
+  );
+}
+
+function CharacterPicker({ api, value, language, onChange }: { api: Api; value: string; language: Language | null; onChange: (v: string) => void }) {
+  const [options, setOptions] = useState<{ voices: Voice[]; characters: Character[] } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    loadVoices(api)
+      .then((o) => !cancelled && setOptions(o))
+      .catch(() => !cancelled && setOptions({ voices: [], characters: [] }));
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
+  const groups = new Map<string, Character[]>();
+  for (const c of options?.characters ?? []) {
+    const lang = characterLanguage(c, options?.voices ?? []) ?? "";
+    groups.set(lang, [...(groups.get(lang) ?? []), c]);
+  }
+  const ordered = [...groups.entries()].sort(([a], [b]) => (a === language ? -1 : b === language ? 1 : a.localeCompare(b)));
+  return (
+    <select className="field compact" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">стандартний, за мовою тексту</option>
+      {ordered.map(([lang, list]) => (
+        <optgroup key={lang} label={lang ? languageName(lang) : "інші"}>
+          {list.map((c) => (
+            <option key={c.id} value={`character:${c.id}`}>
+              {c.name}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
   );
 }
 
@@ -227,11 +273,10 @@ function JobList({ jobs, onRemove }: { jobs: AudioJob[]; onRemove: (id: string) 
           return (
             <li key={job.id} className={`job job-${job.status}`}>
               <div className="job-head">
-                <span>{job.kind === "lesson" ? `урок «${job.title}»` : "озвучка колоди"}</span>
+                <span>{job.kind === "lesson" ? `урок «${job.title}»` : "озвучка набору"}</span>
                 <span className="muted small">
                   {STATUS[job.status]}
                   {job.status === "running" && ` · ${job.progress}%`}
-                  {job.kind === "bundle" && job.clips > 0 && ` · кліпів: ${job.clips}`}
                   {job.durationMs > 0 && ` · ${formatDuration(job.durationMs)}`}
                 </span>
                 <button className="link" onClick={() => void onRemove(job.id)}>
@@ -292,7 +337,7 @@ export function Characters({ api }: { api: Api }) {
           </button>
         )}
       </div>
-      <p className="muted small">Персонаж — голос із власною швидкістю, висотою, паузами й виразністю. Його можна вибрати для озвучки картки або уроку.</p>
+      <p className="muted small">Персонаж — голос із власною швидкістю, висотою, паузами й виразністю. Його можна вибрати для аудіоуроку набору.</p>
       {error && <p className="form-error">{error}</p>}
       {editing !== null && (
         <CharacterForm

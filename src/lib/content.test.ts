@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Doc } from "./api";
-import { cleanInline, hasVisible, isPlainDoc, moveBlock, plainText, spokenText, textDoc, uses, voiceBlock } from "./content";
+import { cleanInline, hasVisible, isPlainDoc, moveBlock, plainText, spokenText, textDoc, uses } from "./content";
 
 const rich: Doc = {
   blocks: [
@@ -14,7 +14,6 @@ const rich: Doc = {
       ],
     },
     { type: "plugin", plugin: "code", version: 1, params: { code: "x := 1\n", language: "go" } },
-    { type: "plugin", plugin: "voice", version: 1, params: { voice: "voice:uk-lada", autoplay: true } },
   ],
 };
 
@@ -33,10 +32,8 @@ describe("content", () => {
   it("projects plain and spoken text like the server", () => {
     expect(plainText(rich)).toBe("Площа: $\\pi r^2$, столиця — Київ\nx := 1");
     expect(spokenText(rich)).toBe("Площа: пі ер квадрат, столиця — Київ");
-    expect(voiceBlock(rich)).toEqual({ voice: "voice:uk-lada", text: "", autoplay: true });
-    expect(voiceBlock(textDoc("a"))).toBeNull();
-    expect([...uses(rich)].sort()).toEqual(["cloze", "code", "math", "voice"]);
-    expect(hasVisible({ blocks: [rich.blocks[2]!] })).toBe(false);
+    expect([...uses(rich)].sort()).toEqual(["cloze", "code", "math"]);
+    expect(hasVisible(textDoc(" "))).toBe(false);
   });
 
   it("moves blocks and merges text", () => {

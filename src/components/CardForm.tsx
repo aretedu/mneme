@@ -90,9 +90,9 @@ export function CardForm({ api, deckId, initial, decks, submitLabel, keepOpenLab
       }}
     >
       <div className="side-label small muted">питання</div>
-      <SideEditor key={`f${generation}`} api={api} doc={front} plugins={plugins} placeholder="питання" onChange={setFront} autoFocus={autoFocus} />
+      <SideEditor key={`f${generation}`} doc={front} plugins={plugins} placeholder="питання" onChange={setFront} autoFocus={autoFocus} />
       <div className="side-label small muted">відповідь</div>
-      <SideEditor key={`b${generation}`} api={api} doc={back} plugins={plugins} placeholder="відповідь" onChange={setBack} />
+      <SideEditor key={`b${generation}`} doc={back} plugins={plugins} placeholder="відповідь" onChange={setBack} />
       {shownImage && (
         <div className="image-field">
           <img className="thumb" src={shownImage} alt="фото картки" />
@@ -118,7 +118,7 @@ export function CardForm({ api, deckId, initial, decks, submitLabel, keepOpenLab
             className="field compact deck-select"
             value={targetDeck}
             onChange={(e) => setTargetDeck(e.target.value)}
-            aria-label="колода"
+            aria-label="набір"
           >
             {decks.map((d) => (
               <option key={d.id} value={d.id}>

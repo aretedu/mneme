@@ -36,8 +36,6 @@ export function pluginSpoken(plugin: string, params: Params): string {
       return str(params, "speak");
     case "cloze":
       return str(params, "answer");
-    case "voice":
-      return str(params, "text");
     default:
       return "";
   }
@@ -66,17 +64,6 @@ export function spokenText(doc: Doc): string {
     if (text.trim()) parts.push(text.trim());
   }
   return parts.join("\n");
-}
-
-export type VoiceBlock = { voice: string; text: string; autoplay: boolean };
-
-export function voiceBlock(doc: Doc): VoiceBlock | null {
-  for (const b of doc.blocks) {
-    if (b.type === "plugin" && b.plugin === "voice") {
-      return { voice: str(b.params, "voice"), text: str(b.params, "text"), autoplay: b.params.autoplay === true };
-    }
-  }
-  return null;
 }
 
 export function isPlainDoc(doc: Doc): boolean {

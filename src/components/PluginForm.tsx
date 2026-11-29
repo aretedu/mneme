@@ -1,59 +1,8 @@
-import { useEffect, useState } from "react";
-import type { Api, Character, Params, PluginField, PluginManifest, Voice } from "../lib/api";
+import { useState } from "react";
+import type { Params, PluginField, PluginManifest } from "../lib/api";
 import { CodeView, MathView } from "./DocView";
 
-let voicesCache: Promise<{ voices: Voice[]; characters: Character[] }> | null = null;
-
-export function loadVoices(api: Api, fresh = false) {
-  if (fresh || !voicesCache) {
-    voicesCache = Promise.all([api.audio.voices(), api.audio.characters()])
-      .then(([v, characters]) => ({ voices: v.voices, characters }))
-      .catch((e) => {
-        voicesCache = null;
-        throw e;
-      });
-  }
-  return voicesCache;
-}
-
-export function VoicePicker({ api, value, onChange, id }: { api: Api; value: string; onChange: (v: string) => void; id?: string }) {
-  const [options, setOptions] = useState<{ voices: Voice[]; characters: Character[] } | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    loadVoices(api)
-      .then((o) => !cancelled && setOptions(o))
-      .catch(() => !cancelled && setOptions({ voices: [], characters: [] }));
-    return () => {
-      cancelled = true;
-    };
-  }, [api]);
-  return (
-    <select id={id} className="field compact" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">за мовою тексту</option>
-      {options && options.characters.length > 0 && (
-        <optgroup label="персонажі">
-          {options.characters.map((c) => (
-            <option key={c.id} value={`character:${c.id}`}>
-              {c.name}
-            </option>
-          ))}
-        </optgroup>
-      )}
-      {options && (
-        <optgroup label="голоси">
-          {options.voices.map((v) => (
-            <option key={v.id} value={`voice:${v.id}`}>
-              {v.name} · {v.language === "uk" ? "українська" : v.language === "en" ? "англійська" : v.language}
-            </option>
-          ))}
-        </optgroup>
-      )}
-    </select>
-  );
-}
-
 type Props = {
-  api: Api;
   manifest: PluginManifest;
   params: Params;
   display: boolean;
@@ -62,7 +11,7 @@ type Props = {
   onRemove?: () => void;
 };
 
-export function PluginForm({ api, manifest, params, display, onSave, onCancel, onRemove }: Props) {
+export function PluginForm({ manifest, params, display, onSave, onCancel, onRemove }: Props) {
   const [values, setValues] = useState<Params>(params);
   const [error, setError] = useState<string | null>(null);
   const set = (name: string, value: unknown) => setValues((prev) => ({ ...prev, [name]: value }));
@@ -106,7 +55,7 @@ export function PluginForm({ api, manifest, params, display, onSave, onCancel, o
         <span className="muted small">{manifest.description}</span>
       </div>
       {(manifest.fields ?? []).map((f, i) => (
-        <Field key={f.name} api={api} field={f} value={values[f.name]} autoFocus={i === 0} onChange={(v) => set(f.name, v)} />
+        <Field key={f.name} field={f} value={values[f.name]} autoFocus={i === 0} onChange={(v) => set(f.name, v)} />
       ))}
       {manifest.id === "math" && typeof values.latex === "string" && values.latex.trim() !== "" && (
         <div className="plugin-preview">
@@ -135,13 +84,11 @@ export function PluginForm({ api, manifest, params, display, onSave, onCancel, o
   );
 }
 
-function Field({ api, field, value, onChange, autoFocus }: { api: Api; field: PluginField; value: unknown; onChange: (v: unknown) => void; autoFocus: boolean }) {
+function Field({ field, value, onChange, autoFocus }: { field: PluginField; value: unknown; onChange: (v: unknown) => void; autoFocus: boolean }) {
   const id = `field-${field.name}`;
   const text = typeof value === "string" ? value : "";
   let input;
-  if (field.widget === "voice") {
-    input = <VoicePicker api={api} id={id} value={text} onChange={onChange} />;
-  } else if (field.type === "enum") {
+  if (field.type === "enum") {
     input = (
       <select id={id} className="field compact" value={text || String(field.default ?? "")} onChange={(e) => onChange(e.target.value)}>
         {(field.values ?? []).map((v, i) => (
