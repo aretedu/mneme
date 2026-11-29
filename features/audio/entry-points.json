@@ -1,16 +1,16 @@
 {
   "feature": "audio",
   "entries": [
-    { "repo": "audio", "path": "audio/internal/speech/module.go", "symbol": "New", "kind": "module", "description": "voices, characters, clips, previews" },
+    { "repo": "audio", "path": "audio/internal/speech/module.go", "symbol": "New", "kind": "module", "description": "voices, characters, previews" },
     { "repo": "audio", "path": "audio/internal/speech/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "synthesis pipeline, cache, characters" },
     { "repo": "audio", "path": "audio/internal/speech/adapter/in/rest/handler.go", "symbol": "Routes", "kind": "http", "description": "/api/audio/* speech and characters" },
     { "repo": "audio", "path": "audio/internal/speech/catalog/voices.json", "symbol": "", "kind": "config", "description": "voice models with URLs and checksums" },
     { "repo": "audio", "path": "audio/internal/speech/text/text.go", "symbol": "", "kind": "usecase", "description": "Ukrainian text normalization, pauses" },
     { "repo": "audio", "path": "audio/internal/speech/adapter/out/sherpa", "symbol": "New", "kind": "adapter", "description": "sherpa-onnx inference over cgo" },
     { "repo": "audio", "path": "audio/internal/speech/adapter/out/ffmpeg", "symbol": "New", "kind": "adapter", "description": "Opus encoding and pitch" },
-    { "repo": "audio", "path": "audio/internal/lessons/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "jobs, workers, bundles, lessons" },
+    { "repo": "audio", "path": "audio/internal/lessons/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "jobs, workers, lessons" },
     { "repo": "audio", "path": "audio/internal/lessons/adapter/out/cards", "symbol": "NewDecks", "kind": "adapter", "description": "reads card texts from cards" },
-    { "repo": "web", "path": "web/src/components/AudioPanel.tsx", "symbol": "AudioPanel", "kind": "component", "description": "bundles, lessons, jobs, characters editor" },
+    { "repo": "web", "path": "web/src/components/AudioPanel.tsx", "symbol": "AudioPanel", "kind": "component", "description": "lessons, jobs, characters editor" },
     { "repo": "web", "path": "web/src/components/DocView.tsx", "symbol": "SpeakButton", "kind": "component", "description": "speaker buttons on card sides" }
   ]
 }

@@ -1,20 +1,19 @@
 # Audio
 
-mneme speaks. Every card side has a speaker button; a deck can be voiced as a
-whole bundle in the background; an audio lesson renders a deck into one Opus
+mneme speaks a deck: an audio lesson renders a deck into one Opus
 file following a script (order, repeats, pauses, voices) for learning on the
 go. Voices are open models running on the CPU; characters are named voice
 presets users create, publish and copy.
 
 ## Scope
 
-- voices catalog (Ukrainian and English Piper models), synthesis, caching
-- the speak button (`/api/audio/speech`), previews
+- voices catalog (Ukrainian and English Piper models), synthesis
+- previews for picking a voice
 - characters: voice, speed, pitch, pause, expressiveness; publishing
-- background jobs: bundles and lessons
+- background lesson jobs
 
-Not here: where files are stored ([library](../library/FEATURE.md)), the
-`voice` plugin parameters ([cards-and-plugins](../cards-and-plugins/FEATURE.md)).
+Not here: where files are stored ([library](../library/FEATURE.md)), card
+content ([cards-and-plugins](../cards-and-plugins/FEATURE.md)).
 
 ## Status
 

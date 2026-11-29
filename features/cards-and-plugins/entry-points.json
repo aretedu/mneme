@@ -6,7 +6,7 @@
     { "repo": "cards", "path": "cards/internal/cards/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "create, update, delete, photos, CreateMany, ApplyDeck" },
     { "repo": "cards", "path": "cards/internal/content/content.go", "symbol": "Normalize", "kind": "usecase", "description": "block document model and its limits" },
     { "repo": "cards", "path": "cards/internal/plugins/registry.go", "symbol": "Registry", "kind": "module", "description": "plugin manifests and parameter checks" },
-    { "repo": "cards", "path": "cards/internal/plugins/builtin/builtin.go", "symbol": "", "kind": "config", "description": "math, code, cloze, voice manifests" },
+    { "repo": "cards", "path": "cards/internal/plugins/builtin/builtin.go", "symbol": "", "kind": "config", "description": "math, code, cloze manifests" },
     { "repo": "cards", "path": "cards/internal/cards/adapter/out/drive/files.go", "symbol": "Files", "kind": "adapter", "description": "photos in drive through the shared drive client" },
     { "repo": "cards", "path": "cards/internal/cards/adapter/out/processor", "symbol": "Processor", "kind": "adapter", "description": "image normalization" },
     { "repo": "web", "path": "web/src/components/CardForm.tsx", "symbol": "CardForm", "kind": "component", "description": "card modal editor" },

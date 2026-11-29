@@ -18,5 +18,5 @@
 2. Preview: `GET /api/drive/files/{id}/content` (images inline, audio player).
 3. Delete: `DELETE /api/drive/files/{id}` → drive calls the owner's
    `FileOwnerService/ReleaseFiles` (cards removes the photo from the card,
-   audio forgets the clip or job file) → deletes the row, releases space →
+   audio forgets the lesson file) → deletes the row, releases space →
    deletes the object; returns the freed bytes and new usage.

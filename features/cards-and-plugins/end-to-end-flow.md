@@ -16,9 +16,7 @@
 
 1. `GET /api/cards?deckId=` → `CardsView` renders each side with `DocView`.
 2. `math` loads KaTeX lazily, `code` loads highlight.js lazily, `cloze` shows a
-   gap until revealed, `voice` shows a play button.
-3. The default speak button calls audio `POST /api/audio/speech` with subject
-   `cards/<card>/<side>` and plays the stored clip.
+   gap until revealed.
 
 ## Install a plugin
 

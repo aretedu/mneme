@@ -1,10 +1,12 @@
 # Frontend structure
 
-- `ReviewView.tsx`: fetches the queue, shows one card at a time with `DocView`,
-  turn and grade buttons, keys 1–4, a done screen; empty queue sends the user
-  back to the cards tab.
+- `ReviewView.tsx`: due and «давно не бачені» modes, one card at a time with
+  `DocView`, «ще раз» / «знаю» buttons, swipe, keys, a done screen.
+- `ReviewSettings.tsx`: deck settings → повторення (algorithm, desired
+  retention for FSRS, retiring after N «знаю»).
+- `CardsView.tsx`: «вивчена» tag, «бачили N днів тому», «повернути в
+  повторення» from `GET /api/review/states`.
 - `StatsView.tsx`: bar charts of the last days, today's numbers, retention.
 - `web/src/lib/review.ts`: `startSession`, `advance`, `gradeForKey`,
-  `formatInterval`, `shuffleSession`.
-- `web/src/lib/stats.ts`: `dayLabel`, `percent`, `niceMax`, `ticks`.
+  `formatInterval`, `formatSeen`, `ALGORITHMS`, `shuffleSession`.
 - `HomePage.tsx` uses stats with `deckId=null` for today and the last week.

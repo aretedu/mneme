@@ -9,9 +9,8 @@ lessons workers next to HTTP and gRPC (`service.App.Workers`).
 | `GET/POST /api/audio/characters`, `PUT/DELETE /api/audio/characters/{id}` | characters |
 | `PUT /api/audio/characters/{id}/public` | publish |
 | `GET /api/audio/registry/characters`, `POST .../{id}/copy` | registry |
-| `POST /api/audio/speech` | stored clip and its library URL |
 | `POST /api/audio/preview` | `audio/ogg`, not stored, ≤ 300 characters |
-| `POST /api/audio/bundles`, `POST /api/audio/lessons` | jobs |
+| `POST /api/audio/lessons` | lesson job |
 | `GET /api/audio/jobs`, `GET/DELETE /api/audio/jobs/{id}` | jobs |
 
 A full library is 507, a busy synthesizer 429 (queue wait 10 s). gRPC:

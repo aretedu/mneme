@@ -2,20 +2,25 @@
 
 Spaced repetition: mneme shows the cards that are due today plus a limited
 number of new cards, the learner turns each card and grades how well they
-remembered it, and SM-2 schedules the next review. A statistics tab shows
+remembered it, and the chosen scheduler (FSRS by default, SM-2 or Leitner)
+plans the next review. Cards answered «знаю» enough times in a row can retire
+from the daily queue; a "long unseen" mode brings back the oldest-reviewed
+cards, retired ones included. A statistics tab shows
 reviews per day, new cards and retention.
 
 ## Scope
 
 - the review queue per deck (or all decks), answering, keyboard grades
-- SM-2 scheduling and the review log
+- schedulers (FSRS, SM-2, Leitner), per-deck settings, retiring and restoring
+  cards, the "long unseen" queue, the review log
 - statistics per deck and for the home page
 
 Not here: card content ([cards-and-plugins](../cards-and-plugins/FEATURE.md)).
 
 ## Status
 
-Shipped. SM-2 only; no FSRS yet.
+Shipped. FSRS uses the published default weights; per-user weight fitting
+from the log is not done.
 
 ## Read next
 

@@ -31,11 +31,11 @@ features/
 | [auth](features/auth/FEATURE.md) | Google sign-in, sessions, accounts, account deletion |
 | [decks-and-folders](features/decks-and-folders/FEATURE.md) | decks, nested folders, the deck browser |
 | [cards-and-plugins](features/cards-and-plugins/FEATURE.md) | cards as block documents, plugins (math, code, cloze, voice), photos |
-| [review](features/review/FEATURE.md) | SM-2 spaced repetition, queue, statistics |
+| [review](features/review/FEATURE.md) | spaced repetition (FSRS, SM-2, Leitner), retiring learned cards, statistics |
 | [deck-document](features/deck-document/FEATURE.md) | the mneme-deck JSON: import, export, the JSON editor |
 | [registry](features/registry/FEATURE.md) | sharing and publishing decks, plugins and characters, copies |
 | [library](features/library/FEATURE.md) | personal file storage, quotas, the library page |
-| [audio](features/audio/FEATURE.md) | speech for cards, characters, bundles, audio lessons |
+| [audio](features/audio/FEATURE.md) | audio lessons, voice characters |
 | [poetry](features/poetry/FEATURE.md) | poems, stress marks, staged learning, drawn associations, own recordings |
 | [ai-agents](features/ai-agents/FEATURE.md) | MCP server, OAuth and personal tokens, AI lock, SKILL.md |
 | [editor-assistant](features/editor-assistant/FEATURE.md) | Gemini chat that edits a deck document with the user |
