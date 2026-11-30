@@ -1,0 +1,39 @@
+---
+id: users-service
+type: module
+title: users service
+summary: Accounts, Google sign-in with cookie sessions, forward-auth endpoints for the gateway, OAuth 2.1 server and personal tokens for AI agents, and account deletion across services.
+tags: [module, users, auth, oauth]
+related: [adr-0006-google-only-sign-in, adr-0002-gateway-forward-auth, adr-0012-mcp-agents-and-ai-lock, account-deletion-flow]
+sources: [users/README.md, users/internal/app/app.go, users/internal/accounts, users/internal/identity, users/internal/agents]
+status: active
+confidence: verified
+last_verified: 2026-11-30@b19f610
+---
+# users service
+
+Responsibility: who the user is, how they signed in, which agents may act for them.
+Modules: `accounts`, `identity`, `agents` (never import each other; `internal/app/bridge.go`
+adapts accounts for identity). Routes, config and token lifetimes: `users/README.md`.
+
+## Depends on / used by
+- Gateway calls `/auth/session` (cookie) and `/auth/agent` (bearer) on every protected request.
+- Calls cards, audio, poetry, drive `UserDataService` on account deletion ([account-deletion-flow](../architecture/account-deletion-flow.md)).
+- Serves `mneme.users.v1.UserService` (`GetUser`, `BatchGetUsers` ≤100) for registry author names.
+
+## Invariants
+- Only SHA-256 of session tokens and agent secrets is stored; secrets carry kind prefixes
+  (`mneme_pat_`, `mneme_at_`, `mneme_rt_`, `mneme_ac_`) and are shown once.
+- `return_to` accepts same-site paths only (no open redirect).
+- `/auth/session` refuses writes whose `Origin` differs from `MNEME_IDENTITY_PUBLIC_ORIGIN` (403).
+- Refresh tokens rotate; a reused refresh token is rejected. Codes are single use, 2 minutes.
+- Consent can only narrow the requested scope; redirect URIs: https, loopback http, private schemes, never `javascript:`/`data:`/`file:`.
+- `/auth/status` is public and reads the cookie itself (not behind forward_auth).
+
+## Decisions (cheap to reverse)
+- Rate limits (`register`, `token`, `revoke`: 30/min per address) and stale-client cleanup live in
+  memory per instance (`internal/agents/memstore`); cleanup runs on the next registration, not on a timer.
+
+## Status
+Done: sign-in, sessions, profile, deletion, OAuth + PAT (2026-11-17). Open: second provider, prod
+redirect URI and consent screen, gRPC caller auth.

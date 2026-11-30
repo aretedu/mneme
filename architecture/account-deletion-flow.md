@@ -1,0 +1,36 @@
+---
+id: account-deletion-flow
+type: architecture
+title: Account deletion across services
+summary: DELETE /api/users/me runs delete hooks in order cards, audio, poetry, drive, sessions, agent tokens, then the user row; hooks are idempotent, a failure leaves the account for retry.
+tags: [architecture, users, deletion, grpc]
+related: [invariants, users-service, new-service-checklist]
+sources: [users/internal/app/app.go, users/README.md, docs/features/auth/known-gotchas.md, cards/internal/app/userdata.go]
+status: active
+confidence: verified
+last_verified: 2026-11-30@b19f610
+---
+# Account deletion across services
+
+Entry: `DELETE /api/users/me` in users → accounts usecase runs `OnDelete` hooks registered in
+`users/internal/app/app.go` (lines with `accountsModule.OnDelete`), then deletes the user row.
+
+Order (as registered):
+
+1. cards `mneme.cards.v1.UserDataService/DeleteUserData` — decks with the usual cascade.
+2. audio `mneme.audio.v1.UserDataService/DeleteUserData` — characters and jobs.
+3. poetry `mneme.poetry.v1.UserDataService/DeleteUserData` — poems, folders, progress, drawings, recordings.
+4. drive `mneme.drive.v1.UserDataService/DeleteUserData` — files and objects. Runs after the
+   services that reference files, so they never point at a deleted file.
+5. identity `Forget` — sessions.
+6. agents `Forget` — OAuth clients' tokens, pending codes, personal tokens.
+7. the user row.
+
+Properties:
+
+- Hooks run one by one; a failing hook aborts with the account still present while earlier hooks
+  have already deleted their data. Every hook is idempotent, so the user just retries.
+- Each gRPC call has its own timeout (`MNEME_<SERVICE>_TIMEOUT`, default 10s).
+- A new service that stores user data must add a `UserDataService` in contracts, implement it, and
+  register a hook here before the drive hook. See [new-service-checklist](../patterns/new-service-checklist.md).
+- The web app removed the delete-account button on 2026-11-29; the endpoint stays.

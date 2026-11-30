@@ -1,0 +1,33 @@
+---
+id: audio-service
+type: module
+title: audio service
+summary: CPU speech synthesis (Piper via sherpa-onnx, espeak-ng for English IPA, ffmpeg Opus), voice characters, previews and audio lesson jobs stored in drive. Lessons only.
+tags: [module, audio, tts, jobs]
+related: [adr-0015-audio-lessons-only, adr-0016-cpu-tts-piper-sherpa, background-jobs, drive-service]
+sources: [audio/README.md, audio/internal/speech, audio/internal/lessons, audio/internal/lessons/adapter/out/postgres/queries/jobs.sql, audio/internal/speech/catalog/voices.json]
+status: active
+confidence: verified
+last_verified: 2026-11-30@3a798ee
+---
+# audio service
+
+Responsibility: turning text into speech for lessons and previews. Modules `speech` (voices,
+characters, synthesis) and `lessons` (scripts, jobs). Voices, licenses, routes, config: `audio/README.md`.
+
+## Depends on / used by
+- Reads deck text from cards `DeckContentService`; stores lesson files in drive (service `audio`).
+- Web calls `/api/audio/*` (AudioPanel for lessons and characters, poem speech).
+
+## Invariants
+- No per-card synthesis and nothing stored except lesson files ([ADR-0015](../decisions/ADR-0015-audio-lessons-only.md)).
+- Jobs are claimed with `FOR UPDATE SKIP LOCKED`; jobs running at shutdown are queued again on start.
+- Lesson audio is streamed into the encoder (flat memory), capped by `MNEME_LESSONS_MAX_DURATION` (60m).
+- Busy synthesizer: wait up to `MNEME_SPEECH_QUEUE_WAIT` (10s), then 429. Full library: 507.
+- Ukrainian stress: `+` before a vowel; English goes through espeak-ng IPA in a separate process (GPL boundary).
+- Model memory: ~100–150 MB per loaded model; `MNEME_SPEECH_LOADED_MODELS` × that must fit `MNEME_AUDIO_MEMORY` (1.5 GB).
+- Voices with NC or research-only licenses are not used; voices without model files are disabled with a warning.
+
+## Status
+Image is large (~1.5 GB with ffmpeg). Voice cloning modelled, not enabled. Quality upgrade is the
+next candidate (see ADR-0016 "Revisit when"); untracked `docs/features/audio/quality-upgrade/` exists.

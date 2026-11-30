@@ -1,0 +1,17 @@
+version: "3"
+
+env:
+  KB_ROOT: "{{.ROOT_DIR}}/.."
+  KB_DIR: kb
+
+tasks:
+  lint:
+    cmds:
+      - $HOME/.claude/skills/kb/scripts/kb-lint.sh
+  index:
+    cmds:
+      - $HOME/.claude/skills/kb/scripts/kb-index.sh
+  check:
+    cmds:
+      - task: lint
+      - task: index
