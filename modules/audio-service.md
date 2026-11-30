@@ -5,7 +5,7 @@ title: audio service
 summary: CPU speech synthesis (Piper via sherpa-onnx, espeak-ng for English IPA, ffmpeg Opus), voice characters, previews and audio lesson jobs stored in drive. Lessons only.
 tags: [module, audio, tts, jobs]
 related: [adr-0015-audio-lessons-only, adr-0016-cpu-tts-piper-sherpa, background-jobs, drive-service]
-sources: [audio/README.md, audio/internal/speech, audio/internal/lessons, audio/internal/lessons/adapter/out/postgres/queries/jobs.sql, audio/internal/speech/catalog/voices.json]
+sources: [audio/README.md, audio/internal/speech/adapter/out/sherpa/engine.go, audio/internal/speech, audio/internal/lessons, audio/internal/lessons/adapter/out/postgres/queries/jobs.sql, audio/internal/speech/catalog/voices.json]
 status: active
 confidence: verified
 last_verified: 2026-11-30@3a798ee
@@ -25,9 +25,13 @@ characters, synthesis) and `lessons` (scripts, jobs). Voices, licenses, routes, 
 - Lesson audio is streamed into the encoder (flat memory), capped by `MNEME_LESSONS_MAX_DURATION` (60m).
 - Busy synthesizer: wait up to `MNEME_SPEECH_QUEUE_WAIT` (10s), then 429. Full library: 507.
 - Ukrainian stress: `+` before a vowel; English goes through espeak-ng IPA in a separate process (GPL boundary).
+- Models load on the first request and are all released after `MNEME_SPEECH_IDLE_UNLOAD` (5m) without
+  synthesis (`sherpa/engine.go::UnloadIdle`, `malloc_trim` after destroy); a generation in flight blocks
+  unloading. Measured 2026-11-30: idle 18 MB, two voices loaded 313 MB, after the idle window 48 MB.
 - Model memory: ~100–150 MB per loaded model; `MNEME_SPEECH_LOADED_MODELS` × that must fit `MNEME_AUDIO_MEMORY` (1.5 GB).
 - Voices with NC or research-only licenses are not used; voices without model files are disabled with a warning.
 
 ## Status
+Idle unload (variant A of `docs/features/audio/quality-upgrade/on-demand-worker.md`) done 2026-11-30.
 Image is large (~1.5 GB with ffmpeg). Voice cloning modelled, not enabled. Quality upgrade is the
 next candidate (see ADR-0016 "Revisit when"); untracked `docs/features/audio/quality-upgrade/` exists.
