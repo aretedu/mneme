@@ -28,6 +28,11 @@ How synthesis works:
   (the shared libraries come with `sherpa-onnx-go-linux`); one model instance
   per voice model and expressiveness level, kept in an LRU
   (`MNEME_SPEECH_LOADED_MODELS`), each guarded by a mutex
+- models load on demand: nothing is loaded at start, the first preview or
+  lesson that needs a voice loads it (about 1 s for Piper), and after
+  `MNEME_SPEECH_IDLE_UNLOAD` (5 minutes) without synthesis every model is
+  released and the freed heap is returned to the system, so an idle service
+  holds about 50 MB; a regeneration inside the window starts at once
 - Ukrainian voices read letters: text is lowercased, numbers become words,
   `+` before a vowel puts the stress there (`з+амок` / `зам+ок`), Latin is
   transliterated, unknown symbols are dropped
@@ -92,6 +97,7 @@ detected language). A full library is `507`, a busy synthesizer `429`.
 | `MNEME_SPEECH_MODELS_DIR` | `/models` |
 | `MNEME_SPEECH_THREADS` / `_LOADED_MODELS` / `_CONCURRENCY` | `2` / `4` / `2` |
 | `MNEME_SPEECH_QUEUE_WAIT` | `10s`, then `429` |
+| `MNEME_SPEECH_IDLE_UNLOAD` | `5m`; `0` keeps models loaded until the LRU evicts them |
 | `MNEME_SPEECH_MAX_TEXT_RUNES` / `_MAX_PREVIEW_RUNES` / `_MAX_CHARACTERS` | `2000` / `300` / `50` |
 | `MNEME_SPEECH_ESPEAK_PATH` / `_FFMPEG_PATH` / `_OPUS_BITRATE` | `espeak-ng` / `ffmpeg` / `24k` |
 | `MNEME_LESSONS_WORKERS` / `_MAX_ACTIVE` / `_MAX_CARDS` / `_MAX_DURATION` | `1` / `3` per user / `300` / `60m` |

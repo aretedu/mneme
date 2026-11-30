@@ -45,6 +45,7 @@ func summary(cfg *Config) []any {
 		"models_dir", cfg.Speech.ModelsDir,
 		"threads", cfg.Speech.Threads,
 		"loaded_models", cfg.Speech.LoadedModels,
+		"idle_unload", cfg.Speech.IdleUnload.String(),
 		"workers", cfg.Lessons.Workers,
 	}
 }
@@ -65,7 +66,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err := phonemizer.Check(ctx); err != nil {
 		return service.App{}, fmt.Errorf("espeak-ng is not usable: %w", err)
 	}
-	engine := sherpa.New(sherpa.Config{ModelsDir: cfg.Speech.ModelsDir, Threads: cfg.Speech.Threads, MaxLoaded: cfg.Speech.LoadedModels})
+	engine := sherpa.New(sherpa.Config{ModelsDir: cfg.Speech.ModelsDir, Threads: cfg.Speech.Threads, MaxLoaded: cfg.Speech.LoadedModels, IdleUnload: cfg.Speech.IdleUnload})
 	rt.OnClose(engine.Close)
 	codec := ffmpeg.New(cfg.Speech.FFmpegPath, cfg.Speech.OpusBitrate)
 

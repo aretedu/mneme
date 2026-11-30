@@ -5,6 +5,7 @@ import (
 	"os"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -103,4 +104,31 @@ func TestSpeedAndEvictionUnderConcurrency(t *testing.T) {
 	for err := range errs {
 		require.NoError(t, err)
 	}
+}
+
+func TestUnloadIdleFreesModelsAndReloadsOnDemand(t *testing.T) {
+	dir, byID := voices(t)
+	voice, ok := byID["uk-lada"]
+	if !ok {
+		t.Skip("uk-lada is not installed")
+	}
+	engine := sherpa.New(sherpa.Config{ModelsDir: dir, Threads: 2, MaxLoaded: 2, IdleUnload: time.Minute})
+	t.Cleanup(engine.Close)
+	phonemes := []rune("приві́т.")
+
+	require.Equal(t, 0, engine.Loaded())
+	_, err := engine.Generate(context.Background(), voice, phonemes, domain.DefaultParams())
+	require.NoError(t, err)
+	require.Equal(t, 1, engine.Loaded())
+
+	require.Equal(t, 0, engine.UnloadIdle(time.Now().Add(30*time.Second)))
+	require.Equal(t, 1, engine.Loaded())
+
+	require.Equal(t, 1, engine.UnloadIdle(time.Now().Add(2*time.Minute)))
+	require.Equal(t, 0, engine.Loaded())
+
+	audio, err := engine.Generate(context.Background(), voice, phonemes, domain.DefaultParams())
+	require.NoError(t, err)
+	require.NotEmpty(t, audio.Samples)
+	require.Equal(t, 1, engine.Loaded())
 }

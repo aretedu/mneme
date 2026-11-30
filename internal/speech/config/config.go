@@ -14,6 +14,7 @@ type Config struct {
 	LoadedModels    int           `env:"LOADED_MODELS" envDefault:"4"`
 	Concurrency     int           `env:"CONCURRENCY" envDefault:"2"`
 	QueueWait       time.Duration `env:"QUEUE_WAIT" envDefault:"10s"`
+	IdleUnload      time.Duration `env:"IDLE_UNLOAD" envDefault:"5m"`
 	MaxTextRunes    int           `env:"MAX_TEXT_RUNES" envDefault:"2000"`
 	MaxPreviewRunes int           `env:"MAX_PREVIEW_RUNES" envDefault:"300"`
 	MaxCharacters   int           `env:"MAX_CHARACTERS" envDefault:"50"`
@@ -36,6 +37,9 @@ func (c Config) Validate() error {
 	}
 	if c.QueueWait <= 0 {
 		errs = append(errs, errors.New("queue wait must be positive"))
+	}
+	if c.IdleUnload < 0 {
+		errs = append(errs, errors.New("idle unload must not be negative"))
 	}
 	if c.MaxTextRunes <= 0 || c.MaxPreviewRunes <= 0 || c.MaxCharacters <= 0 || c.MaxBodyBytes <= 0 {
 		errs = append(errs, errors.New("limits must be positive"))

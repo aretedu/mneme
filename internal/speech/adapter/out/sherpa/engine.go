@@ -3,6 +3,7 @@ package sherpa
 /*
 #cgo CFLAGS: -I${SRCDIR}
 #include <stdlib.h>
+#include <malloc.h>
 #include "c-api.h"
 */
 import "C"
@@ -13,10 +14,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 	"unsafe"
 
@@ -27,17 +30,22 @@ import (
 )
 
 type Config struct {
-	ModelsDir string
-	Threads   int
-	MaxLoaded int
+	ModelsDir  string
+	Threads    int
+	MaxLoaded  int
+	IdleUnload time.Duration
 }
 
 type Engine struct {
-	cfg    Config
-	mu     sync.Mutex
-	loaded map[string]*list.Element
-	lru    *list.List
-	tokens sync.Map
+	cfg      Config
+	mu       sync.Mutex
+	loaded   map[string]*list.Element
+	lru      *list.List
+	tokens   sync.Map
+	busy     int
+	lastUsed time.Time
+	stop     chan struct{}
+	stopOnce sync.Once
 }
 
 type model struct {
@@ -49,12 +57,52 @@ type model struct {
 var _ usecase.Engine = (*Engine)(nil)
 
 func New(cfg Config) *Engine {
-	return &Engine{cfg: cfg, loaded: map[string]*list.Element{}, lru: list.New()}
+	e := &Engine{cfg: cfg, loaded: map[string]*list.Element{}, lru: list.New(), stop: make(chan struct{})}
+	if cfg.IdleUnload > 0 {
+		go e.watchIdle(checkEvery(cfg.IdleUnload))
+	}
+	return e
 }
 
 func (e *Engine) Close() {
+	e.stopOnce.Do(func() { close(e.stop) })
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	e.unloadAll()
+}
+
+func (e *Engine) Loaded() int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.lru.Len()
+}
+
+func (e *Engine) UnloadIdle(now time.Time) int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !idle(e.lastUsed, e.busy, e.cfg.IdleUnload, now) || e.lru.Len() == 0 {
+		return 0
+	}
+	return e.unloadAll()
+}
+
+func (e *Engine) watchIdle(every time.Duration) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-e.stop:
+			return
+		case now := <-ticker.C:
+			if n := e.UnloadIdle(now); n > 0 {
+				slog.Info("speech models unloaded after idle", "models", n, "idle", e.cfg.IdleUnload.String())
+			}
+		}
+	}
+}
+
+func (e *Engine) unloadAll() int {
+	n := e.lru.Len()
 	for el := e.lru.Front(); el != nil; el = el.Next() {
 		m := el.Value.(*model)
 		m.mu.Lock()
@@ -66,6 +114,17 @@ func (e *Engine) Close() {
 	}
 	e.lru.Init()
 	clear(e.loaded)
+	if n > 0 {
+		C.malloc_trim(0)
+	}
+	return n
+}
+
+func (e *Engine) release() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.busy--
+	e.lastUsed = time.Now()
 }
 
 func (e *Engine) Tokens(voice domain.Voice) (func(rune) bool, error) {
@@ -113,6 +172,7 @@ func (e *Engine) Generate(ctx context.Context, voice domain.Voice, phonemes []ru
 	if err != nil {
 		return usecase.Audio{}, err
 	}
+	defer e.release()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.tts == nil {
@@ -159,6 +219,7 @@ func (e *Engine) model(voice domain.Voice, noise float32) (*model, error) {
 	defer e.mu.Unlock()
 	if el, ok := e.loaded[key]; ok {
 		e.lru.MoveToFront(el)
+		e.acquire()
 		return el.Value.(*model), nil
 	}
 
@@ -189,6 +250,7 @@ func (e *Engine) model(voice domain.Voice, noise float32) (*model, error) {
 	}
 	m := &model{key: key, tts: tts}
 	e.loaded[key] = e.lru.PushFront(m)
+	e.acquire()
 	for e.lru.Len() > max(1, e.cfg.MaxLoaded) {
 		oldest := e.lru.Back()
 		old := oldest.Value.(*model)
@@ -204,4 +266,9 @@ func (e *Engine) model(voice domain.Voice, noise float32) (*model, error) {
 		}()
 	}
 	return m, nil
+}
+
+func (e *Engine) acquire() {
+	e.busy++
+	e.lastUsed = time.Now()
 }
