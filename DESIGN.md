@@ -1,88 +1,80 @@
-# mneme design: graphite, silver and emerald
+# mneme design: sky, clouds and silver
 
-A modern study tool. Cool surfaces, silver as a material, and emerald as the one
-saturated colour that marks actions, progress and where you are. The one loud moment is the liquid-silver wordmark on the
-sign-in screen. Everything else stays disciplined.
+A calm study tool under an open sky. A blue gradient sky with drifting clouds
+fills the page, content sits on white panels with silver edges, navigation is a
+pill of liquid glass, and one clear blue marks actions, progress and where you are.
 
-## Colour (tokens in `src/styles.css`)
+`src/styles.css` has two layers: the base rules at the top (graphite and emerald
+tokens from the first design) and the sky theme from the second `:root` block
+onwards, which overrides the tokens and the shapes. The sky layer is what users
+see; change tokens there.
+
+## Colour (sky layer tokens)
 
 | token | light | dark | role |
 |---|---|---|---|
-| `--frost` | `#ECEEEF` | `#15191B` | page ground |
-| `--paper` | `#F7F8F8` | `#1D2225` | surfaces: fields, the review card, menus |
-| `--graphite` | `#1E2427` | `#E3E7E9` | text |
-| `--pencil` | `#5B6469` | `#8F989D` | secondary text (AA on frost and paper) |
-| `--rule` / `--rule-strong` | `#D3D8DB` / `#B9C0C4` | `#2C3337` / `#434C51` | hairlines, control borders |
-| `--accent` (+ `-deep`, `-bright`, `-wash`, `-fill`) | `#067A59` | `#3DDC9F` | emerald: primary buttons (gradient fill), active tab and deck, progress, chart, counters, focus, hover of tool buttons |
-| `--signal` | `#A3302A` | `#D9746C` | "знову", errors, destructive links |
-| `--metal` / `--metal-line` | gradients | gradients | silver edges: review card, active deck, active tab, avatar ring |
+| `--sky-top` / `--sky-mid` / `--sky-low` | `#3F8FE6` / `#79B9F2` / `#C4E2FB` | `#050B1A` / `#0D1D3B` / … | the sky gradient behind everything |
+| `--frost` | `#EEF6FE` | dark blue | quiet surfaces inside panels |
+| `--paper` | `#FFFFFF` | dark blue | panels, fields, cards, menus |
+| `--graphite` / `--pencil` | `#1D1D1F` / `#6E6E73` | light | text / secondary text |
+| `--rule` / `--rule-strong` / `--edge` | `#D6EAFF` / `#B3D4F5` / `#A9C6E4` | `…` / `#2F4B74` / `#3C5B85` | hairlines, field borders, hover borders |
+| `--accent` (+ `-deep`, `-bright`, `-wash`) | `#0A84FF` | `#5AA9FF` | links, focus, progress, counters, active states |
+| `--accent-fill` | white → silver gradient | dark blue gradient | body of primary buttons |
+| `--signal` | `#E5484D` | `#FF7B7F` | «знову», errors, destructive actions |
+| `--silver-1..3`, `--panel-*` | white to `#C9D3DE` | | silver edges and panel shadows |
 
-| `--edge` | `#80888D` | `#6A747A` | 2px borders of fields and buttons (3:1 against the ground) |
-
-No warm cream, no second accent. Silver is a material: edges, the sign-in wordmark, metal text.
-Emerald appears inside the liquid-silver wordmark on the sign-in screen as a vein.
-
-Lines and borders are 2px (`--line`); only chart gridlines and table rules stay 1px.
+Dark mode follows `prefers-color-scheme`: a night sky with dim blue clouds.
 
 ## Type
 
-- **Alumni Sans** (`--display`, condensed): the wordmark, big numbers (review counters, stats),
-  the question on the review card, section titles. Never for running text or controls.
-  Its `%` glyph is poor: set units in `--sans` (`.tile-unit`).
-- **Golos Text** (`--sans`): everything else. 15px body, 13px secondary, 16px/500 list titles.
-- Both are self-hosted via `@fontsource-variable/*` and cover Cyrillic.
+- Text: **Geologica** (`--sans`); headings and the wordmark: **Playfair Display**
+  (`--display`). Both are bundled through `@fontsource-variable/*` and cover Cyrillic.
+- The floating «Aa» font picker (`FontPicker.tsx`, `lib/fonts.ts`) lets a user
+  choose other bundled fonts or add Google Fonts by name or link; choices live in
+  `localStorage` under `mneme.font*`. The gateway CSP allows
+  `fonts.googleapis.com` and `fonts.gstatic.com` for that.
+- 15px body, 13px secondary; headings use `--metal-text` (dark to blue gradient).
 
-## Buttons
+## Shape
 
-- `.primary`: emerald gradient, 2px deep-emerald edge, inner highlight and a tinted shadow.
-- `.ghost`: paper body, 2px `--edge` border, a 2px bottom shadow; hover turns it emerald.
-- `.link` is a small tool button (paper, 2px border, 8px radius), not bare text.
-- Disabled keeps the shape and turns neutral grey; it never fades with opacity.
-
-## Shape and structure
-
-- Radius 6px everywhere (3px for small inner details); no pills except the avatar.
-- Lists are hairline-separated rows, not cards. The only card is the review index card.
-- Meta information is spaced items (`.meta`), not strings joined with `·`.
-- No arrows stapled to links, no all-caps labels.
+- Panels: 20px radius, 2px border, soft blue shadow. Cards and the review card: 22px.
+- Fields: 12px radius; focus is a blue border with a 4px wash ring.
+- Buttons `.primary`, `.ghost`, `.link` are pills. `.primary` is silver with an inner
+  highlight; `.primary.danger` is red. Disabled keeps the shape and turns grey.
+- Answer buttons in review: «знову» red text, «добре» green text, all on silver.
 
 ## Ground
 
-Frost with a 5% paper grain (`body::after`) and, over the whole page, a 3D wave grid
-(`components/GridBackground.tsx`, math in `lib/grid.ts`) drawn on a 2D canvas under the content.
+- `components/Sky.tsx`: a fixed layer under the content with the sky gradient
+  (slow 60s "breathing"), a soft sun glow drifting over 90s and 24 clouds made of
+  blurred radial puffs that drift across and bob. Clouds are generated from a seed,
+  so they are the same on every load.
+- `prefers-reduced-motion` stops all sky animation.
 
-- A flat sheet of 26px cells, its height moved by slow 3D noise plus a long swell (up to 150px),
-  seen through a perspective camera tilted 0.22 rad: raised folds come closer and grow,
-  hollows recede and shrink.
-- Lines are 1px; their opacity follows depth (near 100%, far 30%) and fades out towards the
-  screen edges, with a peak of 11% (light) or 12% (dark).
-- No pointer interaction. Reduced motion draws one still frame; it pauses while the tab is hidden.
+## Navigation
 
-## Colour in type
-
-- Display headings (`.brand`, `.section-title`, `.done-title`, stat values) use `--metal-text`.
-- Review counters are spruce. Running text stays graphite and pencil.
+- Top bar: the «mneme» wordmark, the section switch картки · реєстр · бібліотека · ШІ
+  (`Segmented` on `LiquidGlass`: an SVG displacement filter with bezel, blur and slight
+  chromatic aberration) and the avatar menu. The switch is hidden on the home page,
+  which is itself the entry to the services.
+- Folders and decks are a grid of tiles with breadcrumbs; folders and decks can be
+  dragged onto folders and breadcrumbs.
 
 ## Layout
 
-- From 1080px the deck list moves into a 232px sticky side column (`main.with-decks`);
-  the view keeps its reading width beside it.
-- The library is a shelf of deck stacks; edge count (`data-thickness`) grows with card count.
+- Reading column up to 760px (`.shell`); deck pages from 1080px may show the deck
+  list in a 232px side column (`main.with-decks`).
+- Card lists are flat, left-aligned rows for reading (`.drum-list` with `DrumItem flat`);
+  the 3D drum effect is no longer used.
+- The library shows deck stacks whose edge count (`data-thickness`) grows with card count.
+- On phones the deck header is compact and the section switch scrolls horizontally.
 
 ## Motion
 
-- Review: the card flips in 3D (520ms, `cubic-bezier(0.2, 0, 0, 1)`), flies left for
-  "знову"/"важко" and right for "добре"/"легко" (280ms), and the next one is drawn from the
-  pile behind it. A riffle plays when a session starts or on "перемішати" (900ms).
+- Review: the card flips in 3D, flies left for «знову»/«важко» and right for
+  «добре»/«легко», and the next one is drawn from the pile; a riffle plays when a
+  session starts or on «перемішати».
 - Fades run on `.face`, never on `.flashcard`: opacity on a 3D container flattens it.
-- Buttons press to `scale: 0.96` over 150ms. Hover effects sit behind `@media (hover: hover)`.
+- Lists animate in place with Motion (`AnimatePresence`, `layout="position"`); the first render never animates.
 - Page scroll is inertial (Lenis, `src/lib/smoothScroll.ts`).
-- Card lists (`.drum-list`) are rounded, centred tiles wound on a drum (`components/Drum.tsx`,
-  geometry in `lib/drum.ts`): each card keeps its arc length on a cylinder of 0.6 viewport
-  heights, so neighbours stay packed while tilting back, receding and fading towards the edges.
-  The list ends with 32vh of room so the last card can reach the flat middle.
-- Tiles lean up to 6deg towards the mouse on springs, lift 1.8%, and their border catches a silver
-  glint where the pointer is (`TiltSurface`; also used on the library shelf). Touch gets none of it.
-- Cards enter, leave and reorder in place (Motion `AnimatePresence`, `layout="position"`);
-  the first render never animates.
-- `prefers-reduced-motion` turns all of it off: CSS motion, the shuffle, the drum, the tilt and Lenis.
+- `prefers-reduced-motion` turns off CSS motion, the shuffle, the sky and Lenis.
