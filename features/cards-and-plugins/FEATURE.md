@@ -12,11 +12,10 @@ renders it. A card may carry one photo.
 - the block document model (`cards/internal/content`)
 - plugins: built-in `math`, `code`, `cloze`, install state per user
 - card photos (stored in the library)
-- default speak buttons on every side
 
 Not here: review ([review](../review/FEATURE.md)), JSON editing of a whole deck
-([deck-document](../deck-document/FEATURE.md)), speech synthesis
-([audio](../audio/FEATURE.md)).
+([deck-document](../deck-document/FEATURE.md)), audio lessons
+([audio](../audio/FEATURE.md)). There is no per-card speech since 2026-11-29.
 
 ## Status
 

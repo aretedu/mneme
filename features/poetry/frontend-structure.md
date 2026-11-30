@@ -18,7 +18,7 @@ and `/poem/<id>/edit`. The header has a "вірші" section.
 - `PicturesView` + `Sketch` (`SketchCanvas` on a canvas with pointer events,
   `DrawingView` as SVG)
 - `PoemAudio`: voice or character for the poem, MediaRecorder recordings
-- `PoemSpeech`: `usePlayer` (sequential clips), `useVoiceOptions`, `PlayButton`
+- `PoemSpeech`: `usePlayer` (previews played stanza after stanza), `useVoiceOptions`, `PlayButton`
 - `lib/poetry.ts`: stanzas, words, stress helpers, `toSpeech`, `fadeMask`,
   `firstLetter`, `strokePath`; tested in `poetry.test.ts`
 

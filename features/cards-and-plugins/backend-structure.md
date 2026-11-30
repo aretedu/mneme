@@ -3,7 +3,7 @@
 - `cards/internal/content`: `Document{Blocks}`, `BlockNode`, `Node`,
   `Normalize(doc, plugins, limits)`; unknown JSON fields are rejected.
 - `cards/internal/plugins`: `Registry` with `Check(plugin, version, placement,
-  params)`, `Plain`, `Spoken`, `Voice`; built-ins in `builtin`; installs in
+  params)`, `Plain`, `Spoken`; built-ins in `builtin`; installs in
   `user_plugins`.
 - `cards/internal/cards`: `Service` with `Create`, `Update`, `Delete`,
   `SetImage`, `RemoveImage`, `OpenImage`, `CreateMany` (import), `ApplyDeck`

@@ -1,7 +1,7 @@
 # Business context
 
 - One format is easier to document, validate and teach to AI than five. JSON
-  keeps rich sides (formulas, code, gaps, voice) that CSV could not.
+  keeps rich sides (formulas, code, gaps) that CSV could not.
 - Users create decks with ChatGPT or Claude and paste the result; import must
   not require creating an empty deck first.
 - Photos travel as references: a library file id (round trip within an account)

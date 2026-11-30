@@ -8,8 +8,8 @@
   service name `poetry`.
 - users → poetry: `mneme.poetry.v1.UserDataService/DeleteUserData`
   (`MNEME_POETRY_GRPC_TARGET`); a failure stops account deletion.
-- web → audio: `POST /api/audio/speech` with `+` stress marks and subject
-  `poems/<id>/s<n>`; audio accepts only `[A-Za-z0-9-_/:.]` in subjects.
+- web → audio: `POST /api/audio/preview` per stanza with `+` stress marks;
+  nothing is stored, the text limit is `MNEME_SPEECH_MAX_PREVIEW_RUNES` (300).
 - web → drive: recording playback via `/api/drive/files/{id}/content`
   (CSP `media-src 'self' blob:`).
 - Inside poetry: poems `OnChange` → learning `PoemChanged` (stanza keys),

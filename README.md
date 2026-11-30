@@ -30,13 +30,13 @@ features/
 | --- | --- |
 | [auth](features/auth/FEATURE.md) | Google sign-in, sessions, accounts, account deletion |
 | [decks-and-folders](features/decks-and-folders/FEATURE.md) | decks, nested folders, the deck browser |
-| [cards-and-plugins](features/cards-and-plugins/FEATURE.md) | cards as block documents, plugins (math, code, cloze, voice), photos |
+| [cards-and-plugins](features/cards-and-plugins/FEATURE.md) | cards as block documents, plugins (math, code, cloze), photos |
 | [review](features/review/FEATURE.md) | spaced repetition (FSRS, SM-2, Leitner), retiring learned cards, statistics |
 | [deck-document](features/deck-document/FEATURE.md) | the mneme-deck JSON: import, export, the JSON editor |
 | [registry](features/registry/FEATURE.md) | sharing and publishing decks, plugins and characters, copies |
 | [library](features/library/FEATURE.md) | personal file storage, quotas, the library page |
 | [audio](features/audio/FEATURE.md) | audio lessons, voice characters |
-| [poetry](features/poetry/FEATURE.md) | poems, stress marks, staged learning, drawn associations, own recordings |
+| [poetry](features/poetry/FEATURE.md) | poems, stress marks, staged learning, drawn associations, own recordings (hidden in the UI) |
 | [ai-agents](features/ai-agents/FEATURE.md) | MCP server, OAuth and personal tokens, AI lock, SKILL.md |
 | [editor-assistant](features/editor-assistant/FEATURE.md) | Gemini chat that edits a deck document with the user |
 
@@ -49,7 +49,7 @@ features/
 | `users` | accounts, sign-in, sessions, agent access (OAuth, tokens) |
 | `cards` | decks, folders, cards, plugins, review, registry, import/export |
 | `drive` | files and quotas, the only S3 client |
-| `audio` | speech synthesis, characters, audio jobs |
+| `audio` | speech synthesis for lessons and previews, characters, audio jobs |
 | `poetry` | poems, stress dictionary, learning, associations, recordings |
 | `assistant` | MCP server, SKILL.md, Gemini editor assistant |
 | `web` | the React app |

@@ -9,7 +9,7 @@
 
 ## Create a deck in a folder
 
-1. "колода" → `NameDialog` → `POST /api/decks {name, description}`.
+1. "+ набір" → `NameDialog` ("Новий набір") → `POST /api/decks {name, description}`.
 2. When inside a folder: `PUT /api/decks/{id}/folder {folderId}`.
 3. Reload lists, navigate to `/deck/<id>`.
 

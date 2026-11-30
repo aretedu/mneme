@@ -50,9 +50,9 @@
 ## Listen
 
 The web app sends each stanza, with stress marks turned into `+`, to
-`POST /api/audio/speech` with the poem's voice and subject `poems/<id>/s<n>`
-(one clip per stanza, replaced when the stanza text changes), and
-plays the returned clips one after another.
+`POST /api/audio/preview` with the poem's voice and plays the returned audio
+stanza after stanza. Nothing is stored: every listen synthesizes again
+(per-card speech and stored clips were removed from audio on 2026-11-29).
 
 ## Delete
 

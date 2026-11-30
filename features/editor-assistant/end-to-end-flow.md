@@ -16,4 +16,4 @@
    "відхилити".
 7. Apply replaces the editor text. In the deck editor the user then runs
    "переглянути зміни" and "застосувати" as usual; in the import dialog
-   "створити колоду".
+   "створити набір".

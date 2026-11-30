@@ -17,6 +17,8 @@
   cannot record yet (drive does not allow `audio/mp4`).
 - Reloading the dictionary deletes and inserts 2.8 M rows in one transaction;
   expect autovacuum work afterwards.
-- `audio` keeps one clip per subject. Poems use `poems/<id>/s<n>` per stanza
-  index, so editing a stanza replaces its clip; inserting a stanza shifts the
-  indexes and re-renders the following clips once.
+- Listening uses `POST /api/audio/preview` per stanza, limited to 300
+  characters (`MNEME_SPEECH_MAX_PREVIEW_RUNES`): a longer stanza fails to play.
+  Nothing is cached, so every listen synthesizes again.
+- The poetry section is hidden in the web app since 2026-11-29 (home shows
+  «Вірші» as «незабаром», poem routes go home); the service still runs.
