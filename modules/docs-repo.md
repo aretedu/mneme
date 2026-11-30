@@ -26,4 +26,4 @@ docs = what a feature does and where it lives; kb = why (ADRs), cross-repo invar
 gotchas. Link to docs instead of copying them.
 
 ## Status
-Last commit ffb024c (2026-11-29). Some content is stale, see [stale-docs](../gotchas/stale-docs.md).
+Last commit ffb024c (2026-11-29); stale passages fixed on 2026-11-30, see [stale-docs](../gotchas/stale-docs.md).

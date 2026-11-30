@@ -5,7 +5,7 @@ title: poetry service
 summary: Poems with inline stress marks, Ukrainian stress dictionary in Postgres, staged per-stanza learning with SM-2, line-anchored drawings, own recordings in drive. Hidden in the UI since 2026-11-29.
 tags: [module, poetry, learning]
 related: [adr-0017-poetry-scope-cuts, stress-dictionary-license, drive-service]
-sources: [poetry/README.md, poetry/internal/verse, poetry/internal/app/app.go, poetry/internal/learning/adapter/out/postgres/queries/progress.sql, poetry/internal/stress/adapter/out/postgres/queries/stress.sql]
+sources: [poetry/README.md, poetry/internal/verse, web/src/components/PoemSpeech.tsx, poetry/internal/app/app.go, poetry/internal/learning/adapter/out/postgres/queries/progress.sql, poetry/internal/stress/adapter/out/postgres/queries/stress.sql]
 status: active
 confidence: verified
 last_verified: 2026-11-30@6ed5349
@@ -28,4 +28,5 @@ one migrations table per module. Details: `poetry/README.md`, `docs/features/poe
 
 ## Status
 Committed 2026-11-19 (6ed5349). Web routes exist but the section shows as «незабаром» and poem routes
-go home (2026-11-29). Not done: intonation, microphone, cloning, import/export, MCP, AI lock.
+go home (2026-11-29). Listening calls audio `POST /api/audio/preview` per stanza: nothing is stored and a
+stanza over 300 characters (`MNEME_SPEECH_MAX_PREVIEW_RUNES`) fails to play (`web/src/components/PoemSpeech.tsx`). Not done: intonation, microphone, cloning, import/export, MCP, AI lock.

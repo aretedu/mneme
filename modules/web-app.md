@@ -29,6 +29,7 @@ Responsibility: the whole UI, in Ukrainian. Built into the gateway image; `task 
 - Fonts are a user preference in localStorage `mneme.font*`; defaults Geologica (text) and Playfair Display (headings).
 
 ## Status
-HEAD 9fdf879 plus uncommitted font-picker work (7 files) on 2026-11-30. `README.md` and `DESIGN.md`
-are partly stale (zip/csv import, Alumni/Golos fonts, GridBackground, drum list), see [stale-docs](../gotchas/stale-docs.md).
+HEAD 9fdf879 plus uncommitted font-picker work (7 files) on 2026-11-30. `README.md` (pages) and
+`DESIGN.md` (sky theme: the second `:root` block in `styles.css` overrides the first emerald tokens)
+were rewritten on 2026-11-30.
 Checks: `task test`, `npm run typecheck`, `task build`.

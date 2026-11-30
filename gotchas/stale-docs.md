@@ -1,8 +1,8 @@
 ---
 id: stale-docs
 type: gotcha
-title: Some docs describe removed features
-summary: web README and DESIGN.md, the docs feature list and the poetry gotcha about audio clips predate 2026-11-29 removals and redesigns; trust code and ADRs over them.
+title: Docs drift after removals and redesigns
+summary: Removals and redesigns tend to leave web README, DESIGN.md and docs/features behind; fixed on 2026-11-30, re-check with the rg command after every removal.
 tags: [gotcha, docs]
 related: [docs-repo, web-app, adr-0015-audio-lessons-only]
 sources: [web/README.md, web/DESIGN.md, docs/README.md, docs/features/poetry/known-gotchas.md]
@@ -10,13 +10,15 @@ status: active
 confidence: verified
 last_verified: 2026-11-30@ffb024c
 ---
-**Symptom:** a doc mentions zip/csv/tsv/yaml import, the `voice` plugin, per-card speech or audio clips,
-Alumni Sans/Golos fonts, `GridBackground`, or the drum card list.
+**Symptom:** a doc mentions zip/csv/tsv/yaml import, the `voice` plugin, speak buttons, `/api/audio/speech`
+or stored clips, «колода», Alumni Sans/Golos fonts, `GridBackground`, or the 3D drum list.
 
-**Cause:** removals on 2026-11-17 (formats) and 2026-11-29 (voice, clips, drum, fonts) did not update
-`web/README.md`, `web/DESIGN.md`, `docs/README.md` (feature table lists voice) and
-`docs/features/poetry/known-gotchas.md` (one clip per subject).
+**Cause:** the removals of 2026-11-17 (formats) and 2026-11-29 (voice, clips, drum, fonts, «набір» naming)
+updated code and READMEs of the services but not `web/README.md`, `web/DESIGN.md` and several files in
+`docs/features/` (cards-and-plugins, audio entry points, poetry listening flow).
 
-**Fix:** update those files in the next docs batch; until then prefer code, ADRs and module cards.
+**Fix:** done on 2026-11-30. When removing a feature, grep web and docs in the same batch.
 
-**Detect earlier:** `rg -n 'voice|clip|zip|csv|yaml|GridBackground|Drum|Alumni' web/README.md web/DESIGN.md docs/`.
+**Detect earlier:** from the workspace root
+`rg -n -i 'voice plugin|speak button|/api/audio/speech|clip|колод|GridBackground|Alumni|zip|csv|yaml' web/README.md web/DESIGN.md docs/`
+should print only historical notes (dates of removal).
