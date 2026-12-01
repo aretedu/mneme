@@ -27,6 +27,8 @@ user's cards data (gRPC `mneme.cards.v1.UserDataService/DeleteUserData`),
 then audio characters, clips and jobs (`mneme.audio.v1.UserDataService/DeleteUserData`),
 then poems, folders, learning progress, associations and recordings
 (`mneme.poetry.v1.UserDataService/DeleteUserData`),
+then assistant chats, reports and pending actions
+(`mneme.assistant.v1.UserDataService/DeleteUserData`),
 then their files (`mneme.drive.v1.UserDataService/DeleteUserData`), then the
 sessions, then agent tokens and pending codes, then the user.
 
@@ -92,6 +94,8 @@ Agent access in detail:
 | `MNEME_AUDIO_GRPC_TARGET` | required, e.g. `audio:9090` |
 | `MNEME_POETRY_GRPC_TARGET` | required, e.g. `poetry:9090` |
 | `MNEME_AUDIO_TIMEOUT` | `10s` |
+| `MNEME_ASSISTANT_GRPC_TARGET` | required, e.g. `assistant:9090` |
+| `MNEME_ASSISTANT_TIMEOUT` | `10s` |
 | `MNEME_AUTH_USER_ID_HEADER` | `X-User-ID` |
 | `MNEME_AGENTS_REQUEST_TTL` / `_CODE_TTL` / `_ACCESS_TTL` / `_REFRESH_TTL` | `10m` / `2m` / `1h` / `720h` |
 | `MNEME_AGENTS_MAX_PERSONAL_TOKENS` | `20` |

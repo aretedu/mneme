@@ -9,6 +9,7 @@ import (
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
+	assistantv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/assistant/v1"
 	audiov1 "github.com/aretedu/mneme-contracts/gen/go/mneme/audio/v1"
 	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
 	drivev1 "github.com/aretedu/mneme-contracts/gen/go/mneme/drive/v1"
@@ -42,6 +43,7 @@ func summary(cfg *Config) []any {
 		"drive_grpc", cfg.Drive.GRPCTarget,
 		"audio_grpc", cfg.Audio.GRPCTarget,
 		"poetry_grpc", cfg.Poetry.GRPCTarget,
+		"assistant_grpc", cfg.Assistant.GRPCTarget,
 	}
 }
 
@@ -79,6 +81,11 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		return service.App{}, err
 	}
 
+	assistantConn, err := rt.Dial("assistant", cfg.Assistant.GRPCTarget)
+	if err != nil {
+		return service.App{}, err
+	}
+
 	accountsModule, err := accounts.New(cfg.Accounts, accountsPool)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init accounts module: %w", err)
@@ -90,6 +97,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	accountsModule.OnDelete(cardsData{client: cardsv1.NewUserDataServiceClient(cardsConn), timeout: cfg.Cards.Timeout}.Delete)
 	accountsModule.OnDelete(audioData{client: audiov1.NewUserDataServiceClient(audioConn), timeout: cfg.Audio.Timeout}.Delete)
 	accountsModule.OnDelete(poetryData{client: poetryv1.NewUserDataServiceClient(poetryConn), timeout: cfg.Poetry.Timeout}.Delete)
+	accountsModule.OnDelete(assistantData{client: assistantv1.NewUserDataServiceClient(assistantConn), timeout: cfg.Assistant.Timeout}.Delete)
 	accountsModule.OnDelete(driveData{client: drivev1.NewUserDataServiceClient(driveConn), timeout: cfg.Drive.Timeout}.Delete)
 	agentsModule, err := agents.New(cfg.Agents, agentsPool, cfg.Identity.PublicOrigin, cfg.Auth.UserIDHeader)
 	if err != nil {
