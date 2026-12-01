@@ -19,6 +19,8 @@ export type Route =
   | { page: "agents" }
   | { page: "assistant" }
   | { page: "reports"; id: string | null }
+  | { page: "billing"; checkout: string | null }
+  | { page: "fake-checkout"; checkout: string }
   | { page: "connect"; request: string | null; error: string | null };
 
 const ID = "[0-9a-fA-F-]{36}";
@@ -59,6 +61,11 @@ export function parseRoute(pathname: string, search = ""): Route {
     const id = new URLSearchParams(search).get("id");
     return { page: "reports", id: id && new RegExp(`^${ID}$`).test(id) ? id.toLowerCase() : null };
   }
+  if (path === "/billing") {
+    const checkout = new URLSearchParams(search).get("checkout");
+    return { page: "billing", checkout: checkout && new RegExp(`^${ID}$`).test(checkout) ? checkout.toLowerCase() : null };
+  }
+  if ((m = new RegExp(`^/billing/fake-checkout/(${ID})$`).exec(path))) return { page: "fake-checkout", checkout: m[1]!.toLowerCase() };
   if (path === "/decks") return { page: "decks", folder: null };
   return { page: "home" };
 }
@@ -93,6 +100,10 @@ export function formatRoute(route: Route): string {
       return "/assistant";
     case "reports":
       return route.id ? `/reports?id=${route.id}` : "/reports";
+    case "billing":
+      return route.checkout ? `/billing?checkout=${route.checkout}` : "/billing";
+    case "fake-checkout":
+      return `/billing/fake-checkout/${route.checkout}`;
     case "connect":
       return route.request ? `/connect/${encodeURIComponent(route.request)}` : `/connect?error=${encodeURIComponent(route.error ?? "")}`;
   }

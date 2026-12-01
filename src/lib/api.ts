@@ -527,7 +527,64 @@ export type Recording = {
   createdAt: string;
 };
 
-export const STORAGE_FULL = "Бібліотека заповнена. Видаліть непотрібні файли в бібліотеці, щоб звільнити місце.";
+export type PlanId = "free" | "plus" | "pro";
+export type BillingPeriod = "month" | "year";
+
+export type PlanLimits = { storageBytes: number; editorDaily: number; chatDaily: number };
+
+export type Plan = { id: PlanId; limits: PlanLimits; prices: Partial<Record<BillingPeriod, number>> };
+
+export type PlanCatalog = { currency: string; provider: string; plans: Plan[] };
+
+export type SubscriptionStatus = "active" | "past_due";
+
+export type Subscription = {
+  plan: Exclude<PlanId, "free">;
+  period: BillingPeriod;
+  status: SubscriptionStatus;
+  periodStart: string;
+  periodEnd: string;
+  cancelAtPeriodEnd: boolean;
+  next: { plan: PlanId; period: BillingPeriod } | null;
+  retryAt: string | null;
+  retries: number;
+};
+
+export type BillingOverview = { plan: PlanId; limits: PlanLimits; subscription: Subscription | null; method: string | null };
+
+export type Quote = { price: number; credit: number; amount: number; currency: string };
+
+export type CheckoutStatus = "open" | "paid" | "failed" | "expired";
+
+export type Checkout = {
+  id: string;
+  url: string;
+  plan: PlanId;
+  period: BillingPeriod;
+  amount: number;
+  credit: number;
+  currency: string;
+  status: CheckoutStatus;
+  failure: string;
+  expiresAt: string;
+};
+
+export type FakeCheckout = Omit<Checkout, "url"> & { cards: { number: string; note: string }[] };
+
+export type Payment = {
+  id: string;
+  kind: "checkout" | "renewal";
+  plan: PlanId;
+  period: BillingPeriod;
+  amount: number;
+  currency: string;
+  status: "pending" | "succeeded" | "failed";
+  failure: string;
+  createdAt: string;
+  settledAt: string | null;
+};
+
+export const STORAGE_FULL = "Бібліотека заповнена. Видаліть непотрібні файли в бібліотеці або збільште сховище в підписці.";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -803,6 +860,22 @@ export function createApi(
       get: (requestId: string) => request<ConnectRequest>("GET", `/users/connect/${id(requestId)}`),
       decide: (requestId: string, approve: boolean, scope: AgentScope) =>
         request<{ redirect: string }>("POST", `/users/connect/${id(requestId)}`, { approve, scope }),
+    },
+    billing: {
+      plans: () => request<PlanCatalog>("GET", "/billing/plans"),
+      overview: () => request<BillingOverview>("GET", "/billing/subscription"),
+      quote: (plan: PlanId, period: BillingPeriod) => request<Quote>("POST", "/billing/quote", { plan, period }),
+      checkout: (plan: PlanId, period: BillingPeriod) => request<Checkout>("POST", "/billing/checkouts", { plan, period }),
+      checkoutStatus: (checkoutId: string) => request<Checkout>("GET", `/billing/checkouts/${id(checkoutId)}`),
+      cancel: () => request<BillingOverview>("POST", "/billing/subscription/cancel"),
+      resume: () => request<BillingOverview>("POST", "/billing/subscription/resume"),
+      schedule: (plan: PlanId, period: BillingPeriod) => request<BillingOverview>("POST", "/billing/subscription/schedule", { plan, period }),
+      payments: async () => (await request<{ payments: Payment[] }>("GET", "/billing/payments?limit=20")).payments,
+      fake: {
+        show: (checkoutId: string) => request<FakeCheckout>("GET", `/billing/fake/checkouts/${id(checkoutId)}`),
+        pay: (checkoutId: string, card: string) => request<FakeCheckout>("POST", `/billing/fake/checkouts/${id(checkoutId)}`, { card }),
+        endPeriod: () => request<void>("POST", "/billing/fake/end-period"),
+      },
     },
     agentTokens: {
       list: async () => (await request<{ tokens: AgentToken[] }>("GET", "/users/agent-tokens")).tokens,

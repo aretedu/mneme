@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { User } from "../lib/api";
 import { initials } from "../lib/auth";
+import { linkProps } from "../lib/route";
 
 type Props = {
   user: User;
@@ -50,6 +51,9 @@ export function AccountMenu({ user, onSignOut }: Props) {
       {open && (
         <div className="account-menu" role="menu">
           <p className="account-name">{user.displayName}</p>
+          <a className="link" role="menuitem" {...linkProps({ page: "billing", checkout: null })} onClickCapture={() => setOpen(false)}>
+            підписка
+          </a>
           <button className="link" role="menuitem" disabled={busy} onClick={() => void signOut()}>
             вийти
           </button>

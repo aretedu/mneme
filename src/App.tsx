@@ -17,6 +17,8 @@ import { Segmented } from "./components/Segmented";
 import { FontPicker } from "./components/FontPicker";
 import { AssistantPage, ChatDock } from "./components/ChatPanel";
 import { ReportsPage } from "./components/ReportsPage";
+import { BillingPage } from "./components/BillingPage";
+import { FakeCheckoutPage } from "./components/FakeCheckoutPage";
 
 type Session = { state: "loading" } | { state: "signed-out" } | { state: "signed-in"; user: User };
 
@@ -208,6 +210,10 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
           <AgentsPage api={api} />
         ) : route.page === "assistant" ? (
           <AssistantPage api={api} route={route} />
+        ) : route.page === "billing" ? (
+          <BillingPage api={api} checkout={route.checkout} />
+        ) : route.page === "fake-checkout" ? (
+          <FakeCheckoutPage api={api} checkout={route.checkout} />
         ) : route.page === "reports" ? (
           <ReportsPage api={api} selected={route.id} />
         ) : route.page === "connect" ? (
