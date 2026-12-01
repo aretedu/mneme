@@ -113,7 +113,10 @@ export type LessonScript = {
   front?: string;
   back?: string;
   steps: LessonStep[];
+  cards?: string[];
 };
+
+export type LessonCard = { id: string; front: string };
 
 export type AudioJob = {
   id: string;
@@ -126,6 +129,7 @@ export type AudioJob = {
   url?: string;
   durationMs: number;
   error?: string;
+  cards: LessonCard[];
   createdAt: string;
   finishedAt: string | null;
 };
@@ -679,6 +683,7 @@ export function createApi(
       job: (jobId: string) => request<AudioJob>("GET", `/audio/jobs/${id(jobId)}`),
       removeJob: (jobId: string) => request<void>("DELETE", `/audio/jobs/${id(jobId)}`),
       lesson: (deckId: string, script: LessonScript) => request<AudioJob>("POST", "/audio/lessons", { deckId, script }),
+      rebuild: (jobId: string, exclude: string[]) => request<AudioJob>("POST", `/audio/lessons/${id(jobId)}/rebuild`, { exclude }),
     },
     review: {
       queue: (deckId: string, limit: number, mode: QueueMode = "due") =>

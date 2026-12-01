@@ -79,10 +79,14 @@ export function AudioPanel({ api, deck, embedded, onClose }: Props) {
       )}
       {error && <p className="form-error">{error}</p>}
       <LessonForm api={api} deck={deck} onStart={(script) => run(() => api.audio.lesson(deck.id, script))} />
-      <JobList jobs={jobs} onRemove={(id) => run(async () => {
-        await api.audio.removeJob(id);
-        return jobs.find((j) => j.id === id)!;
-      })} />
+      <JobList
+        jobs={jobs}
+        onRemove={(id) => run(async () => {
+          await api.audio.removeJob(id);
+          return jobs.find((j) => j.id === id)!;
+        })}
+        onRebuild={(id, exclude) => run(() => api.audio.rebuild(id, exclude))}
+      />
       <p className="muted small">
         Персонажів можна створити й налаштувати в <a {...linkProps({ page: "library", section: "characters" })}>бібліотеці</a> або взяти з{" "}
         <a {...linkProps({ page: "registry", section: "characters", q: "" })}>реєстру</a>.
@@ -262,7 +266,14 @@ function NumberField({ label, value, min, max, step, onChange }: { label: string
   );
 }
 
-function JobList({ jobs, onRemove }: { jobs: AudioJob[]; onRemove: (id: string) => Promise<void> }) {
+type JobListProps = {
+  jobs: AudioJob[];
+  onRemove: (id: string) => Promise<void>;
+  onRebuild: (id: string, exclude: string[]) => Promise<void>;
+};
+
+function JobList({ jobs, onRemove, onRebuild }: JobListProps) {
+  const [trimming, setTrimming] = useState<string | null>(null);
   if (jobs.length === 0) return null;
   return (
     <div className="panel">
@@ -270,6 +281,7 @@ function JobList({ jobs, onRemove }: { jobs: AudioJob[]; onRemove: (id: string) 
       <ul className="jobs">
         {jobs.map((job) => {
           const active = job.status === "queued" || job.status === "running";
+          const trimmable = job.status === "done" && job.cards.length > 1;
           return (
             <li key={job.id} className={`job job-${job.status}`}>
               <div className="job-head">
@@ -279,9 +291,16 @@ function JobList({ jobs, onRemove }: { jobs: AudioJob[]; onRemove: (id: string) 
                   {job.status === "running" && ` · ${job.progress}%`}
                   {job.durationMs > 0 && ` · ${formatDuration(job.durationMs)}`}
                 </span>
-                <button className="link" onClick={() => void onRemove(job.id)}>
-                  {active ? "скасувати" : "прибрати"}
-                </button>
+                <span className="job-actions">
+                  {trimmable && trimming !== job.id && (
+                    <button className="link" onClick={() => setTrimming(job.id)}>
+                      прибрати картки
+                    </button>
+                  )}
+                  <button className="link" onClick={() => void onRemove(job.id)}>
+                    {active ? "скасувати" : "прибрати"}
+                  </button>
+                </span>
               </div>
               {active && (
                 <div className="usage-track job-progress">
@@ -291,12 +310,73 @@ function JobList({ jobs, onRemove }: { jobs: AudioJob[]; onRemove: (id: string) 
               {job.error && <p className="form-error small">{job.error}</p>}
               {job.url && <audio className="file-audio" controls preload="none" src={job.url} />}
               {job.status === "done" && job.kind === "lesson" && !job.url && <p className="muted small">файл уроку видалено з бібліотеки</p>}
+              {trimming === job.id && (
+                <TrimCards
+                  job={job}
+                  onCancel={() => setTrimming(null)}
+                  onRebuild={async (exclude) => {
+                    await onRebuild(job.id, exclude);
+                    setTrimming(null);
+                  }}
+                />
+              )}
             </li>
           );
         })}
       </ul>
     </div>
   );
+}
+
+function TrimCards({ job, onCancel, onRebuild }: { job: AudioJob; onCancel: () => void; onRebuild: (exclude: string[]) => Promise<void> }) {
+  const [drop, setDrop] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const left = job.cards.length - drop.size;
+  const toggle = (id: string, on: boolean) =>
+    setDrop((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await onRebuild([...drop]);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="trim-cards">
+      <p className="muted small">
+        Позначте картки, які вже не треба слухати. Новий урок збереться з уже озвучених фрагментів, без повторної генерації; цей урок
+        залишиться в бібліотеці.
+      </p>
+      <ul className="trim-list">
+        {job.cards.map((card) => (
+          <li key={card.id}>
+            <label className="check">
+              <input type="checkbox" checked={drop.has(card.id)} onChange={(e) => toggle(card.id, e.target.checked)} />
+              <span>{card.front || "картка без тексту"}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="row">
+        <button className="ghost" onClick={onCancel} disabled={busy}>
+          скасувати
+        </button>
+        <button className="primary" onClick={() => void submit()} disabled={busy || drop.size === 0 || left === 0}>
+          {left === 0 ? "залиште хоча б одну картку" : `перезібрати без ${drop.size} ${cardsGenitive(drop.size)}`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function cardsGenitive(n: number): string {
+  return n % 10 === 1 && n % 100 !== 11 ? "картки" : "карток";
 }
 
 function formatDuration(ms: number): string {
