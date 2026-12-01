@@ -28,5 +28,5 @@ one migrations table per module. Details: `poetry/README.md`, `docs/features/poe
 
 ## Status
 Committed 2026-11-19 (6ed5349). Web routes exist but the section shows as «незабаром» and poem routes
-go home (2026-11-29). Listening calls audio `POST /api/audio/preview` per stanza: nothing is stored and a
+go home (2026-11-29). Listening calls audio `POST /api/audio/preview` per stanza: no file is stored (speech chunks are cached per user, ADR-0019) and a
 stanza over 300 characters (`MNEME_SPEECH_MAX_PREVIEW_RUNES`) fails to play (`web/src/components/PoemSpeech.tsx`). Not done: intonation, microphone, cloning, import/export, MCP, AI lock.

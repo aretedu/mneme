@@ -4,11 +4,11 @@ type: module
 title: audio service
 summary: CPU speech synthesis (Piper via sherpa-onnx, espeak-ng for English IPA, ffmpeg Opus), voice characters, previews and audio lesson jobs stored in drive. Lessons only.
 tags: [module, audio, tts, jobs]
-related: [adr-0015-audio-lessons-only, adr-0016-cpu-tts-piper-sherpa, background-jobs, drive-service]
-sources: [audio/README.md, audio/internal/speech/adapter/out/sherpa/engine.go, audio/internal/speech, audio/internal/lessons, audio/internal/lessons/adapter/out/postgres/queries/jobs.sql, audio/internal/speech/catalog/voices.json]
+related: [adr-0015-audio-lessons-only, adr-0016-cpu-tts-piper-sherpa, adr-0019-mixed-language-speech-and-chunk-cache, background-jobs, drive-service]
+sources: [audio/README.md, audio/internal/lessons/usecase/service.go, audio/internal/speech/adapter/out/sherpa/engine.go, audio/internal/speech, audio/internal/lessons, audio/internal/lessons/adapter/out/postgres/queries/jobs.sql, audio/internal/speech/catalog/voices.json]
 status: active
 confidence: verified
-last_verified: 2026-11-30@3a798ee
+last_verified: 2026-12-01@d4a249d
 ---
 # audio service
 
@@ -20,10 +20,17 @@ characters, synthesis) and `lessons` (scripts, jobs). Voices, licenses, routes, 
 - Web calls `/api/audio/*` (AudioPanel for lessons and characters, poem speech).
 
 ## Invariants
-- No per-card synthesis and nothing stored except lesson files ([ADR-0015](../decisions/ADR-0015-audio-lessons-only.md)).
+- No per-card speech feature; the only files are lessons ([ADR-0015](../decisions/ADR-0015-audio-lessons-only.md)).
+  Normalized speech chunks are cached per user in table `chunks` (LRU 128 MiB, TTL 30 days,
+  deleted with the account), see [ADR-0019](../decisions/ADR-0019-mixed-language-speech-and-chunk-cache.md).
+- Each run of one script in a sentence is said by a voice of its language (catalog `partners`);
+  every chunk is normalized to -18 LUFS. Bump `ChunkVersion` when processing changes.
 - Jobs are claimed with `FOR UPDATE SKIP LOCKED`; jobs running at shutdown are queued again on start.
 - Lesson audio is streamed into the encoder (flat memory), capped by `MNEME_LESSONS_MAX_DURATION` (60m).
-- Busy synthesizer: wait up to `MNEME_SPEECH_QUEUE_WAIT` (10s), then 429. Full library: 507.
+- A finished lesson records the cards it said (`jobs.cards`, id + front); `POST /api/audio/lessons/{id}/rebuild`
+  queues a new lesson without excluded cards via `script.cards`, re-assembled from the chunk cache
+  (`lessons/usecase/service.go::Rebuild`). Lessons from before 2026-12-01 have no card list (409).
+- A model slot is taken only on a cache miss. Busy synthesizer: wait up to `MNEME_SPEECH_QUEUE_WAIT` (10s), then 429. Full library: 507.
 - Ukrainian stress: `+` before a vowel; English goes through espeak-ng IPA in a separate process (GPL boundary).
 - Models load on the first request and are all released after `MNEME_SPEECH_IDLE_UNLOAD` (5m) without
   synthesis (`sherpa/engine.go::UnloadIdle`, `malloc_trim` after destroy); a generation in flight blocks
