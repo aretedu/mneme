@@ -51,8 +51,9 @@ Each line is a rule, where it is enforced, and how to check it.
 ## Quotas and limits
 
 10. Quota is reserved in the same transaction as the file row by a conditional `UPDATE`
-    (`drive/.../queries/files.sql`, `used_bytes + size <= COALESCE(quota_bytes, default)`), so
-    concurrent uploads never exceed it. Full library → gRPC `RESOURCE_EXHAUSTED` → HTTP 507.
+    (`drive/.../queries/files.sql`, `used_bytes + size <= COALESCE(quota_bytes, plan_quota)`), so
+    concurrent uploads never exceed it. The plan quota comes from billing `EntitlementService`;
+    when billing is down drive and assistant use their free defaults instead of failing. Full library → gRPC `RESOURCE_EXHAUSTED` → HTTP 507.
 11. Every user input has a size limit checked before parsing; see [hostile-input](../patterns/hostile-input.md).
 
 ## Concurrency

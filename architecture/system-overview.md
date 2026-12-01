@@ -2,7 +2,7 @@
 id: system-overview
 type: architecture
 title: mneme system overview
-summary: Ten repos, one Caddy gateway, seven Go services with a database each, gRPC between them, React UI; where each piece lives and how a request flows.
+summary: Ten repos, one Caddy gateway, eight Go services with a database each, gRPC between them, React UI; where each piece lives and how a request flows.
 tags: [architecture, overview, polyrepo]
 related: [invariants, adr-0001-polyrepo-with-go-work, adr-0002-gateway-forward-auth, adr-0003-grpc-between-services, adr-0004-database-per-service]
 sources: [infra/README.md, infra/gateway/Caddyfile, infra/compose.yaml, go.work, docs/README.md]
@@ -27,6 +27,7 @@ UI language is Ukrainian; code, commits and docs are English.
 | `drive` | service | files and quotas; the only S3 client |
 | `audio` | service | CPU speech synthesis, characters, audio lesson jobs |
 | `poetry` | service | poems, stress dictionary, staged learning, drawings, recordings (hidden in UI since 2026-11-29) |
+| `billing` | service | plans, subscriptions, test payments (fake provider), renewals, entitlements |
 | `assistant` | service | MCP server, public SKILL.md, Gemini assistant of the JSON editor, assistant chat (triage, deck work, reports) |
 | `ai` | Go library | model clients behind interfaces: Jev, Claude, Gemini, test fakes |
 | `web` | React + Vite | the whole UI, built into the gateway image |
@@ -44,14 +45,15 @@ UI language is Ukrainian; code, commits and docs are English.
    writes from a foreign `Origin` get 403, and the user id comes back as `X-User-ID`.
    Client-sent `X-User-ID`, `X-Agent-Scope`, `X-Agent-Token` are stripped first.
 3. Caddy proxies to the service by prefix: `/api/users` users, `/api/{cards,decks,review,registry,folders,plugins}` cards,
-   `/api/drive` drive, `/api/audio` audio, `/api/poetry` poetry, `/api/assistant` assistant.
+   `/api/drive` drive, `/api/billing` billing (its `/webhooks/*` public), `/api/audio` audio, `/api/poetry` poetry, `/api/assistant` assistant.
 4. `/mcp` goes through `forward_auth` to `users:8080/auth/agent` (bearer token) and then to assistant.
 5. Services trust `X-User-ID` (kit `auth` middleware) and publish no ports in compose.
 6. Every other path is the SPA: hashed `/assets/*` cached for a year, everything else `index.html` with a strict CSP.
 
 ## Service-to-service (gRPC, port 9090)
 
-- users → cards, audio, poetry, assistant, drive: `UserDataService/DeleteUserData` on account deletion.
+- users → billing, cards, audio, poetry, assistant, drive: `UserDataService/DeleteUserData` on account deletion.
+- drive, assistant → billing: `EntitlementService/GetEntitlements` for plan limits.
 - cards, audio, poetry → drive: `FileService` (upload stream, download, copy, delete).
 - drive → cards, audio, poetry: `FileOwnerService/ReleaseFiles` before a library delete.
 - cards → users: `UserService/BatchGetUsers` for author names in the registry.
@@ -61,7 +63,7 @@ UI language is Ukrainian; code, commits and docs are English.
 
 ## Data
 
-One Postgres, one database and role per service (`cards`, `users`, `drive`, `audio`, `poetry`, `assistant`),
+One Postgres, one database and role per service (`cards`, `users`, `drive`, `audio`, `poetry`, `assistant`, `billing`),
 and inside a service one migrations table per module (`<module>_schema_migrations`), one compose
 migrate job per module. No foreign keys across modules. Files live in RustFS bucket `mneme-drive`.
 

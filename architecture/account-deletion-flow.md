@@ -17,6 +17,8 @@ Entry: `DELETE /api/users/me` in users → accounts usecase runs `OnDelete` hook
 
 Order (as registered):
 
+0. billing `mneme.billing.v1.UserDataService/DeleteUserData` — subscription, saved method,
+   checkouts, payments (since 2026-12-02); first, so no renewal is charged later.
 1. cards `mneme.cards.v1.UserDataService/DeleteUserData` — decks with the usual cascade.
 2. audio `mneme.audio.v1.UserDataService/DeleteUserData` — characters and jobs.
 3. poetry `mneme.poetry.v1.UserDataService/DeleteUserData` — poems, folders, progress, drawings, recordings.
