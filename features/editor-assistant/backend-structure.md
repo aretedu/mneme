@@ -4,7 +4,8 @@
 
 - `Service` with `Enabled`, `Remaining`, `Ask`; port `Model.Generate(system,
   turns)`; in-memory counters per UTC day and per minute
-- `gemini.Client`: `POST {endpoint}/v1beta/models/{model}:generateContent`
+- `FromGenerator` (`generator.go`) adapts the `mneme-ai` Gemini generator
+  (`ai/gemini`): `POST {endpoint}/v1beta/models/{model}:generateContent`
   with `x-goog-api-key`, `responseMimeType: application/json`, a response
   schema, temperature 0.3; 429/503 and timeouts become "busy", blocked or
   unparsable answers become "model error", `MAX_TOKENS` gives a reply without a
