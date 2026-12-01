@@ -140,7 +140,7 @@ fails unless no real complaint lands in noise, routed accuracy is at least
 | `MNEME_EDITOR_GEMINI_API_KEY` | empty: assistant off |
 | `MNEME_EDITOR_GEMINI_MODEL` / `_GEMINI_ENDPOINT` | `gemini-2.5-flash` / `https://generativelanguage.googleapis.com` |
 | `MNEME_EDITOR_TIMEOUT` | `90s` |
-| `MNEME_EDITOR_DAILY_LIMIT` / `_PER_MINUTE` | `50` / `8` |
+| `MNEME_EDITOR_DAILY_LIMIT` / `_PER_MINUTE` | `50` / `8`; the daily limit comes from the user's plan in billing, this value only when billing is unreachable |
 | `MNEME_EDITOR_MAX_DOCUMENT_BYTES` / `_MAX_OUTPUT_TOKENS` | `300000` / `32768` |
 | `MNEME_GRPC_ADDR` | `:9090` |
 | `MNEME_CONCIERGE_DATABASE_URL` | required |
@@ -151,7 +151,8 @@ fails unless no real complaint lands in noise, routed accuracy is at least
 | `MNEME_CONCIERGE_ROUTE_MIN` / `_ROUTE_MARGIN` | `0.70` / `0.20`: a route below this probability or margin gets a question |
 | `MNEME_CONCIERGE_NOISE_MIN` / `_NOISE_ABOUT_MAX` | `0.85` / `0.25`: noise only when this sure and this far from mneme |
 | `MNEME_CONCIERGE_ABOUT_REAL_MIN` / `_TARGET_MIN` | `0.50` / `0.40` |
-| `MNEME_CONCIERGE_DAILY_LIMIT` / `_MAX_TEXT` / `_MAX_BODY_BYTES` / `_HISTORY_TURNS` | `100` / `2000` / `65536` / `8` |
+| `MNEME_CONCIERGE_DAILY_LIMIT` / `_MAX_TEXT` / `_MAX_BODY_BYTES` / `_HISTORY_TURNS` | `100` / `2000` / `65536` / `8`; the daily limit comes from the plan, this value only when billing is unreachable |
+| `MNEME_BILLING_GRPC_TARGET` / `MNEME_BILLING_TIMEOUT` | required / `10s` |
 | `MNEME_CONCIERGE_CONVERSATION_TTL` / `_ACTION_TTL` / `_RETENTION` / `_CLEANUP_EVERY` | `24h` / `10m` / `2160h` / `1h` |
 | `MNEME_CONCIERGE_DEVELOPER_IDS` | comma-separated user ids that see reports |
 | `MNEME_CONCIERGE_WEBHOOK_URL` / `_WEBHOOK_FORMAT` / `_WEBHOOK_TIMEOUT` | empty / `text` or `slack` / `5s` |

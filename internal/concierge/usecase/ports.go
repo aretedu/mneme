@@ -107,3 +107,5 @@ type Notifier interface {
 type Clock func() time.Time
 
 type IDs func() uuid.UUID
+
+type Allowance func(ctx context.Context, userID uuid.UUID) int

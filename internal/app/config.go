@@ -27,6 +27,7 @@ type Config struct {
 	Agent        AgentConfig            `envPrefix:"AUTH_"`
 	Concierge    conciergeconfig.Config `envPrefix:"CONCIERGE_"`
 	Cards        service.Client         `envPrefix:"CARDS_"`
+	Billing      service.Client         `envPrefix:"BILLING_"`
 	Editor       EditorConfig           `envPrefix:"EDITOR_"`
 	PublicOrigin string                 `env:"PUBLIC_ORIGIN,required,notEmpty"`
 }
@@ -57,6 +58,7 @@ func (c Config) Validate() error {
 		c.Agent.Validate(),
 		c.Concierge.Validate(),
 		c.Cards.Validate("cards"),
+		c.Billing.Validate("billing"),
 		c.Editor.Validate(),
 		validOrigin(c.PublicOrigin),
 	)

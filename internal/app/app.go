@@ -18,6 +18,7 @@ import (
 	"github.com/aretedu/mneme-assistant/internal/skill"
 	"github.com/aretedu/mneme-assistant/internal/tools"
 	assistantv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/assistant/v1"
+	billingv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/billing/v1"
 	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
 	"github.com/aretedu/mneme-kit/auth"
 	"github.com/aretedu/mneme-kit/grpcx"
@@ -66,6 +67,12 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		return service.App{}, err
 	}
 
+	billingConn, err := rt.Dial("billing", cfg.Billing.GRPCTarget)
+	if err != nil {
+		return service.App{}, err
+	}
+	limits := plans{client: billingv1.NewEntitlementServiceClient(billingConn), timeout: cfg.Billing.Timeout}
+
 	cardsClient := cards.New(cardsv1.NewAgentServiceClient(cardsConn), cfg.Cards.Timeout)
 	toolsModule := tools.New(cardsClient, tools.Options{
 		Version:      version,
@@ -94,12 +101,12 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		MaxDocument:    cfg.Editor.MaxDocumentBytes,
 		MaxMessages:    30,
 		MaxMessageText: 4000,
-	}, time.Now)
+	}, limits.allowance(editorDaily, cfg.Editor.DailyLimit), time.Now)
 	conciergePool, err := rt.Postgres(ctx, "concierge", cfg.Concierge.DatabaseURL)
 	if err != nil {
 		return service.App{}, err
 	}
-	conciergeModule, err := concierge.New(cfg.Concierge, conciergePool, deckops.New(cardsClient), skillModule.Markdown(), cfg.PublicOrigin)
+	conciergeModule, err := concierge.New(cfg.Concierge, conciergePool, deckops.New(cardsClient), skillModule.Markdown(), cfg.PublicOrigin, limits.allowance(chatDaily, cfg.Concierge.DailyLimit))
 	if err != nil {
 		return service.App{}, fmt.Errorf("init concierge module: %w", err)
 	}

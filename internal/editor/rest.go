@@ -38,7 +38,7 @@ func (h *Handler) status(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, statusResponse{Enabled: h.service.Enabled(), Remaining: h.service.Remaining(userID), Daily: h.service.limits.Daily})
+	return httpx.WriteJSON(w, http.StatusOK, statusResponse{Enabled: h.service.Enabled(), Remaining: h.service.Remaining(r.Context(), userID), Daily: h.service.Daily(r.Context(), userID)})
 }
 
 type messageBody struct {
@@ -75,7 +75,7 @@ func (h *Handler) ask(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	resp := askResponse{Reply: answer.Reply, Remaining: h.service.Remaining(userID)}
+	resp := askResponse{Reply: answer.Reply, Remaining: h.service.Remaining(r.Context(), userID)}
 	if answer.Document != "" {
 		resp.Document = &answer.Document
 	}

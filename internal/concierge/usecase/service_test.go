@@ -416,3 +416,24 @@ func TestDisabledWithoutClassifier(t *testing.T) {
 	_, err := svc.Chat(context.Background(), user, usecase.ChatInput{Text: "x"})
 	require.ErrorIs(t, err, domain.ErrDisabled)
 }
+
+func TestDailyLimitFollowsThePlan(t *testing.T) {
+	scores := route(domain.RouteNoise, 0.97, domain.ToneNeutral, 0.01, 0)
+	e := setup(t, &fakeActor{}, scores)
+	book, err := replies.Ukrainian()
+	require.NoError(t, err)
+	clock := func() time.Time { *e.now = e.now.Add(time.Second); return *e.now }
+	e.svc = usecase.NewService(e.repo, e.cls, nil, e.notifier, book, clock, uuid.NewV7, usecase.Settings{
+		Thresholds: domain.DefaultThresholds, DailyLimit: 5, MaxText: 2000, HistoryTurns: 8,
+		ConversationTTL: 24 * time.Hour, ActionTTL: 10 * time.Minute, Retention: 90 * 24 * time.Hour,
+		Allowance: func(context.Context, uuid.UUID) int { return 2 },
+	})
+	chat(t, e, "тест")
+	chat(t, e, "тест")
+	_, err = e.svc.Chat(context.Background(), user, usecase.ChatInput{Text: "ще"})
+	require.ErrorIs(t, err, domain.ErrDailyLimit)
+	st, err := e.svc.Status(context.Background(), user)
+	require.NoError(t, err)
+	require.Equal(t, 2, st.Daily)
+	require.Equal(t, 0, st.Remaining)
+}

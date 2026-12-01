@@ -32,13 +32,14 @@ type Ports struct {
 	Notifier   usecase.Notifier
 	Clock      usecase.Clock
 	IDs        usecase.IDs
+	Allowance  usecase.Allowance
 }
 
-func New(cfg config.Config, db postgres.Querier, decks agent.Decks, guide, origin string) (*Module, error) {
+func New(cfg config.Config, db postgres.Querier, decks agent.Decks, guide, origin string, allowance usecase.Allowance) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	ports := Ports{Repository: postgres.NewRepository(db), Clock: time.Now, IDs: uuid.NewV7}
+	ports := Ports{Repository: postgres.NewRepository(db), Clock: time.Now, IDs: uuid.NewV7, Allowance: allowance}
 	if cfg.JevAPIKey != "" {
 		ports.Classifier = classifier.New(jev.New(jev.Config{Endpoint: cfg.JevEndpoint, APIKey: cfg.JevAPIKey, Model: cfg.JevModel, Timeout: cfg.JevTimeout}), time.Now)
 	}
@@ -65,7 +66,7 @@ func NewWith(cfg config.Config, p Ports) (*Module, error) {
 		return nil, err
 	}
 	service := usecase.NewService(p.Repository, p.Classifier, p.Actor, p.Notifier, book, p.Clock, p.IDs, usecase.Settings{
-		Thresholds: cfg.Thresholds(), DailyLimit: cfg.DailyLimit, MaxText: cfg.MaxText, HistoryTurns: cfg.HistoryTurns,
+		Thresholds: cfg.Thresholds(), DailyLimit: cfg.DailyLimit, Allowance: p.Allowance, MaxText: cfg.MaxText, HistoryTurns: cfg.HistoryTurns,
 		ConversationTTL: cfg.ConversationTTL, ActionTTL: cfg.ActionTTL, Retention: cfg.Retention, Developers: developers,
 	})
 	return &Module{service: service, rest: rest.NewHandler(service, cfg.MaxBodyBytes), every: cfg.CleanupEvery}, nil

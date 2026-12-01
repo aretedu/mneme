@@ -12,6 +12,7 @@ import (
 func environment(overrides map[string]string) map[string]string {
 	env := map[string]string{
 		"MNEME_CARDS_GRPC_TARGET":      "cards:9090",
+		"MNEME_BILLING_GRPC_TARGET":    "billing:9090",
 		"MNEME_PUBLIC_ORIGIN":          "https://mneme.test",
 		"MNEME_GRPC_ADDR":              ":9090",
 		"MNEME_CONCIERGE_DATABASE_URL": "postgres://assistant@db/assistant",

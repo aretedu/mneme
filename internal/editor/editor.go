@@ -85,11 +85,14 @@ type Limits struct {
 	MaxMessageText int
 }
 
+type Allowance func(ctx context.Context, userID uuid.UUID) int
+
 type Service struct {
-	model  Model
-	guide  string
-	limits Limits
-	now    func() time.Time
+	model     Model
+	guide     string
+	limits    Limits
+	allowance Allowance
+	now       func() time.Time
 
 	mu     sync.Mutex
 	day    string
@@ -98,19 +101,27 @@ type Service struct {
 	calls  int
 }
 
-func NewService(model Model, guide string, limits Limits, now func() time.Time) *Service {
-	return &Service{model: model, guide: guide, limits: limits, now: now, used: map[uuid.UUID]int{}}
+func NewService(model Model, guide string, limits Limits, allowance Allowance, now func() time.Time) *Service {
+	return &Service{model: model, guide: guide, limits: limits, allowance: allowance, now: now, used: map[uuid.UUID]int{}}
+}
+
+func (s *Service) Daily(ctx context.Context, userID uuid.UUID) int {
+	if s.allowance == nil {
+		return s.limits.Daily
+	}
+	return s.allowance(ctx, userID)
 }
 
 func (s *Service) Enabled() bool {
 	return s.model != nil
 }
 
-func (s *Service) Remaining(userID uuid.UUID) int {
+func (s *Service) Remaining(ctx context.Context, userID uuid.UUID) int {
+	daily := s.Daily(ctx, userID)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.rollDay()
-	return max(0, s.limits.Daily-s.used[userID])
+	return max(0, daily-s.used[userID])
 }
 
 func (s *Service) rollDay() {
@@ -121,11 +132,12 @@ func (s *Service) rollDay() {
 	}
 }
 
-func (s *Service) reserve(userID uuid.UUID) error {
+func (s *Service) reserve(ctx context.Context, userID uuid.UUID) error {
+	daily := s.Daily(ctx, userID)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.rollDay()
-	if s.used[userID] >= s.limits.Daily {
+	if s.used[userID] >= daily {
 		return ErrDailyLimit
 	}
 	now := s.now()
@@ -188,7 +200,7 @@ func (s *Service) Ask(ctx context.Context, userID uuid.UUID, req Request) (_ Ans
 		outcome = "invalid"
 		return Answer{}, err
 	}
-	if err := s.reserve(userID); err != nil {
+	if err := s.reserve(ctx, userID); err != nil {
 		outcome = "limited"
 		return Answer{}, err
 	}

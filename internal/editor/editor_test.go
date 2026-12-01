@@ -33,7 +33,7 @@ func ask(text string) editor.Request {
 
 func TestAskSendsDocumentAndGuide(t *testing.T) {
 	model := &fakeModel{answer: editor.Answer{Reply: " Додав. ", Document: `{"cards":[{"question":"a","answer":"b"}]}`}}
-	svc := editor.NewService(model, "GUIDE", limits, time.Now)
+	svc := editor.NewService(model, "GUIDE", limits, nil, time.Now)
 	user := uuid.NewV7()
 
 	answer, err := svc.Ask(context.Background(), user, ask("додай картку"))
@@ -45,11 +45,11 @@ func TestAskSendsDocumentAndGuide(t *testing.T) {
 	require.Contains(t, model.system, "keep every id")
 	require.Contains(t, model.turns[0].Text, `{"cards":[]}`)
 	require.Equal(t, "додай картку", model.turns[len(model.turns)-1].Text)
-	require.Equal(t, 1, svc.Remaining(user))
+	require.Equal(t, 1, svc.Remaining(context.Background(), user))
 }
 
 func TestAskRejectsBrokenModelJSON(t *testing.T) {
-	svc := editor.NewService(&fakeModel{answer: editor.Answer{Reply: "ok", Document: `{"cards": [`}}, "", limits, time.Now)
+	svc := editor.NewService(&fakeModel{answer: editor.Answer{Reply: "ok", Document: `{"cards": [`}}, "", limits, nil, time.Now)
 
 	answer, err := svc.Ask(context.Background(), uuid.NewV7(), ask("x"))
 
@@ -60,7 +60,7 @@ func TestAskRejectsBrokenModelJSON(t *testing.T) {
 
 func TestDailyLimitAndRollover(t *testing.T) {
 	now := time.Date(2026, 11, 17, 23, 0, 0, 0, time.UTC)
-	svc := editor.NewService(&fakeModel{answer: editor.Answer{Reply: "ok"}}, "", limits, func() time.Time { return now })
+	svc := editor.NewService(&fakeModel{answer: editor.Answer{Reply: "ok"}}, "", limits, nil, func() time.Time { return now })
 	user := uuid.NewV7()
 
 	for range 2 {
@@ -73,23 +73,23 @@ func TestDailyLimitAndRollover(t *testing.T) {
 	require.NoError(t, err)
 
 	now = now.Add(2 * time.Hour)
-	require.Equal(t, 2, svc.Remaining(user))
+	require.Equal(t, 2, svc.Remaining(context.Background(), user))
 }
 
 func TestBusyModelDoesNotSpendTheLimit(t *testing.T) {
-	svc := editor.NewService(&fakeModel{err: editor.ErrBusy}, "", limits, time.Now)
+	svc := editor.NewService(&fakeModel{err: editor.ErrBusy}, "", limits, nil, time.Now)
 	user := uuid.NewV7()
 
 	_, err := svc.Ask(context.Background(), user, ask("x"))
 
 	require.ErrorIs(t, err, editor.ErrBusy)
-	require.Equal(t, 2, svc.Remaining(user))
+	require.Equal(t, 2, svc.Remaining(context.Background(), user))
 }
 
 func TestGlobalRateLimit(t *testing.T) {
 	small := limits
 	small.PerMinute, small.Daily = 1, 10
-	svc := editor.NewService(&fakeModel{answer: editor.Answer{Reply: "ok"}}, "", small, time.Now)
+	svc := editor.NewService(&fakeModel{answer: editor.Answer{Reply: "ok"}}, "", small, nil, time.Now)
 
 	_, err := svc.Ask(context.Background(), uuid.NewV7(), ask("x"))
 	require.NoError(t, err)
@@ -98,7 +98,7 @@ func TestGlobalRateLimit(t *testing.T) {
 }
 
 func TestValidation(t *testing.T) {
-	svc := editor.NewService(&fakeModel{}, "", limits, time.Now)
+	svc := editor.NewService(&fakeModel{}, "", limits, nil, time.Now)
 	for name, req := range map[string]editor.Request{
 		"mode":      {Mode: "chat", Messages: []editor.Message{{Role: editor.RoleUser, Text: "x"}}},
 		"big":       {Mode: editor.Edit, Document: strings.Repeat("x", 1001), Messages: []editor.Message{{Role: editor.RoleUser, Text: "x"}}},
@@ -118,8 +118,32 @@ func TestValidation(t *testing.T) {
 }
 
 func TestDisabledWithoutModel(t *testing.T) {
-	svc := editor.NewService(nil, "", limits, time.Now)
+	svc := editor.NewService(nil, "", limits, nil, time.Now)
 	require.False(t, svc.Enabled())
 	_, err := svc.Ask(context.Background(), uuid.NewV7(), ask("x"))
 	require.ErrorIs(t, err, editor.ErrDisabled)
+}
+
+func TestDailyLimitFollowsThePlan(t *testing.T) {
+	pro := uuid.NewV7()
+	allowance := func(_ context.Context, userID uuid.UUID) int {
+		if userID == pro {
+			return 3
+		}
+		return 1
+	}
+	svc := editor.NewService(&fakeModel{answer: editor.Answer{Reply: "ok"}}, "", limits, allowance, time.Now)
+	free := uuid.NewV7()
+
+	_, err := svc.Ask(context.Background(), free, ask("x"))
+	require.NoError(t, err)
+	_, err = svc.Ask(context.Background(), free, ask("x"))
+	require.ErrorIs(t, err, editor.ErrDailyLimit)
+
+	for range 3 {
+		_, err := svc.Ask(context.Background(), pro, ask("x"))
+		require.NoError(t, err)
+	}
+	require.Equal(t, 3, svc.Daily(context.Background(), pro))
+	require.Equal(t, 0, svc.Remaining(context.Background(), pro))
 }

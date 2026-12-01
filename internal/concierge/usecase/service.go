@@ -29,6 +29,7 @@ var (
 type Settings struct {
 	Thresholds      domain.Thresholds
 	DailyLimit      int
+	Allowance       Allowance
 	MaxText         int
 	HistoryTurns    int
 	ConversationTTL time.Duration
@@ -65,17 +66,25 @@ func (s *Service) dayStart() time.Time {
 	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 }
 
+func (s *Service) daily(ctx context.Context, userID uuid.UUID) int {
+	if s.settings.Allowance == nil {
+		return s.settings.DailyLimit
+	}
+	return s.settings.Allowance(ctx, userID)
+}
+
 func (s *Service) Status(ctx context.Context, userID uuid.UUID) (Status, error) {
 	used, err := s.repo.CountUserMessagesSince(ctx, userID, s.dayStart())
 	if err != nil {
 		return Status{}, err
 	}
+	daily := s.daily(ctx, userID)
 	return Status{
 		Enabled:   s.classifier != nil,
 		Actions:   s.actor != nil,
 		Developer: s.settings.Developers[userID],
-		Remaining: max(0, s.settings.DailyLimit-used),
-		Daily:     s.settings.DailyLimit,
+		Remaining: max(0, daily-used),
+		Daily:     daily,
 	}, nil
 }
 
@@ -195,7 +204,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	if err != nil {
 		return ChatOutput{}, err
 	}
-	if used >= s.settings.DailyLimit {
+	if used >= s.daily(ctx, userID) {
 		return ChatOutput{}, domain.ErrDailyLimit
 	}
 	conv, err := s.conversation(ctx, userID, in)
