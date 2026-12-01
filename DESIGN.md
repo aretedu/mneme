@@ -53,10 +53,13 @@ Dark mode follows `prefers-color-scheme`: a night sky with dim blue clouds.
 
 ## Navigation
 
-- Top bar: the «mneme» wordmark, the section switch картки · реєстр · бібліотека · ШІ
+- Top bar: the «mneme» wordmark, the section switch картки · реєстр · бібліотека · ШІ · асистент
   (`Segmented` on `LiquidGlass`: an SVG displacement filter with bezel, blur and slight
   chromatic aberration) and the avatar menu. The switch is hidden on the home page,
   which is itself the entry to the services.
+- The assistant chat opens from a round button above the «Aa» font picker
+  (`ChatDock` in `ChatPanel.tsx`), same silver fill; it is hidden on `/assistant`
+  and when the chat is off.
 - Folders and decks are a grid of tiles with breadcrumbs; folders and decks can be
   dragged onto folders and breadcrumbs.
 

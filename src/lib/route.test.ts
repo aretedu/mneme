@@ -17,6 +17,9 @@ describe("routes", () => {
     ["/deck/not-an-id", "", { page: "home" }],
     ["/anything", "", { page: "home" }],
     ["/agents", "", { page: "agents" }],
+    ["/assistant", "", { page: "assistant" }],
+    ["/reports", `?id=${DECK.toUpperCase()}`, { page: "reports", id: DECK }],
+    ["/reports", "?id=nope", { page: "reports", id: null }],
     ["/connect/X7KUTGIQJIQLJYWHTPCYPYGKCR", "", { page: "connect", request: "X7KUTGIQJIQLJYWHTPCYPYGKCR", error: null }],
     ["/connect", "?error=invalid_client&error_description=unknown%20client_id", { page: "connect", request: null, error: "unknown client_id" }],
     ["/connect/short", "", { page: "home" }],
@@ -35,6 +38,9 @@ describe("routes", () => {
       { page: "library", section: "files" },
       { page: "library", section: "characters" },
       { page: "agents" },
+      { page: "assistant" },
+      { page: "reports", id: null },
+      { page: "reports", id: DECK },
       { page: "connect", request: "X7KUTGIQJIQLJYWHTPCYPYGKCR", error: null },
     ];
     for (const route of routes) {

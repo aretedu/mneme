@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, createApi, signInUrl } from "./api";
+import { ApiError, createApi, failurePath, signInUrl } from "./api";
 const DECK = "0195f4d2-8b1e-7c3a-9f00-0000000000d1";
 
 function json(status: number, body: unknown) {
@@ -257,5 +257,48 @@ describe("createApi", () => {
 
     await expect(api.decks.applyDocument(DECK, { text: "{}", version: '"v"' })).rejects.toEqual(new ApiError(412, "the deck changed"));
   });
-});
 
+  it("remembers recent failed calls without ids, queries or chat calls", async () => {
+    let clock = new Date("2026-12-01T10:00:00Z");
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(json(500, { error: "boom" }))
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(json(503, { error: "off" }))
+      .mockResolvedValueOnce(json(401, {}))
+      .mockResolvedValueOnce(json(200, { conversationId: "c", reply: { id: "m", role: "assistant", text: "так", createdAt: "" }, reported: false }));
+    const api = createApi(vi.fn(), fetchFn, () => "UTC", () => clock);
+
+    await expect(api.decks.remove(DECK)).rejects.toBeInstanceOf(ApiError);
+    await expect(api.registry.authors([DECK])).rejects.toBeInstanceOf(ApiError);
+    await expect(api.chat.status()).rejects.toBeInstanceOf(ApiError);
+    await expect(api.users.me()).rejects.toBeInstanceOf(ApiError);
+    expect(api.chat.recentFailures()).toEqual([
+      { method: "DELETE", path: "/api/decks/:id", status: 500, at: "2026-12-01T10:00:00.000Z" },
+      { method: "GET", path: expect.not.stringContaining("?"), status: 0, at: "2026-12-01T10:00:00.000Z" },
+    ]);
+
+    await api.chat.send({ conversationId: null, text: "привіт", page: { route: "decks" }, clientErrors: api.chat.recentFailures(), appVersion: "dev" });
+    const req = call(fetchFn, 4);
+    expect(req.url).toBe("/api/assistant/chat");
+    expect(req.body.clientErrors).toHaveLength(2);
+
+    clock = new Date("2026-12-01T10:11:00Z");
+    expect(api.chat.recentFailures()).toEqual([]);
+  });
+
+  it("strips ids and queries from failure paths", () => {
+    expect(failurePath(`/api/decks/${DECK}/document?x=1#y`)).toBe("/api/decks/:id/document");
+  });
+
+  it("confirms chat actions and filters reports", async () => {
+    const { fetchFn, api } = setup(() => json(200, { reports: [] }));
+
+    await api.chat.decide(DECK, true);
+    await api.reports.list("new");
+    await api.reports.setStatus(DECK, "fixed");
+    expect(call(fetchFn, 0)).toMatchObject({ url: `/api/assistant/chat/actions/${DECK}`, method: "POST", body: { approve: true } });
+    expect(call(fetchFn, 1)).toMatchObject({ url: "/api/assistant/reports?status=new", method: "GET" });
+    expect(call(fetchFn, 2)).toMatchObject({ url: `/api/assistant/reports/${DECK}`, method: "PATCH", body: { status: "fixed" } });
+  });
+});

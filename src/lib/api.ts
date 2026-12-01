@@ -323,6 +323,81 @@ export type AssistantAnswer = {
   remaining: number;
 };
 
+export type ChatStatus = {
+  enabled: boolean;
+  actions: boolean;
+  developer: boolean;
+  remaining: number;
+  daily: number;
+};
+
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  createdAt: string;
+};
+
+export type ChatPending = {
+  id: string;
+  kind: "delete_cards" | "delete_deck";
+  deck: string;
+  cards: number;
+  questions?: string[];
+  expiresAt: string;
+};
+
+export type ChatPage = { route: string; deckId?: string };
+
+export type ApiFailure = { method: string; path: string; status: number; at: string };
+
+export type ChatInput = {
+  conversationId: string | null;
+  new?: boolean;
+  text: string;
+  page: ChatPage;
+  clientErrors: ApiFailure[];
+  appVersion: string;
+};
+
+export type ChatReply = {
+  conversationId: string;
+  reply: ChatMessage;
+  route?: string;
+  clarify?: string;
+  pending?: ChatPending;
+  reported: boolean;
+};
+
+export type ChatHistory = { conversationId: string | null; messages: ChatMessage[] };
+
+export type ReportStatus = "new" | "seen" | "fixed" | "wontfix";
+
+export type Report = {
+  id: string;
+  userId: string;
+  kind: "ui_bug" | "edge_case" | "failed_task";
+  status: ReportStatus;
+  title: string;
+  summary: string;
+  context: {
+    route: string;
+    tone: string;
+    scores?: Record<string, number>;
+    aboutMneme: number;
+    hasTarget: number;
+    uncertain?: boolean;
+    page: ChatPage;
+    clientErrors?: ApiFailure[];
+    userAgent?: string;
+    appVersion?: string;
+    toolErrors?: string[];
+    messages?: string[];
+  };
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type DriveUsage = {
   usedBytes: number;
   quotaBytes: number;
@@ -466,6 +541,14 @@ export class ApiError extends Error {
 
 type Fetch = typeof fetch;
 
+const FAILURES_KEPT = 5;
+const FAILURE_WINDOW_MS = 10 * 60 * 1000;
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+export function failurePath(url: string): string {
+  return url.split(/[?#]/)[0]!.replace(UUID, ":id").slice(0, 200);
+}
+
 export function browserTimezone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -482,8 +565,22 @@ export function createApi(
   onUnauthorized: () => void = () => {},
   fetchFn: Fetch = (...a) => fetch(...a),
   getTimezone: () => string = browserTimezone,
+  now: () => Date = () => new Date(),
 ) {
   type Raw = { data: Blob | string; type: string };
+
+  const failures: ApiFailure[] = [];
+
+  function remember(method: string, url: string, status: number) {
+    if (url.startsWith("/api/assistant/chat")) return;
+    failures.push({ method, path: failurePath(url), status, at: now().toISOString() });
+    if (failures.length > FAILURES_KEPT) failures.shift();
+  }
+
+  function recentFailures(): ApiFailure[] {
+    const since = now().getTime() - FAILURE_WINDOW_MS;
+    return failures.filter((f) => Date.parse(f.at) >= since);
+  }
 
   async function exchange(method: string, url: string, body?: unknown, raw?: Raw, extra?: Record<string, string>): Promise<Response> {
     const headers: Record<string, string> = { "X-Timezone": getTimezone(), ...extra };
@@ -499,10 +596,12 @@ export function createApi(
         body: raw ? raw.data : body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {
+      remember(method, url, 0);
       throw new ApiError(0, "сервер недоступний");
     }
     if (res.status === 401) onUnauthorized();
     if (!res.ok) {
+      if (res.status !== 401) remember(method, url, res.status);
       const data: unknown = await res.json().catch(() => null);
       const message =
         res.status === 507
@@ -714,6 +813,18 @@ export function createApi(
       status: () => request<AssistantStatus>("GET", "/assistant/status"),
       ask: (mode: "edit" | "import", document: string, messages: AssistantMessage[]) =>
         request<AssistantAnswer>("POST", "/assistant/editor", { mode, document, messages }),
+    },
+    chat: {
+      status: () => request<ChatStatus>("GET", "/assistant/chat/status"),
+      history: () => request<ChatHistory>("GET", "/assistant/chat"),
+      send: (input: ChatInput) => request<ChatReply>("POST", "/assistant/chat", input),
+      decide: (actionId: string, approve: boolean) => request<ChatReply>("POST", `/assistant/chat/actions/${id(actionId)}`, { approve }),
+      recentFailures,
+    },
+    reports: {
+      list: async (status: ReportStatus | "" = "") =>
+        (await request<{ reports: Report[] }>("GET", status ? `/assistant/reports?status=${id(status)}` : "/assistant/reports")).reports,
+      setStatus: (reportId: string, status: ReportStatus) => request<void>("PATCH", `/assistant/reports/${id(reportId)}`, { status }),
     },
   };
 }

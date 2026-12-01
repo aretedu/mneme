@@ -17,6 +17,8 @@ export type Route =
   | { page: "poem-new"; folder: string | null }
   | { page: "poem-edit"; poem: string }
   | { page: "agents" }
+  | { page: "assistant" }
+  | { page: "reports"; id: string | null }
   | { page: "connect"; request: string | null; error: string | null };
 
 const ID = "[0-9a-fA-F-]{36}";
@@ -52,6 +54,11 @@ export function parseRoute(pathname: string, search = ""): Route {
     return { page: "connect", request: null, error: (params.get("error_description") || params.get("error") || "unknown").slice(0, 300) };
   }
   if (path === "/agents") return { page: "agents" };
+  if (path === "/assistant") return { page: "assistant" };
+  if (path === "/reports") {
+    const id = new URLSearchParams(search).get("id");
+    return { page: "reports", id: id && new RegExp(`^${ID}$`).test(id) ? id.toLowerCase() : null };
+  }
   if (path === "/decks") return { page: "decks", folder: null };
   return { page: "home" };
 }
@@ -82,6 +89,10 @@ export function formatRoute(route: Route): string {
       return `/poem/${route.poem}/edit`;
     case "agents":
       return "/agents";
+    case "assistant":
+      return "/assistant";
+    case "reports":
+      return route.id ? `/reports?id=${route.id}` : "/reports";
     case "connect":
       return route.request ? `/connect/${encodeURIComponent(route.request)}` : `/connect?error=${encodeURIComponent(route.error ?? "")}`;
   }

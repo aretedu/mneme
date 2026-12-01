@@ -15,6 +15,8 @@ import { ConnectPage } from "./components/ConnectPage";
 import { Sky } from "./components/Sky";
 import { Segmented } from "./components/Segmented";
 import { FontPicker } from "./components/FontPicker";
+import { AssistantPage, ChatDock } from "./components/ChatPanel";
+import { ReportsPage } from "./components/ReportsPage";
 
 type Session = { state: "loading" } | { state: "signed-out" } | { state: "signed-in"; user: User };
 
@@ -85,7 +87,7 @@ type WorkspaceProps = {
   onSignOut: () => Promise<void>;
 };
 
-type Top = "decks" | "registry" | "library" | "ai";
+type Top = "decks" | "registry" | "library" | "ai" | "assistant";
 
 function Workspace({ api, user, onSignOut }: WorkspaceProps) {
   const route = useRoute();
@@ -141,7 +143,7 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
   const updateDeck = (deck: Deck) => setDecks((prev) => prev.map((d) => (d.id === deck.id ? deck : d)));
 
   const top: Top | null =
-    route.page === "registry" ? "registry" : route.page === "library" ? "library" : route.page === "agents" ? "ai" : route.page === "decks" || route.page === "deck" ? "decks" : null;
+    route.page === "registry" ? "registry" : route.page === "library" ? "library" : route.page === "agents" ? "ai" : route.page === "assistant" ? "assistant" : route.page === "decks" || route.page === "deck" ? "decks" : null;
   const deck = route.page === "deck" ? decks.find((d) => d.id === route.deck) : undefined;
 
   const loadShared = useCallback(() => api.registry.shared(route.page === "shared" ? route.token : ""), [api, route]);
@@ -160,6 +162,7 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
             { id: "registry", label: "реєстр" },
             { id: "library", label: "бібліотека" },
             { id: "ai", label: "ШІ" },
+            { id: "assistant", label: "асистент" },
           ]}
           active={top}
           onSelect={(next) =>
@@ -170,7 +173,9 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
                   ? { page: "registry", section: "decks", q: "" }
                   : next === "ai"
                     ? { page: "agents" }
-                    : { page: "library", section: "files" },
+                    : next === "assistant"
+                      ? { page: "assistant" }
+                      : { page: "library", section: "files" },
             )
           }
         />
@@ -201,6 +206,10 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
           <LibraryPage api={api} section={route.section} onChanged={() => undefined} />
         ) : route.page === "agents" ? (
           <AgentsPage api={api} />
+        ) : route.page === "assistant" ? (
+          <AssistantPage api={api} route={route} />
+        ) : route.page === "reports" ? (
+          <ReportsPage api={api} selected={route.id} />
         ) : route.page === "connect" ? (
           <ConnectPage api={api} request={route.request} error={route.error} />
         ) : loading ? (
@@ -233,6 +242,7 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
           <DeckBrowser api={api} folders={folders} decks={decks} folderId={route.folder && folders.some((f) => f.id === route.folder) ? route.folder : null} onChanged={reload} />
         )}
       </main>
+      <ChatDock api={api} route={route} />
     </div>
   );
 }
