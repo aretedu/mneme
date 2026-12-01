@@ -22,8 +22,9 @@ from [mneme-contracts](../contracts); the stack runs from [mneme-infra](../infra
   on the consent screen and can only narrow what the client asked for.
 
 The modules never import each other; `internal/app` adapts accounts for
-identity and wires the delete hooks: an account deletion first removes the
-user's cards data (gRPC `mneme.cards.v1.UserDataService/DeleteUserData`),
+identity and wires the delete hooks: an account deletion first ends the
+subscription and removes billing data (`mneme.billing.v1.UserDataService/DeleteUserData`),
+then the user's cards data (gRPC `mneme.cards.v1.UserDataService/DeleteUserData`),
 then audio characters, clips and jobs (`mneme.audio.v1.UserDataService/DeleteUserData`),
 then poems, folders, learning progress, associations and recordings
 (`mneme.poetry.v1.UserDataService/DeleteUserData`),
@@ -95,6 +96,7 @@ Agent access in detail:
 | `MNEME_POETRY_GRPC_TARGET` | required, e.g. `poetry:9090` |
 | `MNEME_AUDIO_TIMEOUT` | `10s` |
 | `MNEME_ASSISTANT_GRPC_TARGET` | required, e.g. `assistant:9090` |
+| `MNEME_BILLING_GRPC_TARGET` | required, e.g. `billing:9090`; billing data is deleted first on account deletion |
 | `MNEME_ASSISTANT_TIMEOUT` | `10s` |
 | `MNEME_AUTH_USER_ID_HEADER` | `X-User-ID` |
 | `MNEME_AGENTS_REQUEST_TTL` / `_CODE_TTL` / `_ACCESS_TTL` / `_REFRESH_TTL` | `10m` / `2m` / `1h` / `720h` |

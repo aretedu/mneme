@@ -8,6 +8,7 @@ import (
 
 	assistantv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/assistant/v1"
 	audiov1 "github.com/aretedu/mneme-contracts/gen/go/mneme/audio/v1"
+	billingv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/billing/v1"
 	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
 	drivev1 "github.com/aretedu/mneme-contracts/gen/go/mneme/drive/v1"
 	poetryv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/poetry/v1"
@@ -102,6 +103,20 @@ func (a assistantData) Delete(ctx context.Context, userID uuid.UUID) error {
 	defer cancel()
 	if _, err := a.client.DeleteUserData(ctx, &assistantv1.DeleteUserDataRequest{UserId: userID.String()}); err != nil {
 		return fmt.Errorf("delete assistant data: %w", err)
+	}
+	return nil
+}
+
+type billingData struct {
+	client  billingv1.UserDataServiceClient
+	timeout time.Duration
+}
+
+func (b billingData) Delete(ctx context.Context, userID uuid.UUID) error {
+	ctx, cancel := context.WithTimeout(ctx, b.timeout)
+	defer cancel()
+	if _, err := b.client.DeleteUserData(ctx, &billingv1.DeleteUserDataRequest{UserId: userID.String()}); err != nil {
+		return fmt.Errorf("delete billing data: %w", err)
 	}
 	return nil
 }

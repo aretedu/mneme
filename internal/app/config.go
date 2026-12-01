@@ -20,6 +20,7 @@ type Config struct {
 	Audio     service.Client        `envPrefix:"AUDIO_"`
 	Poetry    service.Client        `envPrefix:"POETRY_"`
 	Assistant service.Client        `envPrefix:"ASSISTANT_"`
+	Billing   service.Client        `envPrefix:"BILLING_"`
 	Accounts  accountsconfig.Config `envPrefix:"ACCOUNTS_"`
 	Identity  identityconfig.Config `envPrefix:"IDENTITY_"`
 	Agents    agentsconfig.Config   `envPrefix:"AGENTS_"`
@@ -38,6 +39,7 @@ func (c Config) Validate() error {
 		c.Audio.Validate("audio"),
 		c.Poetry.Validate("poetry"),
 		c.Assistant.Validate("assistant"),
+		c.Billing.Validate("billing"),
 		c.Accounts.Validate(),
 		c.Identity.Validate(),
 		c.Agents.Validate(),
