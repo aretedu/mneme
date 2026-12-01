@@ -19,6 +19,13 @@ func TestCatalogIsValid(t *testing.T) {
 	for _, v := range voices {
 		languages[v.Language]++
 	}
+	for _, v := range voices {
+		for language := range languages {
+			if language != v.Language {
+				require.Contains(t, v.Partners, language, v.ID)
+			}
+		}
+	}
 	require.Positive(t, languages["uk"])
 	require.Positive(t, languages["en"])
 	require.Less(t, len(catalog.Archives(voices)), len(voices))

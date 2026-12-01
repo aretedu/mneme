@@ -773,6 +773,72 @@ func (_c *MockRepository_DeleteOwner_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// ExpireChunks provides a mock function for the type MockRepository
+func (_mock *MockRepository) ExpireChunks(ctx context.Context, before time.Time) (int, error) {
+	ret := _mock.Called(ctx, before)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ExpireChunks")
+	}
+
+	var r0 int
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) (int, error)); ok {
+		return returnFunc(ctx, before)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) int); ok {
+		r0 = returnFunc(ctx, before)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time) error); ok {
+		r1 = returnFunc(ctx, before)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ExpireChunks_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ExpireChunks'
+type MockRepository_ExpireChunks_Call struct {
+	*mock.Call
+}
+
+// ExpireChunks is a helper method to define mock.On call
+//   - ctx context.Context
+//   - before time.Time
+func (_e *MockRepository_Expecter) ExpireChunks(ctx any, before any) *MockRepository_ExpireChunks_Call {
+	return &MockRepository_ExpireChunks_Call{Call: _e.mock.On("ExpireChunks", ctx, before)}
+}
+
+func (_c *MockRepository_ExpireChunks_Call) Run(run func(ctx context.Context, before time.Time)) *MockRepository_ExpireChunks_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ExpireChunks_Call) Return(n int, err error) *MockRepository_ExpireChunks_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockRepository_ExpireChunks_Call) RunAndReturn(run func(ctx context.Context, before time.Time) (int, error)) *MockRepository_ExpireChunks_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetCharacter provides a mock function for the type MockRepository
 func (_mock *MockRepository) GetCharacter(ctx context.Context, ownerID uuid.UUID, id uuid.UUID) (domain.Character, error) {
 	ret := _mock.Called(ctx, ownerID, id)
@@ -841,6 +907,90 @@ func (_c *MockRepository_GetCharacter_Call) Return(character domain.Character, e
 }
 
 func (_c *MockRepository_GetCharacter_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, id uuid.UUID) (domain.Character, error)) *MockRepository_GetCharacter_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetChunk provides a mock function for the type MockRepository
+func (_mock *MockRepository) GetChunk(ctx context.Context, ownerID uuid.UUID, key string, now time.Time) (usecase.Audio, bool, error) {
+	ret := _mock.Called(ctx, ownerID, key, now)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetChunk")
+	}
+
+	var r0 usecase.Audio
+	var r1 bool
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, time.Time) (usecase.Audio, bool, error)); ok {
+		return returnFunc(ctx, ownerID, key, now)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, time.Time) usecase.Audio); ok {
+		r0 = returnFunc(ctx, ownerID, key, now)
+	} else {
+		r0 = ret.Get(0).(usecase.Audio)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, string, time.Time) bool); ok {
+		r1 = returnFunc(ctx, ownerID, key, now)
+	} else {
+		r1 = ret.Get(1).(bool)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, uuid.UUID, string, time.Time) error); ok {
+		r2 = returnFunc(ctx, ownerID, key, now)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockRepository_GetChunk_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetChunk'
+type MockRepository_GetChunk_Call struct {
+	*mock.Call
+}
+
+// GetChunk is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ownerID uuid.UUID
+//   - key string
+//   - now time.Time
+func (_e *MockRepository_Expecter) GetChunk(ctx any, ownerID any, key any, now any) *MockRepository_GetChunk_Call {
+	return &MockRepository_GetChunk_Call{Call: _e.mock.On("GetChunk", ctx, ownerID, key, now)}
+}
+
+func (_c *MockRepository_GetChunk_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, key string, now time.Time)) *MockRepository_GetChunk_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 time.Time
+		if args[3] != nil {
+			arg3 = args[3].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_GetChunk_Call) Return(audio usecase.Audio, b bool, err error) *MockRepository_GetChunk_Call {
+	_c.Call.Return(audio, b, err)
+	return _c
+}
+
+func (_c *MockRepository_GetChunk_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, key string, now time.Time) (usecase.Audio, bool, error)) *MockRepository_GetChunk_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1169,6 +1319,87 @@ func (_c *MockRepository_ListPublic_Call) Return(characters []domain.Character, 
 }
 
 func (_c *MockRepository_ListPublic_Call) RunAndReturn(run func(ctx context.Context, query string, limit int, offset int) ([]domain.Character, error)) *MockRepository_ListPublic_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PutChunk provides a mock function for the type MockRepository
+func (_mock *MockRepository) PutChunk(ctx context.Context, ownerID uuid.UUID, key string, audio usecase.Audio, now time.Time, budget int64) error {
+	ret := _mock.Called(ctx, ownerID, key, audio, now, budget)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PutChunk")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, string, usecase.Audio, time.Time, int64) error); ok {
+		r0 = returnFunc(ctx, ownerID, key, audio, now, budget)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_PutChunk_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PutChunk'
+type MockRepository_PutChunk_Call struct {
+	*mock.Call
+}
+
+// PutChunk is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ownerID uuid.UUID
+//   - key string
+//   - audio usecase.Audio
+//   - now time.Time
+//   - budget int64
+func (_e *MockRepository_Expecter) PutChunk(ctx any, ownerID any, key any, audio any, now any, budget any) *MockRepository_PutChunk_Call {
+	return &MockRepository_PutChunk_Call{Call: _e.mock.On("PutChunk", ctx, ownerID, key, audio, now, budget)}
+}
+
+func (_c *MockRepository_PutChunk_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, key string, audio usecase.Audio, now time.Time, budget int64)) *MockRepository_PutChunk_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 usecase.Audio
+		if args[3] != nil {
+			arg3 = args[3].(usecase.Audio)
+		}
+		var arg4 time.Time
+		if args[4] != nil {
+			arg4 = args[4].(time.Time)
+		}
+		var arg5 int64
+		if args[5] != nil {
+			arg5 = args[5].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+			arg5,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_PutChunk_Call) Return(err error) *MockRepository_PutChunk_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_PutChunk_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, key string, audio usecase.Audio, now time.Time, budget int64) error) *MockRepository_PutChunk_Call {
 	_c.Call.Return(run)
 	return _c
 }

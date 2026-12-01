@@ -52,6 +52,57 @@ func (q *Queries) DeleteOwnerCharacters(ctx context.Context, ownerID uuid.UUID) 
 	return result.RowsAffected(), nil
 }
 
+const deleteOwnerChunks = `-- name: DeleteOwnerChunks :execrows
+DELETE FROM chunks WHERE owner_id = $1
+`
+
+func (q *Queries) DeleteOwnerChunks(ctx context.Context, ownerID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOwnerChunks, ownerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const evictChunks = `-- name: EvictChunks :execrows
+DELETE FROM chunks c
+USING (
+    SELECT ranked.key
+    FROM (
+        SELECT owned.key, sum(owned.size_bytes) OVER (ORDER BY owned.used_at DESC, owned.key) AS total
+        FROM chunks owned
+        WHERE owned.owner_id = $1
+    ) ranked
+    WHERE ranked.total > $2::bigint
+) old
+WHERE c.owner_id = $1 AND c.key = old.key
+`
+
+type EvictChunksParams struct {
+	OwnerID uuid.UUID
+	Budget  int64
+}
+
+func (q *Queries) EvictChunks(ctx context.Context, arg EvictChunksParams) (int64, error) {
+	result, err := q.db.Exec(ctx, evictChunks, arg.OwnerID, arg.Budget)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const expireChunks = `-- name: ExpireChunks :execrows
+DELETE FROM chunks WHERE used_at < $1
+`
+
+func (q *Queries) ExpireChunks(ctx context.Context, usedAt time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, expireChunks, usedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getCharacter = `-- name: GetCharacter :one
 SELECT id, owner_id, name, voice_id, speed, pitch, pause, expressiveness, sample_file_id, consent_at, created_at, updated_at, public, published_at, copies, origin_character_id, origin_author_id
 FROM characters
@@ -302,6 +353,31 @@ func (q *Queries) SetCharacterPublic(ctx context.Context, arg SetCharacterPublic
 	return result.RowsAffected(), nil
 }
 
+const touchChunk = `-- name: TouchChunk :one
+UPDATE chunks SET used_at = $3
+WHERE owner_id = $1 AND key = $2
+RETURNING rate, samples, data
+`
+
+type TouchChunkParams struct {
+	OwnerID uuid.UUID
+	Key     string
+	UsedAt  time.Time
+}
+
+type TouchChunkRow struct {
+	Rate    int32
+	Samples int32
+	Data    []byte
+}
+
+func (q *Queries) TouchChunk(ctx context.Context, arg TouchChunkParams) (TouchChunkRow, error) {
+	row := q.db.QueryRow(ctx, touchChunk, arg.OwnerID, arg.Key, arg.UsedAt)
+	var i TouchChunkRow
+	err := row.Scan(&i.Rate, &i.Samples, &i.Data)
+	return i, err
+}
+
 const updateCharacter = `-- name: UpdateCharacter :execrows
 UPDATE characters
 SET name = $3, voice_id = $4, speed = $5, pitch = $6, pause = $7, expressiveness = $8, updated_at = $9
@@ -336,4 +412,33 @@ func (q *Queries) UpdateCharacter(ctx context.Context, arg UpdateCharacterParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const upsertChunk = `-- name: UpsertChunk :exec
+INSERT INTO chunks (owner_id, key, rate, samples, data, size_bytes, created_at, used_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+ON CONFLICT (owner_id, key) DO UPDATE SET used_at = EXCLUDED.used_at
+`
+
+type UpsertChunkParams struct {
+	OwnerID   uuid.UUID
+	Key       string
+	Rate      int32
+	Samples   int32
+	Data      []byte
+	SizeBytes int32
+	CreatedAt time.Time
+}
+
+func (q *Queries) UpsertChunk(ctx context.Context, arg UpsertChunkParams) error {
+	_, err := q.db.Exec(ctx, upsertChunk,
+		arg.OwnerID,
+		arg.Key,
+		arg.Rate,
+		arg.Samples,
+		arg.Data,
+		arg.SizeBytes,
+		arg.CreatedAt,
+	)
+	return err
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -39,6 +40,7 @@ type Service struct {
 	clock      Clock
 	cfg        config.Config
 	slots      chan struct{}
+	expired    atomic.Int64
 }
 
 var _ Speaker = (*Service)(nil)
@@ -77,12 +79,7 @@ func (s *Service) Preview(ctx context.Context, ownerID uuid.UUID, req SpeechRequ
 	if err != nil {
 		return nil, err
 	}
-	release, err := s.acquire(ctx, s.cfg.QueueWait)
-	if err != nil {
-		return nil, err
-	}
-	audio, err := s.render(ctx, voice, params, req.Text)
-	release()
+	audio, err := s.render(ctx, ownerID, voice, params, req.Text, s.cfg.QueueWait)
 	if err != nil {
 		return nil, err
 	}
@@ -98,12 +95,7 @@ func (s *Service) Render(ctx context.Context, ownerID uuid.UUID, req SpeechReque
 	if err != nil {
 		return Audio{}, err
 	}
-	release, err := s.acquire(ctx, 0)
-	if err != nil {
-		return Audio{}, err
-	}
-	defer release()
-	audio, err := s.render(ctx, voice, params, req.Text)
+	audio, err := s.render(ctx, ownerID, voice, params, req.Text, 0)
 	if err == nil {
 		spoken.Add(ctx, int64(audio.Duration().Seconds()+0.5), metric.WithAttributes(attribute.String("mneme.voice", voice.ID), attribute.String("mneme.purpose", "lesson")))
 	}
@@ -216,7 +208,9 @@ func (s *Service) DefaultVoice(language string) string {
 	return ""
 }
 
-func (s *Service) render(ctx context.Context, voice domain.Voice, params domain.Params, input string) (Audio, error) {
+func (s *Service) render(ctx context.Context, ownerID uuid.UUID, primary domain.Voice, params domain.Params, input string, wait time.Duration) (Audio, error) {
+	synth := &synthesis{service: s, owner: ownerID, params: params, wait: wait}
+	defer synth.done()
 	var out Audio
 	spoke := false
 	for _, piece := range text.Parse(input) {
@@ -225,22 +219,25 @@ func (s *Service) render(ctx context.Context, voice domain.Voice, params domain.
 			continue
 		}
 		for _, sentence := range text.Sentences(piece.Text) {
-			phonemes, err := s.phonemes(ctx, voice, sentence)
-			if err != nil {
-				return Audio{}, err
+			segments := text.Segments(sentence)
+			inSentence := false
+			for i, segment := range segments {
+				chunk, err := synth.chunk(ctx, s.voiceFor(primary, segment.Language), segment.Speakable(i == len(segments)-1))
+				if err != nil {
+					return Audio{}, err
+				}
+				if len(chunk.Samples) == 0 {
+					continue
+				}
+				switch {
+				case inSentence:
+					out = appendSilence(out, segmentGap)
+				case spoke:
+					out = appendSilence(out, params.Pause)
+				}
+				out = appendAudio(out, chunk)
+				spoke, inSentence = true, true
 			}
-			if len(phonemes) == 0 {
-				continue
-			}
-			audio, err := s.engine.Generate(ctx, voice, phonemes, params)
-			if err != nil {
-				return Audio{}, fmt.Errorf("generate speech: %w", err)
-			}
-			if spoke {
-				out = appendSilence(out, params.Pause)
-			}
-			out = appendAudio(out, audio)
-			spoke = true
 		}
 	}
 	if !spoke {
@@ -254,6 +251,26 @@ func (s *Service) render(ctx context.Context, voice domain.Voice, params domain.
 		out = shifted
 	}
 	return out, nil
+}
+
+func (s *Service) voiceFor(primary domain.Voice, language string) domain.Voice {
+	if language == "" || language == primary.Language {
+		return primary
+	}
+	if v, ok := s.voices[primary.Partners[language]]; ok {
+		return v
+	}
+	for _, v := range s.ordered {
+		if v.Language == language && v.Gender == primary.Gender {
+			return v
+		}
+	}
+	for _, v := range s.ordered {
+		if v.Language == language {
+			return v
+		}
+	}
+	return primary
 }
 
 func (s *Service) phonemes(ctx context.Context, voice domain.Voice, sentence string) ([]rune, error) {

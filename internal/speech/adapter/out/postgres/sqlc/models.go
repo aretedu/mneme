@@ -29,3 +29,14 @@ type Character struct {
 	OriginCharacterID *uuid.UUID
 	OriginAuthorID    *uuid.UUID
 }
+
+type Chunk struct {
+	OwnerID   uuid.UUID
+	Key       string
+	Rate      int32
+	Samples   int32
+	Data      []byte
+	SizeBytes int32
+	CreatedAt time.Time
+	UsedAt    time.Time
+}

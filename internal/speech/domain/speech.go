@@ -57,21 +57,22 @@ const (
 )
 
 type Voice struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Language    string   `json:"language"`
-	Gender      string   `json:"gender"`
-	Engine      string   `json:"engine"`
-	Model       string   `json:"model"`
-	ModelFile   string   `json:"modelFile"`
-	Speaker     int      `json:"speaker"`
-	Phonemes    Phonemes `json:"phonemes"`
-	EspeakVoice string   `json:"espeakVoice,omitempty"`
-	License     string   `json:"license"`
-	Attribution string   `json:"attribution,omitempty"`
-	Source      string   `json:"source"`
-	Archive     string   `json:"archive"`
-	SHA256      string   `json:"sha256"`
+	ID          string            `json:"id"`
+	Name        string            `json:"name"`
+	Language    string            `json:"language"`
+	Gender      string            `json:"gender"`
+	Engine      string            `json:"engine"`
+	Model       string            `json:"model"`
+	ModelFile   string            `json:"modelFile"`
+	Speaker     int               `json:"speaker"`
+	Partners    map[string]string `json:"partners,omitempty"`
+	Phonemes    Phonemes          `json:"phonemes"`
+	EspeakVoice string            `json:"espeakVoice,omitempty"`
+	License     string            `json:"license"`
+	Attribution string            `json:"attribution,omitempty"`
+	Source      string            `json:"source"`
+	Archive     string            `json:"archive"`
+	SHA256      string            `json:"sha256"`
 }
 
 type Params struct {

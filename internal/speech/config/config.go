@@ -22,6 +22,8 @@ type Config struct {
 	EspeakPath      string        `env:"ESPEAK_PATH" envDefault:"espeak-ng"`
 	FFmpegPath      string        `env:"FFMPEG_PATH" envDefault:"ffmpeg"`
 	OpusBitrate     string        `env:"OPUS_BITRATE" envDefault:"24k"`
+	CacheBytes      int64         `env:"CACHE_BYTES" envDefault:"134217728"`
+	CacheTTL        time.Duration `env:"CACHE_TTL" envDefault:"720h"`
 }
 
 func (c Config) Validate() error {
@@ -43,6 +45,9 @@ func (c Config) Validate() error {
 	}
 	if c.MaxTextRunes <= 0 || c.MaxPreviewRunes <= 0 || c.MaxCharacters <= 0 || c.MaxBodyBytes <= 0 {
 		errs = append(errs, errors.New("limits must be positive"))
+	}
+	if c.CacheBytes < 0 || c.CacheTTL <= 0 {
+		errs = append(errs, errors.New("cache bytes must not be negative and cache ttl must be positive"))
 	}
 	if c.EspeakPath == "" || c.FFmpegPath == "" || c.OpusBitrate == "" {
 		errs = append(errs, errors.New("espeak path, ffmpeg path and opus bitrate are required"))

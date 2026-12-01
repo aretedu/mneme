@@ -165,10 +165,10 @@ func NormalizeUkrainian(sentence string, allowed func(rune) bool) string {
 		if !allowed(r) {
 			continue
 		}
-		if space {
+		if space && !strings.ContainsRune(".,!?;:", r) {
 			b.WriteByte(' ')
-			space = false
 		}
+		space = false
 		b.WriteRune(r)
 		if stressNext && isUkrainianVowel(r) && allowed(acute) {
 			b.WriteRune(acute)

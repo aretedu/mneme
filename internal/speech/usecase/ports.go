@@ -53,6 +53,10 @@ type Repository interface {
 	ListPublic(ctx context.Context, query string, limit, offset int) ([]domain.Character, error)
 	IncrementCopies(ctx context.Context, id uuid.UUID) error
 	DeleteOwner(ctx context.Context, ownerID uuid.UUID) (int, error)
+
+	GetChunk(ctx context.Context, ownerID uuid.UUID, key string, now time.Time) (Audio, bool, error)
+	PutChunk(ctx context.Context, ownerID uuid.UUID, key string, audio Audio, now time.Time, budget int64) error
+	ExpireChunks(ctx context.Context, before time.Time) (int, error)
 }
 
 type SpeechRequest struct {

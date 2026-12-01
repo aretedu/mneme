@@ -2,6 +2,8 @@ package usecase_test
 
 import (
 	"context"
+	"errors"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -12,15 +14,17 @@ import (
 
 	"github.com/aretedu/mneme-audio/internal/speech/config"
 	"github.com/aretedu/mneme-audio/internal/speech/domain"
+	"github.com/aretedu/mneme-audio/internal/speech/sound"
 	"github.com/aretedu/mneme-audio/internal/speech/usecase"
 	"github.com/aretedu/mneme-audio/internal/speech/usecase/mocks"
 )
 
 var (
-	owner = uuid.NewV7()
-	now   = time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
-	lada  = domain.Voice{ID: "uk-lada", Language: "uk", Model: "uk", Phonemes: domain.PhonemesText, SHA256: "a"}
-	joe   = domain.Voice{ID: "en-joe", Language: "en", Model: "en", Phonemes: domain.PhonemesEspeak, EspeakVoice: "en-us", SHA256: "b"}
+	owner   = uuid.NewV7()
+	now     = time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
+	lada    = domain.Voice{ID: "uk-lada", Language: "uk", Gender: "female", Model: "uk", Phonemes: domain.PhonemesText, SHA256: "a", Partners: map[string]string{"en": "en-kristin"}}
+	joe     = domain.Voice{ID: "en-joe", Language: "en", Gender: "male", Model: "en", Phonemes: domain.PhonemesEspeak, EspeakVoice: "en-us", SHA256: "b"}
+	kristin = domain.Voice{ID: "en-kristin", Language: "en", Gender: "female", Model: "en2", Phonemes: domain.PhonemesEspeak, EspeakVoice: "en", SHA256: "c"}
 )
 
 type fixture struct {
@@ -33,14 +37,20 @@ type fixture struct {
 
 func newFixture(t *testing.T) fixture {
 	t.Helper()
+	return newFixtureWith(t, func(*config.Config) {})
+}
+
+func newFixtureWith(t *testing.T, configure func(*config.Config)) fixture {
+	t.Helper()
 	f := fixture{
 		engine:     mocks.NewMockEngine(t),
 		phonemizer: mocks.NewMockPhonemizer(t),
 		encoder:    mocks.NewMockEncoder(t),
 		repo:       mocks.NewMockRepository(t),
 	}
-	cfg := config.Config{DatabaseURL: "x", ModelsDir: "m", Threads: 1, LoadedModels: 1, Concurrency: 1, QueueWait: 50 * time.Millisecond, MaxTextRunes: 100, MaxPreviewRunes: 20, MaxCharacters: 2, MaxBodyBytes: 1, EspeakPath: "e", FFmpegPath: "f", OpusBitrate: "24k"}
-	f.svc = usecase.NewService(cfg, []domain.Voice{lada, joe}, f.engine, f.phonemizer, f.encoder, f.repo, func() time.Time { return now })
+	cfg := config.Config{DatabaseURL: "x", ModelsDir: "m", Threads: 1, LoadedModels: 1, Concurrency: 1, QueueWait: 50 * time.Millisecond, MaxTextRunes: 100, MaxPreviewRunes: 20, MaxCharacters: 2, MaxBodyBytes: 1, EspeakPath: "e", FFmpegPath: "f", OpusBitrate: "24k", CacheTTL: time.Hour}
+	configure(&cfg)
+	f.svc = usecase.NewService(cfg, []domain.Voice{lada, joe, kristin}, f.engine, f.phonemizer, f.encoder, f.repo, func() time.Time { return now })
 	return f
 }
 
@@ -49,7 +59,15 @@ func ukrainianTokens(r rune) bool {
 }
 
 func audio(seconds float64) usecase.Audio {
-	return usecase.Audio{Samples: make([]float32, int(seconds*22050)), Rate: 22050}
+	return tone(seconds, 0.3)
+}
+
+func tone(seconds, amplitude float64) usecase.Audio {
+	samples := make([]float32, int(seconds*22050))
+	for i := range samples {
+		samples[i] = float32(amplitude * math.Sin(2*math.Pi*220*float64(i)/22050))
+	}
+	return usecase.Audio{Samples: samples, Rate: 22050}
 }
 
 func TestRenderSplitsSentencesAndPauses(t *testing.T) {
@@ -65,7 +83,7 @@ func TestRenderSplitsSentencesAndPauses(t *testing.T) {
 	got, err := f.svc.Render(context.Background(), owner, usecase.SpeechRequest{Text: "Привіт, світе! Друге речення [pause 0.2]"})
 
 	require.NoError(t, err)
-	require.Equal(t, []string{"привіт, світе!", "друге речення"}, said)
+	require.Equal(t, []string{"привіт, світе!", "друге речення."}, said)
 	require.Greater(t, got.Duration(), 2*time.Second)
 	require.Less(t, got.Duration(), 2600*time.Millisecond)
 }
@@ -192,4 +210,108 @@ func TestCopyCharacterKeepsFirstAuthor(t *testing.T) {
 
 	_, err = f.svc.CopyCharacter(context.Background(), middle, source.ID)
 	require.ErrorIs(t, err, domain.ErrInvalid)
+}
+
+func TestRenderGivesEachLanguageItsOwnVoice(t *testing.T) {
+	f := newFixture(t)
+	f.engine.EXPECT().Tokens(lada).Return(ukrainianTokens, nil)
+	f.phonemizer.EXPECT().Phonemize(mock.Anything, "en", "apple").Return("ˈæpəl", nil).Once()
+	var said []string
+	f.engine.EXPECT().Generate(mock.Anything, mock.Anything, mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, v domain.Voice, ph []rune, _ domain.Params) (usecase.Audio, error) {
+		said = append(said, v.ID+":"+string(ph))
+		return audio(0.5), nil
+	}).Twice()
+
+	got, err := f.svc.Render(context.Background(), owner, usecase.SpeechRequest{Text: "apple — яблуко"})
+
+	require.NoError(t, err)
+	require.Equal(t, []string{"en-kristin:ˈæpəl.", "uk-lada:яблуко."}, said)
+	require.InDelta(t, 1.12, got.Duration().Seconds(), 0.01)
+}
+
+func TestRenderFallsBackToAVoiceOfTheSameGender(t *testing.T) {
+	f := newFixture(t)
+	male := domain.Voice{ID: "uk-mykyta", Language: "uk", Gender: "male", Model: "uk", Phonemes: domain.PhonemesText, SHA256: "a", Speaker: 1}
+	cfg := config.Config{DatabaseURL: "x", ModelsDir: "m", Threads: 1, LoadedModels: 1, Concurrency: 1, QueueWait: time.Second, MaxTextRunes: 100, MaxPreviewRunes: 20, MaxCharacters: 2, MaxBodyBytes: 1, EspeakPath: "e", FFmpegPath: "f", OpusBitrate: "24k", CacheTTL: time.Hour}
+	svc := usecase.NewService(cfg, []domain.Voice{lada, kristin, joe, male}, f.engine, f.phonemizer, f.encoder, f.repo, func() time.Time { return now })
+	f.engine.EXPECT().Tokens(male).Return(ukrainianTokens, nil)
+	f.phonemizer.EXPECT().Phonemize(mock.Anything, "en-us", "cat").Return("kˈæt", nil).Once()
+	var voices []string
+	f.engine.EXPECT().Generate(mock.Anything, mock.Anything, mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, v domain.Voice, _ []rune, _ domain.Params) (usecase.Audio, error) {
+		voices = append(voices, v.ID)
+		return audio(0.5), nil
+	}).Twice()
+
+	_, err := svc.Render(context.Background(), owner, usecase.SpeechRequest{Text: "кіт, cat", Voice: domain.VoiceRef{VoiceID: "uk-mykyta"}})
+
+	require.NoError(t, err)
+	require.Equal(t, []string{"uk-mykyta", "en-joe"}, voices)
+}
+
+func TestRenderBringsChunksToOneLoudness(t *testing.T) {
+	f := newFixture(t)
+	f.engine.EXPECT().Tokens(lada).Return(ukrainianTokens, nil)
+	f.engine.EXPECT().Generate(mock.Anything, lada, []rune("тихо."), mock.Anything).Return(tone(1, 0.05), nil).Once()
+	f.engine.EXPECT().Generate(mock.Anything, lada, []rune("гучно."), mock.Anything).Return(tone(1, 0.9), nil).Once()
+
+	got, err := f.svc.Render(context.Background(), owner, usecase.SpeechRequest{Text: "Тихо. Гучно."})
+
+	require.NoError(t, err)
+	first, second := got.Samples[:22050], got.Samples[len(got.Samples)-22050:]
+	require.InDelta(t, sound.Loudness(first, 22050), sound.Loudness(second, 22050), 0.5)
+	require.InDelta(t, sound.TargetLUFS, sound.Loudness(second, 22050), 1)
+}
+
+func TestRenderReusesCachedChunksWithoutTheModel(t *testing.T) {
+	f := newFixtureWith(t, func(c *config.Config) { c.CacheBytes = 1 << 20 })
+	key := usecase.ChunkKey(lada, domain.DefaultParams(), "Привіт.")
+	f.repo.EXPECT().GetChunk(mock.Anything, owner, key, now).Return(usecase.Audio{}, false, nil).Once()
+	f.engine.EXPECT().Tokens(lada).Return(ukrainianTokens, nil).Once()
+	f.engine.EXPECT().Generate(mock.Anything, lada, []rune("привіт."), mock.Anything).Return(audio(1), nil).Once()
+	var stored usecase.Audio
+	f.repo.EXPECT().PutChunk(mock.Anything, owner, key, mock.Anything, now, int64(1<<20)).RunAndReturn(func(_ context.Context, _ uuid.UUID, _ string, a usecase.Audio, _ time.Time, _ int64) error {
+		stored = a
+		return nil
+	}).Once()
+	f.repo.EXPECT().ExpireChunks(mock.Anything, now.Add(-time.Hour)).Return(0, nil).Once()
+
+	first, err := f.svc.Render(context.Background(), owner, usecase.SpeechRequest{Text: "Привіт"})
+	require.NoError(t, err)
+	require.Equal(t, stored, first)
+
+	f.repo.EXPECT().GetChunk(mock.Anything, owner, key, now).Return(stored, true, nil).Once()
+	second, err := f.svc.Render(context.Background(), owner, usecase.SpeechRequest{Text: "Привіт"})
+	require.NoError(t, err)
+	require.Equal(t, first, second)
+}
+
+func TestRenderSurvivesABrokenCache(t *testing.T) {
+	f := newFixtureWith(t, func(c *config.Config) { c.CacheBytes = 1 << 20 })
+	f.repo.EXPECT().GetChunk(mock.Anything, owner, mock.Anything, now).Return(usecase.Audio{}, false, errors.New("db down")).Once()
+	f.engine.EXPECT().Tokens(lada).Return(ukrainianTokens, nil).Once()
+	f.engine.EXPECT().Generate(mock.Anything, lada, mock.Anything, mock.Anything).Return(audio(1), nil).Once()
+	f.repo.EXPECT().PutChunk(mock.Anything, owner, mock.Anything, mock.Anything, now, int64(1<<20)).Return(errors.New("db down")).Once()
+	f.repo.EXPECT().ExpireChunks(mock.Anything, mock.Anything).Return(0, nil).Once()
+
+	got, err := f.svc.Render(context.Background(), owner, usecase.SpeechRequest{Text: "Привіт"})
+
+	require.NoError(t, err)
+	require.NotEmpty(t, got.Samples)
+}
+
+func TestChunkKeyChangesWithEverythingThatShapesTheSound(t *testing.T) {
+	base := usecase.ChunkKey(lada, domain.DefaultParams(), "привіт.")
+	faster := domain.DefaultParams()
+	faster.Speed = 1.5
+	other := lada
+	other.SHA256 = "z"
+	pitched := domain.DefaultParams()
+	pitched.Pitch = 3
+	pitched.Pause = 1
+
+	require.Len(t, base, 64)
+	require.NotEqual(t, base, usecase.ChunkKey(lada, faster, "привіт."))
+	require.NotEqual(t, base, usecase.ChunkKey(other, domain.DefaultParams(), "привіт."))
+	require.NotEqual(t, base, usecase.ChunkKey(lada, domain.DefaultParams(), "привіт!"))
+	require.Equal(t, base, usecase.ChunkKey(lada, pitched, "привіт."))
 }

@@ -33,13 +33,42 @@ How synthesis works:
   `MNEME_SPEECH_IDLE_UNLOAD` (5 minutes) without synthesis every model is
   released and the freed heap is returned to the system, so an idle service
   holds about 50 MB; a regeneration inside the window starts at once
+- mixed languages: every sentence is split into runs by script (Cyrillic is
+  Ukrainian, Latin is English; digits and brackets go with the word they
+  belong to), and each run is said by a voice of its language. The voice of
+  the other language is the base voice's partner from the catalog
+  (`partners`, for example Лада speaks English as Kristin), otherwise the
+  first voice of that language with the same gender. A run without its own
+  final punctuation gets a period, because Piper babbles on a bare word
+  (Kristin took 2.97 s for `thorough` and 0.86 s for `thorough.`); a comma
+  was measured as less stable than a period on single words. Runs of one
+  sentence are joined with 0.12 s of silence, sentences with the character's
+  pause
 - Ukrainian voices read letters: text is lowercased, numbers become words,
-  `+` before a vowel puts the stress there (`з+амок` / `зам+ок`), Latin is
-  transliterated, unknown symbols are dropped
+  `+` before a vowel puts the stress there (`з+амок` / `зам+ок`), Latin left
+  inside a Ukrainian run is transliterated, unknown symbols are dropped
 - English voices read IPA from `espeak-ng`, run as a separate process per
   clause (GPL stays outside the binary); punctuation is kept as Piper expects
 - `[pause 1.5]`, `[pause 300ms]` or `[пауза 2]` in the text insert silence;
   sentences are separated by the character's pause
+- every generated chunk is trimmed to 50 ms of silence before and 80 ms after
+  the speech (threshold 45 dB under the chunk's peak), normalized to
+  -18 LUFS (ITU-R BS.1770 K-weighting and gating, gain limited to ±20 dB and
+  by a -1 dBFS peak ceiling) and faded in and out over 5 ms. Raw Piper voices
+  differ by up to 14.5 dB (Микита -36 LUFS, Лада -22 LUFS); after
+  normalization the chunks of one lesson stay within about 2 dB
+- chunk cache: every normalized chunk is stored per user in the `chunks`
+  table (16-bit PCM, deflate) under a sha256 key of the cache version, voice
+  id, model sha256, speaker, speed, noise scale and the run's text. A render
+  whose chunks are all cached never touches the model (measured 2–4 ms per
+  card instead of 0.2–2.7 s), so a lesson rebuilt from the same cards, or
+  from fewer of them, is only re-assembled. Pitch is applied after assembly
+  and is not part of the key. Each user keeps at most
+  `MNEME_SPEECH_CACHE_BYTES` (least recently used chunks go first), chunks
+  unused for `MNEME_SPEECH_CACHE_TTL` are deleted, and the cache is cleared
+  with the account. A failing cache is logged and synthesis goes on.
+  Bump `ChunkVersion` in `internal/speech/usecase/chunks.go` whenever text
+  processing, trimming or normalization changes what a chunk sounds like
 - encoding and pitch shift: `ffmpeg` (`libopus`, 24 kbit/s voip, 48 kHz)
 
 ## characters
@@ -53,7 +82,8 @@ not enabled.
 
 ## lessons
 
-Audio lessons are the only audio a user keeps; nothing is synthesized per card.
+Audio lessons are the only audio a user keeps as files; there is no per-card
+speech feature. The chunk cache is internal and never shown as a file.
 
 - `POST /api/audio/preview` returns audio without storing it (≤ 300 characters),
   used to pick a voice or a character.
@@ -112,6 +142,7 @@ service is limited to 1.5 GB by default (`MNEME_AUDIO_MEMORY`).
 ```
 task models             # once
 task test / task test:race / task lint
+| `MNEME_SPEECH_CACHE_BYTES` / `_CACHE_TTL` | `134217728` (128 MiB per user; `0` turns the cache off) / `720h` |
 task test:integration   # postgres + real models
 task generate           # sqlc + mockery
 task run

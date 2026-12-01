@@ -47,3 +47,32 @@ LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 
 -- name: IncrementCharacterCopies :exec
 UPDATE characters SET copies = copies + 1 WHERE id = $1;
+
+-- name: TouchChunk :one
+UPDATE chunks SET used_at = $3
+WHERE owner_id = $1 AND key = $2
+RETURNING rate, samples, data;
+
+-- name: UpsertChunk :exec
+INSERT INTO chunks (owner_id, key, rate, samples, data, size_bytes, created_at, used_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+ON CONFLICT (owner_id, key) DO UPDATE SET used_at = EXCLUDED.used_at;
+
+-- name: EvictChunks :execrows
+DELETE FROM chunks c
+USING (
+    SELECT ranked.key
+    FROM (
+        SELECT owned.key, sum(owned.size_bytes) OVER (ORDER BY owned.used_at DESC, owned.key) AS total
+        FROM chunks owned
+        WHERE owned.owner_id = $1
+    ) ranked
+    WHERE ranked.total > sqlc.arg(budget)::bigint
+) old
+WHERE c.owner_id = $1 AND c.key = old.key;
+
+-- name: ExpireChunks :execrows
+DELETE FROM chunks WHERE used_at < $1;
+
+-- name: DeleteOwnerChunks :execrows
+DELETE FROM chunks WHERE owner_id = $1;

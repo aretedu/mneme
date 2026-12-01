@@ -120,6 +120,9 @@ func (r *Repository) DeleteCharacter(ctx context.Context, ownerID, id uuid.UUID)
 }
 
 func (r *Repository) DeleteOwner(ctx context.Context, ownerID uuid.UUID) (int, error) {
+	if _, err := r.queries.DeleteOwnerChunks(ctx, ownerID); err != nil {
+		return 0, fmt.Errorf("delete chunks: %w", err)
+	}
 	n, err := r.queries.DeleteOwnerCharacters(ctx, ownerID)
 	if err != nil {
 		return 0, fmt.Errorf("delete characters: %w", err)
