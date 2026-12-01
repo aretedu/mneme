@@ -34,7 +34,8 @@ Each line is a rule, where it is enforced, and how to check it.
 6. Modules never import each other, inside one service either. Connections are consumer-side ports
    implemented in `internal/app` (for example `cards/internal/app/bridge.go::reviewCards`) and
    delete hooks registered there. Pure shared packages are allowed: `cards/internal/content`
-   (document model) and `poetry/internal/verse` (text normalization). On 2026-11-30 the only other
+   (document model), `poetry/internal/verse` (text normalization) and `assistant/internal/deckops`
+   (deck operations for MCP tools and the chat). On 2026-11-30 the only other
    cross-module import is in tests (`cards/internal/cards/*plugins_test.go` → `plugins`).
    Check: [ports-and-hooks](../patterns/ports-and-hooks.md).
 7. No foreign keys between modules; each module has its own migrations table.

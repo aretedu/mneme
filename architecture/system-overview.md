@@ -27,14 +27,15 @@ UI language is Ukrainian; code, commits and docs are English.
 | `drive` | service | files and quotas; the only S3 client |
 | `audio` | service | CPU speech synthesis, characters, audio lesson jobs |
 | `poetry` | service | poems, stress dictionary, staged learning, drawings, recordings (hidden in UI since 2026-11-29) |
-| `assistant` | service | MCP server, public SKILL.md, Gemini assistant of the JSON editor |
+| `assistant` | service | MCP server, public SKILL.md, Gemini assistant of the JSON editor, assistant chat (triage, deck work, reports) |
+| `ai` | Go library | model clients behind interfaces: Jev, Claude, Gemini, test fakes |
 | `web` | React + Vite | the whole UI, built into the gateway image |
 | `infra` | compose | Postgres, Caddy gateway, mock OIDC, RustFS, Victoria stack, Grafana, seed, CI templates |
 | `docs` | markdown | feature docs `docs/features/<feature>/` (10 files each) |
 | `kb` | markdown | this knowledge base |
 
 `go.work` in the workspace root (outside every repo) points the services at local `kit`,
-`contracts` and `drive` until they are published; see [ADR-0001](../decisions/ADR-0001-polyrepo-with-go-work.md).
+`contracts`, `drive` and `ai` until they are published; see [ADR-0001](../decisions/ADR-0001-polyrepo-with-go-work.md).
 
 ## Request flow
 
@@ -50,17 +51,17 @@ UI language is Ukrainian; code, commits and docs are English.
 
 ## Service-to-service (gRPC, port 9090)
 
-- users → cards, audio, poetry, drive: `UserDataService/DeleteUserData` on account deletion.
+- users → cards, audio, poetry, assistant, drive: `UserDataService/DeleteUserData` on account deletion.
 - cards, audio, poetry → drive: `FileService` (upload stream, download, copy, delete).
 - drive → cards, audio, poetry: `FileOwnerService/ReleaseFiles` before a library delete.
 - cards → users: `UserService/BatchGetUsers` for author names in the registry.
 - audio → cards: `DeckContentService` for the spoken text of a deck.
-- assistant → cards: `AgentService` for MCP tools (refuses writes to AI-locked decks).
+- assistant → cards: `AgentService` for MCP tools and the chat (refuses writes to AI-locked decks).
 - The web app calls audio directly for poem speech; services never call each other over HTTP.
 
 ## Data
 
-One Postgres, one database and role per service (`cards`, `users`, `drive`, `audio`, `poetry`),
+One Postgres, one database and role per service (`cards`, `users`, `drive`, `audio`, `poetry`, `assistant`),
 and inside a service one migrations table per module (`<module>_schema_migrations`), one compose
 migrate job per module. No foreign keys across modules. Files live in RustFS bucket `mneme-drive`.
 
