@@ -13,6 +13,7 @@ mneme/
   audio/       audio service (speech synthesis, characters, audio lessons)
   poetry/      poetry service (poems, stress marks, learning, drawings, recordings)
   assistant/   MCP server for AI agents, SKILL.md, Gemini editor assistant
+  billing/     billing service (plans, subscriptions, test payments, entitlements)
   web/         UI
   go.work      local workspace, outside every repo
 ```
@@ -21,7 +22,7 @@ mneme/
 task up         # build and start everything
 task down
 task logs -- users gateway
-task psql:cards / task psql:users / task psql:drive / task psql:audio / task psql:poetry
+task psql:cards / task psql:users / task psql:drive / task psql:audio / task psql:poetry / task psql:billing
 task down:volumes
 task seed       # demo decks and characters in the registry, author "mneme"
 ```
@@ -32,7 +33,7 @@ Then open http://localhost: the gateway serves the built UI and the API on one o
 | --- | --- | --- |
 | gateway (Caddy) | http://localhost | the UI (built from `../web` into the gateway image) and the only entry to the services |
 | mock OIDC | http://oidc.localhost:8090 | stands in for Google: any user name, claims as JSON |
-| postgres | localhost:5432 | one database and role per service (`cards`, `users`, `drive`, `audio`, `poetry`, password = name), superuser `postgres`; `postgres-provision` creates missing ones on every start, so a new service works on an old volume |
+| postgres | localhost:5432 | one database and role per service (`cards`, `users`, `drive`, `audio`, `poetry`, `assistant`, `billing`, password = name), superuser `postgres`; `postgres-provision` creates missing ones on every start, so a new service works on an old volume |
 | VictoriaMetrics | http://localhost:8428/vmui | OTLP metrics from services, scrapes the gateway and the Victoria backends |
 | VictoriaLogs | http://localhost:9428/select/vmui | OTLP logs |
 | VictoriaTraces | http://localhost:10428 | OTLP traces from services and the gateway, read through Grafana |
@@ -43,7 +44,8 @@ Then open http://localhost: the gateway serves the built UI and the API on one o
 
 - `/auth/google/{login,callback}`, `/auth/logout`, `/auth/status` → users, public
 - `/api/users/*` → users, `/api/{cards,decks,review,registry}*` → cards,
-  `/api/drive/*` → drive, `/api/audio/*` → audio, `/api/poetry/*` → poetry, all behind
+  `/api/drive/*` → drive, `/api/audio/*` → audio, `/api/poetry/*` → poetry,
+  `/api/billing/*` → billing, all behind
   `forward_auth` to users' `/auth/session`: the session cookie is checked,
   writes from a foreign `Origin` are refused, and the user id is passed on as
   `X-User-ID`; a client-sent `X-User-ID` is always stripped first
@@ -54,6 +56,7 @@ Then open http://localhost: the gateway serves the built UI and the API on one o
   `X-User-ID` and `X-Agent-Scope`; a failed check returns the `401` with
   `WWW-Authenticate` so MCP clients start the OAuth flow; client-sent
   `X-Agent-*` headers are stripped first
+- `/api/billing/webhooks/*` → billing, public: payment providers sign the body, billing verifies it
 - `/skill/*` → assistant, public; `/api/assistant/*` → assistant behind the session
 - `/auth/session` and `/auth/agent` themselves are not routed, services publish no ports
 - everything else is the UI: `/assets/*` (hashed names) with a one-year
@@ -83,6 +86,8 @@ Settings come from `.env` (ignored by git, see `.env.example`):
 | `MNEME_ANTHROPIC_API_KEY` | empty: the chat still triages and escalates but cannot act on decks; an Anthropic key lets it create and edit decks and cards |
 | `MNEME_CONCIERGE_DEVELOPER_IDS` | comma-separated user ids that see the «Звернення» inbox |
 | `MNEME_CONCIERGE_WEBHOOK_URL` | optional; posts a link to each new report, never the user's text |
+| `MNEME_BILLING_FAKE_SECRET` | `mneme-local-fake-payments`: HMAC key of the fake payment provider's webhooks |
+| `MNEME_BILLING_MONTH_LENGTH` | `0s` (calendar month); e.g. `5m` makes billing periods short to test renewals |
 
 Real Google: in Google Cloud Console configure the OAuth consent screen, create
 an OAuth client of type "Web application" with the redirect URI

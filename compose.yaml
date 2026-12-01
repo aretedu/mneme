@@ -85,6 +85,12 @@ services:
     volumes:
       - ../drive/internal/files/adapter/out/postgres/migrations:/migrations:ro
 
+  billing-subscriptions-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://billing:billing@postgres:5432/billing?sslmode=disable&x-migrations-table=subscriptions_schema_migrations", "up"]
+    volumes:
+      - ../billing/internal/subscriptions/adapter/out/postgres/migrations:/migrations:ro
+
   audio-speech-migrate:
     <<: *migrate
     command: ["-path=/migrations", "-database=postgres://audio:audio@postgres:5432/audio?sslmode=disable&x-migrations-table=speech_schema_migrations", "up"]
@@ -165,6 +171,7 @@ services:
       MNEME_AUDIO_GRPC_TARGET: audio:9090
       MNEME_POETRY_GRPC_TARGET: poetry:9090
       MNEME_ASSISTANT_GRPC_TARGET: assistant:9090
+      MNEME_BILLING_GRPC_TARGET: billing:9090
       MNEME_LOG_LEVEL: debug
       MNEME_TELEMETRY_SERVICE_NAME: mneme-users
       MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
@@ -184,6 +191,8 @@ services:
       cards:
         condition: service_started
       drive:
+        condition: service_started
+      billing:
         condition: service_started
       audio:
         condition: service_started
@@ -251,6 +260,7 @@ services:
     environment:
       MNEME_PUBLIC_ORIGIN: ${MNEME_PUBLIC_ORIGIN:-http://localhost}
       MNEME_CARDS_GRPC_TARGET: cards:9090
+      MNEME_BILLING_GRPC_TARGET: billing:9090
       MNEME_EDITOR_GEMINI_API_KEY: ${MNEME_GEMINI_API_KEY:-}
       MNEME_CONCIERGE_DATABASE_URL: postgres://assistant:assistant@postgres:5432/assistant?sslmode=disable
       MNEME_CONCIERGE_JEV_API_KEY: ${MNEME_JEV_API_KEY:-}
@@ -293,6 +303,7 @@ services:
       MNEME_STORAGE_SECRET_KEY: ${MNEME_STORAGE_SECRET_KEY:-mneme-local-secret}
       MNEME_STORAGE_BUCKET: mneme-drive
       MNEME_OWNERS_GRPC_TARGETS: cards=cards:9090,audio=audio:9090,poetry=poetry:9090
+      MNEME_BILLING_GRPC_TARGET: billing:9090
       MNEME_LOG_LEVEL: debug
       MNEME_TELEMETRY_SERVICE_NAME: mneme-drive
       MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
@@ -303,6 +314,38 @@ services:
         condition: service_completed_successfully
       rustfs:
         condition: service_started
+      victoria-metrics:
+        condition: service_started
+      victoria-logs:
+        condition: service_started
+      victoria-traces:
+        condition: service_started
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  billing:
+    build:
+      context: ..
+      dockerfile: billing/Dockerfile
+    image: mneme-billing:local
+    environment:
+      MNEME_SUBSCRIPTIONS_DATABASE_URL: postgres://billing:billing@postgres:5432/billing?sslmode=disable
+      MNEME_SUBSCRIPTIONS_PROVIDER: fake
+      MNEME_SUBSCRIPTIONS_FAKE_SECRET: ${MNEME_BILLING_FAKE_SECRET:-mneme-local-fake-payments}
+      MNEME_SUBSCRIPTIONS_RETURN_URL: ${MNEME_PUBLIC_ORIGIN:-http://localhost}/billing
+      MNEME_SUBSCRIPTIONS_MONTH_LENGTH: ${MNEME_BILLING_MONTH_LENGTH:-0s}
+      MNEME_LOG_LEVEL: debug
+      MNEME_TELEMETRY_SERVICE_NAME: mneme-billing
+      MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+      MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
+      MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
+    depends_on:
+      billing-subscriptions-migrate:
+        condition: service_completed_successfully
       victoria-metrics:
         condition: service_started
       victoria-logs:

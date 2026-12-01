@@ -86,6 +86,17 @@
 		reverse_proxy drive:8080
 	}
 
+	@billing_webhooks path /api/billing/webhooks/*
+	handle @billing_webhooks {
+		reverse_proxy billing:8080
+	}
+
+	@billing path /api/billing/*
+	handle @billing {
+		import signed_in
+		reverse_proxy billing:8080
+	}
+
 	handle /api/* {
 		respond "not found" 404
 	}

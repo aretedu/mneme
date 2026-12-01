@@ -66,6 +66,11 @@ tasks:
     cmds:
       - docker compose run --rm drive-files-migrate
 
+  migrate:billing:
+    desc: Apply migrations of billing
+    cmds:
+      - docker compose run --rm billing-subscriptions-migrate
+
   migrate:audio:
     desc: Apply migrations of every audio module
     cmds:
@@ -81,6 +86,11 @@ tasks:
     desc: Open psql in the poetry database
     cmds:
       - docker compose exec postgres psql -U poetry -d poetry
+
+  psql:billing:
+    desc: Open psql in the billing database
+    cmds:
+      - docker compose exec postgres psql -U billing -d billing
 
   psql:drive:
     desc: Open psql in the drive database
