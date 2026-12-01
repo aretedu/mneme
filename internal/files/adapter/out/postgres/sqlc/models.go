@@ -23,10 +23,9 @@ type File struct {
 }
 
 type Quota struct {
-	OwnerID   uuid.UUID
-	UsedBytes int64
-	FileCount int64
-	// per-user limit; NULL means the plan default from config
+	OwnerID    uuid.UUID
+	UsedBytes  int64
+	FileCount  int64
 	QuotaBytes pgtype.Int8
 	UpdatedAt  time.Time
 }

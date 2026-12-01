@@ -16,6 +16,7 @@ func environment() map[string]string {
 		"MNEME_STORAGE_SECRET_KEY":        "b",
 		"MNEME_STORAGE_BUCKET":            "mneme-drive",
 		"MNEME_OWNERS_GRPC_TARGETS":       "cards=cards:9090,audio=audio:9090",
+		"MNEME_BILLING_GRPC_TARGET":       "billing:9090",
 		"MNEME_FILES_DEFAULT_QUOTA_BYTES": "1024",
 	}
 }

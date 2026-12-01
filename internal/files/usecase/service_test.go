@@ -33,7 +33,7 @@ func newService(t *testing.T) (*usecase.Service, deps) {
 	t.Helper()
 	d := deps{repo: mocks.NewMockRepository(t), store: mocks.NewMockStore(t), owners: mocks.NewMockOwners(t)}
 	cfg := config.Config{DatabaseURL: "x", DefaultQuotaBytes: quota, MaxFileBytes: 500, MaxPageSize: 100}
-	return usecase.NewService(cfg, []string{"cards"}, d.repo, d.store, d.owners, func() time.Time { return now }), d
+	return usecase.NewService(cfg, []string{"cards"}, d.repo, d.store, d.owners, nil, func() time.Time { return now }), d
 }
 
 func header(owner uuid.UUID, size int64) domain.Header {
@@ -180,4 +180,37 @@ func TestListClampsQuery(t *testing.T) {
 	_, err := svc.List(context.Background(), owner, usecase.ListQuery{Sort: "weird", Limit: 5000, Offset: -3})
 
 	require.NoError(t, err)
+}
+
+func TestUploadUsesThePlanQuota(t *testing.T) {
+	d := deps{repo: mocks.NewMockRepository(t), store: mocks.NewMockStore(t), owners: mocks.NewMockOwners(t)}
+	plans := mocks.NewMockPlans(t)
+	cfg := config.Config{DatabaseURL: "x", DefaultQuotaBytes: quota, MaxFileBytes: 500, MaxPageSize: 100}
+	svc := usecase.NewService(cfg, []string{"cards"}, d.repo, d.store, d.owners, plans, func() time.Time { return now })
+	owner := uuid.NewV7()
+	const pro = 50 * quota
+	plans.EXPECT().QuotaBytes(mock.Anything, owner).Return(int64(pro), nil).Once()
+	d.repo.EXPECT().Usage(mock.Anything, owner, int64(pro)).Return(domain.Usage{UsedBytes: quota, QuotaBytes: pro}, nil)
+	d.store.EXPECT().Put(mock.Anything, mock.Anything, mock.Anything, int64(5), "image/png").Run(func(_ context.Context, _ string, r io.Reader, _ int64, _ string) {
+		_, err := io.ReadAll(r)
+		require.NoError(t, err)
+	}).Return(nil)
+	d.repo.EXPECT().Insert(mock.Anything, mock.Anything, int64(pro)).Return(nil)
+
+	_, err := svc.Upload(context.Background(), header(owner, 5), strings.NewReader("hello"))
+	require.NoError(t, err)
+}
+
+func TestUsageFallsBackToTheDefaultQuota(t *testing.T) {
+	d := deps{repo: mocks.NewMockRepository(t), store: mocks.NewMockStore(t), owners: mocks.NewMockOwners(t)}
+	plans := mocks.NewMockPlans(t)
+	cfg := config.Config{DatabaseURL: "x", DefaultQuotaBytes: quota, MaxFileBytes: 500, MaxPageSize: 100}
+	svc := usecase.NewService(cfg, []string{"cards"}, d.repo, d.store, d.owners, plans, func() time.Time { return now })
+	owner := uuid.NewV7()
+	plans.EXPECT().QuotaBytes(mock.Anything, owner).Return(0, errors.New("billing is down"))
+	d.repo.EXPECT().Usage(mock.Anything, owner, int64(quota)).Return(domain.Usage{QuotaBytes: quota}, nil)
+
+	usage, err := svc.Usage(context.Background(), owner)
+	require.NoError(t, err)
+	require.EqualValues(t, quota, usage.QuotaBytes)
 }

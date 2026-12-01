@@ -21,7 +21,9 @@ does not pull the rest of drive into a build.
   audio (nothing that can run script: no HTML, SVG, XML) and an exact size
 - quota: `quotas.used_bytes` is reserved in the same transaction as the file
   row, with a conditional `UPDATE`, so concurrent uploads never exceed it;
-  `quota_bytes` per user overrides the plan default (`NULL` = default)
+  the limit is the storage of the user's plan from billing `EntitlementService`
+  (the default below when billing is unreachable); `quota_bytes` per user
+  overrides it (`NULL` = plan)
 - upload order: quota precheck, stream to S3 with the exact declared size,
   reserve + insert, delete the object on any failure
 - deletion from the library first calls `FileOwnerService/ReleaseFiles` on the
@@ -53,7 +55,8 @@ are `RESOURCE_EXHAUSTED`. Each owning service implements
 | --- | --- |
 | `MNEME_HTTP_ADDR` / `MNEME_GRPC_ADDR` | `:8080` / `:9090` |
 | `MNEME_FILES_DATABASE_URL` | required |
-| `MNEME_FILES_DEFAULT_QUOTA_BYTES` | `134217728` (128 MiB, free plan) |
+| `MNEME_FILES_DEFAULT_QUOTA_BYTES` | `134217728` (128 MiB), used only when billing is unreachable |
+| `MNEME_BILLING_GRPC_TARGET` / `MNEME_BILLING_TIMEOUT` | required / `10s` |
 | `MNEME_FILES_MAX_FILE_BYTES` | `26214400` (25 MiB) |
 | `MNEME_FILES_MAX_PAGE_SIZE` | `100` |
 | `MNEME_OWNERS_GRPC_TARGETS` | required, `service=host:port,...`, e.g. `cards=cards:9090`; only these services may store files |

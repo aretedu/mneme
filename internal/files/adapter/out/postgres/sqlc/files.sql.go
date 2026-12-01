@@ -147,8 +147,8 @@ WHERE owner_id = $2
 `
 
 type GetUsageParams struct {
-	DefaultQuota int64
-	OwnerID      uuid.UUID
+	PlanQuota int64
+	OwnerID   uuid.UUID
 }
 
 type GetUsageRow struct {
@@ -158,7 +158,7 @@ type GetUsageRow struct {
 }
 
 func (q *Queries) GetUsage(ctx context.Context, arg GetUsageParams) (GetUsageRow, error) {
-	row := q.db.QueryRow(ctx, getUsage, arg.DefaultQuota, arg.OwnerID)
+	row := q.db.QueryRow(ctx, getUsage, arg.PlanQuota, arg.OwnerID)
 	var i GetUsageRow
 	err := row.Scan(&i.UsedBytes, &i.FileCount, &i.QuotaBytes)
 	return i, err
@@ -315,10 +315,10 @@ WHERE owner_id = $3
 `
 
 type ReserveSpaceParams struct {
-	Size         int64
-	UpdatedAt    time.Time
-	OwnerID      uuid.UUID
-	DefaultQuota int64
+	Size      int64
+	UpdatedAt time.Time
+	OwnerID   uuid.UUID
+	PlanQuota int64
 }
 
 func (q *Queries) ReserveSpace(ctx context.Context, arg ReserveSpaceParams) (int64, error) {
@@ -326,7 +326,7 @@ func (q *Queries) ReserveSpace(ctx context.Context, arg ReserveSpaceParams) (int
 		arg.Size,
 		arg.UpdatedAt,
 		arg.OwnerID,
-		arg.DefaultQuota,
+		arg.PlanQuota,
 	)
 	if err != nil {
 		return 0, err

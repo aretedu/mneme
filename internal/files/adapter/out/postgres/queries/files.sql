@@ -9,7 +9,7 @@ SET used_bytes = used_bytes + sqlc.arg(size)::bigint,
     file_count = file_count + 1,
     updated_at = sqlc.arg(updated_at)
 WHERE owner_id = sqlc.arg(owner_id)
-  AND used_bytes + sqlc.arg(size)::bigint <= COALESCE(quota_bytes, sqlc.arg(default_quota)::bigint);
+  AND used_bytes + sqlc.arg(size)::bigint <= COALESCE(quota_bytes, sqlc.arg(plan_quota)::bigint);
 
 -- name: ReleaseSpace :exec
 UPDATE quotas
@@ -19,7 +19,7 @@ SET used_bytes = GREATEST(used_bytes - sqlc.arg(size)::bigint, 0),
 WHERE owner_id = sqlc.arg(owner_id);
 
 -- name: GetUsage :one
-SELECT used_bytes, file_count, COALESCE(quota_bytes, sqlc.arg(default_quota)::bigint)::bigint AS quota_bytes
+SELECT used_bytes, file_count, COALESCE(quota_bytes, sqlc.arg(plan_quota)::bigint)::bigint AS quota_bytes
 FROM quotas
 WHERE owner_id = sqlc.arg(owner_id);
 

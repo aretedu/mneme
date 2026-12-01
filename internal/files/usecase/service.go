@@ -32,6 +32,7 @@ type Service struct {
 	repo     Repository
 	store    Store
 	owners   Owners
+	plans    Plans
 	services map[string]bool
 	cfg      config.Config
 	clock    Clock
@@ -39,12 +40,12 @@ type Service struct {
 
 var _ Files = (*Service)(nil)
 
-func NewService(cfg config.Config, services []string, repo Repository, store Store, owners Owners, clock Clock) *Service {
+func NewService(cfg config.Config, services []string, repo Repository, store Store, owners Owners, plans Plans, clock Clock) *Service {
 	allowed := make(map[string]bool, len(services))
 	for _, s := range services {
 		allowed[s] = true
 	}
-	return &Service{repo: repo, store: store, owners: owners, services: allowed, cfg: cfg, clock: clock}
+	return &Service{repo: repo, store: store, owners: owners, plans: plans, services: allowed, cfg: cfg, clock: clock}
 }
 
 func (s *Service) Services() []string {
@@ -64,7 +65,8 @@ func (s *Service) Upload(ctx context.Context, header domain.Header, content io.R
 		return domain.File{}, err
 	}
 	span.SetAttributes(attribute.String("mneme.service", file.Service), attribute.Int64("mneme.bytes", file.Size))
-	if err := s.precheck(ctx, file); err != nil {
+	quota, err := s.precheck(ctx, file)
+	if err != nil {
 		return domain.File{}, err
 	}
 
@@ -78,7 +80,7 @@ func (s *Service) Upload(ctx context.Context, header domain.Header, content io.R
 	if err := exact.finish(); err != nil {
 		return domain.File{}, s.discard(ctx, file, err)
 	}
-	if err := s.save(ctx, file); err != nil {
+	if err := s.save(ctx, file, quota); err != nil {
 		return domain.File{}, s.discard(ctx, file, err)
 	}
 	storedBytes.Add(ctx, file.Size, metric.WithAttributes(attribute.String("mneme.service", file.Service), attribute.String("mneme.source", "upload")))
@@ -98,13 +100,14 @@ func (s *Service) Copy(ctx context.Context, ownerID, fileID, newOwnerID uuid.UUI
 		return domain.File{}, err
 	}
 	file := source.Copied(uuid.NewV7(), newOwnerID, name, s.now())
-	if err := s.precheck(ctx, file); err != nil {
+	quota, err := s.precheck(ctx, file)
+	if err != nil {
 		return domain.File{}, err
 	}
 	if err := s.store.Copy(ctx, source.ObjectKey, file.ObjectKey); err != nil {
 		return domain.File{}, s.discard(ctx, file, fmt.Errorf("copy object: %w", err))
 	}
-	if err := s.save(ctx, file); err != nil {
+	if err := s.save(ctx, file, quota); err != nil {
 		return domain.File{}, s.discard(ctx, file, err)
 	}
 	storedBytes.Add(ctx, file.Size, metric.WithAttributes(attribute.String("mneme.service", file.Service), attribute.String("mneme.source", "copy")))
@@ -172,23 +175,36 @@ func (s *Service) List(ctx context.Context, ownerID uuid.UUID, q ListQuery) ([]d
 }
 
 func (s *Service) Usage(ctx context.Context, ownerID uuid.UUID) (domain.Usage, error) {
-	return s.repo.Usage(ctx, ownerID, s.cfg.DefaultQuotaBytes)
+	return s.repo.Usage(ctx, ownerID, s.planQuota(ctx, ownerID))
 }
 
-func (s *Service) precheck(ctx context.Context, file domain.File) error {
-	usage, err := s.repo.Usage(ctx, file.OwnerID, s.cfg.DefaultQuotaBytes)
+func (s *Service) planQuota(ctx context.Context, ownerID uuid.UUID) int64 {
+	if s.plans == nil {
+		return s.cfg.DefaultQuotaBytes
+	}
+	quota, err := s.plans.QuotaBytes(ctx, ownerID)
+	if err != nil || quota <= 0 {
+		slog.WarnContext(ctx, "plan quota unavailable, using the default", "owner_id", ownerID, "err", err)
+		return s.cfg.DefaultQuotaBytes
+	}
+	return quota
+}
+
+func (s *Service) precheck(ctx context.Context, file domain.File) (int64, error) {
+	quota := s.planQuota(ctx, file.OwnerID)
+	usage, err := s.repo.Usage(ctx, file.OwnerID, quota)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if usage.UsedBytes+file.Size > usage.QuotaBytes {
 		quotaRejected.Add(ctx, 1)
-		return &domain.QuotaError{Used: usage.UsedBytes, Quota: usage.QuotaBytes, Need: file.Size}
+		return 0, &domain.QuotaError{Used: usage.UsedBytes, Quota: usage.QuotaBytes, Need: file.Size}
 	}
-	return nil
+	return quota, nil
 }
 
-func (s *Service) save(ctx context.Context, file domain.File) error {
-	err := s.repo.Insert(ctx, file, s.cfg.DefaultQuotaBytes)
+func (s *Service) save(ctx context.Context, file domain.File, quota int64) error {
+	err := s.repo.Insert(ctx, file, quota)
 	if errors.Is(err, domain.ErrQuotaExceeded) {
 		quotaRejected.Add(ctx, 1)
 	}

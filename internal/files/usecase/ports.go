@@ -39,10 +39,10 @@ type Deleted struct {
 }
 
 type Repository interface {
-	Insert(ctx context.Context, file domain.File, defaultQuota int64) error
+	Insert(ctx context.Context, file domain.File, planQuota int64) error
 	Get(ctx context.Context, ownerID, fileID uuid.UUID) (domain.File, error)
 	List(ctx context.Context, ownerID uuid.UUID, q ListQuery) ([]domain.File, error)
-	Usage(ctx context.Context, ownerID uuid.UUID, defaultQuota int64) (domain.Usage, error)
+	Usage(ctx context.Context, ownerID uuid.UUID, planQuota int64) (domain.Usage, error)
 	Delete(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID, at time.Time) ([]domain.File, error)
 	DeleteOwner(ctx context.Context, ownerID uuid.UUID) ([]domain.File, error)
 }
@@ -52,6 +52,10 @@ type Store interface {
 	Get(ctx context.Context, key string) (io.ReadCloser, error)
 	Copy(ctx context.Context, src, dst string) error
 	Delete(ctx context.Context, key string) error
+}
+
+type Plans interface {
+	QuotaBytes(ctx context.Context, ownerID uuid.UUID) (int64, error)
 }
 
 type Owners interface {

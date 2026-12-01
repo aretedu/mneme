@@ -894,8 +894,8 @@ func (_c *MockRepository_Get_Call) RunAndReturn(run func(ctx context.Context, ow
 }
 
 // Insert provides a mock function for the type MockRepository
-func (_mock *MockRepository) Insert(ctx context.Context, file domain.File, defaultQuota int64) error {
-	ret := _mock.Called(ctx, file, defaultQuota)
+func (_mock *MockRepository) Insert(ctx context.Context, file domain.File, planQuota int64) error {
+	ret := _mock.Called(ctx, file, planQuota)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Insert")
@@ -903,7 +903,7 @@ func (_mock *MockRepository) Insert(ctx context.Context, file domain.File, defau
 
 	var r0 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.File, int64) error); ok {
-		r0 = returnFunc(ctx, file, defaultQuota)
+		r0 = returnFunc(ctx, file, planQuota)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -918,12 +918,12 @@ type MockRepository_Insert_Call struct {
 // Insert is a helper method to define mock.On call
 //   - ctx context.Context
 //   - file domain.File
-//   - defaultQuota int64
-func (_e *MockRepository_Expecter) Insert(ctx any, file any, defaultQuota any) *MockRepository_Insert_Call {
-	return &MockRepository_Insert_Call{Call: _e.mock.On("Insert", ctx, file, defaultQuota)}
+//   - planQuota int64
+func (_e *MockRepository_Expecter) Insert(ctx any, file any, planQuota any) *MockRepository_Insert_Call {
+	return &MockRepository_Insert_Call{Call: _e.mock.On("Insert", ctx, file, planQuota)}
 }
 
-func (_c *MockRepository_Insert_Call) Run(run func(ctx context.Context, file domain.File, defaultQuota int64)) *MockRepository_Insert_Call {
+func (_c *MockRepository_Insert_Call) Run(run func(ctx context.Context, file domain.File, planQuota int64)) *MockRepository_Insert_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -951,7 +951,7 @@ func (_c *MockRepository_Insert_Call) Return(err error) *MockRepository_Insert_C
 	return _c
 }
 
-func (_c *MockRepository_Insert_Call) RunAndReturn(run func(ctx context.Context, file domain.File, defaultQuota int64) error) *MockRepository_Insert_Call {
+func (_c *MockRepository_Insert_Call) RunAndReturn(run func(ctx context.Context, file domain.File, planQuota int64) error) *MockRepository_Insert_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1031,8 +1031,8 @@ func (_c *MockRepository_List_Call) RunAndReturn(run func(ctx context.Context, o
 }
 
 // Usage provides a mock function for the type MockRepository
-func (_mock *MockRepository) Usage(ctx context.Context, ownerID uuid.UUID, defaultQuota int64) (domain.Usage, error) {
-	ret := _mock.Called(ctx, ownerID, defaultQuota)
+func (_mock *MockRepository) Usage(ctx context.Context, ownerID uuid.UUID, planQuota int64) (domain.Usage, error) {
+	ret := _mock.Called(ctx, ownerID, planQuota)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Usage")
@@ -1041,15 +1041,15 @@ func (_mock *MockRepository) Usage(ctx context.Context, ownerID uuid.UUID, defau
 	var r0 domain.Usage
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int64) (domain.Usage, error)); ok {
-		return returnFunc(ctx, ownerID, defaultQuota)
+		return returnFunc(ctx, ownerID, planQuota)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, int64) domain.Usage); ok {
-		r0 = returnFunc(ctx, ownerID, defaultQuota)
+		r0 = returnFunc(ctx, ownerID, planQuota)
 	} else {
 		r0 = ret.Get(0).(domain.Usage)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, int64) error); ok {
-		r1 = returnFunc(ctx, ownerID, defaultQuota)
+		r1 = returnFunc(ctx, ownerID, planQuota)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1064,12 +1064,12 @@ type MockRepository_Usage_Call struct {
 // Usage is a helper method to define mock.On call
 //   - ctx context.Context
 //   - ownerID uuid.UUID
-//   - defaultQuota int64
-func (_e *MockRepository_Expecter) Usage(ctx any, ownerID any, defaultQuota any) *MockRepository_Usage_Call {
-	return &MockRepository_Usage_Call{Call: _e.mock.On("Usage", ctx, ownerID, defaultQuota)}
+//   - planQuota int64
+func (_e *MockRepository_Expecter) Usage(ctx any, ownerID any, planQuota any) *MockRepository_Usage_Call {
+	return &MockRepository_Usage_Call{Call: _e.mock.On("Usage", ctx, ownerID, planQuota)}
 }
 
-func (_c *MockRepository_Usage_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, defaultQuota int64)) *MockRepository_Usage_Call {
+func (_c *MockRepository_Usage_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, planQuota int64)) *MockRepository_Usage_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -1097,7 +1097,7 @@ func (_c *MockRepository_Usage_Call) Return(usage domain.Usage, err error) *Mock
 	return _c
 }
 
-func (_c *MockRepository_Usage_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, defaultQuota int64) (domain.Usage, error)) *MockRepository_Usage_Call {
+func (_c *MockRepository_Usage_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, planQuota int64) (domain.Usage, error)) *MockRepository_Usage_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1397,6 +1397,108 @@ func (_c *MockStore_Put_Call) Return(err error) *MockStore_Put_Call {
 }
 
 func (_c *MockStore_Put_Call) RunAndReturn(run func(ctx context.Context, key string, r io.Reader, size int64, contentType string) error) *MockStore_Put_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// NewMockPlans creates a new instance of MockPlans. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
+// The first argument is typically a *testing.T value.
+func NewMockPlans(t interface {
+	mock.TestingT
+	Cleanup(func())
+}) *MockPlans {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
+	mock := &MockPlans{}
+	mock.Mock.Test(t)
+
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
+
+	return mock
+}
+
+// MockPlans is an autogenerated mock type for the Plans type
+type MockPlans struct {
+	mock.Mock
+}
+
+type MockPlans_Expecter struct {
+	mock *mock.Mock
+}
+
+func (_m *MockPlans) EXPECT() *MockPlans_Expecter {
+	return &MockPlans_Expecter{mock: &_m.Mock}
+}
+
+// QuotaBytes provides a mock function for the type MockPlans
+func (_mock *MockPlans) QuotaBytes(ctx context.Context, ownerID uuid.UUID) (int64, error) {
+	ret := _mock.Called(ctx, ownerID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for QuotaBytes")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (int64, error)); ok {
+		return returnFunc(ctx, ownerID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) int64); ok {
+		r0 = returnFunc(ctx, ownerID)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, ownerID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockPlans_QuotaBytes_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'QuotaBytes'
+type MockPlans_QuotaBytes_Call struct {
+	*mock.Call
+}
+
+// QuotaBytes is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ownerID uuid.UUID
+func (_e *MockPlans_Expecter) QuotaBytes(ctx any, ownerID any) *MockPlans_QuotaBytes_Call {
+	return &MockPlans_QuotaBytes_Call{Call: _e.mock.On("QuotaBytes", ctx, ownerID)}
+}
+
+func (_c *MockPlans_QuotaBytes_Call) Run(run func(ctx context.Context, ownerID uuid.UUID)) *MockPlans_QuotaBytes_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockPlans_QuotaBytes_Call) Return(n int64, err error) *MockPlans_QuotaBytes_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockPlans_QuotaBytes_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID) (int64, error)) *MockPlans_QuotaBytes_Call {
 	_c.Call.Return(run)
 	return _c
 }

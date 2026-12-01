@@ -24,6 +24,7 @@ type Config struct {
 	GRPC    grpcx.ServerConfig `envPrefix:"GRPC_"`
 	Storage objectstore.Config `envPrefix:"STORAGE_"`
 	Owners  OwnersConfig       `envPrefix:"OWNERS_"`
+	Billing service.Client     `envPrefix:"BILLING_"`
 	Files   filesconfig.Config `envPrefix:"FILES_"`
 }
 
@@ -42,6 +43,7 @@ func (c Config) Validate() error {
 		c.GRPC.Validate(),
 		c.Storage.Validate(),
 		c.Owners.Validate(),
+		c.Billing.Validate("billing"),
 		c.Files.Validate(),
 	)
 }

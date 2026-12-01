@@ -30,22 +30,22 @@ func NewRepository(db Querier) *Repository {
 	return &Repository{db: db, queries: dbgen.New(db)}
 }
 
-func (r *Repository) Insert(ctx context.Context, file domain.File, defaultQuota int64) error {
+func (r *Repository) Insert(ctx context.Context, file domain.File, planQuota int64) error {
 	return r.inTx(ctx, func(q *dbgen.Queries) error {
 		if err := q.EnsureQuota(ctx, dbgen.EnsureQuotaParams{OwnerID: file.OwnerID, UpdatedAt: file.CreatedAt}); err != nil {
 			return fmt.Errorf("ensure quota: %w", err)
 		}
 		reserved, err := q.ReserveSpace(ctx, dbgen.ReserveSpaceParams{
-			Size:         file.Size,
-			UpdatedAt:    file.CreatedAt,
-			OwnerID:      file.OwnerID,
-			DefaultQuota: defaultQuota,
+			Size:      file.Size,
+			UpdatedAt: file.CreatedAt,
+			OwnerID:   file.OwnerID,
+			PlanQuota: planQuota,
 		})
 		if err != nil {
 			return fmt.Errorf("reserve space: %w", err)
 		}
 		if reserved == 0 {
-			usage, err := q.GetUsage(ctx, dbgen.GetUsageParams{DefaultQuota: defaultQuota, OwnerID: file.OwnerID})
+			usage, err := q.GetUsage(ctx, dbgen.GetUsageParams{PlanQuota: planQuota, OwnerID: file.OwnerID})
 			if err != nil {
 				return fmt.Errorf("read usage: %w", err)
 			}
@@ -95,10 +95,10 @@ func (r *Repository) List(ctx context.Context, ownerID uuid.UUID, q usecase.List
 	return toDomainAll(rows), nil
 }
 
-func (r *Repository) Usage(ctx context.Context, ownerID uuid.UUID, defaultQuota int64) (domain.Usage, error) {
-	row, err := r.queries.GetUsage(ctx, dbgen.GetUsageParams{DefaultQuota: defaultQuota, OwnerID: ownerID})
+func (r *Repository) Usage(ctx context.Context, ownerID uuid.UUID, planQuota int64) (domain.Usage, error) {
+	row, err := r.queries.GetUsage(ctx, dbgen.GetUsageParams{PlanQuota: planQuota, OwnerID: ownerID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.Usage{QuotaBytes: defaultQuota}, nil
+		return domain.Usage{QuotaBytes: planQuota}, nil
 	}
 	if err != nil {
 		return domain.Usage{}, fmt.Errorf("select usage: %w", err)
