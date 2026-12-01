@@ -1,0 +1,58 @@
+package eval
+
+import (
+	"context"
+	"sync"
+
+	"github.com/aretedu/mneme-ai"
+
+	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/classifier"
+	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
+)
+
+func Classify(ctx context.Context, model ai.Classifier, t domain.Thresholds, c Case) (Outcome, error) {
+	v, err := model.Classify(ctx, ai.Classification{State: classifier.State(c.Input()), Questions: classifier.Questions()})
+	if err != nil {
+		return Outcome{}, err
+	}
+	s, err := classifier.FromVerdict(v)
+	if err != nil {
+		return Outcome{}, err
+	}
+	d := domain.Decide(s, t, len(c.Previous) > 0)
+	return Outcome{
+		Case: c, Decided: Label(d), Tone: s.Tone, Uncertain: d.Uncertain, Reason: d.Reason,
+		OrderDisagree: v.Answers["route"].Choice != v.Answers["route_reversed"].Choice,
+		Scores:        s.Route, AboutMneme: s.AboutMneme, HasTarget: s.HasTarget,
+	}, nil
+}
+
+func Run(ctx context.Context, model ai.Classifier, t domain.Thresholds, cases []Case, workers int) ([]Outcome, error) {
+	if workers < 1 {
+		workers = 1
+	}
+	out := make([]Outcome, len(cases))
+	errs := make([]error, len(cases))
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				out[i], errs[i] = Classify(ctx, model, t, cases[i])
+			}
+		}()
+	}
+	for i := range cases {
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}

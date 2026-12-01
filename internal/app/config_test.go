@@ -11,8 +11,10 @@ import (
 
 func environment(overrides map[string]string) map[string]string {
 	env := map[string]string{
-		"MNEME_CARDS_GRPC_TARGET": "cards:9090",
-		"MNEME_PUBLIC_ORIGIN":     "https://mneme.test",
+		"MNEME_CARDS_GRPC_TARGET":      "cards:9090",
+		"MNEME_PUBLIC_ORIGIN":          "https://mneme.test",
+		"MNEME_GRPC_ADDR":              ":9090",
+		"MNEME_CONCIERGE_DATABASE_URL": "postgres://assistant@db/assistant",
 	}
 	for k, v := range overrides {
 		env[k] = v
@@ -30,16 +32,33 @@ func TestLoadConfigDefaults(t *testing.T) {
 	require.Equal(t, 50, cfg.Editor.DailyLimit)
 	require.Equal(t, 120*time.Second, cfg.HTTP.WriteTimeout)
 	require.Equal(t, "X-Agent-Scope", cfg.Agent.ScopeHeader)
+	require.Equal(t, "claude-haiku-5-5", cfg.Concierge.ClaudeModel)
+	require.Equal(t, "jev-1.14.0", cfg.Concierge.JevModel)
+	require.Equal(t, 0.70, cfg.Concierge.RouteMin)
+	require.Empty(t, cfg.Concierge.JevAPIKey)
+}
+
+func TestLoadConfigReadsDevelopers(t *testing.T) {
+	cfg, err := app.LoadConfig(environment(map[string]string{"MNEME_CONCIERGE_DEVELOPER_IDS": "0190c1c0-0000-7000-8000-000000000001, 0190c1c0-0000-7000-8000-000000000002"}))
+	require.NoError(t, err)
+	devs, err := cfg.Concierge.Developers()
+	require.NoError(t, err)
+	require.Len(t, devs, 2)
 }
 
 func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 	for key, value := range map[string]string{
-		"MNEME_PUBLIC_ORIGIN":          "https://mneme.test/app",
-		"MNEME_EDITOR_GEMINI_MODEL":    "../other",
-		"MNEME_EDITOR_GEMINI_ENDPOINT": "ftp://x",
-		"MNEME_EDITOR_DAILY_LIMIT":     "0",
-		"MNEME_CARDS_TIMEOUT":          "-1s",
-		"MNEME_AUTH_SCOPE_HEADER":      " ",
+		"MNEME_PUBLIC_ORIGIN":           "https://mneme.test/app",
+		"MNEME_EDITOR_GEMINI_MODEL":     "../other",
+		"MNEME_EDITOR_GEMINI_ENDPOINT":  "ftp://x",
+		"MNEME_EDITOR_DAILY_LIMIT":      "0",
+		"MNEME_CARDS_TIMEOUT":           "-1s",
+		"MNEME_AUTH_SCOPE_HEADER":       " ",
+		"MNEME_CONCIERGE_DEVELOPER_IDS": "admin",
+		"MNEME_CONCIERGE_ROUTE_MIN":     "1.5",
+		"MNEME_CONCIERGE_CLAUDE_EFFORT": "huge",
+		"MNEME_CONCIERGE_WEBHOOK_URL":   "ftp://x",
+		"MNEME_CONCIERGE_DATABASE_URL":  "",
 	} {
 		t.Run(key, func(t *testing.T) {
 			_, err := app.LoadConfig(environment(map[string]string{key: value}))
@@ -49,7 +68,15 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 }
 
 func TestLoadConfigNeverPrintsTheKey(t *testing.T) {
-	_, err := app.LoadConfig(environment(map[string]string{"MNEME_EDITOR_GEMINI_API_KEY": "AIza-secret", "MNEME_EDITOR_DAILY_LIMIT": "0"}))
+	_, err := app.LoadConfig(environment(map[string]string{
+		"MNEME_EDITOR_GEMINI_API_KEY":       "AIza-secret",
+		"MNEME_CONCIERGE_ANTHROPIC_API_KEY": "sk-ant-secret",
+		"MNEME_CONCIERGE_JEV_API_KEY":       "jev-secret",
+		"MNEME_EDITOR_DAILY_LIMIT":          "0",
+		"MNEME_CONCIERGE_DAILY_LIMIT":       "0",
+	}))
 	require.Error(t, err)
-	require.NotContains(t, err.Error(), "AIza-secret")
+	for _, secret := range []string{"AIza-secret", "sk-ant-secret", "jev-secret"} {
+		require.NotContains(t, err.Error(), secret)
+	}
 }

@@ -1,10 +1,12 @@
 ## mneme-assistant
 
 AI around mneme decks: the MCP server agents use to read and change decks,
-the deck format guide (`SKILL.md`) for any chat or agent, and the Gemini
-assistant in the deck JSON editor. Shared Go code comes from
-[mneme-kit](../kit), gRPC contracts from [mneme-contracts](../contracts); the
-stack runs from [mneme-infra](../infra).
+the deck format guide (`SKILL.md`) for any chat or agent, the Gemini
+assistant in the deck JSON editor and the assistant chat that triages user
+reports and does deck work on request. Shared Go code comes from
+[mneme-kit](../kit), gRPC contracts from [mneme-contracts](../contracts),
+model clients from [mneme-ai](../ai); the stack runs from
+[mneme-infra](../infra).
 
 ## modules
 
@@ -21,6 +23,12 @@ stack runs from [mneme-infra](../infra).
   answer is a reply and, when changes were asked, the complete new document.
   The web app shows the difference and the user applies or rejects it; cards
   never sees an unchecked document.
+- `concierge` — the assistant chat (see below). Stores conversations, the
+  classification of every message, reports for developers and pending
+  confirmations in its own `assistant` database.
+- `deckops` — deck operations shared by `tools` and `concierge`: one retry on
+  a stale version, the AI lock as a refusal, plans for document changes. It is
+  a plain package, so the modules still never import each other.
 
 ## http
 
@@ -31,7 +39,17 @@ stack runs from [mneme-infra](../infra).
 | `POST/GET/DELETE /mcp` | gateway with an agent token | MCP endpoint, see below |
 | `GET /api/assistant/status` | via gateway | `{"enabled","remaining","daily"}` |
 | `POST /api/assistant/editor` | via gateway | `{"mode":"edit"\|"import","document","messages":[{"role":"user"\|"model","text"}]}` → `{"reply","document"\|null,"remaining"}` |
+| `GET /api/assistant/chat/status` | via gateway | `{"enabled","actions","developer","remaining","daily"}` |
+| `GET /api/assistant/chat` | via gateway | the current conversation `{"conversationId","messages":[{"id","role","text","createdAt"}]}` |
+| `POST /api/assistant/chat` | via gateway | `{"conversationId","new","text","page":{"route","deckId"},"clientErrors":[…],"appVersion"}` → `{"conversationId","reply","route","clarify","pending","reported"}`; 422 invalid, 429 daily limit, 503 off or busy |
+| `POST /api/assistant/chat/actions/{id}` | via gateway | `{"approve":true\|false}` confirms or cancels a pending deletion |
+| `GET /api/assistant/reports?status=` | developers | reports, newest first; 404 for everyone else |
+| `PATCH /api/assistant/reports/{id}` | developers | `{"status":"seen"\|"fixed"\|"wontfix"}` |
 | `GET /healthz` | internal | liveness |
+
+gRPC on `MNEME_GRPC_ADDR`: `mneme.assistant.v1.UserDataService/DeleteUserData`
+removes a user's conversations, classifications, reports and pending actions;
+mneme-users calls it when an account is deleted.
 
 ## mcp tools
 
@@ -69,6 +87,47 @@ reason; anything else is logged and reported as a generic failure.
 - the free Gemini tier may use requests to improve Google's models; the web
   app says so next to the assistant
 
+## assistant chat
+
+One chat for two jobs: doing deck work on request and taking reports.
+
+1. Every message is classified by Jev (TypeSafe AI) with five questions: the
+   route (asked twice with the options in reverse order, the probabilities
+   are averaged, because the model leans to the first option), the tone,
+   whether it is about something in mneme and whether the target is clear.
+2. Plain code decides from the scores (`domain.Decide`): `ui_bug` and
+   `edge_case` become a report for developers, `business_blocked` and
+   `request` go to Claude with deck tools, `noise` gets a polite short reply,
+   and an unclear message gets one short question. Tone is its own axis: anger,
+   swearing or sarcasm never turn a real complaint into noise. After one
+   question the chat stops asking and takes the most likely real route,
+   marked as uncertain.
+3. Claude (Haiku by default) works through the same deck operations as the
+   MCP server, so ownership and the AI lock hold. Deleting cards or a deck
+   only prepares a pending action; the user confirms it with a button within
+   ten minutes. When Claude cannot finish, the chat files a `failed_task`
+   report.
+4. Replies are templates in `internal/concierge/replies/uk.json`, several
+   variants per situation, picked by the message id so a retry gives the same
+   text.
+5. Reports keep the route scores, tone, page, recent failed API calls of the
+   web app, the user agent, app version and the last messages. Developers
+   (`MNEME_CONCIERGE_DEVELOPER_IDS`) see them on the «Звернення» page; an
+   optional webhook posts only the kind and a link, never the user's text.
+
+Without the Jev key the chat is off and the web app hides it. Without the
+Anthropic key it still triages and escalates but answers requests with a
+template instead of acting. Conversations older than the retention period are
+deleted by a background job.
+
+The labelled eval set is `internal/concierge/eval/testdata/eval.jsonl`
+(141 messages, 48 of them hard: sarcasm, swearing, surzhyk, Russian, English,
+prompt injection, answers to clarifying questions). `go test` checks its
+format and the scoring code; `task eval` runs it against the real Jev and
+fails unless no real complaint lands in noise, routed accuracy is at least
+0.9 and at most 15% of messages get a clarifying question. Set
+`MNEME_EVAL_REPORT=path.json` to keep the full report.
+
 ## config
 
 | env | default |
@@ -83,13 +142,29 @@ reason; anything else is logged and reported as a generic failure.
 | `MNEME_EDITOR_TIMEOUT` | `90s` |
 | `MNEME_EDITOR_DAILY_LIMIT` / `_PER_MINUTE` | `50` / `8` |
 | `MNEME_EDITOR_MAX_DOCUMENT_BYTES` / `_MAX_OUTPUT_TOKENS` | `300000` / `32768` |
+| `MNEME_GRPC_ADDR` | `:9090` |
+| `MNEME_CONCIERGE_DATABASE_URL` | required |
+| `MNEME_CONCIERGE_JEV_API_KEY` | empty: chat off |
+| `MNEME_CONCIERGE_JEV_MODEL` / `_JEV_ENDPOINT` / `_JEV_TIMEOUT` | `jev-1.14.0` / `https://api.typesafe.ai` / `8s` |
+| `MNEME_CONCIERGE_ANTHROPIC_API_KEY` | empty: the chat does not act on decks |
+| `MNEME_CONCIERGE_CLAUDE_MODEL` / `_CLAUDE_EFFORT` / `_CLAUDE_TIMEOUT` / `_CLAUDE_MAX_STEPS` | `claude-haiku-5-5` / `medium` / `60s` / `8` |
+| `MNEME_CONCIERGE_ROUTE_MIN` / `_ROUTE_MARGIN` | `0.70` / `0.20`: a route below this probability or margin gets a question |
+| `MNEME_CONCIERGE_NOISE_MIN` / `_NOISE_ABOUT_MAX` | `0.85` / `0.25`: noise only when this sure and this far from mneme |
+| `MNEME_CONCIERGE_ABOUT_REAL_MIN` / `_TARGET_MIN` | `0.50` / `0.40` |
+| `MNEME_CONCIERGE_DAILY_LIMIT` / `_MAX_TEXT` / `_MAX_BODY_BYTES` / `_HISTORY_TURNS` | `100` / `2000` / `65536` / `8` |
+| `MNEME_CONCIERGE_CONVERSATION_TTL` / `_ACTION_TTL` / `_RETENTION` / `_CLEANUP_EVERY` | `24h` / `10m` / `2160h` / `1h` |
+| `MNEME_CONCIERGE_DEVELOPER_IDS` | comma-separated user ids that see reports |
+| `MNEME_CONCIERGE_WEBHOOK_URL` / `_WEBHOOK_FORMAT` / `_WEBHOOK_TIMEOUT` | empty / `text` or `slack` / `5s` |
 | `MNEME_LOG_*`, `MNEME_HTTP_*`, `MNEME_TELEMETRY_*` | as in mneme-cards (service name `mneme-assistant`) |
 
 ## development
 
 ```
-task run        # needs cards on 127.0.0.1:9091
+task run                # needs cards on 127.0.0.1:9091 and the assistant database
 task test
+task test:integration   # Postgres tests against the infra database
+task eval               # concierge eval against the real Jev, needs MNEME_CONCIERGE_JEV_API_KEY
+task generate:sqlc
 task lint
 task docker
 ```

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	conciergeconfig "github.com/aretedu/mneme-assistant/internal/concierge/config"
+	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/service"
 )
 
@@ -21,10 +23,12 @@ var defaults = map[string]string{
 
 type Config struct {
 	service.Base
-	Agent        AgentConfig    `envPrefix:"AUTH_"`
-	Cards        service.Client `envPrefix:"CARDS_"`
-	Editor       EditorConfig   `envPrefix:"EDITOR_"`
-	PublicOrigin string         `env:"PUBLIC_ORIGIN,required,notEmpty"`
+	GRPC         grpcx.ServerConfig     `envPrefix:"GRPC_"`
+	Agent        AgentConfig            `envPrefix:"AUTH_"`
+	Concierge    conciergeconfig.Config `envPrefix:"CONCIERGE_"`
+	Cards        service.Client         `envPrefix:"CARDS_"`
+	Editor       EditorConfig           `envPrefix:"EDITOR_"`
+	PublicOrigin string                 `env:"PUBLIC_ORIGIN,required,notEmpty"`
 }
 
 type AgentConfig struct {
@@ -49,7 +53,9 @@ func LoadConfig(environment map[string]string) (Config, error) {
 func (c Config) Validate() error {
 	return errors.Join(
 		c.Base.Validate(),
+		c.GRPC.Validate(),
 		c.Agent.Validate(),
+		c.Concierge.Validate(),
 		c.Cards.Validate("cards"),
 		c.Editor.Validate(),
 		validOrigin(c.PublicOrigin),

@@ -1,0 +1,227 @@
+package postgres
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/postgres/sqlc"
+	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
+	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
+)
+
+type Querier = dbgen.DBTX
+
+type Repository struct {
+	queries *dbgen.Queries
+}
+
+var _ usecase.Repository = (*Repository)(nil)
+
+func NewRepository(db Querier) *Repository {
+	return &Repository{queries: dbgen.New(db)}
+}
+
+func conversation(c dbgen.ConciergeConversation) domain.Conversation {
+	return domain.Conversation{ID: c.ID, UserID: c.UserID, Awaiting: domain.Awaiting(c.Awaiting), PendingText: c.PendingText, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
+}
+
+func notFound(err error, what string) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrNotFound
+	}
+	return fmt.Errorf("%s: %w", what, err)
+}
+
+func (r *Repository) LatestConversation(ctx context.Context, userID uuid.UUID, since time.Time) (domain.Conversation, error) {
+	c, err := r.queries.LatestConversation(ctx, dbgen.LatestConversationParams{UserID: userID, UpdatedAt: since})
+	if err != nil {
+		return domain.Conversation{}, notFound(err, "select latest conversation")
+	}
+	return conversation(c), nil
+}
+
+func (r *Repository) GetConversation(ctx context.Context, userID, id uuid.UUID) (domain.Conversation, error) {
+	c, err := r.queries.GetConversation(ctx, dbgen.GetConversationParams{ID: id, UserID: userID})
+	if err != nil {
+		return domain.Conversation{}, notFound(err, "select conversation")
+	}
+	return conversation(c), nil
+}
+
+func (r *Repository) InsertConversation(ctx context.Context, c domain.Conversation) error {
+	err := r.queries.InsertConversation(ctx, dbgen.InsertConversationParams{
+		ID: c.ID, UserID: c.UserID, Awaiting: string(c.Awaiting), PendingText: c.PendingText, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("insert conversation: %w", err)
+	}
+	return nil
+}
+
+func (r *Repository) UpdateConversation(ctx context.Context, c domain.Conversation) error {
+	n, err := r.queries.UpdateConversation(ctx, dbgen.UpdateConversationParams{
+		ID: c.ID, UserID: c.UserID, Awaiting: string(c.Awaiting), PendingText: c.PendingText, UpdatedAt: c.UpdatedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("update conversation: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repository) InsertMessage(ctx context.Context, m domain.Message) error {
+	err := r.queries.InsertMessage(ctx, dbgen.InsertMessageParams{
+		ID: m.ID, ConversationID: m.ConversationID, UserID: m.UserID, Role: string(m.Role), Text: m.Text, CreatedAt: m.CreatedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("insert message: %w", err)
+	}
+	return nil
+}
+
+func (r *Repository) RecentMessages(ctx context.Context, conversationID uuid.UUID, limit int) ([]domain.Message, error) {
+	rows, err := r.queries.RecentMessages(ctx, dbgen.RecentMessagesParams{ConversationID: conversationID, Limit: int32(limit)})
+	if err != nil {
+		return nil, fmt.Errorf("select messages: %w", err)
+	}
+	out := make([]domain.Message, 0, len(rows))
+	for _, m := range rows {
+		out = append(out, domain.Message{ID: m.ID, ConversationID: m.ConversationID, UserID: m.UserID, Role: domain.Role(m.Role), Text: m.Text, CreatedAt: m.CreatedAt})
+	}
+	return out, nil
+}
+
+func (r *Repository) CountUserMessagesSince(ctx context.Context, userID uuid.UUID, since time.Time) (int, error) {
+	n, err := r.queries.CountUserMessagesSince(ctx, dbgen.CountUserMessagesSinceParams{UserID: userID, CreatedAt: since})
+	if err != nil {
+		return 0, fmt.Errorf("count messages: %w", err)
+	}
+	return int(n), nil
+}
+
+type storedScores struct {
+	Route map[domain.Route]float64 `json:"route"`
+	Tone  map[domain.Tone]float64  `json:"tone"`
+}
+
+func (r *Repository) InsertClassification(ctx context.Context, c domain.Classification) error {
+	scores, err := json.Marshal(storedScores{Route: c.Scores.Route, Tone: c.Scores.ToneProbs})
+	if err != nil {
+		return fmt.Errorf("encode scores: %w", err)
+	}
+	err = r.queries.InsertClassification(ctx, dbgen.InsertClassificationParams{
+		MessageID: c.MessageID, UserID: c.UserID, Classifier: c.Scores.Classifier, Model: c.Scores.Model, Scores: scores,
+		Tone: string(c.Scores.Tone), AboutMneme: c.Scores.AboutMneme, HasTarget: c.Scores.HasTarget,
+		Route: string(c.Decision.Route), Clarify: string(c.Decision.Clarify), Uncertain: c.Decision.Uncertain, Reason: c.Decision.Reason,
+		LatencyMs: int32(c.Scores.Latency.Milliseconds()), CreatedAt: c.CreatedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("insert classification: %w", err)
+	}
+	return nil
+}
+
+func (r *Repository) InsertReport(ctx context.Context, rep domain.Report) error {
+	info, err := json.Marshal(rep.Context)
+	if err != nil {
+		return fmt.Errorf("encode report context: %w", err)
+	}
+	err = r.queries.InsertReport(ctx, dbgen.InsertReportParams{
+		ID: rep.ID, UserID: rep.UserID, ConversationID: rep.ConversationID, Kind: string(rep.Kind), Status: string(rep.Status),
+		Title: rep.Title, Summary: rep.Summary, Context: info, CreatedAt: rep.CreatedAt, UpdatedAt: rep.UpdatedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("insert report: %w", err)
+	}
+	return nil
+}
+
+func (r *Repository) ListReports(ctx context.Context, status domain.ReportStatus, limit int) ([]domain.Report, error) {
+	rows, err := r.queries.ListReports(ctx, dbgen.ListReportsParams{Status: string(status), RowLimit: int32(limit)})
+	if err != nil {
+		return nil, fmt.Errorf("select reports: %w", err)
+	}
+	out := make([]domain.Report, 0, len(rows))
+	for _, row := range rows {
+		var info domain.ReportContext
+		if err := json.Unmarshal(row.Context, &info); err != nil {
+			return nil, fmt.Errorf("decode report context: %w", err)
+		}
+		out = append(out, domain.Report{
+			ID: row.ID, UserID: row.UserID, ConversationID: row.ConversationID, Kind: domain.ReportKind(row.Kind), Status: domain.ReportStatus(row.Status),
+			Title: row.Title, Summary: row.Summary, Context: info, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		})
+	}
+	return out, nil
+}
+
+func (r *Repository) UpdateReportStatus(ctx context.Context, id uuid.UUID, status domain.ReportStatus, at time.Time) error {
+	n, err := r.queries.UpdateReportStatus(ctx, dbgen.UpdateReportStatusParams{ID: id, Status: string(status), UpdatedAt: at})
+	if err != nil {
+		return fmt.Errorf("update report: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repository) InsertPendingAction(ctx context.Context, a domain.PendingAction) error {
+	cardIDs, questions := a.CardIDs, a.Questions
+	if cardIDs == nil {
+		cardIDs = []string{}
+	}
+	if questions == nil {
+		questions = []string{}
+	}
+	err := r.queries.InsertPendingAction(ctx, dbgen.InsertPendingActionParams{
+		ID: a.ID, UserID: a.UserID, ConversationID: a.ConversationID, Kind: string(a.Kind), DeckID: a.DeckID, DeckName: a.DeckName,
+		CardIds: cardIDs, Questions: questions, ExpiresAt: a.ExpiresAt, CreatedAt: a.CreatedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("insert pending action: %w", err)
+	}
+	return nil
+}
+
+func (r *Repository) TakePendingAction(ctx context.Context, userID, id uuid.UUID) (domain.PendingAction, error) {
+	a, err := r.queries.TakePendingAction(ctx, dbgen.TakePendingActionParams{ID: id, UserID: userID})
+	if err != nil {
+		return domain.PendingAction{}, notFound(err, "take pending action")
+	}
+	return domain.PendingAction{
+		ID: a.ID, UserID: a.UserID, ConversationID: a.ConversationID, Kind: domain.ActionKind(a.Kind), DeckID: a.DeckID, DeckName: a.DeckName,
+		CardIDs: a.CardIds, Questions: a.Questions, ExpiresAt: a.ExpiresAt, CreatedAt: a.CreatedAt,
+	}, nil
+}
+
+func (r *Repository) DeleteUserData(ctx context.Context, userID uuid.UUID) (int, error) {
+	reports, err := r.queries.DeleteUserReports(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("delete reports: %w", err)
+	}
+	if _, err := r.queries.DeleteUserClassifications(ctx, userID); err != nil {
+		return 0, fmt.Errorf("delete classifications: %w", err)
+	}
+	conversations, err := r.queries.DeleteUserConversations(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("delete conversations: %w", err)
+	}
+	return int(reports + conversations), nil
+}
+
+func (r *Repository) DeleteConversationsBefore(ctx context.Context, before time.Time) (int, error) {
+	n, err := r.queries.DeleteConversationsBefore(ctx, before)
+	if err != nil {
+		return 0, fmt.Errorf("delete old conversations: %w", err)
+	}
+	return int(n), nil
+}

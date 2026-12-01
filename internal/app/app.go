@@ -7,13 +7,20 @@ import (
 	"net/http"
 	"time"
 
+	"google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+
 	"github.com/aretedu/mneme-ai/gemini"
+	"github.com/aretedu/mneme-assistant/internal/concierge"
+	"github.com/aretedu/mneme-assistant/internal/deckops"
 	"github.com/aretedu/mneme-assistant/internal/deckops/cards"
 	"github.com/aretedu/mneme-assistant/internal/editor"
 	"github.com/aretedu/mneme-assistant/internal/skill"
 	"github.com/aretedu/mneme-assistant/internal/tools"
+	assistantv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/assistant/v1"
 	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
 	"github.com/aretedu/mneme-kit/auth"
+	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/service"
 )
 
@@ -41,6 +48,11 @@ func summary(cfg *Config) []any {
 		"public_origin", cfg.PublicOrigin,
 		"gemini_model", cfg.Editor.GeminiModel,
 		"editor_enabled", cfg.Editor.GeminiAPIKey != "",
+		"grpc_addr", cfg.GRPC.Addr,
+		"concierge_classifier", cfg.Concierge.JevAPIKey != "",
+		"concierge_actions", cfg.Concierge.AnthropicAPIKey != "",
+		"concierge_claude_model", cfg.Concierge.ClaudeModel,
+		"concierge_webhook", cfg.Concierge.WebhookURL != "",
 	}
 }
 
@@ -54,7 +66,8 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		return service.App{}, err
 	}
 
-	toolsModule := tools.New(cards.New(cardsv1.NewAgentServiceClient(cardsConn), cfg.Cards.Timeout), tools.Options{
+	cardsClient := cards.New(cardsv1.NewAgentServiceClient(cardsConn), cfg.Cards.Timeout)
+	toolsModule := tools.New(cardsClient, tools.Options{
 		Version:      version,
 		UserHeader:   cfg.Auth.UserIDHeader,
 		ScopeHeader:  cfg.Agent.ScopeHeader,
@@ -82,7 +95,21 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		MaxMessages:    30,
 		MaxMessageText: 4000,
 	}, time.Now)
-	slog.InfoContext(ctx, "modules ready", "modules", []string{"skill", "tools", "editor"})
+	conciergePool, err := rt.Postgres(ctx, "concierge", cfg.Concierge.DatabaseURL)
+	if err != nil {
+		return service.App{}, err
+	}
+	conciergeModule, err := concierge.New(cfg.Concierge, conciergePool, deckops.New(cardsClient), skillModule.Markdown(), cfg.PublicOrigin)
+	if err != nil {
+		return service.App{}, fmt.Errorf("init concierge module: %w", err)
+	}
+	if cfg.Concierge.JevAPIKey == "" {
+		slog.WarnContext(ctx, "concierge disabled: no jev api key")
+	}
+	if cfg.Concierge.AnthropicAPIKey == "" {
+		slog.WarnContext(ctx, "concierge actions disabled: no anthropic api key")
+	}
+	slog.InfoContext(ctx, "modules ready", "modules", []string{"skill", "tools", "editor", "concierge"})
 
 	signedIn := service.Router{Mux: http.NewServeMux(), Middleware: auth.TrustedHeader(cfg.Auth.UserIDHeader)}
 	mux := signedIn.Mux
@@ -90,5 +117,15 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	skillModule.Routes(mux)
 	toolsModule.Routes(signedIn)
 	editor.NewHandler(editorService, int64(cfg.Editor.MaxDocumentBytes)+64<<10).Routes(signedIn)
-	return service.App{HTTP: service.Handler(mux)}, nil
+	conciergeModule.Routes(signedIn)
+
+	srv := grpcx.NewServer()
+	assistantv1.RegisterUserDataServiceServer(srv, userData{concierge: conciergeModule})
+	healthpb.RegisterHealthServer(srv, health.NewServer())
+	return service.App{
+		HTTP:       service.Handler(mux),
+		GRPC:       srv,
+		GRPCConfig: cfg.GRPC,
+		Workers:    []func(context.Context) error{conciergeModule.Run},
+	}, nil
 }

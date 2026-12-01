@@ -1,0 +1,112 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+	"uuid"
+
+	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
+)
+
+type Config struct {
+	DatabaseURL     string        `env:"DATABASE_URL,required,notEmpty"`
+	JevAPIKey       string        `env:"JEV_API_KEY"`
+	JevModel        string        `env:"JEV_MODEL" envDefault:"jev-1.14.0"`
+	JevEndpoint     string        `env:"JEV_ENDPOINT" envDefault:"https://api.typesafe.ai"`
+	JevTimeout      time.Duration `env:"JEV_TIMEOUT" envDefault:"8s"`
+	AnthropicAPIKey string        `env:"ANTHROPIC_API_KEY"`
+	ClaudeModel     string        `env:"CLAUDE_MODEL" envDefault:"claude-haiku-5-5"`
+	ClaudeEffort    string        `env:"CLAUDE_EFFORT" envDefault:"medium"`
+	ClaudeTimeout   time.Duration `env:"CLAUDE_TIMEOUT" envDefault:"60s"`
+	ClaudeMaxSteps  int           `env:"CLAUDE_MAX_STEPS" envDefault:"8"`
+	RouteMin        float64       `env:"ROUTE_MIN" envDefault:"0.70"`
+	RouteMargin     float64       `env:"ROUTE_MARGIN" envDefault:"0.20"`
+	NoiseMin        float64       `env:"NOISE_MIN" envDefault:"0.85"`
+	NoiseAboutMax   float64       `env:"NOISE_ABOUT_MAX" envDefault:"0.25"`
+	AboutRealMin    float64       `env:"ABOUT_REAL_MIN" envDefault:"0.50"`
+	TargetMin       float64       `env:"TARGET_MIN" envDefault:"0.40"`
+	DailyLimit      int           `env:"DAILY_LIMIT" envDefault:"100"`
+	MaxText         int           `env:"MAX_TEXT" envDefault:"2000"`
+	MaxBodyBytes    int64         `env:"MAX_BODY_BYTES" envDefault:"65536"`
+	HistoryTurns    int           `env:"HISTORY_TURNS" envDefault:"8"`
+	ConversationTTL time.Duration `env:"CONVERSATION_TTL" envDefault:"24h"`
+	ActionTTL       time.Duration `env:"ACTION_TTL" envDefault:"10m"`
+	Retention       time.Duration `env:"RETENTION" envDefault:"2160h"`
+	CleanupEvery    time.Duration `env:"CLEANUP_EVERY" envDefault:"1h"`
+	DeveloperIDs    []string      `env:"DEVELOPER_IDS" envSeparator:","`
+	WebhookURL      string        `env:"WEBHOOK_URL"`
+	WebhookFormat   string        `env:"WEBHOOK_FORMAT" envDefault:"text"`
+	WebhookTimeout  time.Duration `env:"WEBHOOK_TIMEOUT" envDefault:"5s"`
+}
+
+var efforts = []string{"low", "medium", "high", "xhigh", "max"}
+
+func (c Config) Thresholds() domain.Thresholds {
+	return domain.Thresholds{
+		RouteMin: c.RouteMin, Margin: c.RouteMargin, NoiseMin: c.NoiseMin,
+		NoiseAboutMax: c.NoiseAboutMax, AboutRealMin: c.AboutRealMin, TargetMin: c.TargetMin,
+	}
+}
+
+func (c Config) Developers() (map[uuid.UUID]bool, error) {
+	out := map[uuid.UUID]bool{}
+	for _, raw := range c.DeveloperIDs {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			continue
+		}
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return nil, fmt.Errorf("developer id %q is not a uuid", raw)
+		}
+		out[id] = true
+	}
+	return out, nil
+}
+
+func validURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
+}
+
+func (c Config) Validate() error {
+	var errs []error
+	if strings.TrimSpace(c.DatabaseURL) == "" {
+		errs = append(errs, errors.New("database url is required"))
+	}
+	if err := c.Thresholds().Validate(); err != nil {
+		errs = append(errs, err)
+	}
+	if !validURL(c.JevEndpoint) {
+		errs = append(errs, errors.New("jev endpoint must be an http(s) url"))
+	}
+	if strings.TrimSpace(c.JevModel) == "" || strings.TrimSpace(c.ClaudeModel) == "" {
+		errs = append(errs, errors.New("model names are required"))
+	}
+	if !slices.Contains(efforts, c.ClaudeEffort) {
+		errs = append(errs, errors.New("claude effort must be low, medium, high, xhigh or max"))
+	}
+	if c.JevTimeout <= 0 || c.ClaudeTimeout <= 0 || c.ConversationTTL <= 0 || c.ActionTTL <= 0 || c.Retention <= 0 || c.CleanupEvery <= 0 || c.WebhookTimeout <= 0 {
+		errs = append(errs, errors.New("durations must be positive"))
+	}
+	if c.ClaudeMaxSteps <= 0 || c.DailyLimit <= 0 || c.MaxText <= 0 || c.MaxBodyBytes <= 0 || c.HistoryTurns <= 0 {
+		errs = append(errs, errors.New("limits must be positive"))
+	}
+	if _, err := c.Developers(); err != nil {
+		errs = append(errs, err)
+	}
+	if c.WebhookURL != "" && !validURL(c.WebhookURL) {
+		errs = append(errs, errors.New("webhook url must be an http(s) url"))
+	}
+	if c.WebhookFormat != "text" && c.WebhookFormat != "slack" {
+		errs = append(errs, errors.New("webhook format must be text or slack"))
+	}
+	if err := errors.Join(errs...); err != nil {
+		return fmt.Errorf("concierge config: %w", err)
+	}
+	return nil
+}
