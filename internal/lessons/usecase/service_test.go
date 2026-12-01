@@ -108,6 +108,89 @@ func TestLessonRendersStepsRepeatsAndGaps(t *testing.T) {
 	want := 2*perPass + 3*1.0
 	require.InDelta(t, want, float64(written)/usecase.Rate, 0.01)
 	require.InDelta(t, want*1000, float64(got.DurationMs), 10)
+	require.Equal(t, []string{"cat", "dog"}, []string{got.Cards[0].Front, got.Cards[1].Front})
+}
+
+func TestLessonSaysOnlyTheListedCardsInTheirOrder(t *testing.T) {
+	f := newFixture(t, defaultConfig())
+	cards := twoCards()
+	gone := uuid.NewV7()
+	script, err := domain.Script{Cards: []uuid.UUID{cards.Cards[1].ID, gone, cards.Cards[0].ID}, Steps: []domain.Step{{Say: domain.Front}}}.Normalize(100)
+	require.NoError(t, err)
+	job := domain.NewLesson(uuid.NewV7(), owner, deck, script, now)
+	f.decks.EXPECT().Cards(mock.Anything, owner, deck, 0).Return(cards, nil).Once()
+	f.encoder.EXPECT().Stream(mock.Anything, usecase.Rate).Return(f.stream, nil).Once()
+	var said []string
+	f.speech.EXPECT().Render(mock.Anything, owner, mock.Anything, "").RunAndReturn(func(_ context.Context, _ uuid.UUID, text, _ string) (usecase.Audio, error) {
+		said = append(said, text)
+		return seconds(1), nil
+	}).Twice()
+	f.stream.EXPECT().Write(mock.Anything).Return(nil)
+	f.stream.EXPECT().Close().Return([]byte("ogg"), nil).Once()
+	f.files.EXPECT().Store(mock.Anything, owner, "Урок: Тварини", "audio/ogg", []byte("ogg")).Return(uuid.NewV7(), nil).Once()
+
+	got := run(t, f, job)
+
+	require.Equal(t, domain.StatusDone, got.Status)
+	require.Equal(t, []string{"dog", "cat"}, said)
+	require.Equal(t, []domain.LessonCard{{ID: cards.Cards[1].ID, Front: "dog"}, {ID: cards.Cards[0].ID, Front: "cat"}}, got.Cards)
+}
+
+func TestRebuildDropsCardsAndKeepsTheRest(t *testing.T) {
+	f := newFixture(t, defaultConfig())
+	a, b, c := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	script, err := domain.Script{Title: "Повторення", Order: domain.OrderShuffle, Seed: 7, Limit: 3, Steps: []domain.Step{{Say: domain.Back}}}.Normalize(100)
+	require.NoError(t, err)
+	old := domain.NewLesson(uuid.NewV7(), owner, deck, script, now)
+	old.Status = domain.StatusDone
+	old.Cards = []domain.LessonCard{{ID: c, Front: "c"}, {ID: a, Front: "a"}, {ID: b, Front: "b"}}
+	f.repo.EXPECT().Get(mock.Anything, owner, old.ID).Return(old, nil).Once()
+	f.repo.EXPECT().CountActive(mock.Anything, owner).Return(0, nil).Once()
+	f.decks.EXPECT().Cards(mock.Anything, owner, deck, 1).Return(twoCards(), nil).Once()
+	var inserted domain.Job
+	f.repo.EXPECT().Insert(mock.Anything, mock.Anything).Run(func(_ context.Context, j domain.Job) { inserted = j }).Return(nil).Once()
+
+	job, err := f.svc.Rebuild(context.Background(), owner, old.ID, []uuid.UUID{a, uuid.NewV7()})
+
+	require.NoError(t, err)
+	require.NotEqual(t, old.ID, job.ID)
+	require.Equal(t, []uuid.UUID{c, b}, inserted.Script.Cards)
+	require.Equal(t, domain.OrderDeck, inserted.Script.Order)
+	require.Equal(t, "Повторення", inserted.Title)
+	require.Equal(t, []domain.Step{{Say: domain.Back, Repeat: 1}}, inserted.Script.Steps)
+	require.Zero(t, inserted.Script.Seed)
+}
+
+func TestRebuildRefuses(t *testing.T) {
+	f := newFixture(t, defaultConfig())
+	ctx := context.Background()
+	script, err := domain.Script{}.Normalize(100)
+	require.NoError(t, err)
+	a := uuid.NewV7()
+
+	running := domain.NewLesson(uuid.NewV7(), owner, deck, script, now)
+	running.Status = domain.StatusRunning
+	running.Cards = []domain.LessonCard{{ID: a}}
+	f.repo.EXPECT().Get(mock.Anything, owner, running.ID).Return(running, nil).Once()
+	_, err = f.svc.Rebuild(ctx, owner, running.ID, nil)
+	require.ErrorIs(t, err, domain.ErrNotEditable)
+
+	legacy := domain.NewLesson(uuid.NewV7(), owner, deck, script, now)
+	legacy.Status = domain.StatusDone
+	f.repo.EXPECT().Get(mock.Anything, owner, legacy.ID).Return(legacy, nil).Once()
+	_, err = f.svc.Rebuild(ctx, owner, legacy.ID, nil)
+	require.ErrorIs(t, err, domain.ErrNotEditable)
+
+	whole := domain.NewLesson(uuid.NewV7(), owner, deck, script, now)
+	whole.Status = domain.StatusDone
+	whole.Cards = []domain.LessonCard{{ID: a}}
+	f.repo.EXPECT().Get(mock.Anything, owner, whole.ID).Return(whole, nil).Once()
+	_, err = f.svc.Rebuild(ctx, owner, whole.ID, []uuid.UUID{a})
+	require.ErrorIs(t, err, domain.ErrInvalid)
+
+	f.repo.EXPECT().Get(mock.Anything, owner, mock.Anything).Return(domain.Job{}, domain.ErrNotFound).Once()
+	_, err = f.svc.Rebuild(ctx, owner, uuid.NewV7(), nil)
+	require.ErrorIs(t, err, domain.ErrNotFound)
 }
 
 func TestLessonFailsWhenLibraryIsFull(t *testing.T) {

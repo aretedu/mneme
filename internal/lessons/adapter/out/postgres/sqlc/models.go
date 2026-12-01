@@ -26,4 +26,5 @@ type Job struct {
 	UpdatedAt  time.Time
 	StartedAt  *time.Time
 	FinishedAt *time.Time
+	Cards      []byte
 }

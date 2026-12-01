@@ -74,6 +74,7 @@ type Jobs interface {
 	Get(ctx context.Context, ownerID, id uuid.UUID) (domain.Job, error)
 	List(ctx context.Context, ownerID uuid.UUID) ([]domain.Job, error)
 	Remove(ctx context.Context, ownerID, id uuid.UUID) error
+	Rebuild(ctx context.Context, ownerID, id uuid.UUID, exclude []uuid.UUID) (domain.Job, error)
 }
 
 type Clock func() time.Time

@@ -26,6 +26,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("GET /api/audio/jobs/{id}", handle(h.get))
 	mux.Handle("DELETE /api/audio/jobs/{id}", handle(h.remove))
 	mux.Handle("POST /api/audio/lessons", handle(h.createLesson))
+	mux.Handle("POST /api/audio/lessons/{id}/rebuild", handle(h.rebuild))
 }
 
 func handle(fn httpx.HandlerFunc) http.Handler {
@@ -38,26 +39,30 @@ type lessonRequest struct {
 }
 
 type jobResponse struct {
-	ID         uuid.UUID      `json:"id"`
-	Kind       domain.Kind    `json:"kind"`
-	DeckID     uuid.UUID      `json:"deckId"`
-	Title      string         `json:"title"`
-	Status     domain.Status  `json:"status"`
-	Progress   int            `json:"progress"`
-	FileID     *uuid.UUID     `json:"fileId"`
-	URL        string         `json:"url,omitempty"`
-	DurationMs int64          `json:"durationMs"`
-	Error      string         `json:"error,omitempty"`
-	Script     *domain.Script `json:"script,omitempty"`
-	CreatedAt  time.Time      `json:"createdAt"`
-	FinishedAt *time.Time     `json:"finishedAt"`
+	ID         uuid.UUID           `json:"id"`
+	Kind       domain.Kind         `json:"kind"`
+	DeckID     uuid.UUID           `json:"deckId"`
+	Title      string              `json:"title"`
+	Status     domain.Status       `json:"status"`
+	Progress   int                 `json:"progress"`
+	FileID     *uuid.UUID          `json:"fileId"`
+	URL        string              `json:"url,omitempty"`
+	DurationMs int64               `json:"durationMs"`
+	Error      string              `json:"error,omitempty"`
+	Script     *domain.Script      `json:"script,omitempty"`
+	Cards      []domain.LessonCard `json:"cards"`
+	CreatedAt  time.Time           `json:"createdAt"`
+	FinishedAt *time.Time          `json:"finishedAt"`
 }
 
 func toResponse(j domain.Job) jobResponse {
 	out := jobResponse{
 		ID: j.ID, Kind: j.Kind, DeckID: j.DeckID, Title: j.Title, Status: j.Status, Progress: j.Progress,
-		FileID: j.FileID, DurationMs: j.DurationMs, Error: j.Error, Script: j.Script,
+		FileID: j.FileID, DurationMs: j.DurationMs, Error: j.Error, Script: j.Script, Cards: j.Cards,
 		CreatedAt: j.CreatedAt, FinishedAt: j.FinishedAt,
+	}
+	if out.Cards == nil {
+		out.Cards = []domain.LessonCard{}
 	}
 	if j.FileID != nil {
 		out.URL = "/api/drive/files/" + j.FileID.String() + "/content"
@@ -129,8 +134,34 @@ func (h *Handler) createLesson(w http.ResponseWriter, r *http.Request) error {
 	return httpx.WriteJSON(w, http.StatusAccepted, toResponse(job))
 }
 
+type rebuildRequest struct {
+	Exclude []uuid.UUID `json:"exclude"`
+}
+
+func (h *Handler) rebuild(w http.ResponseWriter, r *http.Request) error {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
+		return err
+	}
+	id, ok := httpx.PathUUID(r, "id")
+	if !ok {
+		return domain.ErrNotFound
+	}
+	req, err := httpx.DecodeJSON[rebuildRequest](w, r, h.maxBodyBytes)
+	if err != nil {
+		return err
+	}
+	job, err := h.jobs.Rebuild(r.Context(), userID, id, req.Exclude)
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusAccepted, toResponse(job))
+}
+
 func mapError(err error) *httpx.Error {
 	switch {
+	case errors.Is(err, domain.ErrNotEditable):
+		return httpx.NewError(http.StatusConflict, domain.ErrNotEditable.Error())
 	case errors.Is(err, domain.ErrNotFound):
 		return httpx.NewError(http.StatusNotFound, domain.ErrNotFound.Error())
 	case errors.Is(err, domain.ErrDeckNotFound):

@@ -41,7 +41,7 @@ WHERE id = (
     FOR UPDATE SKIP LOCKED
     LIMIT 1
 )
-RETURNING id, owner_id, kind, deck_id, title, config, status, progress, file_id, duration_ms, error, created_at, updated_at, started_at, finished_at
+RETURNING id, owner_id, kind, deck_id, title, config, status, progress, file_id, duration_ms, error, created_at, updated_at, started_at, finished_at, cards
 `
 
 func (q *Queries) ClaimJob(ctx context.Context, now time.Time) (Job, error) {
@@ -63,6 +63,7 @@ func (q *Queries) ClaimJob(ctx context.Context, now time.Time) (Job, error) {
 		&i.UpdatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.Cards,
 	)
 	return i, err
 }
@@ -111,8 +112,8 @@ const finishJob = `-- name: FinishJob :execrows
 UPDATE jobs
 SET status = $1::text, progress = $2::integer, file_id = $3::uuid,
     duration_ms = $4::bigint, error = $5::text,
-    title = $6::text, updated_at = $7, finished_at = $7
-WHERE id = $8 AND status IN ('queued', 'running')
+    title = $6::text, cards = $7::jsonb, updated_at = $8, finished_at = $8
+WHERE id = $9 AND status IN ('queued', 'running')
 `
 
 type FinishJobParams struct {
@@ -122,6 +123,7 @@ type FinishJobParams struct {
 	DurationMs int64
 	Error      string
 	Title      string
+	Cards      []byte
 	Now        time.Time
 	ID         uuid.UUID
 }
@@ -134,6 +136,7 @@ func (q *Queries) FinishJob(ctx context.Context, arg FinishJobParams) (int64, er
 		arg.DurationMs,
 		arg.Error,
 		arg.Title,
+		arg.Cards,
 		arg.Now,
 		arg.ID,
 	)
@@ -144,7 +147,7 @@ func (q *Queries) FinishJob(ctx context.Context, arg FinishJobParams) (int64, er
 }
 
 const getJob = `-- name: GetJob :one
-SELECT id, owner_id, kind, deck_id, title, config, status, progress, file_id, duration_ms, error, created_at, updated_at, started_at, finished_at
+SELECT id, owner_id, kind, deck_id, title, config, status, progress, file_id, duration_ms, error, created_at, updated_at, started_at, finished_at, cards
 FROM jobs
 WHERE owner_id = $1 AND id = $2
 `
@@ -173,6 +176,7 @@ func (q *Queries) GetJob(ctx context.Context, arg GetJobParams) (Job, error) {
 		&i.UpdatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.Cards,
 	)
 	return i, err
 }
@@ -208,7 +212,7 @@ func (q *Queries) InsertJob(ctx context.Context, arg InsertJobParams) error {
 }
 
 const listJobs = `-- name: ListJobs :many
-SELECT id, owner_id, kind, deck_id, title, config, status, progress, file_id, duration_ms, error, created_at, updated_at, started_at, finished_at
+SELECT id, owner_id, kind, deck_id, title, config, status, progress, file_id, duration_ms, error, created_at, updated_at, started_at, finished_at, cards
 FROM jobs
 WHERE owner_id = $1
 ORDER BY created_at DESC, id DESC
@@ -245,6 +249,7 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, erro
 			&i.UpdatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Cards,
 		); err != nil {
 			return nil, err
 		}

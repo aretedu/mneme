@@ -22,7 +22,7 @@ func TestJobLifecycle(t *testing.T) {
 	repo := postgres.NewRepository(pgtest.New(t, testDatabaseURLEnv, "audio", "migrations"))
 	ctx := context.Background()
 	owner, deck := uuid.NewV7(), uuid.NewV7()
-	script, err := domain.Script{Title: "Урок", Order: domain.OrderShuffle, Seed: 42}.Normalize(100)
+	script, err := domain.Script{Title: "Урок", Order: domain.OrderShuffle, Seed: 42, Cards: []uuid.UUID{uuid.NewV7(), uuid.NewV7()}}.Normalize(100)
 	require.NoError(t, err)
 	lesson := domain.NewLesson(uuid.NewV7(), owner, deck, script, base)
 	second := domain.NewLesson(uuid.NewV7(), owner, deck, script, base.Add(time.Second))
@@ -39,6 +39,7 @@ func TestJobLifecycle(t *testing.T) {
 	require.Equal(t, lesson.ID, claimed.ID)
 	require.Equal(t, domain.StatusRunning, claimed.Status)
 	require.Equal(t, script, *claimed.Script)
+	require.Empty(t, claimed.Cards)
 
 	require.NoError(t, repo.Progress(ctx, lesson.ID, 40, base.Add(2*time.Minute)))
 	n, err := repo.Requeue(ctx, base.Add(3*time.Minute))
@@ -51,6 +52,7 @@ func TestJobLifecycle(t *testing.T) {
 	require.Equal(t, lesson.ID, claimed.ID)
 	fileID := uuid.NewV7()
 	claimed.Status, claimed.Progress, claimed.FileID, claimed.DurationMs, claimed.Title = domain.StatusDone, 100, &fileID, 9000, "Тварини"
+	claimed.Cards = []domain.LessonCard{{ID: script.Cards[1], Front: "dog"}, {ID: script.Cards[0], Front: "cat"}}
 	require.NoError(t, repo.Finish(ctx, claimed, base.Add(5*time.Minute)))
 
 	got, err := repo.Get(ctx, owner, lesson.ID)
@@ -58,6 +60,7 @@ func TestJobLifecycle(t *testing.T) {
 	require.Equal(t, domain.StatusDone, got.Status)
 	require.Equal(t, "Тварини", got.Title)
 	require.Equal(t, &fileID, got.FileID)
+	require.Equal(t, claimed.Cards, got.Cards)
 	require.NotNil(t, got.FinishedAt)
 
 	canceled, err := repo.Cancel(ctx, owner, second.ID, base.Add(6*time.Minute))

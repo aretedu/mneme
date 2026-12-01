@@ -1,7 +1,9 @@
 package domain_test
 
 import (
+	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/stretchr/testify/require"
 
@@ -49,4 +51,24 @@ func TestScriptRejects(t *testing.T) {
 			require.ErrorIs(t, err, domain.ErrInvalid)
 		})
 	}
+}
+
+func TestScriptCardsMustBeDistinct(t *testing.T) {
+	id := uuid.NewV7()
+	_, err := domain.Script{Cards: []uuid.UUID{id, id}}.Normalize(10)
+	require.ErrorIs(t, err, domain.ErrInvalid)
+	_, err = domain.Script{Cards: []uuid.UUID{uuid.Nil()}}.Normalize(10)
+	require.ErrorIs(t, err, domain.ErrInvalid)
+	_, err = domain.Script{Cards: []uuid.UUID{uuid.NewV7(), uuid.NewV7()}}.Normalize(1)
+	require.ErrorIs(t, err, domain.ErrInvalid)
+	got, err := domain.Script{Cards: []uuid.UUID{id}}.Normalize(10)
+	require.NoError(t, err)
+	require.Equal(t, []uuid.UUID{id}, got.Cards)
+}
+
+func TestLessonCardLabelIsShortened(t *testing.T) {
+	long := strings.Repeat("я", domain.MaxCardLabel+10)
+	card := domain.NewLessonCard(uuid.NewV7(), "  a\n  b  ")
+	require.Equal(t, "a b", card.Front)
+	require.Len(t, []rune(domain.NewLessonCard(uuid.NewV7(), long).Front), domain.MaxCardLabel)
 }

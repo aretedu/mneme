@@ -82,6 +82,38 @@ func (s *Service) CreateLesson(ctx context.Context, ownerID, deckID uuid.UUID, s
 	return s.enqueue(ctx, domain.NewLesson(uuid.NewV7(), ownerID, deckID, script, s.now()))
 }
 
+func (s *Service) Rebuild(ctx context.Context, ownerID, id uuid.UUID, exclude []uuid.UUID) (domain.Job, error) {
+	if len(exclude) > s.cfg.MaxCards {
+		return domain.Job{}, &domain.ValidationError{Message: fmt.Sprintf("at most %d cards can be removed at once", s.cfg.MaxCards)}
+	}
+	job, err := s.repo.Get(ctx, ownerID, id)
+	if err != nil {
+		return domain.Job{}, err
+	}
+	if job.Status != domain.StatusDone || job.Script == nil || len(job.Cards) == 0 {
+		return domain.Job{}, domain.ErrNotEditable
+	}
+	drop := make(map[uuid.UUID]bool, len(exclude))
+	for _, c := range exclude {
+		drop[c] = true
+	}
+	keep := make([]uuid.UUID, 0, len(job.Cards))
+	for _, c := range job.Cards {
+		if !drop[c.ID] {
+			keep = append(keep, c.ID)
+		}
+	}
+	if len(keep) == 0 {
+		return domain.Job{}, &domain.ValidationError{Message: "keep at least one card in the lesson"}
+	}
+	script := *job.Script
+	script.Cards, script.Order, script.Limit, script.Seed = keep, domain.OrderDeck, 0, 0
+	if script.Title == "" {
+		script.Title = job.Title
+	}
+	return s.CreateLesson(ctx, ownerID, job.DeckID, script)
+}
+
 func (s *Service) Get(ctx context.Context, ownerID, id uuid.UUID) (domain.Job, error) {
 	return s.repo.Get(ctx, ownerID, id)
 }
@@ -245,17 +277,21 @@ func (s *Service) execute(parent context.Context, job domain.Job) {
 
 func (s *Service) lesson(ctx context.Context, job *domain.Job) (err error) {
 	script := *job.Script
-	deck, err := s.decks.Cards(ctx, job.OwnerID, job.DeckID, script.Limit)
+	fetch := script.Limit
+	if len(script.Cards) > 0 {
+		fetch = 0
+	}
+	deck, err := s.decks.Cards(ctx, job.OwnerID, job.DeckID, fetch)
 	if err != nil {
 		return err
 	}
-	if len(deck.Cards) == 0 {
+	cards := order(chosen(deck.Cards, script.Cards), script)
+	if len(cards) == 0 {
 		return domain.ErrEmptyDeck
 	}
 	if job.Title == "" {
 		job.Title = deck.Name
 	}
-	cards := order(deck.Cards, script)
 
 	stream, err := s.encoder.Stream(ctx, Rate)
 	if err != nil {
@@ -339,6 +375,10 @@ func (s *Service) lesson(ctx context.Context, job *domain.Job) (err error) {
 		return err
 	}
 	job.FileID = &fileID
+	job.Cards = make([]domain.LessonCard, 0, len(cards))
+	for _, card := range cards {
+		job.Cards = append(job.Cards, domain.NewLessonCard(card.ID, card.Front.Text))
+	}
 	job.DurationMs = int64(written) * 1000 / Rate
 	slog.InfoContext(ctx, "audio lesson rendered", "job_id", job.ID.String(), "cards", len(cards), "seconds", job.DurationMs/1000, "bytes", len(data))
 	return nil
@@ -360,6 +400,23 @@ func describe(err error) string {
 		return v.Message
 	}
 	return "the audio could not be generated, try again later"
+}
+
+func chosen(cards []Card, ids []uuid.UUID) []Card {
+	if len(ids) == 0 {
+		return cards
+	}
+	byID := make(map[uuid.UUID]Card, len(cards))
+	for _, c := range cards {
+		byID[c.ID] = c
+	}
+	out := make([]Card, 0, len(ids))
+	for _, id := range ids {
+		if c, ok := byID[id]; ok {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 func order(cards []Card, script domain.Script) []Card {

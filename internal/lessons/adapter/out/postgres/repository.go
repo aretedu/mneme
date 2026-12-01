@@ -113,6 +113,14 @@ func (r *Repository) Progress(ctx context.Context, id uuid.UUID, progress int, n
 }
 
 func (r *Repository) Finish(ctx context.Context, job domain.Job, now time.Time) error {
+	cards := job.Cards
+	if cards == nil {
+		cards = []domain.LessonCard{}
+	}
+	encoded, err := json.Marshal(cards)
+	if err != nil {
+		return fmt.Errorf("encode job cards: %w", err)
+	}
 	if _, err := r.queries.FinishJob(ctx, dbgen.FinishJobParams{
 		Status:     string(job.Status),
 		Progress:   int32(job.Progress),
@@ -120,6 +128,7 @@ func (r *Repository) Finish(ctx context.Context, job domain.Job, now time.Time) 
 		DurationMs: job.DurationMs,
 		Error:      job.Error,
 		Title:      job.Title,
+		Cards:      encoded,
 		Now:        now,
 		ID:         job.ID,
 	}); err != nil {
@@ -191,6 +200,9 @@ func toDomain(row dbgen.Job) (domain.Job, error) {
 		UpdatedAt:  row.UpdatedAt.UTC(),
 		StartedAt:  utc(row.StartedAt),
 		FinishedAt: utc(row.FinishedAt),
+	}
+	if err := json.Unmarshal(row.Cards, &job.Cards); err != nil {
+		return domain.Job{}, fmt.Errorf("decode job cards: %w", err)
 	}
 	switch job.Kind {
 	case domain.KindLesson:

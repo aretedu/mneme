@@ -19,6 +19,7 @@ var (
 	ErrTooLong      = errors.New("the lesson is too long")
 	ErrBusy         = errors.New("speech is busy")
 	ErrNothingToSay = errors.New("nothing to say")
+	ErrNotEditable  = errors.New("only a finished lesson that lists its cards can be edited; create it again")
 	ErrStorageFull  = errors.New("your library is full: delete files you no longer need to free up space")
 )
 
@@ -77,6 +78,7 @@ const (
 	MaxPause      = 10.0
 	MaxGap        = 10.0
 	MaxVoiceRef   = 80
+	MaxCardLabel  = 120
 )
 
 type Step struct {
@@ -87,15 +89,29 @@ type Step struct {
 }
 
 type Script struct {
-	Title  string  `json:"title"`
-	Order  Order   `json:"order"`
-	Limit  int     `json:"limit"`
-	Repeat int     `json:"repeat"`
-	Gap    float64 `json:"gap"`
-	Front  string  `json:"front,omitempty"`
-	Back   string  `json:"back,omitempty"`
-	Steps  []Step  `json:"steps"`
-	Seed   int64   `json:"seed,omitempty"`
+	Title  string      `json:"title"`
+	Order  Order       `json:"order"`
+	Limit  int         `json:"limit"`
+	Repeat int         `json:"repeat"`
+	Gap    float64     `json:"gap"`
+	Front  string      `json:"front,omitempty"`
+	Back   string      `json:"back,omitempty"`
+	Steps  []Step      `json:"steps"`
+	Seed   int64       `json:"seed,omitempty"`
+	Cards  []uuid.UUID `json:"cards,omitempty"`
+}
+
+type LessonCard struct {
+	ID    uuid.UUID `json:"id"`
+	Front string    `json:"front"`
+}
+
+func NewLessonCard(id uuid.UUID, front string) LessonCard {
+	front = strings.Join(strings.Fields(front), " ")
+	if runes := []rune(front); len(runes) > MaxCardLabel {
+		front = string(runes[:MaxCardLabel-1]) + "…"
+	}
+	return LessonCard{ID: id, Front: front}
 }
 
 func DefaultSteps() []Step {
@@ -131,6 +147,17 @@ func (s Script) Normalize(maxCards int) (Script, error) {
 	}
 	if bad(s.Gap, MaxGap) {
 		add("gap must be between 0 and %.0f seconds", MaxGap)
+	}
+	if len(s.Cards) > maxCards {
+		add("at most %d cards", maxCards)
+	}
+	seen := make(map[uuid.UUID]bool, len(s.Cards))
+	for _, id := range s.Cards {
+		if id == uuid.Nil() || seen[id] {
+			add("cards must be distinct card ids")
+			break
+		}
+		seen[id] = true
 	}
 	if err := voiceRef(s.Front); err != "" {
 		add("front voice %s", err)
@@ -189,6 +216,7 @@ type Job struct {
 	FileID     *uuid.UUID
 	DurationMs int64
 	Error      string
+	Cards      []LessonCard
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	StartedAt  *time.Time

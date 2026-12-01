@@ -93,6 +93,17 @@ speech feature. The chunk cache is internal and never shown as a file.
   (`{"say":"front"}`, `{"pause":2}`, each with an optional voice and repeat).
   Audio is streamed into the encoder, so memory stays flat; a lesson is capped
   by `MNEME_LESSONS_MAX_DURATION`.
+- A script may list `cards` (card ids, up to `MNEME_LESSONS_MAX_CARDS`): only
+  those cards are said, in that order, before `order` and `limit` apply; ids
+  no longer in the deck are skipped. A finished lesson records the cards it
+  said (`cards`: id and the front text, up to 120 characters).
+- `POST /api/audio/lessons/{id}/rebuild {"exclude":[cardId...]}` queues a new
+  lesson from a finished one without the excluded cards: same deck, steps,
+  voices and title, the recorded cards in their recorded order (a shuffled
+  lesson keeps its order). Cards whose text did not change come from the
+  chunk cache, so the model is not called for them. The old lesson and its
+  file stay. A lesson made before 2026-12-01 has no card list and answers
+  `409`; removing every card is `422`.
 - Jobs live in Postgres, workers claim them with `FOR UPDATE SKIP LOCKED`,
   report progress, and jobs that were running when the service stopped are
   queued again on start. `DELETE /api/audio/jobs/{id}` cancels a job or
@@ -114,6 +125,7 @@ when an account is deleted.
 | `POST /api/audio/registry/characters/{id}/copy` | copy to the caller, credit keeps the first author |
 | `POST /api/audio/preview` | `{"text","voice","params"}` → `audio/ogg` |
 | `POST /api/audio/lessons` | `{"deckId","script":{...}}` → job |
+| `POST /api/audio/lessons/{id}/rebuild` | `{"exclude":[cardId]}` → new job without those cards |
 | `GET /api/audio/jobs`, `GET/DELETE /api/audio/jobs/{id}` | jobs |
 
 `voice` is `voice:<id>`, `character:<uuid>` or empty (the default voice of the
@@ -130,6 +142,7 @@ detected language). A full library is `507`, a busy synthesizer `429`.
 | `MNEME_SPEECH_IDLE_UNLOAD` | `5m`; `0` keeps models loaded until the LRU evicts them |
 | `MNEME_SPEECH_MAX_TEXT_RUNES` / `_MAX_PREVIEW_RUNES` / `_MAX_CHARACTERS` | `2000` / `300` / `50` |
 | `MNEME_SPEECH_ESPEAK_PATH` / `_FFMPEG_PATH` / `_OPUS_BITRATE` | `espeak-ng` / `ffmpeg` / `24k` |
+| `MNEME_SPEECH_CACHE_BYTES` / `_CACHE_TTL` | `134217728` (128 MiB per user; `0` turns the cache off) / `720h` |
 | `MNEME_LESSONS_WORKERS` / `_MAX_ACTIVE` / `_MAX_CARDS` / `_MAX_DURATION` | `1` / `3` per user / `300` / `60m` |
 | `MNEME_DRIVE_GRPC_TARGET`, `MNEME_CARDS_GRPC_TARGET` | required |
 | `MNEME_LOG_*`, `MNEME_HTTP_*`, `MNEME_GRPC_*`, `MNEME_TELEMETRY_*`, `MNEME_AUTH_USER_ID_HEADER` | as in the other services |
@@ -142,7 +155,6 @@ service is limited to 1.5 GB by default (`MNEME_AUDIO_MEMORY`).
 ```
 task models             # once
 task test / task test:race / task lint
-| `MNEME_SPEECH_CACHE_BYTES` / `_CACHE_TTL` | `134217728` (128 MiB per user; `0` turns the cache off) / `720h` |
 task test:integration   # postgres + real models
 task generate           # sqlc + mockery
 task run
