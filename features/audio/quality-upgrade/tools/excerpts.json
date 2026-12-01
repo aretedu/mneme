@@ -1,0 +1,18 @@
+{
+  "uk": {
+    "deck": "Історія України",
+    "cards": [
+      ["Хто був першим президентом незалежної України?", "Леонід Кравчук, обраний у грудні тисяча дев'ятсот дев'яносто першого року."],
+      ["Що таке Запорозька Січ?", "Козацька організація і фортеця за дніпровськими порогами. Її зруйнували в тисяча сімсот сімдесят п'ятому році."],
+      ["Хто написав «Заповіт»?", "Тарас Шевченко, у Переяславі, коли тяжко хворів."]
+    ]
+  },
+  "en": {
+    "deck": "English vocabulary",
+    "cards": [
+      ["ubiquitous", "Present or found everywhere. Smartphones have become ubiquitous in modern life."],
+      ["to procrastinate", "To delay doing something, usually because it is unpleasant. I tend to procrastinate when a deadline feels far away."],
+      ["thorough", "Complete, careful, and paying attention to every detail. The doctor gave her a thorough examination."]
+    ]
+  }
+}
