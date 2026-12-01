@@ -35,6 +35,7 @@ features/
 | [deck-document](features/deck-document/FEATURE.md) | the mneme-deck JSON: import, export, the JSON editor |
 | [registry](features/registry/FEATURE.md) | sharing and publishing decks, plugins and characters, copies |
 | [library](features/library/FEATURE.md) | personal file storage, quotas, the library page |
+| [billing](features/billing/FEATURE.md) | plans, subscriptions, test payments, limits for storage and AI |
 | [audio](features/audio/FEATURE.md) | audio lessons, voice characters |
 | [poetry](features/poetry/FEATURE.md) | poems, stress marks, staged learning, drawn associations, own recordings (hidden in the UI) |
 | [ai-agents](features/ai-agents/FEATURE.md) | MCP server, OAuth and personal tokens, AI lock, SKILL.md |

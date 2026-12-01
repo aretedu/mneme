@@ -8,7 +8,7 @@ to object storage.
 
 ## Scope
 
-- quotas (128 MiB on the free plan), usage, file list, preview, deletion
+- quotas (from the plan in billing, 128 MiB free), usage, file list, preview, deletion
 - the gRPC file API other services use (upload, download, copy, delete)
 - releasing references in the owning service before a file is deleted
 - the library page sections: files, characters, plugins

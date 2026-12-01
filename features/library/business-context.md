@@ -1,8 +1,9 @@
 # Business context
 
 - One quota for everything keeps costs predictable and gives users one place
-  to clean up. The free plan is 128 MiB; `quotas.quota_bytes` can override it
-  per user for future plans.
+  to clean up. The quota is the storage of the user's plan
+  ([billing](../billing/FEATURE.md)): 128 MiB free, 2 GiB Plus, 10 GiB Pro;
+  `quotas.quota_bytes` can override it per user.
 - A file never exceeds the quota, even with concurrent uploads: space is
   reserved in the same transaction as the file row.
 - Only content types that cannot run script are accepted (images, audio): no
