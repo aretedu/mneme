@@ -97,6 +97,12 @@ services:
     volumes:
       - ../audio/internal/lessons/adapter/out/postgres/migrations:/migrations:ro
 
+  assistant-concierge-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://assistant:assistant@postgres:5432/assistant?sslmode=disable&x-migrations-table=concierge_schema_migrations", "up"]
+    volumes:
+      - ../assistant/internal/concierge/adapter/out/postgres/migrations:/migrations:ro
+
   poetry-poems-migrate:
     <<: *migrate
     command: ["-path=/migrations", "-database=postgres://poetry:poetry@postgres:5432/poetry?sslmode=disable&x-migrations-table=poems_schema_migrations", "up"]
@@ -158,6 +164,7 @@ services:
       MNEME_DRIVE_GRPC_TARGET: drive:9090
       MNEME_AUDIO_GRPC_TARGET: audio:9090
       MNEME_POETRY_GRPC_TARGET: poetry:9090
+      MNEME_ASSISTANT_GRPC_TARGET: assistant:9090
       MNEME_LOG_LEVEL: debug
       MNEME_TELEMETRY_SERVICE_NAME: mneme-users
       MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
@@ -179,6 +186,8 @@ services:
       drive:
         condition: service_started
       audio:
+        condition: service_started
+      assistant:
         condition: service_started
       victoria-metrics:
         condition: service_started
@@ -243,12 +252,19 @@ services:
       MNEME_PUBLIC_ORIGIN: ${MNEME_PUBLIC_ORIGIN:-http://localhost}
       MNEME_CARDS_GRPC_TARGET: cards:9090
       MNEME_EDITOR_GEMINI_API_KEY: ${MNEME_GEMINI_API_KEY:-}
+      MNEME_CONCIERGE_DATABASE_URL: postgres://assistant:assistant@postgres:5432/assistant?sslmode=disable
+      MNEME_CONCIERGE_JEV_API_KEY: ${MNEME_JEV_API_KEY:-}
+      MNEME_CONCIERGE_ANTHROPIC_API_KEY: ${MNEME_ANTHROPIC_API_KEY:-}
+      MNEME_CONCIERGE_DEVELOPER_IDS: ${MNEME_CONCIERGE_DEVELOPER_IDS:-}
+      MNEME_CONCIERGE_WEBHOOK_URL: ${MNEME_CONCIERGE_WEBHOOK_URL:-}
       MNEME_LOG_LEVEL: debug
       MNEME_TELEMETRY_SERVICE_NAME: mneme-assistant
       MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
       MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
       MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
     depends_on:
+      assistant-concierge-migrate:
+        condition: service_completed_successfully
       cards:
         condition: service_started
       victoria-metrics:

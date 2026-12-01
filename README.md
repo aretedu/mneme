@@ -79,6 +79,10 @@ Settings come from `.env` (ignored by git, see `.env.example`):
 | `MNEME_GOOGLE_ISSUER` | the mock provider |
 | `MNEME_GOOGLE_CLIENT_ID`, `MNEME_GOOGLE_CLIENT_SECRET` | the mock's dummy client |
 | `MNEME_GEMINI_API_KEY` | empty: the editor assistant is off; a key from Google AI Studio turns it on |
+| `MNEME_JEV_API_KEY` | empty: the assistant chat is off; a TypeSafe AI key turns on message classification |
+| `MNEME_ANTHROPIC_API_KEY` | empty: the chat still triages and escalates but cannot act on decks; an Anthropic key lets it create and edit decks and cards |
+| `MNEME_CONCIERGE_DEVELOPER_IDS` | comma-separated user ids that see the «Звернення» inbox |
+| `MNEME_CONCIERGE_WEBHOOK_URL` | optional; posts a link to each new report, never the user's text |
 
 Real Google: in Google Cloud Console configure the OAuth consent screen, create
 an OAuth client of type "Web application" with the redirect URI
