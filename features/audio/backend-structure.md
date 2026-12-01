@@ -11,6 +11,7 @@ lessons workers next to HTTP and gRPC (`service.App.Workers`).
 | `GET /api/audio/registry/characters`, `POST .../{id}/copy` | registry |
 | `POST /api/audio/preview` | `audio/ogg`, not stored, ≤ 300 characters |
 | `POST /api/audio/lessons` | lesson job |
+| `POST /api/audio/lessons/{id}/rebuild` | new lesson without the excluded cards (409 for a lesson without a card list) |
 | `GET /api/audio/jobs`, `GET/DELETE /api/audio/jobs/{id}` | jobs |
 
 A full library is 507, a busy synthesizer 429 (queue wait 10 s). gRPC:

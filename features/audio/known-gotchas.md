@@ -10,4 +10,12 @@
 - `espeak-ng` is GPL and runs as a separate process on purpose; do not link it.
 - Ukrainian stress is marked with `+` before a vowel; without it the model
   guesses.
+- A chunk's cache key covers the voice, model sha256, speed, expressiveness
+  and the run's text, not the code that processes it: bump `ChunkVersion` in
+  `internal/speech/usecase/chunks.go` when text normalization, trimming or
+  loudness changes, or users keep hearing old chunks until they expire.
+- Piper babbles on a run without final punctuation; every run is given a
+  period, so a word inside a sentence of another language falls in pitch.
+- Script decides the language: Latin is always English and Cyrillic always
+  Ukrainian, so a German word is read by an English voice.
 - Jobs that were running when the service stopped are queued again on start.
