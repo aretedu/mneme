@@ -7,11 +7,11 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/aretedu/mneme-ai/gemini"
+	"github.com/aretedu/mneme-assistant/internal/deckops/cards"
 	"github.com/aretedu/mneme-assistant/internal/editor"
-	"github.com/aretedu/mneme-assistant/internal/editor/gemini"
 	"github.com/aretedu/mneme-assistant/internal/skill"
 	"github.com/aretedu/mneme-assistant/internal/tools"
-	"github.com/aretedu/mneme-assistant/internal/tools/cards"
 	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
 	"github.com/aretedu/mneme-kit/auth"
 	"github.com/aretedu/mneme-kit/service"
@@ -66,13 +66,12 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 
 	var model editor.Model
 	if cfg.Editor.GeminiAPIKey != "" {
-		model = gemini.New(gemini.Config{
-			Endpoint:        cfg.Editor.GeminiEndpoint,
-			APIKey:          cfg.Editor.GeminiAPIKey,
-			Model:           cfg.Editor.GeminiModel,
-			Timeout:         cfg.Editor.Timeout,
-			MaxOutputTokens: cfg.Editor.MaxOutputTokens,
-		})
+		model = editor.FromGenerator(gemini.New(gemini.Config{
+			Endpoint: cfg.Editor.GeminiEndpoint,
+			APIKey:   cfg.Editor.GeminiAPIKey,
+			Model:    cfg.Editor.GeminiModel,
+			Timeout:  cfg.Editor.Timeout,
+		}), cfg.Editor.MaxOutputTokens)
 	} else {
 		slog.WarnContext(ctx, "editor assistant disabled: no gemini api key")
 	}

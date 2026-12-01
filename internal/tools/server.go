@@ -2,18 +2,16 @@ package tools
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
-	"strings"
 	"uuid"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
+	"github.com/aretedu/mneme-assistant/internal/deckops"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
 
@@ -36,7 +34,7 @@ type Options struct {
 }
 
 type Module struct {
-	cards   Cards
+	ops     *deckops.Ops
 	opts    Options
 	read    *mcp.Server
 	write   *mcp.Server
@@ -44,7 +42,7 @@ type Module struct {
 }
 
 func New(cards Cards, opts Options) *Module {
-	m := &Module{cards: cards, opts: opts}
+	m := &Module{ops: deckops.New(cards), opts: opts}
 	m.read = m.server(false)
 	m.write = m.server(true)
 	streamable := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
@@ -189,12 +187,9 @@ type decksOutput struct {
 }
 
 func (m *Module) listDecks(ctx context.Context, user uuid.UUID, _ bool, _ empty) (decksOutput, error) {
-	decks, err := m.cards.ListDecks(ctx, user)
+	decks, err := m.ops.ListDecks(ctx, user)
 	if err != nil {
 		return decksOutput{}, err
-	}
-	if decks == nil {
-		decks = []Deck{}
 	}
 	return decksOutput{Decks: decks}, nil
 }
@@ -210,24 +205,12 @@ type deckOutput struct {
 	Document map[string]any `json:"document"`
 }
 
-func decodeDocument(raw string) (map[string]any, error) {
-	var doc map[string]any
-	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
-		return nil, fmt.Errorf("decode deck document: %w", err)
-	}
-	return doc, nil
-}
-
 func (m *Module) getDeck(ctx context.Context, user uuid.UUID, _ bool, in deckInput) (deckOutput, error) {
-	doc, err := m.cards.GetDocument(ctx, user, strings.TrimSpace(in.DeckID))
+	v, err := m.ops.GetDeck(ctx, user, in.DeckID)
 	if err != nil {
 		return deckOutput{}, err
 	}
-	body, err := decodeDocument(doc.JSON)
-	if err != nil {
-		return deckOutput{}, err
-	}
-	return deckOutput{DeckID: doc.DeckID, Version: doc.Version, Locked: doc.Locked, Document: body}, nil
+	return deckOutput{DeckID: v.DeckID, Version: v.Version, Locked: v.Locked, Document: v.Document}, nil
 }
 
 type formatOutput struct {
@@ -249,27 +232,12 @@ type createdOutput struct {
 	Cards  int    `json:"cards"`
 }
 
-func encode(v any) (string, error) {
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return "", &Refusal{Message: "the document is not valid JSON"}
-	}
-	return string(raw), nil
-}
-
 func (m *Module) createDeck(ctx context.Context, user uuid.UUID, write bool, in createInput) (createdOutput, error) {
 	if !write {
 		return createdOutput{}, ErrReadOnly
 	}
-	raw, err := encode(in.Document)
-	if err != nil {
-		return createdOutput{}, err
-	}
-	imported, err := m.cards.Import(ctx, user, raw, "", in.Name)
-	if err != nil {
-		return createdOutput{}, err
-	}
-	return createdOutput{DeckID: imported.DeckID, Cards: imported.Cards}, nil
+	c, err := m.ops.CreateDeck(ctx, user, in.Document, in.Name)
+	return createdOutput(c), err
 }
 
 type addInput struct {
@@ -281,21 +249,8 @@ func (m *Module) addCards(ctx context.Context, user uuid.UUID, write bool, in ad
 	if !write {
 		return createdOutput{}, ErrReadOnly
 	}
-	if len(in.Cards) == 0 {
-		return createdOutput{}, &Refusal{Message: "give at least one card"}
-	}
-	for _, card := range in.Cards {
-		delete(card, "id")
-	}
-	raw, err := encode(map[string]any{"format": "mneme-deck", "version": 1, "deck": map[string]any{"name": "cards"}, "cards": in.Cards})
-	if err != nil {
-		return createdOutput{}, err
-	}
-	imported, err := m.cards.Import(ctx, user, raw, strings.TrimSpace(in.DeckID), "")
-	if err != nil {
-		return createdOutput{}, err
-	}
-	return createdOutput{DeckID: imported.DeckID, Cards: imported.Cards}, nil
+	c, err := m.ops.AddCards(ctx, user, in.DeckID, in.Cards)
+	return createdOutput(c), err
 }
 
 type cardPatch struct {
@@ -321,55 +276,12 @@ func (m *Module) updateCards(ctx context.Context, user uuid.UUID, write bool, in
 	if !write {
 		return planOutput{}, ErrReadOnly
 	}
-	if len(in.Cards) == 0 {
-		return planOutput{}, &Refusal{Message: "give at least one card to change"}
-	}
-	patches := make(map[string]cardPatch, len(in.Cards))
+	patches := make([]deckops.CardPatch, 0, len(in.Cards))
 	for _, p := range in.Cards {
-		patches[strings.ToLower(strings.TrimSpace(p.ID))] = p
+		patches = append(patches, deckops.CardPatch(p))
 	}
-	return m.rewrite(ctx, user, strings.TrimSpace(in.DeckID), func(cards []any) ([]any, error) {
-		found := 0
-		for _, item := range cards {
-			card, ok := item.(map[string]any)
-			if !ok {
-				continue
-			}
-			id, _ := card["id"].(string)
-			patch, ok := patches[strings.ToLower(id)]
-			if !ok {
-				continue
-			}
-			found++
-			if patch.Question != nil {
-				card["question"] = *patch.Question
-				delete(card, "front")
-			}
-			if patch.Answer != nil {
-				card["answer"] = *patch.Answer
-				delete(card, "back")
-			}
-			if patch.Front != nil {
-				card["front"] = patch.Front
-				delete(card, "question")
-			}
-			if patch.Back != nil {
-				card["back"] = patch.Back
-				delete(card, "answer")
-			}
-			if patch.Image != nil {
-				if *patch.Image == "" {
-					delete(card, "image")
-				} else {
-					card["image"] = *patch.Image
-				}
-			}
-		}
-		if found != len(patches) {
-			return nil, &Refusal{Message: fmt.Sprintf("%d of the given card ids are not in this deck; call get_deck for the ids", len(patches)-found)}
-		}
-		return cards, nil
-	})
+	a, err := m.ops.UpdateCards(ctx, user, in.DeckID, patches)
+	return planOutput(a), err
 }
 
 type deleteCardsInput struct {
@@ -381,59 +293,8 @@ func (m *Module) deleteCards(ctx context.Context, user uuid.UUID, write bool, in
 	if !write {
 		return planOutput{}, ErrReadOnly
 	}
-	if len(in.CardIDs) == 0 {
-		return planOutput{}, &Refusal{Message: "give at least one card id"}
-	}
-	remove := make(map[string]bool, len(in.CardIDs))
-	for _, id := range in.CardIDs {
-		remove[strings.ToLower(strings.TrimSpace(id))] = true
-	}
-	return m.rewrite(ctx, user, strings.TrimSpace(in.DeckID), func(cards []any) ([]any, error) {
-		kept := make([]any, 0, len(cards))
-		for _, item := range cards {
-			card, _ := item.(map[string]any)
-			id, _ := card["id"].(string)
-			if !remove[strings.ToLower(id)] {
-				kept = append(kept, item)
-			}
-		}
-		if len(cards)-len(kept) != len(remove) {
-			return nil, &Refusal{Message: "some of the given card ids are not in this deck; call get_deck for the ids"}
-		}
-		return kept, nil
-	})
-}
-
-func (m *Module) rewrite(ctx context.Context, user uuid.UUID, deckID string, change func([]any) ([]any, error)) (planOutput, error) {
-	for attempt := 0; ; attempt++ {
-		doc, err := m.cards.GetDocument(ctx, user, deckID)
-		if err != nil {
-			return planOutput{}, err
-		}
-		if doc.Locked {
-			return planOutput{}, &Refusal{Message: "the owner locked this deck against changes by AI; it can only be read"}
-		}
-		body, err := decodeDocument(doc.JSON)
-		if err != nil {
-			return planOutput{}, err
-		}
-		cards, _ := body["cards"].([]any)
-		if body["cards"], err = change(cards); err != nil {
-			return planOutput{}, err
-		}
-		raw, err := encode(body)
-		if err != nil {
-			return planOutput{}, err
-		}
-		plan, after, err := m.cards.Apply(ctx, user, deckID, raw, doc.Version, false)
-		if refusal, ok := errors.AsType[*Refusal](err); ok && refusal.Stale && attempt == 0 {
-			continue
-		}
-		if err != nil {
-			return planOutput{}, err
-		}
-		return planOutput{Plan: plan, Version: after.Version}, nil
-	}
+	a, err := m.ops.DeleteCards(ctx, user, in.DeckID, in.CardIDs)
+	return planOutput(a), err
 }
 
 type updateDeckInput struct {
@@ -447,15 +308,8 @@ func (m *Module) updateDeck(ctx context.Context, user uuid.UUID, write bool, in 
 	if !write {
 		return planOutput{}, ErrReadOnly
 	}
-	raw, err := encode(in.Document)
-	if err != nil {
-		return planOutput{}, err
-	}
-	plan, after, err := m.cards.Apply(ctx, user, strings.TrimSpace(in.DeckID), raw, in.Version, in.DryRun)
-	if err != nil {
-		return planOutput{}, err
-	}
-	return planOutput{Plan: plan, Version: after.Version}, nil
+	a, err := m.ops.UpdateDeck(ctx, user, in.DeckID, in.Version, in.Document, in.DryRun)
+	return planOutput(a), err
 }
 
 type deletedOutput struct {
@@ -467,7 +321,7 @@ func (m *Module) deleteDeck(ctx context.Context, user uuid.UUID, write bool, in 
 	if !write {
 		return deletedOutput{}, ErrReadOnly
 	}
-	cards, err := m.cards.DeleteDeck(ctx, user, strings.TrimSpace(in.DeckID))
+	cards, err := m.ops.DeleteDeck(ctx, user, in.DeckID)
 	if err != nil {
 		return deletedOutput{}, err
 	}
