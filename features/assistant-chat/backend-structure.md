@@ -2,21 +2,32 @@
 
 `assistant/internal/concierge`:
 
-- `domain`: routes, tones, scores, conversations, messages, reports, pending
-  actions; `policy.go` with `Thresholds` and `Decide`.
+- `domain`: routes (`small_talk` is decided in code, the rest by Jev),
+  tones, social kinds, intents, confirm answers, scores, conversations,
+  messages, reports, pending actions; `policy.go` with `Thresholds`,
+  `Decide` (social, atomic signals, injection flag) and `ConfirmAnswer`.
+- `help`: `uk.json` help articles (id, title, what, examples, answer) whose
+  answers name the exact UI labels; Jev picks one for «how do I» messages.
 - `replies`: `uk.json` templates and `Render(key, seed, vars)`; tests guard
   against robotic phrases, exclamation marks, unknown slots, long variants
   and repeated openings.
 - `usecase.Service`: `Status`, `Chat`, `Confirm`, `History`, `Reports`,
-  `SetReportStatus`, `DeleteUserData`, `Cleanup`. Ports: `Repository`,
-  `Classifier`, `Actor` (`Act`, `Execute`, `Describe`), `Notifier`. Metrics
-  `mneme.concierge.decisions`, `.reports`, `.outcomes`.
+  `SetReportStatus`, `DeleteUserData`, `Cleanup`; `jev.go` holds the
+  shortcuts (help, intent, deck list) and duplicate detection. Ports:
+  `Repository`, `Classifier` (`Classify`, `Intent`, `Help`, `Duplicate`),
+  `Decks`, `Actor` (`Act`, `Execute`, `Describe`), `Notifier`. Metrics
+  `mneme.concierge.decisions`, `.reports`, `.outcomes`, `.shortcuts`
+  (answered without a generative model), `.guarded` (injection gate).
 - `adapter/out/classifier`: the Jev questions in Ukrainian, `State` (the JSON
-  the model sees), `FromVerdict` (averages the two route orders).
+  the model sees), `FromVerdict` (averages the two route orders);
+  `resolve.go` asks intent, deck, help article and duplicate report, each
+  choice in both orders with a companion yes/no.
 - `adapter/out/agent`: the Claude system prompt with SKILL.md, nine tools
   (`list_decks`, `get_deck`, `create_deck`, `add_cards`, `update_cards`,
-  `delete_cards`, `delete_deck`, `ask_user`, `escalate`), outcome priority
-  refused > locked > confirm > escalate > failed > question > done.
+  `delete_cards`, `delete_deck`, `ask_user`, `escalate`), `ToolsFor` keeps
+  only the tools of a confident Jev intent plus the read and ask tools,
+  outcome priority refused > locked > confirm > escalate > failed > question
+  > done.
 - `adapter/out/postgres`: sqlc queries, migrations
   (`concierge_schema_migrations`), `Repository`.
 - `adapter/out/webhook`: text or Slack payload with the kind and a link.

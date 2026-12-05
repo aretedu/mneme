@@ -5,7 +5,10 @@ button in the bottom-right corner of every page. A user writes what they want
 or what went wrong. The assistant classifies each message. It then does deck
 work for the user (create a deck, add or change cards, delete with
 confirmation), files a report for developers when something is broken or
-unusual, asks one short question when unsure, and politely lets noise pass.
+unusual, takes feature wishes, answers greetings and «how do I» questions
+from templates and a help catalog, refuses prompt injection, asks one short
+question when unsure, and politely lets noise pass. Jev decides everything
+that is a classification; Claude only does deck work it was cleared for.
 
 ## Scope
 
@@ -24,8 +27,10 @@ agents ([ai-agents](../ai-agents/FEATURE.md)), deck rules themselves
 
 Built 2026-12-01: backend, web, eval set, infra wiring. Off until
 `MNEME_JEV_API_KEY` is set in `infra/.env`; deck actions need
-`MNEME_ANTHROPIC_API_KEY` too. The eval against the real Jev has not been run
-yet.
+`MNEME_ANTHROPIC_API_KEY` too. Jev-first round 2026-12-06 (ADR-0022): small
+talk, feedback, injection gate, severity, text confirmations, intent and deck
+resolution, help answers, report duplicates. Checked live on 2026-12-06; the
+full eval against the real Jev still has to be run with the owner's key.
 
 ## Read next
 

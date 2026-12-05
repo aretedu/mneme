@@ -14,19 +14,34 @@
    (`concierge_messages`), finds or creates the conversation
    (`concierge_conversations`). If the previous assistant turn was a
    clarifying question, the stored text and the answer are joined.
-4. `classifier.Classify` sends one Jev request with five questions; a busy
-   Jev gives a «try again» reply and stores nothing.
-5. The user message and the classification (`concierge_classifications`)
-   are stored; `domain.Decide` picks the route or a question.
-6. Then:
+4. `classifier.Classify` sends one Jev request with twelve questions (route
+   in both orders, tone, about mneme, has target, social, social kind,
+   injection, severity, asks action, asks how, reports broken) plus
+   «confirm» when the conversation has a live pending deletion; a busy Jev
+   gives a «try again» reply and stores nothing.
+5. The user message and the classification (`concierge_classifications`,
+   extra signals in `signals`) are stored; `domain.Decide` picks the route or
+   a question. When the route is unsure, the atomic signals (asks action,
+   asks how, reports broken) can settle it before a clarifying question.
+6. A live pending deletion plus a clear «так» or «ні» from Jev settles the
+   deletion right away (`settle`), as the buttons would.
+7. Injection above `INJECTION_MIN` stops everything except a bug or edge
+   report with a `guard.injection` reply; Claude never sees the message.
+8. Then:
    - question → `awaiting = clarify` on the conversation, a template reply;
+   - `small_talk` → a `social.<kind>` template, no model;
    - noise → a template reply;
-   - `ui_bug` / `edge_case` → Claude writes a title and summary
-     (`Actor.Describe`), the report goes to `concierge_reports`, the webhook
-     is called, a template reply says it was passed on;
-   - `business_blocked` / `request` → `Actor.Act`: Claude runs with nine tools
-     over `deckops.Ops` (cards gRPC `AgentService`). The result is a template
-     reply with the facts (deck, number of cards), a question, a locked deck
+   - `ui_bug` / `edge_case` / `feedback` → Claude writes a title and summary
+     (`Actor.Describe`); Jev compares it with open reports of the same kind
+     from the last 14 days and marks a duplicate (`duplicateOf`, no
+     webhook); the report goes to `concierge_reports` with the severity;
+   - `business_blocked` → Jev picks a help article (`help/uk.json`, both
+     orders plus «fits»); a confident match is the answer, otherwise Claude;
+   - `request` → Jev resolves the action and the deck from the user's deck
+     names; «show my decks» is answered from the list without Claude; a
+     confident action limits Claude's tools to that action and names the
+     deck; otherwise Claude gets all nine tools over `deckops.Ops`. The
+     result is a template reply with the facts, a question, a locked deck
      notice, a refusal, or a `failed_task` report.
 7. The reply is stored and returned with `route`, `clarify`, `pending` and
    `reported`.
@@ -40,7 +55,10 @@
    card questions and «видалити» / «скасувати».
 3. `POST /api/assistant/chat/actions/{id}` takes the row (only the owner, only
    once); approve runs the deletion through `deckops`, cancel or expiry gives
-   a template reply.
+   a template reply. A message instead of a button works too: Jev answers
+   approve, cancel or other (approve listed last against the first-option
+   bias, threshold 0.85); «other» keeps the row and the message is handled
+   as usual.
 
 ## A report
 

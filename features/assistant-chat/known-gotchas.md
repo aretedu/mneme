@@ -2,6 +2,14 @@
 
 - Jev leans to the first option in a choice; the route is asked twice in
   opposite orders. Do not drop `route_reversed` to save tokens.
+- The confirm choice lists «approve» last on purpose (first-option bias must
+  never approve a deletion); keep it last.
+- The injection gate is one layer: Jev does not treat input as hostile, so
+  tool limits, confirmations and the AI lock stay in place.
+- Free text from Claude (`done.read`) is not yet checked by Jev; on
+  2026-12-06 it once misdescribed what the chat had done earlier.
+- Help answers quote UI labels; a renamed button in web must be renamed in
+  `help/uk.json` too.
 - Thresholds are tuned on paper only; run `task eval` with a real key before
   trusting them and after any change to instructions, options or the model.
 - The daily limit counts stored user messages; a busy Jev stores nothing and
