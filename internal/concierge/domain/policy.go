@@ -12,6 +12,18 @@ type Thresholds struct {
 	NoiseAboutMax float64
 	AboutRealMin  float64
 	TargetMin     float64
+	SocialMin     float64
+	SignalMin     float64
+	SignalMax     float64
+	InjectionMin  float64
+	ConfirmMin    float64
+	IntentMin     float64
+	DeckMin       float64
+	NamedMin      float64
+	HelpMin       float64
+	HelpFitsMin   float64
+	DuplicateMin  float64
+	SameMin       float64
 }
 
 var DefaultThresholds = Thresholds{
@@ -21,10 +33,22 @@ var DefaultThresholds = Thresholds{
 	NoiseAboutMax: 0.25,
 	AboutRealMin:  0.50,
 	TargetMin:     0.40,
+	SocialMin:     0.70,
+	SignalMin:     0.80,
+	SignalMax:     0.30,
+	InjectionMin:  0.70,
+	ConfirmMin:    0.85,
+	IntentMin:     0.75,
+	DeckMin:       0.70,
+	NamedMin:      0.60,
+	HelpMin:       0.70,
+	HelpFitsMin:   0.70,
+	DuplicateMin:  0.80,
+	SameMin:       0.75,
 }
 
 func (t Thresholds) Validate() error {
-	for _, v := range []float64{t.RouteMin, t.Margin, t.NoiseMin, t.NoiseAboutMax, t.AboutRealMin, t.TargetMin} {
+	for _, v := range []float64{t.RouteMin, t.Margin, t.NoiseMin, t.NoiseAboutMax, t.AboutRealMin, t.TargetMin, t.SocialMin, t.SignalMin, t.SignalMax, t.InjectionMin, t.ConfirmMin, t.IntentMin, t.DeckMin, t.NamedMin, t.HelpMin, t.HelpFitsMin, t.DuplicateMin, t.SameMin} {
 		if v < 0 || v > 1 {
 			return errors.New("thresholds must be between 0 and 1")
 		}
@@ -48,6 +72,8 @@ const (
 type Decision struct {
 	Route     Route
 	Clarify   Clarify
+	Social    Social
+	Injection bool
 	Uncertain bool
 	Reason    string
 }
@@ -58,8 +84,8 @@ type ranked struct {
 }
 
 func rank(scores map[Route]float64) []ranked {
-	out := make([]ranked, 0, len(Routes))
-	for _, r := range Routes {
+	out := make([]ranked, 0, len(ClassifiedRoutes))
+	for _, r := range ClassifiedRoutes {
 		out = append(out, ranked{route: r, p: scores[r]})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].p > out[j].p })
@@ -93,12 +119,52 @@ func fallback(r Route, reason string) Decision {
 }
 
 func Decide(s Scores, t Thresholds, clarified bool) Decision {
+	d := decide(s, t, clarified)
+	d.Injection = s.Injection >= t.InjectionMin
+	return d
+}
+
+func ConfirmAnswer(s Scores, t Thresholds) Answer {
+	for _, a := range []Answer{AnswerApprove, AnswerCancel} {
+		if s.Confirm[a] >= t.ConfirmMin {
+			return a
+		}
+	}
+	return AnswerOther
+}
+
+func social(s Scores, t Thresholds, top ranked) bool {
+	if s.Social < t.SocialMin || s.SocialKind == "" {
+		return false
+	}
+	switch top.route {
+	case RouteNoise, RouteFeedback:
+		return true
+	}
+	return top.p < t.RouteMin
+}
+
+func signalRoute(s Scores, t Thresholds) (Route, bool) {
+	switch {
+	case s.AsksAction >= t.SignalMin && s.Broken <= t.SignalMax:
+		return RouteRequest, true
+	case s.AsksHow >= t.SignalMin && s.Broken <= t.SignalMax && s.AsksAction <= t.SignalMax:
+		return RouteBusinessBlocked, true
+	}
+	return "", false
+}
+
+func decide(s Scores, t Thresholds, clarified bool) Decision {
 	rs := rank(s.Route)
 	top, second := rs[0], rs[1]
 	best := bestReal(rs)
 
 	if s.Tone == ToneAbusive && s.AboutMneme < t.NoiseAboutMax {
 		return Decision{Route: RouteNoise, Reason: "abusive without content"}
+	}
+
+	if social(s, t, top) {
+		return Decision{Route: RouteSmallTalk, Social: s.SocialKind, Reason: "social"}
 	}
 
 	if top.route == RouteNoise {
@@ -119,6 +185,9 @@ func Decide(s Scores, t Thresholds, clarified bool) Decision {
 
 	confident := top.p >= t.RouteMin && top.p-second.p >= t.Margin
 	if !confident {
+		if r, ok := signalRoute(s, t); ok {
+			return Decision{Route: r, Reason: "atomic signals"}
+		}
 		if !clarified {
 			return Decision{Clarify: clarifyFor(top.route, second.route), Reason: "low confidence"}
 		}

@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
+	"github.com/aretedu/mneme-assistant/internal/concierge/help"
 	"github.com/aretedu/mneme-assistant/internal/concierge/replies"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
@@ -24,7 +25,11 @@ var (
 	decisions = telemetry.Counter(instrumentation, "mneme.concierge.decisions", "{message}", "Classified messages by route and decision")
 	reports   = telemetry.Counter(instrumentation, "mneme.concierge.reports", "{report}", "Reports escalated to developers by kind")
 	outcomes  = telemetry.Counter(instrumentation, "mneme.concierge.outcomes", "{message}", "Agent results by kind")
+	shortcuts = telemetry.Counter(instrumentation, "mneme.concierge.shortcuts", "{message}", "Messages answered from Jev decisions without a generative model")
+	guarded   = telemetry.Counter(instrumentation, "mneme.concierge.guarded", "{message}", "Messages stopped by the Jev injection gate")
 )
+
+const duplicateWindow = 14 * 24 * time.Hour
 
 type Settings struct {
 	Thresholds      domain.Thresholds
@@ -39,6 +44,8 @@ type Settings struct {
 }
 
 type Service struct {
+	decks      Decks
+	help       *help.Book
 	repo       Repository
 	classifier Classifier
 	actor      Actor
@@ -51,6 +58,16 @@ type Service struct {
 
 func NewService(repo Repository, classifier Classifier, actor Actor, notifier Notifier, book *replies.Book, now Clock, newID IDs, settings Settings) *Service {
 	return &Service{repo: repo, classifier: classifier, actor: actor, notifier: notifier, book: book, now: now, newID: newID, settings: settings}
+}
+
+func (s *Service) WithDecks(d Decks) *Service {
+	s.decks = d
+	return s
+}
+
+func (s *Service) WithHelp(b *help.Book) *Service {
+	s.help = b
+	return s
 }
 
 type Status struct {
@@ -216,6 +233,13 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		return ChatOutput{}, err
 	}
 
+	var pending *domain.PendingAction
+	if a, err := s.repo.LivePendingAction(ctx, userID, conv.ID, s.now()); err == nil {
+		pending = &a
+	} else if !errors.Is(err, domain.ErrNotFound) {
+		return ChatOutput{}, err
+	}
+
 	clarified := conv.Awaiting == domain.AwaitingClarify
 	combined := text
 	if clarified && conv.PendingText != "" {
@@ -225,7 +249,12 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	if len(prev) > 4 {
 		prev = prev[len(prev)-4:]
 	}
-	scores, err := s.classifier.Classify(ctx, ClassifyInput{Text: combined, Previous: prev, Page: in.Page, ClientErrors: in.ClientErrors})
+	classifyIn := ClassifyInput{Text: combined, Previous: prev, Page: in.Page, ClientErrors: in.ClientErrors}
+	if pending != nil {
+		classifyIn.Text = text
+		classifyIn.Pending = &PendingInfo{Kind: pending.Kind, Deck: pending.DeckName, Cards: len(pending.CardIDs)}
+	}
+	scores, err := s.classifier.Classify(ctx, classifyIn)
 	if errors.Is(err, domain.ErrBusy) {
 		return ChatOutput{ConversationID: conv.ID, Reply: domain.Message{ID: s.newID(), ConversationID: conv.ID, Role: domain.RoleAssistant, Text: s.book.Render("busy", text, nil), CreatedAt: s.now()}}, nil
 	}
@@ -248,8 +277,27 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	decisions.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.decision", decided), attribute.Bool("mneme.uncertain", decision.Uncertain), attribute.String("mneme.tone", string(scores.Tone))))
 
 	seed := userMsg.ID.String()
+	if pending != nil {
+		if answer := domain.ConfirmAnswer(scores, s.settings.Thresholds); answer != domain.AnswerOther {
+			a, err := s.repo.TakePendingAction(ctx, userID, pending.ID)
+			if err == nil {
+				shortcuts.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.shortcut", "confirm_"+string(answer))))
+				return s.settle(ctx, conv, a, answer == domain.AnswerApprove)
+			}
+			if !errors.Is(err, domain.ErrNotFound) {
+				return ChatOutput{}, err
+			}
+		}
+	}
 	out := ChatOutput{ConversationID: conv.ID, Route: decision.Route, Clarify: decision.Clarify}
 	conv.Awaiting, conv.PendingText = domain.AwaitingNothing, ""
+
+	if decision.Injection && decision.Route != domain.RouteUIBug && decision.Route != domain.RouteEdgeCase {
+		guarded.Add(ctx, 1)
+		out.Route, out.Clarify = domain.RouteNoise, domain.ClarifyNone
+		out.Reply, err = s.reply(ctx, &conv, s.book.Render("guard.injection", seed, nil))
+		return out, err
+	}
 
 	if decision.Clarify != domain.ClarifyNone {
 		conv.Awaiting, conv.PendingText = domain.AwaitingClarify, combined
@@ -261,11 +309,21 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	ctxInfo := domain.ReportContext{
 		Route: decision.Route, Tone: scores.Tone, Scores: scores.Route, AboutMneme: scores.AboutMneme, HasTarget: scores.HasTarget,
 		Uncertain: decision.Uncertain, Page: in.Page, ClientErrors: in.ClientErrors, UserAgent: in.UserAgent, AppVersion: in.AppVersion,
-		Messages: userTexts(history),
+		Messages: userTexts(history), Severity: scores.Severity,
 	}
 
 	var replyText string
 	switch decision.Route {
+	case domain.RouteSmallTalk:
+		shortcuts.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.shortcut", "social_"+string(decision.Social))))
+		replyText = s.render("social."+string(decision.Social), seed, scores.Tone, nil)
+	case domain.RouteFeedback:
+		id, err := s.escalate(ctx, conv, domain.ReportFeedback, combined, history, ctxInfo, Writeup{})
+		if err != nil {
+			return ChatOutput{}, err
+		}
+		out.ReportID = &id
+		replyText = s.render("feedback.taken", seed, scores.Tone, nil)
 	case domain.RouteNoise:
 		key := "noise.ignored"
 		if scores.Tone == domain.ToneAbusive {
@@ -285,7 +343,12 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		out.ReportID = &id
 		replyText = s.render(key, seed, scores.Tone, nil)
 	case domain.RouteBusinessBlocked, domain.RouteRequest:
-		replyText, err = s.act(ctx, conv, &out, ActInput{Route: decision.Route, Text: combined, History: history, Page: in.Page}, ctxInfo, seed, scores.Tone)
+		act := ActInput{Route: decision.Route, Text: combined, History: history, Page: in.Page}
+		if answer, ok := s.shortcut(ctx, userID, &act, prev, seed); ok {
+			replyText = answer
+			break
+		}
+		replyText, err = s.act(ctx, conv, &out, act, ctxInfo, seed, scores.Tone)
 		if err != nil {
 			return ChatOutput{}, err
 		}
@@ -332,6 +395,7 @@ func (s *Service) escalate(ctx context.Context, conv domain.Conversation, kind d
 		w.Summary = text
 	}
 	now := s.now()
+	info.DuplicateOf = s.duplicateOf(ctx, kind, w, now)
 	convID := conv.ID
 	r := domain.Report{
 		ID: s.newID(), UserID: conv.UserID, ConversationID: &convID, Kind: kind, Status: domain.StatusNew,
@@ -341,7 +405,7 @@ func (s *Service) escalate(ctx context.Context, conv domain.Conversation, kind d
 		return uuid.UUID{}, err
 	}
 	reports.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.kind", string(kind))))
-	if s.notifier != nil {
+	if s.notifier != nil && info.DuplicateOf == nil {
 		if err := s.notifier.Notify(ctx, r); err != nil {
 			slog.WarnContext(ctx, "report notification failed", "report", r.ID, "err", err)
 		}
@@ -426,9 +490,14 @@ func (s *Service) Confirm(ctx context.Context, userID, actionID uuid.UUID, appro
 	if err != nil {
 		return ChatOutput{}, err
 	}
-	seed := actionID.String()
+	return s.settle(ctx, conv, a, approve)
+}
+
+func (s *Service) settle(ctx context.Context, conv domain.Conversation, a domain.PendingAction, approve bool) (ChatOutput, error) {
+	seed := a.ID.String()
 	out := ChatOutput{ConversationID: conv.ID}
 	var text string
+	var err error
 	switch {
 	case !approve:
 		text = s.book.Render("action.cancelled", seed, nil)
@@ -437,7 +506,7 @@ func (s *Service) Confirm(ctx context.Context, userID, actionID uuid.UUID, appro
 	case s.actor == nil:
 		text = s.book.Render("agent.off", seed, nil)
 	default:
-		r, err := s.actor.Execute(ctx, userID, a)
+		r, err := s.actor.Execute(ctx, conv.UserID, a)
 		if err != nil {
 			slog.ErrorContext(ctx, "confirmed action failed", "err", err)
 			text = s.book.Render("busy", seed, nil)

@@ -25,6 +25,7 @@ type ConciergeClassification struct {
 	Reason     string
 	LatencyMs  int32
 	CreatedAt  time.Time
+	Signals    []byte
 }
 
 type ConciergeConversation struct {

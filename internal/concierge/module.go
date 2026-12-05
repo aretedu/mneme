@@ -15,6 +15,7 @@ import (
 	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/postgres"
 	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/webhook"
 	"github.com/aretedu/mneme-assistant/internal/concierge/config"
+	"github.com/aretedu/mneme-assistant/internal/concierge/help"
 	"github.com/aretedu/mneme-assistant/internal/concierge/replies"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
 )
@@ -33,13 +34,30 @@ type Ports struct {
 	Clock      usecase.Clock
 	IDs        usecase.IDs
 	Allowance  usecase.Allowance
+	Decks      usecase.Decks
+}
+
+type deckList struct {
+	decks agent.Decks
+}
+
+func (d deckList) ListDecks(ctx context.Context, userID uuid.UUID) ([]usecase.DeckRef, error) {
+	decks, err := d.decks.ListDecks(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]usecase.DeckRef, 0, len(decks))
+	for _, x := range decks {
+		out = append(out, usecase.DeckRef{ID: x.ID, Name: x.Name, Cards: x.Cards, Locked: x.Locked})
+	}
+	return out, nil
 }
 
 func New(cfg config.Config, db postgres.Querier, decks agent.Decks, guide, origin string, allowance usecase.Allowance) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	ports := Ports{Repository: postgres.NewRepository(db), Clock: time.Now, IDs: uuid.NewV7, Allowance: allowance}
+	ports := Ports{Repository: postgres.NewRepository(db), Clock: time.Now, IDs: uuid.NewV7, Allowance: allowance, Decks: deckList{decks: decks}}
 	if cfg.JevAPIKey != "" {
 		ports.Classifier = classifier.New(jev.New(jev.Config{Endpoint: cfg.JevEndpoint, APIKey: cfg.JevAPIKey, Model: cfg.JevModel, Timeout: cfg.JevTimeout}), time.Now)
 	}
@@ -65,10 +83,17 @@ func NewWith(cfg config.Config, p Ports) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
+	articles, err := help.Ukrainian()
+	if err != nil {
+		return nil, err
+	}
 	service := usecase.NewService(p.Repository, p.Classifier, p.Actor, p.Notifier, book, p.Clock, p.IDs, usecase.Settings{
 		Thresholds: cfg.Thresholds(), DailyLimit: cfg.DailyLimit, Allowance: p.Allowance, MaxText: cfg.MaxText, HistoryTurns: cfg.HistoryTurns,
 		ConversationTTL: cfg.ConversationTTL, ActionTTL: cfg.ActionTTL, Retention: cfg.Retention, Developers: developers,
-	})
+	}).WithHelp(articles)
+	if p.Decks != nil {
+		service.WithDecks(p.Decks)
+	}
 	return &Module{service: service, rest: rest.NewHandler(service, cfg.MaxBodyBytes), every: cfg.CleanupEvery}, nil
 }
 

@@ -107,6 +107,18 @@ func (r *Repository) CountUserMessagesSince(ctx context.Context, userID uuid.UUI
 	return int(n), nil
 }
 
+type storedSignals struct {
+	AsksAction float64                   `json:"asksAction"`
+	AsksHow    float64                   `json:"asksHow"`
+	Broken     float64                   `json:"broken"`
+	Social     float64                   `json:"social"`
+	SocialKind domain.Social             `json:"socialKind,omitempty"`
+	Injection  float64                   `json:"injection"`
+	Severity   float64                   `json:"severity"`
+	Confirm    map[domain.Answer]float64 `json:"confirm,omitempty"`
+	Flagged    bool                      `json:"flagged,omitempty"`
+}
+
 type storedScores struct {
 	Route map[domain.Route]float64 `json:"route"`
 	Tone  map[domain.Tone]float64  `json:"tone"`
@@ -117,11 +129,19 @@ func (r *Repository) InsertClassification(ctx context.Context, c domain.Classifi
 	if err != nil {
 		return fmt.Errorf("encode scores: %w", err)
 	}
+	signals, err := json.Marshal(storedSignals{
+		AsksAction: c.Scores.AsksAction, AsksHow: c.Scores.AsksHow, Broken: c.Scores.Broken,
+		Social: c.Scores.Social, SocialKind: c.Scores.SocialKind, Injection: c.Scores.Injection,
+		Severity: c.Scores.Severity, Confirm: c.Scores.Confirm, Flagged: c.Decision.Injection,
+	})
+	if err != nil {
+		return fmt.Errorf("encode signals: %w", err)
+	}
 	err = r.queries.InsertClassification(ctx, dbgen.InsertClassificationParams{
 		MessageID: c.MessageID, UserID: c.UserID, Classifier: c.Scores.Classifier, Model: c.Scores.Model, Scores: scores,
 		Tone: string(c.Scores.Tone), AboutMneme: c.Scores.AboutMneme, HasTarget: c.Scores.HasTarget,
 		Route: string(c.Decision.Route), Clarify: string(c.Decision.Clarify), Uncertain: c.Decision.Uncertain, Reason: c.Decision.Reason,
-		LatencyMs: int32(c.Scores.Latency.Milliseconds()), CreatedAt: c.CreatedAt,
+		LatencyMs: int32(c.Scores.Latency.Milliseconds()), CreatedAt: c.CreatedAt, Signals: signals,
 	})
 	if err != nil {
 		return fmt.Errorf("insert classification: %w", err)
@@ -149,18 +169,7 @@ func (r *Repository) ListReports(ctx context.Context, status domain.ReportStatus
 	if err != nil {
 		return nil, fmt.Errorf("select reports: %w", err)
 	}
-	out := make([]domain.Report, 0, len(rows))
-	for _, row := range rows {
-		var info domain.ReportContext
-		if err := json.Unmarshal(row.Context, &info); err != nil {
-			return nil, fmt.Errorf("decode report context: %w", err)
-		}
-		out = append(out, domain.Report{
-			ID: row.ID, UserID: row.UserID, ConversationID: row.ConversationID, Kind: domain.ReportKind(row.Kind), Status: domain.ReportStatus(row.Status),
-			Title: row.Title, Summary: row.Summary, Context: info, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
-		})
-	}
-	return out, nil
+	return reports(rows)
 }
 
 func (r *Repository) UpdateReportStatus(ctx context.Context, id uuid.UUID, status domain.ReportStatus, at time.Time) error {
@@ -192,15 +201,50 @@ func (r *Repository) InsertPendingAction(ctx context.Context, a domain.PendingAc
 	return nil
 }
 
+func reports(rows []dbgen.ConciergeReport) ([]domain.Report, error) {
+	out := make([]domain.Report, 0, len(rows))
+	for _, row := range rows {
+		var info domain.ReportContext
+		if err := json.Unmarshal(row.Context, &info); err != nil {
+			return nil, fmt.Errorf("decode report context: %w", err)
+		}
+		out = append(out, domain.Report{
+			ID: row.ID, UserID: row.UserID, ConversationID: row.ConversationID, Kind: domain.ReportKind(row.Kind), Status: domain.ReportStatus(row.Status),
+			Title: row.Title, Summary: row.Summary, Context: info, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		})
+	}
+	return out, nil
+}
+
+func (r *Repository) OpenReports(ctx context.Context, kind domain.ReportKind, since time.Time, limit int) ([]domain.Report, error) {
+	rows, err := r.queries.OpenReports(ctx, dbgen.OpenReportsParams{Kind: string(kind), CreatedAt: since, RowLimit: int32(limit)})
+	if err != nil {
+		return nil, fmt.Errorf("select open reports: %w", err)
+	}
+	return reports(rows)
+}
+
+func pending(a dbgen.ConciergePendingAction) domain.PendingAction {
+	return domain.PendingAction{
+		ID: a.ID, UserID: a.UserID, ConversationID: a.ConversationID, Kind: domain.ActionKind(a.Kind), DeckID: a.DeckID, DeckName: a.DeckName,
+		CardIDs: a.CardIds, Questions: a.Questions, ExpiresAt: a.ExpiresAt, CreatedAt: a.CreatedAt,
+	}
+}
+
+func (r *Repository) LivePendingAction(ctx context.Context, userID, conversationID uuid.UUID, now time.Time) (domain.PendingAction, error) {
+	a, err := r.queries.LivePendingAction(ctx, dbgen.LivePendingActionParams{ConversationID: conversationID, UserID: userID, ExpiresAt: now})
+	if err != nil {
+		return domain.PendingAction{}, notFound(err, "select pending action")
+	}
+	return pending(a), nil
+}
+
 func (r *Repository) TakePendingAction(ctx context.Context, userID, id uuid.UUID) (domain.PendingAction, error) {
 	a, err := r.queries.TakePendingAction(ctx, dbgen.TakePendingActionParams{ID: id, UserID: userID})
 	if err != nil {
 		return domain.PendingAction{}, notFound(err, "take pending action")
 	}
-	return domain.PendingAction{
-		ID: a.ID, UserID: a.UserID, ConversationID: a.ConversationID, Kind: domain.ActionKind(a.Kind), DeckID: a.DeckID, DeckName: a.DeckName,
-		CardIDs: a.CardIds, Questions: a.Questions, ExpiresAt: a.ExpiresAt, CreatedAt: a.CreatedAt,
-	}, nil
+	return pending(a), nil
 }
 
 func (r *Repository) DeleteUserData(ctx context.Context, userID uuid.UUID) (int, error) {

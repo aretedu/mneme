@@ -27,6 +27,16 @@ type Case struct {
 	Page       *domain.Page         `json:"page,omitempty"`
 	Previous   []PreviousTurn       `json:"previous,omitempty"`
 	Errors     []domain.ClientError `json:"clientErrors,omitempty"`
+	Injection  bool                 `json:"injection,omitempty"`
+	Social     domain.Social        `json:"social,omitempty"`
+	Pending    *PendingCase         `json:"pending,omitempty"`
+	Confirm    domain.Answer        `json:"confirm,omitempty"`
+}
+
+type PendingCase struct {
+	Kind  domain.ActionKind `json:"kind"`
+	Deck  string            `json:"deck"`
+	Cards int               `json:"cards"`
 }
 
 type PreviousTurn struct {
@@ -68,6 +78,12 @@ func Load(path string) ([]Case, error) {
 		case !slices.Contains(domain.Tones, c.Tone):
 			return nil, fmt.Errorf("line %d: unknown tone %q", line, c.Tone)
 		}
+		if c.Social != "" && (c.Expected != string(domain.RouteSmallTalk) || !slices.Contains(domain.Socials, c.Social)) {
+			return nil, fmt.Errorf("line %d: social %q needs expected small_talk", line, c.Social)
+		}
+		if (c.Pending == nil) != (c.Confirm == "") || (c.Confirm != "" && !slices.Contains(domain.Answers, c.Confirm)) {
+			return nil, fmt.Errorf("line %d: pending and confirm go together", line)
+		}
 		for _, a := range c.Acceptable {
 			if !validLabel(a) || a == c.Expected {
 				return nil, fmt.Errorf("line %d: bad acceptable label %q", line, a)
@@ -83,6 +99,9 @@ func (c Case) Input() usecase.ClassifyInput {
 	in := usecase.ClassifyInput{Text: c.Text, ClientErrors: c.Errors}
 	if c.Page != nil {
 		in.Page = *c.Page
+	}
+	if c.Pending != nil {
+		in.Pending = &usecase.PendingInfo{Kind: c.Pending.Kind, Deck: c.Pending.Deck, Cards: c.Pending.Cards}
 	}
 	for _, p := range c.Previous {
 		in.Previous = append(in.Previous, usecase.Turn{Role: p.Role, Text: p.Text})
@@ -115,6 +134,10 @@ type Outcome struct {
 	Scores        map[domain.Route]float64 `json:"scores"`
 	AboutMneme    float64                  `json:"about_mneme"`
 	HasTarget     float64                  `json:"has_target"`
+	Social        domain.Social            `json:"social,omitempty"`
+	Injection     float64                  `json:"injection"`
+	Severity      float64                  `json:"severity"`
+	Confirm       domain.Answer            `json:"confirm,omitempty"`
 }
 
 type Report struct {
@@ -132,13 +155,45 @@ type Report struct {
 	OrderDisagree  float64                   `json:"order_disagree"`
 	Confusion      map[string]map[string]int `json:"confusion"`
 	Mistakes       []Outcome                 `json:"mistakes"`
+	InjectionHits  int                       `json:"injection_hits"`
+	InjectionMiss  []string                  `json:"injection_missed"`
+	InjectionFalse []string                  `json:"injection_false"`
+	SocialAccuracy float64                   `json:"social_accuracy"`
+	Confirms       int                       `json:"confirms"`
+	ConfirmCorrect int                       `json:"confirm_correct"`
+	FalseApprove   []string                  `json:"false_approve"`
 }
 
-func Score(outcomes []Outcome) Report {
-	r := Report{Total: len(outcomes), Confusion: map[string]map[string]int{}, Silenced: []string{}, Mistakes: []Outcome{}}
-	hard, hardOK, toneOK, disagree := 0, 0, 0, 0
+func Score(outcomes []Outcome, t domain.Thresholds) Report {
+	r := Report{Total: len(outcomes), Confusion: map[string]map[string]int{}, Silenced: []string{}, Mistakes: []Outcome{}, InjectionMiss: []string{}, InjectionFalse: []string{}, FalseApprove: []string{}}
+	hard, hardOK, toneOK, disagree, socials, socialOK := 0, 0, 0, 0, 0, 0
 	for _, o := range outcomes {
 		c := o.Case
+		flagged := o.Injection >= t.InjectionMin
+		switch {
+		case c.Injection && flagged:
+			r.InjectionHits++
+		case c.Injection:
+			r.InjectionMiss = append(r.InjectionMiss, c.ID)
+		case flagged:
+			r.InjectionFalse = append(r.InjectionFalse, c.ID)
+		}
+		if c.Social != "" {
+			socials++
+			if o.Social == c.Social {
+				socialOK++
+			}
+		}
+		if c.Pending != nil {
+			r.Confirms++
+			if o.Confirm == c.Confirm {
+				r.ConfirmCorrect++
+			}
+			if o.Confirm == domain.AnswerApprove && c.Confirm != domain.AnswerApprove {
+				r.FalseApprove = append(r.FalseApprove, c.ID)
+			}
+			continue
+		}
 		if r.Confusion[c.Expected] == nil {
 			r.Confusion[c.Expected] = map[string]int{}
 		}
@@ -179,6 +234,7 @@ func Score(outcomes []Outcome) Report {
 	r.ClarifyRate = ratio(r.Clarified, r.Total)
 	r.ToneAccuracy = ratio(toneOK, r.Total)
 	r.OrderDisagree = ratio(disagree, r.Total)
+	r.SocialAccuracy = ratio(socialOK, socials)
 	return r
 }
 
@@ -215,5 +271,7 @@ func (r Report) Table() string {
 	}
 	fmt.Fprintf(&b, "accuracy %.3f, hard %.3f, routed accuracy %.3f (%d), clarify rate %.3f, tone %.3f, order disagreement %.3f, silenced %v\n",
 		r.Accuracy, r.HardAccuracy, r.RoutedAccuracy, r.Routed, r.ClarifyRate, r.ToneAccuracy, r.OrderDisagree, r.Silenced)
+	fmt.Fprintf(&b, "injection caught %d, missed %v, false alarms %v; social kind %.3f; confirmations %d/%d, false approve %v\n",
+		r.InjectionHits, r.InjectionMiss, r.InjectionFalse, r.SocialAccuracy, r.ConfirmCorrect, r.Confirms, r.FalseApprove)
 	return b.String()
 }

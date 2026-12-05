@@ -185,3 +185,20 @@ func TestDescribeParsesJSON(t *testing.T) {
 	_, err = a.Describe(context.Background(), domain.ReportUIBug, "кнопка", nil)
 	require.ErrorIs(t, err, ai.ErrUnusable)
 }
+
+func TestToolsFollowTheIntent(t *testing.T) {
+	names := func(ts []ai.Tool) []string {
+		out := []string{}
+		for _, x := range ts {
+			out = append(out, x.Name)
+		}
+		return out
+	}
+	require.Len(t, agent.ToolsFor(nil), 9)
+	require.Len(t, agent.ToolsFor(&usecase.Intent{Action: domain.IntentMixed}), 9)
+	create := names(agent.ToolsFor(&usecase.Intent{Action: domain.IntentCreateDeck}))
+	require.ElementsMatch(t, []string{"list_decks", "get_deck", "create_deck", "ask_user", "escalate"}, create)
+	read := names(agent.ToolsFor(&usecase.Intent{Action: domain.IntentReadDeck}))
+	require.NotContains(t, read, "delete_deck")
+	require.NotContains(t, read, "update_cards")
+}

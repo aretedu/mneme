@@ -29,6 +29,18 @@ type Config struct {
 	NoiseAboutMax   float64       `env:"NOISE_ABOUT_MAX" envDefault:"0.25"`
 	AboutRealMin    float64       `env:"ABOUT_REAL_MIN" envDefault:"0.50"`
 	TargetMin       float64       `env:"TARGET_MIN" envDefault:"0.40"`
+	SocialMin       float64       `env:"SOCIAL_MIN" envDefault:"0.70"`
+	SignalMin       float64       `env:"SIGNAL_MIN" envDefault:"0.80"`
+	SignalMax       float64       `env:"SIGNAL_MAX" envDefault:"0.30"`
+	InjectionMin    float64       `env:"INJECTION_MIN" envDefault:"0.70"`
+	ConfirmMin      float64       `env:"CONFIRM_MIN" envDefault:"0.85"`
+	IntentMin       float64       `env:"INTENT_MIN" envDefault:"0.75"`
+	DeckMin         float64       `env:"DECK_MIN" envDefault:"0.70"`
+	NamedMin        float64       `env:"NAMED_MIN" envDefault:"0.60"`
+	HelpMin         float64       `env:"HELP_MIN" envDefault:"0.70"`
+	HelpFitsMin     float64       `env:"HELP_FITS_MIN" envDefault:"0.70"`
+	DuplicateMin    float64       `env:"DUPLICATE_MIN" envDefault:"0.80"`
+	SameMin         float64       `env:"SAME_MIN" envDefault:"0.75"`
 	DailyLimit      int           `env:"DAILY_LIMIT" envDefault:"100"`
 	MaxText         int           `env:"MAX_TEXT" envDefault:"2000"`
 	MaxBodyBytes    int64         `env:"MAX_BODY_BYTES" envDefault:"65536"`
@@ -49,6 +61,9 @@ func (c Config) Thresholds() domain.Thresholds {
 	return domain.Thresholds{
 		RouteMin: c.RouteMin, Margin: c.RouteMargin, NoiseMin: c.NoiseMin,
 		NoiseAboutMax: c.NoiseAboutMax, AboutRealMin: c.AboutRealMin, TargetMin: c.TargetMin,
+		SocialMin: c.SocialMin, SignalMin: c.SignalMin, SignalMax: c.SignalMax, InjectionMin: c.InjectionMin, ConfirmMin: c.ConfirmMin,
+		IntentMin: c.IntentMin, DeckMin: c.DeckMin, NamedMin: c.NamedMin, HelpMin: c.HelpMin, HelpFitsMin: c.HelpFitsMin,
+		DuplicateMin: c.DuplicateMin, SameMin: c.SameMin,
 	}
 }
 

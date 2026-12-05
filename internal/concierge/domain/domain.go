@@ -30,10 +30,14 @@ const (
 	RouteBusinessBlocked Route = "business_blocked"
 	RouteEdgeCase        Route = "edge_case"
 	RouteRequest         Route = "request"
+	RouteFeedback        Route = "feedback"
 	RouteNoise           Route = "noise"
+	RouteSmallTalk       Route = "small_talk"
 )
 
-var Routes = []Route{RouteUIBug, RouteBusinessBlocked, RouteEdgeCase, RouteRequest, RouteNoise}
+var ClassifiedRoutes = []Route{RouteUIBug, RouteBusinessBlocked, RouteEdgeCase, RouteRequest, RouteFeedback, RouteNoise}
+
+var Routes = append(append([]Route{}, ClassifiedRoutes...), RouteSmallTalk)
 
 func (r Route) Valid() bool {
 	return slices.Contains(Routes, r)
@@ -60,6 +64,29 @@ func (t Tone) Heated() bool {
 	return false
 }
 
+type Social string
+
+const (
+	SocialGreeting     Social = "greeting"
+	SocialThanks       Social = "thanks"
+	SocialFarewell     Social = "farewell"
+	SocialCapabilities Social = "capabilities"
+	SocialIdentity     Social = "identity"
+	SocialPraise       Social = "praise"
+)
+
+var Socials = []Social{SocialGreeting, SocialThanks, SocialFarewell, SocialCapabilities, SocialIdentity, SocialPraise}
+
+type Answer string
+
+const (
+	AnswerApprove Answer = "approve"
+	AnswerCancel  Answer = "cancel"
+	AnswerOther   Answer = "other"
+)
+
+var Answers = []Answer{AnswerApprove, AnswerCancel, AnswerOther}
+
 type Scores struct {
 	Classifier string
 	Model      string
@@ -68,6 +95,14 @@ type Scores struct {
 	ToneProbs  map[Tone]float64
 	AboutMneme float64
 	HasTarget  float64
+	AsksAction float64
+	AsksHow    float64
+	Broken     float64
+	Social     float64
+	SocialKind Social
+	Injection  float64
+	Severity   float64
+	Confirm    map[Answer]float64
 	Latency    time.Duration
 }
 
@@ -117,6 +152,7 @@ const (
 	ReportUIBug      ReportKind = "ui_bug"
 	ReportEdgeCase   ReportKind = "edge_case"
 	ReportFailedTask ReportKind = "failed_task"
+	ReportFeedback   ReportKind = "feedback"
 )
 
 type ReportStatus string
@@ -154,6 +190,8 @@ type ReportContext struct {
 	Scores       map[Route]float64 `json:"scores,omitempty"`
 	AboutMneme   float64           `json:"aboutMneme"`
 	HasTarget    float64           `json:"hasTarget"`
+	Severity     float64           `json:"severity"`
+	DuplicateOf  *uuid.UUID        `json:"duplicateOf,omitempty"`
 	Uncertain    bool              `json:"uncertain,omitempty"`
 	Page         Page              `json:"page"`
 	ClientErrors []ClientError     `json:"clientErrors,omitempty"`
@@ -175,6 +213,21 @@ type Report struct {
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }
+
+type Intent string
+
+const (
+	IntentListDecks   Intent = "list_decks"
+	IntentReadDeck    Intent = "read_deck"
+	IntentCreateDeck  Intent = "create_deck"
+	IntentAddCards    Intent = "add_cards"
+	IntentUpdateCards Intent = "update_cards"
+	IntentDeleteCards Intent = "delete_cards"
+	IntentDeleteDeck  Intent = "delete_deck"
+	IntentMixed       Intent = "mixed"
+)
+
+var Intents = []Intent{IntentListDecks, IntentReadDeck, IntentCreateDeck, IntentAddCards, IntentUpdateCards, IntentDeleteCards, IntentDeleteDeck, IntentMixed}
 
 type ActionKind string
 

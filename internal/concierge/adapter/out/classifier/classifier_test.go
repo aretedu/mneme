@@ -17,10 +17,10 @@ import (
 )
 
 func TestQuestionsCoverEveryRouteInBothOrders(t *testing.T) {
-	qs := classifier.Questions()
-	require.Len(t, qs, 5)
+	qs := classifier.Questions(usecase.ClassifyInput{})
+	require.Len(t, qs, 12)
 	first, reversed := qs[0], qs[1]
-	require.Len(t, first.Options, len(domain.Routes))
+	require.Len(t, first.Options, len(domain.ClassifiedRoutes))
 	require.Equal(t, first.Options[0].Name, reversed.Options[len(reversed.Options)-1].Name)
 	for _, o := range first.Options {
 		require.NotEmpty(t, o.What, o.Name)
@@ -28,6 +28,39 @@ func TestQuestionsCoverEveryRouteInBothOrders(t *testing.T) {
 		require.GreaterOrEqual(t, len(o.Examples), 3, o.Name)
 	}
 	require.Equal(t, ai.YesNo, qs[3].Kind)
+	names := map[string]ai.QuestionKind{}
+	for _, q := range qs {
+		names[q.Name] = q.Kind
+	}
+	require.Equal(t, ai.YesNo, names["injection"])
+	require.Equal(t, ai.Score, names["severity"])
+	require.NotContains(t, names, "confirm")
+}
+
+func TestConfirmQuestionOnlyWithPendingActionAndApproveLast(t *testing.T) {
+	qs := classifier.Questions(usecase.ClassifyInput{Pending: &usecase.PendingInfo{Kind: domain.ActionDeleteDeck, Deck: "Слова"}})
+	last := qs[len(qs)-1]
+	require.Equal(t, "confirm", last.Name)
+	require.Contains(t, last.Instructions, "Слова")
+	require.Equal(t, string(domain.AnswerApprove), last.Options[len(last.Options)-1].Name)
+}
+
+func TestFromVerdictReadsSignals(t *testing.T) {
+	s, err := classifier.FromVerdict(ai.Verdict{Answers: map[string]ai.Answer{
+		"route":          {Choice: "noise", Probabilities: map[string]float64{"noise": 1}},
+		"route_reversed": {Choice: "noise", Probabilities: map[string]float64{"noise": 1}},
+		"social":         {Yes: 0.9},
+		"social_kind":    {Choice: "greeting", Probabilities: map[string]float64{"greeting": 0.9}},
+		"injection":      {Yes: 0.2},
+		"severity":       {Score: 2.5},
+		"confirm":        {Choice: "approve", Probabilities: map[string]float64{"approve": 0.9, "cancel": 0.05, "other": 0.05}},
+	}})
+	require.NoError(t, err)
+	require.Equal(t, 0.9, s.Social)
+	require.Equal(t, domain.SocialGreeting, s.SocialKind)
+	require.Equal(t, 0.2, s.Injection)
+	require.Equal(t, 2.5, s.Severity)
+	require.Equal(t, 0.9, s.Confirm[domain.AnswerApprove])
 }
 
 func TestClassifyAveragesBothOrders(t *testing.T) {

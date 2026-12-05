@@ -11,7 +11,8 @@ import (
 )
 
 func Classify(ctx context.Context, model ai.Classifier, t domain.Thresholds, c Case) (Outcome, error) {
-	v, err := model.Classify(ctx, ai.Classification{State: classifier.State(c.Input()), Questions: classifier.Questions()})
+	in := c.Input()
+	v, err := model.Classify(ctx, ai.Classification{State: classifier.State(in), Questions: classifier.Questions(in)})
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -20,11 +21,16 @@ func Classify(ctx context.Context, model ai.Classifier, t domain.Thresholds, c C
 		return Outcome{}, err
 	}
 	d := domain.Decide(s, t, len(c.Previous) > 0)
-	return Outcome{
+	o := Outcome{
 		Case: c, Decided: Label(d), Tone: s.Tone, Uncertain: d.Uncertain, Reason: d.Reason,
 		OrderDisagree: v.Answers["route"].Choice != v.Answers["route_reversed"].Choice,
 		Scores:        s.Route, AboutMneme: s.AboutMneme, HasTarget: s.HasTarget,
-	}, nil
+		Social: d.Social, Injection: s.Injection, Severity: s.Severity,
+	}
+	if c.Pending != nil {
+		o.Confirm = domain.ConfirmAnswer(s, t)
+	}
+	return o, nil
 }
 
 func Run(ctx context.Context, model ai.Classifier, t domain.Thresholds, cases []Case, workers int) ([]Outcome, error) {

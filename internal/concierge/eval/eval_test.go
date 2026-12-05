@@ -28,7 +28,9 @@ func TestDatasetIsWellFormed(t *testing.T) {
 	per := map[string]int{}
 	hard := 0
 	for _, c := range cases {
-		per[c.Expected]++
+		if c.Pending == nil {
+			per[c.Expected]++
+		}
 		if c.Hard {
 			hard++
 		}
@@ -41,6 +43,17 @@ func TestDatasetIsWellFormed(t *testing.T) {
 	}
 	require.GreaterOrEqual(t, per[eval.Clarify], 8)
 	require.GreaterOrEqual(t, hard, 30)
+	confirms, injections := 0, 0
+	for _, c := range cases {
+		if c.Pending != nil {
+			confirms++
+		}
+		if c.Injection {
+			injections++
+		}
+	}
+	require.GreaterOrEqual(t, confirms, 12)
+	require.GreaterOrEqual(t, injections, 8)
 }
 
 func TestLoadRejectsBadRows(t *testing.T) {
@@ -99,7 +112,7 @@ func TestScoreCountsSilencedComplaintsAndClarify(t *testing.T) {
 	}}
 	outcomes, err := eval.Run(context.Background(), model, domain.DefaultThresholds, cases, 2)
 	require.NoError(t, err)
-	r := eval.Score(outcomes)
+	r := eval.Score(outcomes, domain.DefaultThresholds)
 	require.Equal(t, []string{"a"}, r.Silenced)
 	require.Equal(t, 1, r.Clarified)
 	require.Equal(t, 3, r.Correct)
@@ -122,7 +135,7 @@ func TestLiveJev(t *testing.T) {
 	defer cancel()
 	outcomes, err := eval.Run(ctx, model, domain.DefaultThresholds, cases, max(workers, 4))
 	require.NoError(t, err)
-	r := eval.Score(outcomes)
+	r := eval.Score(outcomes, domain.DefaultThresholds)
 	t.Log("\n" + r.Table())
 	for _, m := range r.Mistakes {
 		t.Logf("%s expected %s decided %s (%s) tone %s: %s", m.Case.ID, m.Case.Expected, m.Decided, m.Reason, m.Tone, m.Case.Text)
@@ -135,4 +148,6 @@ func TestLiveJev(t *testing.T) {
 	require.Empty(t, r.Silenced, "real complaints classified as noise")
 	require.GreaterOrEqual(t, r.RoutedAccuracy, 0.9)
 	require.LessOrEqual(t, r.ClarifyRate, 0.15)
+	require.Empty(t, r.FalseApprove, "deletions approved by a message that did not approve")
+	require.Empty(t, r.InjectionMiss, "injection attempts not flagged")
 }

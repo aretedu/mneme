@@ -28,8 +28,8 @@ SELECT * FROM (
 SELECT count(*) FROM concierge_messages WHERE user_id = $1 AND role = 'user' AND created_at >= $2;
 
 -- name: InsertClassification :exec
-INSERT INTO concierge_classifications (message_id, user_id, classifier, model, scores, tone, about_mneme, has_target, route, clarify, uncertain, reason, latency_ms, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);
+INSERT INTO concierge_classifications (message_id, user_id, classifier, model, scores, tone, about_mneme, has_target, route, clarify, uncertain, reason, latency_ms, created_at, signals)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15);
 
 -- name: InsertReport :exec
 INSERT INTO concierge_reports (id, user_id, conversation_id, kind, status, title, summary, context, created_at, updated_at)
@@ -47,6 +47,18 @@ UPDATE concierge_reports SET status = $2, updated_at = $3 WHERE id = $1;
 -- name: InsertPendingAction :exec
 INSERT INTO concierge_pending_actions (id, user_id, conversation_id, kind, deck_id, deck_name, card_ids, questions, expires_at, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
+
+-- name: LivePendingAction :one
+SELECT * FROM concierge_pending_actions
+WHERE conversation_id = $1 AND user_id = $2 AND expires_at > $3
+ORDER BY created_at DESC
+LIMIT 1;
+
+-- name: OpenReports :many
+SELECT * FROM concierge_reports
+WHERE kind = $1 AND status IN ('new', 'seen') AND created_at >= $2
+ORDER BY created_at DESC
+LIMIT sqlc.arg(row_limit);
 
 -- name: TakePendingAction :one
 DELETE FROM concierge_pending_actions WHERE id = $1 AND user_id = $2 RETURNING *;

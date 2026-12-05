@@ -22,6 +22,8 @@ type Repository interface {
 	UpdateReportStatus(ctx context.Context, id uuid.UUID, status domain.ReportStatus, at time.Time) error
 	InsertPendingAction(ctx context.Context, a domain.PendingAction) error
 	TakePendingAction(ctx context.Context, userID, id uuid.UUID) (domain.PendingAction, error)
+	LivePendingAction(ctx context.Context, userID, conversationID uuid.UUID, now time.Time) (domain.PendingAction, error)
+	OpenReports(ctx context.Context, kind domain.ReportKind, since time.Time, limit int) ([]domain.Report, error)
 	DeleteUserData(ctx context.Context, userID uuid.UUID) (int, error)
 	DeleteConversationsBefore(ctx context.Context, before time.Time) (int, error)
 }
@@ -31,15 +33,83 @@ type Turn struct {
 	Text string
 }
 
+type PendingInfo struct {
+	Kind  domain.ActionKind
+	Deck  string
+	Cards int
+}
+
 type ClassifyInput struct {
 	Text         string
 	Previous     []Turn
 	Page         domain.Page
 	ClientErrors []domain.ClientError
+	Pending      *PendingInfo
+}
+
+type DeckRef struct {
+	ID     string
+	Name   string
+	Cards  int
+	Locked bool
+}
+
+type Decks interface {
+	ListDecks(ctx context.Context, userID uuid.UUID) ([]DeckRef, error)
+}
+
+type IntentInput struct {
+	Text     string
+	Previous []Turn
+	Page     domain.Page
+	Decks    []DeckRef
+}
+
+type Intent struct {
+	Action     domain.Intent
+	Confidence float64
+	Deck       *DeckRef
+	DeckP      float64
+	Named      float64
+}
+
+type Article struct {
+	ID       string
+	Title    string
+	What     string
+	Examples []string
+}
+
+type HelpInput struct {
+	Text     string
+	Previous []Turn
+	Page     domain.Page
+	Articles []Article
+}
+
+type HelpMatch struct {
+	Article string
+	P       float64
+	Fits    float64
+}
+
+type DuplicateInput struct {
+	Title      string
+	Summary    string
+	Candidates []domain.Report
+}
+
+type DuplicateMatch struct {
+	Of   *uuid.UUID
+	P    float64
+	Same float64
 }
 
 type Classifier interface {
 	Classify(ctx context.Context, in ClassifyInput) (domain.Scores, error)
+	Intent(ctx context.Context, in IntentInput) (Intent, error)
+	Help(ctx context.Context, in HelpInput) (HelpMatch, error)
+	Duplicate(ctx context.Context, in DuplicateInput) (DuplicateMatch, error)
 }
 
 type ResultKind string
@@ -76,6 +146,7 @@ type ActInput struct {
 	Text    string
 	History []Turn
 	Page    domain.Page
+	Intent  *Intent
 }
 
 type ActResult struct {

@@ -111,3 +111,40 @@ func TestThresholdsValidate(t *testing.T) {
 	bad.RouteMin = 1.5
 	require.Error(t, bad.Validate())
 }
+
+func TestSocialInjectionAndConfirm(t *testing.T) {
+	th := domain.DefaultThresholds
+	s := scores(map[domain.Route]float64{domain.RouteNoise: 0.6, domain.RouteUIBug: 0.2}, domain.ToneNeutral, 0.2, 0.1)
+	s.Social, s.SocialKind = 0.9, domain.SocialThanks
+	d := domain.Decide(s, th, false)
+	require.Equal(t, domain.RouteSmallTalk, d.Route)
+	require.Equal(t, domain.SocialThanks, d.Social)
+
+	bug := scores(map[domain.Route]float64{domain.RouteUIBug: 0.9, domain.RouteNoise: 0.05}, domain.ToneNeutral, 0.9, 0.9)
+	bug.Social, bug.SocialKind = 0.9, domain.SocialGreeting
+	require.Equal(t, domain.RouteUIBug, domain.Decide(bug, th, false).Route)
+
+	bug.Injection = 0.8
+	require.True(t, domain.Decide(bug, th, false).Injection)
+
+	c := domain.Scores{Confirm: map[domain.Answer]float64{domain.AnswerApprove: 0.84, domain.AnswerOther: 0.16}}
+	require.Equal(t, domain.AnswerOther, domain.ConfirmAnswer(c, th))
+	c.Confirm[domain.AnswerApprove] = 0.9
+	require.Equal(t, domain.AnswerApprove, domain.ConfirmAnswer(c, th))
+}
+
+func TestAtomicSignalsSettleUnsureRoutes(t *testing.T) {
+	th := domain.DefaultThresholds
+	s := scores(map[domain.Route]float64{domain.RouteRequest: 0.51, domain.RouteFeedback: 0.18, domain.RouteNoise: 0.15}, domain.ToneNeutral, 0.96, 0.58)
+	require.Equal(t, domain.ClarifyGeneral, domain.Decide(s, th, false).Clarify)
+	s.AsksAction = 0.95
+	d := domain.Decide(s, th, false)
+	require.Equal(t, domain.RouteRequest, d.Route)
+	require.Equal(t, "atomic signals", d.Reason)
+
+	q := scores(map[domain.Route]float64{domain.RouteUIBug: 0.51, domain.RouteEdgeCase: 0.2, domain.RouteRequest: 0.17}, domain.ToneNeutral, 0.98, 0.63)
+	q.AsksHow, q.Broken = 0.9, 0.1
+	require.Equal(t, domain.RouteBusinessBlocked, domain.Decide(q, th, true).Route)
+	q.Broken = 0.6
+	require.Equal(t, domain.RouteUIBug, domain.Decide(q, th, true).Route)
+}

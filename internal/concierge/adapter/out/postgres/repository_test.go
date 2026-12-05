@@ -46,7 +46,7 @@ func TestConciergeRepository(t *testing.T) {
 
 	require.NoError(t, repo.InsertClassification(ctx, domain.Classification{
 		MessageID: ids[0], UserID: user, CreatedAt: now,
-		Scores:   domain.Scores{Classifier: "jev", Model: "jev-1.14.0", Route: map[domain.Route]float64{domain.RouteUIBug: 0.9}, Tone: domain.ToneAngry, AboutMneme: 0.9, HasTarget: 0.5, Latency: 120 * time.Millisecond},
+		Scores:   domain.Scores{Classifier: "jev", Model: "jev-1.14.0", Route: map[domain.Route]float64{domain.RouteUIBug: 0.9}, Tone: domain.ToneAngry, AboutMneme: 0.9, HasTarget: 0.5, Injection: 0.1, Severity: 2.2, Latency: 120 * time.Millisecond},
 		Decision: domain.Decision{Route: domain.RouteUIBug, Reason: "confident"},
 	}))
 
@@ -79,6 +79,33 @@ func TestConciergeRepository(t *testing.T) {
 	require.Equal(t, []string{"c1"}, taken.CardIDs)
 	_, err = repo.TakePendingAction(ctx, user, action.ID)
 	require.ErrorIs(t, err, domain.ErrNotFound)
+
+	live := action
+	live.ID, live.Kind, live.CreatedAt = uuid.NewV7(), domain.ActionDeleteDeck, now.Add(time.Second)
+	require.NoError(t, repo.InsertPendingAction(ctx, live))
+	found, err := repo.LivePendingAction(ctx, user, conv.ID, now.Add(time.Minute))
+	require.NoError(t, err)
+	require.Equal(t, live.ID, found.ID)
+	_, err = repo.LivePendingAction(ctx, user, conv.ID, now.Add(time.Hour))
+	require.ErrorIs(t, err, domain.ErrNotFound)
+	_, err = repo.LivePendingAction(ctx, other, conv.ID, now.Add(time.Minute))
+	require.ErrorIs(t, err, domain.ErrNotFound)
+
+	wish := domain.Report{
+		ID: uuid.NewV7(), UserID: other, Kind: domain.ReportFeedback, Status: domain.StatusNew, Title: "Темна тема", Summary: "Хоче темну тему",
+		Context: domain.ReportContext{Route: domain.RouteFeedback, Severity: 0.4, DuplicateOf: &rep.ID}, CreatedAt: now, UpdatedAt: now,
+	}
+	require.NoError(t, repo.InsertReport(ctx, wish))
+	open, err := repo.OpenReports(ctx, domain.ReportFeedback, now.Add(-time.Hour), 10)
+	require.NoError(t, err)
+	require.Len(t, open, 1)
+	require.Equal(t, &rep.ID, open[0].Context.DuplicateOf)
+	open, err = repo.OpenReports(ctx, domain.ReportUIBug, now.Add(-time.Hour), 10)
+	require.NoError(t, err)
+	require.Empty(t, open)
+	open, err = repo.OpenReports(ctx, domain.ReportFeedback, now.Add(time.Hour), 10)
+	require.NoError(t, err)
+	require.Empty(t, open)
 
 	old := domain.Conversation{ID: uuid.NewV7(), UserID: other, CreatedAt: now.Add(-100 * 24 * time.Hour), UpdatedAt: now.Add(-100 * 24 * time.Hour)}
 	require.NoError(t, repo.InsertConversation(ctx, old))

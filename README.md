@@ -91,29 +91,43 @@ reason; anything else is logged and reported as a generic failure.
 
 One chat for two jobs: doing deck work on request and taking reports.
 
-1. Every message is classified by Jev (TypeSafe AI) with five questions: the
-   route (asked twice with the options in reverse order, the probabilities
-   are averaged, because the model leans to the first option), the tone,
-   whether it is about something in mneme and whether the target is clear.
-2. Plain code decides from the scores (`domain.Decide`): `ui_bug` and
-   `edge_case` become a report for developers, `business_blocked` and
-   `request` go to Claude with deck tools, `noise` gets a polite short reply,
-   and an unclear message gets one short question. Tone is its own axis: anger,
-   swearing or sarcasm never turn a real complaint into noise. After one
-   question the chat stops asking and takes the most likely real route,
-   marked as uncertain.
-3. Claude (Haiku by default) works through the same deck operations as the
+Jev is the first gate for everything that is a classification
+(ADR-0022 in the kb); Claude only writes reports and does deck work it was
+cleared for.
+
+1. Every message is classified by Jev (TypeSafe AI) in one request with
+   twelve questions: the route (asked twice with the options in reverse
+   order, the probabilities are averaged, because the model leans to the
+   first option), the tone, whether it is about mneme, whether the target is
+   clear, whether it is only social and which kind, whether it tries prompt
+   injection, a severity score, and three atomic signals (asks for an
+   action, asks how, reports something broken). With a live pending deletion
+   it also asks whether the message approves, cancels or says something else.
+2. Plain code decides from the scores (`domain.Decide`): greetings, thanks,
+   farewells, praise and «what can you do» get templates; `ui_bug`,
+   `edge_case` and `feedback` become reports; `business_blocked` and
+   `request` go on; `noise` gets a short reply; an unclear message gets one
+   short question, unless the atomic signals settle it. Tone never turns a
+   real complaint into noise. Injection stops everything but a report and
+   never reaches Claude.
+3. Before Claude: a «how do I» message gets an article from
+   `internal/concierge/help/uk.json` when Jev is sure; a request gets its
+   action and deck from Jev, «show my decks» is answered from the list, and a
+   confident action limits Claude's tools to that action.
+4. Claude (Haiku by default) works through the same deck operations as the
    MCP server, so ownership and the AI lock hold. Deleting cards or a deck
-   only prepares a pending action; the user confirms it with a button within
-   ten minutes. When Claude cannot finish, the chat files a `failed_task`
-   report.
-4. Replies are templates in `internal/concierge/replies/uk.json`, several
+   only prepares a pending action; the user confirms it with a button or a
+   plain «так» within ten minutes. When Claude cannot finish, the chat files
+   a `failed_task` report.
+5. Replies are templates in `internal/concierge/replies/uk.json`, several
    variants per situation, picked by the message id so a retry gives the same
    text.
-5. Reports keep the route scores, tone, page, recent failed API calls of the
-   web app, the user agent, app version and the last messages. Developers
-   (`MNEME_CONCIERGE_DEVELOPER_IDS`) see them on the «Звернення» page; an
-   optional webhook posts only the kind and a link, never the user's text.
+6. Reports keep the route scores, tone, severity, page, recent failed API
+   calls of the web app, the user agent, app version and the last messages.
+   Jev links a report to an open one about the same problem (`duplicateOf`,
+   no webhook). Developers (`MNEME_CONCIERGE_DEVELOPER_IDS`) see them on the
+   «Звернення» page, sorted by date or severity; an optional webhook posts
+   only the kind and a link, never the user's text.
 
 Without the Jev key the chat is off and the web app hides it. Without the
 Anthropic key it still triages and escalates but answers requests with a
@@ -121,11 +135,13 @@ template instead of acting. Conversations older than the retention period are
 deleted by a background job.
 
 The labelled eval set is `internal/concierge/eval/testdata/eval.jsonl`
-(141 messages, 48 of them hard: sarcasm, swearing, surzhyk, Russian, English,
-prompt injection, answers to clarifying questions). `go test` checks its
-format and the scoring code; `task eval` runs it against the real Jev and
-fails unless no real complaint lands in noise, routed accuracy is at least
-0.9 and at most 15% of messages get a clarifying question. Set
+(209 messages, Ukrainian with a few English ones and no Russian: routes
+including small talk and feedback, sarcasm, swearing, slang, prompt injection, answers to clarifying questions,
+and replies to pending deletions). `go test` checks its format and the
+scoring code; `task eval` runs it against the real Jev and fails unless no
+real complaint lands in noise, routed accuracy is at least 0.9, at most 15%
+of messages get a clarifying question, no reply approves a deletion it did
+not approve and every labelled injection is flagged. Set
 `MNEME_EVAL_REPORT=path.json` to keep the full report.
 
 ## config
@@ -148,6 +164,9 @@ fails unless no real complaint lands in noise, routed accuracy is at least
 | `MNEME_CONCIERGE_JEV_MODEL` / `_JEV_ENDPOINT` / `_JEV_TIMEOUT` | `jev-1.14.0` / `https://api.typesafe.ai` / `8s` |
 | `MNEME_CONCIERGE_ANTHROPIC_API_KEY` | empty: the chat does not act on decks |
 | `MNEME_CONCIERGE_CLAUDE_MODEL` / `_CLAUDE_EFFORT` / `_CLAUDE_TIMEOUT` / `_CLAUDE_MAX_STEPS` | `claude-haiku-5-5` / `medium` / `60s` / `8` |
+| `MNEME_CONCIERGE_SOCIAL_MIN` / `_SIGNAL_MIN` / `_SIGNAL_MAX` / `_INJECTION_MIN` / `_CONFIRM_MIN` | `0.70` / `0.80` / `0.30` / `0.70` / `0.85` |
+| `MNEME_CONCIERGE_INTENT_MIN` / `_DECK_MIN` / `_NAMED_MIN` | `0.75` / `0.70` / `0.60` |
+| `MNEME_CONCIERGE_HELP_MIN` / `_HELP_FITS_MIN` / `_DUPLICATE_MIN` / `_SAME_MIN` | `0.70` / `0.70` / `0.80` / `0.75` |
 | `MNEME_CONCIERGE_ROUTE_MIN` / `_ROUTE_MARGIN` | `0.70` / `0.20`: a route below this probability or margin gets a question |
 | `MNEME_CONCIERGE_NOISE_MIN` / `_NOISE_ABOUT_MAX` | `0.85` / `0.25`: noise only when this sure and this far from mneme |
 | `MNEME_CONCIERGE_ABOUT_REAL_MIN` / `_TARGET_MIN` | `0.50` / `0.40` |

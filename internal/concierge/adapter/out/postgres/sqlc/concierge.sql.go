@@ -100,8 +100,8 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 }
 
 const insertClassification = `-- name: InsertClassification :exec
-INSERT INTO concierge_classifications (message_id, user_id, classifier, model, scores, tone, about_mneme, has_target, route, clarify, uncertain, reason, latency_ms, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+INSERT INTO concierge_classifications (message_id, user_id, classifier, model, scores, tone, about_mneme, has_target, route, clarify, uncertain, reason, latency_ms, created_at, signals)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 `
 
 type InsertClassificationParams struct {
@@ -119,6 +119,7 @@ type InsertClassificationParams struct {
 	Reason     string
 	LatencyMs  int32
 	CreatedAt  time.Time
+	Signals    []byte
 }
 
 func (q *Queries) InsertClassification(ctx context.Context, arg InsertClassificationParams) error {
@@ -137,6 +138,7 @@ func (q *Queries) InsertClassification(ctx context.Context, arg InsertClassifica
 		arg.Reason,
 		arg.LatencyMs,
 		arg.CreatedAt,
+		arg.Signals,
 	)
 	return err
 }
@@ -301,6 +303,81 @@ type ListReportsParams struct {
 
 func (q *Queries) ListReports(ctx context.Context, arg ListReportsParams) ([]ConciergeReport, error) {
 	rows, err := q.db.Query(ctx, listReports, arg.Status, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ConciergeReport{}
+	for rows.Next() {
+		var i ConciergeReport
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ConversationID,
+			&i.Kind,
+			&i.Status,
+			&i.Title,
+			&i.Summary,
+			&i.Context,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const livePendingAction = `-- name: LivePendingAction :one
+SELECT id, user_id, conversation_id, kind, deck_id, deck_name, card_ids, questions, expires_at, created_at FROM concierge_pending_actions
+WHERE conversation_id = $1 AND user_id = $2 AND expires_at > $3
+ORDER BY created_at DESC
+LIMIT 1
+`
+
+type LivePendingActionParams struct {
+	ConversationID uuid.UUID
+	UserID         uuid.UUID
+	ExpiresAt      time.Time
+}
+
+func (q *Queries) LivePendingAction(ctx context.Context, arg LivePendingActionParams) (ConciergePendingAction, error) {
+	row := q.db.QueryRow(ctx, livePendingAction, arg.ConversationID, arg.UserID, arg.ExpiresAt)
+	var i ConciergePendingAction
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.ConversationID,
+		&i.Kind,
+		&i.DeckID,
+		&i.DeckName,
+		&i.CardIds,
+		&i.Questions,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const openReports = `-- name: OpenReports :many
+SELECT id, user_id, conversation_id, kind, status, title, summary, context, created_at, updated_at FROM concierge_reports
+WHERE kind = $1 AND status IN ('new', 'seen') AND created_at >= $2
+ORDER BY created_at DESC
+LIMIT $3
+`
+
+type OpenReportsParams struct {
+	Kind      string
+	CreatedAt time.Time
+	RowLimit  int32
+}
+
+func (q *Queries) OpenReports(ctx context.Context, arg OpenReportsParams) ([]ConciergeReport, error) {
+	rows, err := q.db.Query(ctx, openReports, arg.Kind, arg.CreatedAt, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}

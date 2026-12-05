@@ -16,6 +16,8 @@ var required = []string{
 	"clarify.bug_or_task", "clarify.target", "clarify.request", "clarify.general",
 	"noise.ignored", "noise.abusive", "confirm.delete_cards", "confirm.delete_deck",
 	"action.cancelled", "action.expired", "locked", "agent.off", "agent.question", "agent.refused", "busy", "limit.daily",
+	"social.greeting", "social.thanks", "social.farewell", "social.capabilities", "social.identity", "social.praise",
+	"feedback.taken", "guard.injection", "help.answer", "done.list", "done.list_empty",
 }
 
 var robotic = []string{
@@ -24,7 +26,7 @@ var robotic = []string{
 }
 
 var slot = regexp.MustCompile(`\{([a-z_]+)\}`)
-var allowedSlots = map[string]bool{"deck": true, "cards": true, "cards_acc": true, "text": true}
+var allowedSlots = map[string]bool{"deck": true, "cards": true, "cards_acc": true, "text": true, "answer": true, "count": true, "decks": true}
 
 func TestEveryRouteAndOutcomeHasHumanVariants(t *testing.T) {
 	book, err := replies.Ukrainian()
