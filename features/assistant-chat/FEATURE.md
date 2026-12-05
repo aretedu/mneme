@@ -13,7 +13,8 @@ that is a classification; Claude only does deck work it was cleared for.
 ## Scope
 
 - the chat UI, the floating button, the developer «Звернення» page
-- classification with Jev, the decision policy, reply templates
+- classification with Jev, the decision policy, reply templates, the Jev
+  gate over replies Claude writes, suggestion chips
 - deck actions by Claude with tools, pending confirmations for deletions
 - reports, the optional webhook, deletion of a user's chat data
 - the labelled eval set and its runner

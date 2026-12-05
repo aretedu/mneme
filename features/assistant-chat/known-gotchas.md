@@ -6,8 +6,15 @@
   never approve a deletion); keep it last.
 - The injection gate is one layer: Jev does not treat input as hostile, so
   tool limits, confirmations and the AI lock stay in place.
-- Free text from Claude (`done.read`) is not yet checked by Jev; on
-  2026-12-06 it once misdescribed what the chat had done earlier.
+- Every reply Claude writes goes through the Jev gate (`classifier/gate.go`);
+  Jev only sees `facts` and `evidence`, so a tool whose output the reply may
+  quote must call `note()`, or good replies about it fall back to templates.
+- Haiku likes to comment on its earlier replies and to add totals; the gate
+  rejects both (seen live on 2026-12-06), and the system prompt forbids them.
+  A spike in `mneme.concierge.gate{mneme.gate="unsupported"}` after a prompt
+  or model change means Claude drifted, not that Jev broke.
+- A Jev error or timeout on the gate shows the template, never the
+  unchecked text.
 - Help answers quote UI labels; a renamed button in web must be renamed in
   `help/uk.json` too.
 - Thresholds are tuned on paper only; run `task eval` with a real key before

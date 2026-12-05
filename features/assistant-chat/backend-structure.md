@@ -8,16 +8,20 @@
   `Decide` (social, atomic signals, injection flag) and `ConfirmAnswer`.
 - `help`: `uk.json` help articles (id, title, what, examples, answer) whose
   answers name the exact UI labels; Jev picks one for «how do I» messages.
-- `replies`: `uk.json` templates and `Render(key, seed, vars)`; tests guard
-  against robotic phrases, exclamation marks, unknown slots, long variants
-  and repeated openings.
+- `replies`: `uk.json` templates, `chips.<kind>` suggestion lists,
+  `Pick(key, seed, vars, avoid)` that skips texts already said and `Fresh`;
+  tests guard against robotic phrases, more than one exclamation mark,
+  unknown slots, long variants and repeated openings.
 - `usecase.Service`: `Status`, `Chat`, `Confirm`, `History`, `Reports`,
   `SetReportStatus`, `DeleteUserData`, `Cleanup`; `jev.go` holds the
   shortcuts (help, intent, deck list) and duplicate detection. Ports:
-  `Repository`, `Classifier` (`Classify`, `Intent`, `Help`, `Duplicate`),
+  `Repository`, `Classifier` (`Classify`, `Intent`, `Help`, `Duplicate`,
+  `Gate`), `voice.go` picks the key (heated, `.again`, time of day) and
+  avoids repeats, `gate.go` checks Claude's text (`vet`),
   `Decks`, `Actor` (`Act`, `Execute`, `Describe`), `Notifier`. Metrics
   `mneme.concierge.decisions`, `.reports`, `.outcomes`, `.shortcuts`
-  (answered without a generative model), `.guarded` (injection gate).
+  (answered without a generative model), `.guarded` (injection gate),
+  `.gate` (Claude replies by outcome).
 - `adapter/out/classifier`: the Jev questions in Ukrainian, `State` (the JSON
   the model sees), `FromVerdict` (averages the two route orders);
   `resolve.go` asks intent, deck, help article and duplicate report, each

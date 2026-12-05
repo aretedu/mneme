@@ -7,7 +7,8 @@
   - `useChatStatus` loads the status and counts down the remaining messages;
   - `ChatPanel` (variants `page` and `popover`) restores history, sends
     messages, shows replies, «передано розробникам» notes, pending
-    deletions with a live expiry, «нова розмова», the privacy note and, for
+    deletions with a live expiry, suggestion chips under the last reply
+    (a click sends the text), «нова розмова», the privacy note and, for
     developers, a link to reports;
   - `ChatDock` is the round button above the font picker; hidden when the
     chat is off and on `/assistant`;

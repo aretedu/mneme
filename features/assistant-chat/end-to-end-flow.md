@@ -29,7 +29,9 @@
    report with a `guard.injection` reply; Claude never sees the message.
 8. Then:
    - question → `awaiting = clarify` on the conversation, a template reply;
-   - `small_talk` → a `social.<kind>` template, no model;
+   - `small_talk` → a `social.<kind>` template (`.again` on a repeat,
+     morning, evening or night by `X-Timezone`), no model, plus
+     `suggestions` for greetings and «what can you do»;
    - noise → a template reply;
    - `ui_bug` / `edge_case` / `feedback` → Claude writes a title and summary
      (`Actor.Describe`); Jev compares it with open reports of the same kind
@@ -40,11 +42,15 @@
    - `request` → Jev resolves the action and the deck from the user's deck
      names; «show my decks» is answered from the list without Claude; a
      confident action limits Claude's tools to that action and names the
-     deck; otherwise Claude gets all nine tools over `deckops.Ops`. The
-     result is a template reply with the facts, a question, a locked deck
-     notice, a refusal, or a `failed_task` report.
-7. The reply is stored and returned with `route`, `clarify`, `pending` and
-   `reported`.
+     deck; otherwise Claude gets all nine tools over `deckops.Ops`. Claude
+     ends with its own short reply; Jev checks it against the facts and the
+     tool evidence (supported, leaks, Ukrainian, on topic, promises,
+     friendly) and a failing reply gives way to the template with the facts
+     or `agent.unsure`. A question to the user is checked the same way
+     (without facts) and falls back to `clarify.general`. Other results: a
+     locked deck notice, a refusal, or a `failed_task` report.
+7. The reply is stored and returned with `route`, `clarify`, `pending`,
+   `reported` and `suggestions`.
 
 ## A deletion
 
