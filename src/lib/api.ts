@@ -376,7 +376,7 @@ export type ReportStatus = "new" | "seen" | "fixed" | "wontfix";
 export type Report = {
   id: string;
   userId: string;
-  kind: "ui_bug" | "edge_case" | "failed_task";
+  kind: "ui_bug" | "edge_case" | "failed_task" | "feedback";
   status: ReportStatus;
   title: string;
   summary: string;
@@ -386,6 +386,8 @@ export type Report = {
     scores?: Record<string, number>;
     aboutMneme: number;
     hasTarget: number;
+    severity?: number;
+    duplicateOf?: string;
     uncertain?: boolean;
     page: ChatPage;
     clientErrors?: ApiFailure[];

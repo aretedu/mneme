@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, type Api, type Report, type ReportStatus } from "../lib/api";
 import { navigate } from "../lib/route";
+import { severityLabel, sortReports } from "../lib/reports";
 
 const STATUSES: { id: ReportStatus | ""; label: string }[] = [
   { id: "new", label: "нові" },
@@ -14,6 +15,7 @@ const KINDS: Record<Report["kind"], string> = {
   ui_bug: "збій інтерфейсу",
   edge_case: "рідкісний випадок",
   failed_task: "асистент не впорався",
+  feedback: "побажання",
 };
 
 const STATUS_LABELS: Record<ReportStatus, string> = { new: "нове", seen: "переглянуте", fixed: "виправлене", wontfix: "не виправлятимемо" };
@@ -23,6 +25,7 @@ export function ReportsPage({ api, selected }: { api: Api; selected: string | nu
   const [reports, setReports] = useState<Report[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [order, setOrder] = useState<"new" | "severe">("new");
 
   const load = useCallback(async () => {
     setError(null);
@@ -64,6 +67,13 @@ export function ReportsPage({ api, selected }: { api: Api; selected: string | nu
             </button>
           ))}
         </div>
+        <div className="choices reports-filter" role="radiogroup" aria-label="порядок звернень">
+          {(["new", "severe"] as const).map((o) => (
+            <button key={o} role="radio" aria-checked={order === o} className={order === o ? "chip active" : "chip"} onClick={() => setOrder(o)}>
+              {o === "new" ? "спершу нові" : "спершу важкі"}
+            </button>
+          ))}
+        </div>
       </div>
       {error && <p className="form-error">{error}</p>}
       {reports === null ? (
@@ -72,10 +82,16 @@ export function ReportsPage({ api, selected }: { api: Api; selected: string | nu
         <p className="empty">Тут порожньо.</p>
       ) : (
         <ul className="reports">
-          {reports.map((r) => (
+          {sortReports(reports, order).map((r) => (
             <li key={r.id} id={`report-${r.id}`} className={r.id === selected ? "panel report selected" : "panel report"}>
               <div className="report-head">
                 <span className="badge">{KINDS[r.kind]}</span>
+                {severityLabel(r.context.severity) && <span className="badge quiet">{severityLabel(r.context.severity)}</span>}
+                {r.context.duplicateOf && (
+                  <button className="link small" onClick={() => navigate({ page: "reports", id: r.context.duplicateOf ?? null })}>
+                    повтор іншого звернення
+                  </button>
+                )}
                 {r.context.uncertain && <span className="badge quiet">класифікація невпевнена</span>}
                 <span className="muted small">{new Date(r.createdAt).toLocaleString("uk-UA")}</span>
                 <span className="muted small report-status">{STATUS_LABELS[r.status]}</span>
