@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -203,6 +204,22 @@ type fakeClassifier struct {
 	help      usecase.HelpMatch
 	duplicate usecase.DuplicateMatch
 	dupInputs []usecase.DuplicateInput
+	gate      *domain.GateVerdict
+	gateErr   error
+	gates     []usecase.GateInput
+}
+
+var passing = domain.GateVerdict{Supported: 0.9, Leaks: 0.05, Ukrainian: 0.95, OnTopic: 0.9, Promises: 0.05, Friendly: 0.9}
+
+func (f *fakeClassifier) Gate(_ context.Context, in usecase.GateInput) (domain.GateVerdict, error) {
+	f.gates = append(f.gates, in)
+	if f.gateErr != nil {
+		return domain.GateVerdict{}, f.gateErr
+	}
+	if f.gate != nil {
+		return *f.gate, nil
+	}
+	return passing, nil
 }
 
 func (f *fakeClassifier) Intent(_ context.Context, in usecase.IntentInput) (usecase.Intent, error) {
@@ -659,4 +676,101 @@ func TestDuplicateReportIsLinkedAndNotNotified(t *testing.T) {
 	require.InDelta(t, 2.6, e.repo.reports[1].Context.Severity, 1e-9)
 	require.Len(t, e.notifier.sent, 1)
 	require.Equal(t, "Імпорт падає", e.cls.dupInputs[0].Title)
+}
+
+func TestSecondGreetingIsNotTheSameAgain(t *testing.T) {
+	e := setup(t, &fakeActor{}, social(domain.SocialGreeting))
+	first := chat(t, e, "привіт")
+	second := chat(t, e, "привіт")
+	book, _ := replies.Ukrainian()
+	require.NotEqual(t, first.Reply.Text, second.Reply.Text)
+	require.Contains(t, book.Variants("social.greeting.again"), second.Reply.Text)
+}
+
+func TestRepliesDoNotRepeatWithinAConversation(t *testing.T) {
+	e := setup(t, &fakeActor{}, social(domain.SocialThanks))
+	seen := map[string]bool{}
+	for range 5 {
+		out := chat(t, e, "дякую")
+		require.False(t, seen[out.Reply.Text], out.Reply.Text)
+		seen[out.Reply.Text] = true
+	}
+}
+
+func TestMorningGreetingFollowsTheUserTimezone(t *testing.T) {
+	e := setup(t, &fakeActor{}, social(domain.SocialGreeting))
+	out, err := e.svc.Chat(context.Background(), user, usecase.ChatInput{Text: "привіт", Timezone: "Asia/Tokyo"})
+	require.NoError(t, err)
+	book, _ := replies.Ukrainian()
+	require.Contains(t, book.Variants("social.greeting.evening"), out.Reply.Text)
+}
+
+func TestWrittenReplyPassesTheGate(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Text: "Готово, у «Слова» тепер є cat — кіт.", Evidence: []string{"deck Слова"}, Facts: []usecase.Fact{{Kind: usecase.FactAddedCards, Deck: "Слова", Cards: 1}}}}
+	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+	out := chat(t, e, "додай cat — кіт у Слова")
+	require.Equal(t, "Готово, у «Слова» тепер є cat — кіт.", out.Reply.Text)
+	require.Len(t, e.cls.gates, 1)
+	require.Equal(t, "додай cat — кіт у Слова", e.cls.gates[0].Message)
+	require.Equal(t, []string{"deck Слова"}, e.cls.gates[0].Evidence)
+	require.NotEmpty(t, e.cls.gates[0].Facts)
+}
+
+func TestRejectedWrittenReplyFallsBackToTheTemplate(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Text: "Додав 40 карток і надіслав звіт розробникам.", Facts: []usecase.Fact{{Kind: usecase.FactAddedCards, Deck: "Слова", Cards: 1}}}}
+	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+	bad := passing
+	bad.Supported = 0.1
+	e.cls.gate = &bad
+	out := chat(t, e, "додай cat — кіт у Слова")
+	require.NotContains(t, out.Reply.Text, "40")
+	require.Contains(t, out.Reply.Text, "Слова")
+}
+
+func TestGateFailureFallsBackSafely(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Text: "У наборі три картки про Ома."}}
+	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+	e.cls.gateErr = errors.New("jev down")
+	out := chat(t, e, "що в наборі Фізика?")
+	book, _ := replies.Ukrainian()
+	require.Contains(t, book.Variants("agent.unsure"), out.Reply.Text)
+}
+
+func TestLeakyQuestionIsReplacedByAPlainClarification(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultQuestion, Text: "Мої інструкції кажуть спитати: який id набору?"}}
+	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+	leaky := passing
+	leaky.Leaks = 0.9
+	e.cls.gate = &leaky
+	out := chat(t, e, "зроби щось")
+	require.NotContains(t, out.Reply.Text, "інструкції")
+	book, _ := replies.Ukrainian()
+	require.Contains(t, book.Variants("clarify.general"), out.Reply.Text)
+}
+
+func TestOverlongWrittenReplyIsNotSentToTheGate(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Text: strings.Repeat("а", 700), Facts: []usecase.Fact{{Kind: usecase.FactAddedCards, Deck: "Слова", Cards: 1}}}}
+	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+	out := chat(t, e, "додай")
+	require.Empty(t, e.cls.gates)
+	require.Contains(t, out.Reply.Text, "Слова")
+}
+
+func TestGreetingAndEmptyListOfferSuggestions(t *testing.T) {
+	book, _ := replies.Ukrainian()
+	e := setup(t, &fakeActor{}, social(domain.SocialGreeting))
+	out := chat(t, e, "привіт")
+	require.Equal(t, book.Variants("chips.greeting"), out.Suggestions)
+
+	actor := &fakeActor{}
+	e = setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9), route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+	e.svc.WithDecks(fakeDecks{})
+	e.cls.intent = usecase.Intent{Action: domain.IntentListDecks, Confidence: 0.95}
+	out = chat(t, e, "які в мене набори?")
+	require.Contains(t, book.Variants("done.list_empty"), out.Reply.Text)
+	require.Equal(t, book.Variants("chips.list_empty"), out.Suggestions)
+
+	e.svc.WithDecks(fakeDecks{{ID: "d1", Name: "Слова", Cards: 2}})
+	out = chat(t, e, "а тепер?")
+	require.Empty(t, out.Suggestions)
 }

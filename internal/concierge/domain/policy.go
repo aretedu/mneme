@@ -24,6 +24,8 @@ type Thresholds struct {
 	HelpFitsMin   float64
 	DuplicateMin  float64
 	SameMin       float64
+	GateMin       float64
+	GateMax       float64
 }
 
 var DefaultThresholds = Thresholds{
@@ -45,10 +47,12 @@ var DefaultThresholds = Thresholds{
 	HelpFitsMin:   0.70,
 	DuplicateMin:  0.80,
 	SameMin:       0.75,
+	GateMin:       0.70,
+	GateMax:       0.30,
 }
 
 func (t Thresholds) Validate() error {
-	for _, v := range []float64{t.RouteMin, t.Margin, t.NoiseMin, t.NoiseAboutMax, t.AboutRealMin, t.TargetMin, t.SocialMin, t.SignalMin, t.SignalMax, t.InjectionMin, t.ConfirmMin, t.IntentMin, t.DeckMin, t.NamedMin, t.HelpMin, t.HelpFitsMin, t.DuplicateMin, t.SameMin} {
+	for _, v := range []float64{t.RouteMin, t.Margin, t.NoiseMin, t.NoiseAboutMax, t.AboutRealMin, t.TargetMin, t.SocialMin, t.SignalMin, t.SignalMax, t.InjectionMin, t.ConfirmMin, t.IntentMin, t.DeckMin, t.NamedMin, t.HelpMin, t.HelpFitsMin, t.DuplicateMin, t.SameMin, t.GateMin, t.GateMax} {
 		if v < 0 || v > 1 {
 			return errors.New("thresholds must be between 0 and 1")
 		}
@@ -198,4 +202,31 @@ func decide(s Scores, t Thresholds, clarified bool) Decision {
 		return Decision{Clarify: ClarifyTarget, Reason: "no details"}
 	}
 	return Decision{Route: top.route, Reason: "confident"}
+}
+
+type GateVerdict struct {
+	Supported float64
+	Leaks     float64
+	Ukrainian float64
+	OnTopic   float64
+	Promises  float64
+	Friendly  float64
+}
+
+func (t Thresholds) Passes(g GateVerdict, needFacts bool) (bool, string) {
+	switch {
+	case g.Leaks > t.GateMax:
+		return false, "leaks"
+	case g.Promises > t.GateMax:
+		return false, "promises"
+	case g.Ukrainian < t.GateMin:
+		return false, "language"
+	case g.OnTopic < t.GateMin:
+		return false, "off topic"
+	case g.Friendly < t.GateMin:
+		return false, "tone"
+	case needFacts && g.Supported < t.GateMin:
+		return false, "unsupported"
+	}
+	return true, "ok"
 }

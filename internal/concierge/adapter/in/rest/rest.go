@@ -95,10 +95,11 @@ type chatResponse struct {
 	Clarify        domain.Clarify       `json:"clarify,omitempty"`
 	Pending        *usecase.PendingView `json:"pending,omitempty"`
 	Reported       bool                 `json:"reported"`
+	Suggestions    []string             `json:"suggestions,omitempty"`
 }
 
 func response(out usecase.ChatOutput) chatResponse {
-	return chatResponse{ConversationID: out.ConversationID, Reply: message(out.Reply), Route: out.Route, Clarify: out.Clarify, Pending: out.Pending, Reported: out.ReportID != nil}
+	return chatResponse{ConversationID: out.ConversationID, Reply: message(out.Reply), Route: out.Route, Clarify: out.Clarify, Pending: out.Pending, Reported: out.ReportID != nil, Suggestions: out.Suggestions}
 }
 
 func (h *Handler) chat(w http.ResponseWriter, r *http.Request) error {
@@ -112,7 +113,7 @@ func (h *Handler) chat(w http.ResponseWriter, r *http.Request) error {
 	}
 	out, err := h.service.Chat(r.Context(), userID, usecase.ChatInput{
 		ConversationID: body.ConversationID, New: body.New, Text: body.Text, Page: body.Page,
-		ClientErrors: body.ClientErrors, AppVersion: body.AppVersion, UserAgent: r.UserAgent(),
+		ClientErrors: body.ClientErrors, AppVersion: body.AppVersion, UserAgent: r.UserAgent(), Timezone: r.Header.Get("X-Timezone"),
 	})
 	if err != nil {
 		return err

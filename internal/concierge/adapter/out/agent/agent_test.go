@@ -168,6 +168,13 @@ func TestEscalateAndReadOnlyAnswer(t *testing.T) {
 	res, _ = act(t, &fakeDecks{}, aitest.Step{Calls: []ai.ToolCall{call("list_decks", `{}`)}}, aitest.Step{Text: "У вас один набір: «Слова»."})
 	require.Equal(t, usecase.ResultDone, res.Kind)
 	require.Equal(t, "У вас один набір: «Слова».", res.Text)
+	require.Len(t, res.Evidence, 1)
+	require.Contains(t, res.Evidence[0], "Слова")
+
+	res, _ = act(t, &fakeDecks{}, aitest.Step{Calls: []ai.ToolCall{call("add_cards", `{"deck_id":"d1","cards":[{"question":"a","answer":"b"}]}`)}}, aitest.Step{Text: "  Додав одну картку в «Слова».  "})
+	require.Equal(t, "Додав одну картку в «Слова».", res.Text)
+	require.Len(t, res.Evidence, 1)
+	require.Contains(t, res.Evidence[0], `"question":"a"`)
 
 	res, _ = act(t, &fakeDecks{}, aitest.Step{Stop: ai.StopRefused})
 	require.Equal(t, usecase.ResultRefused, res.Kind)

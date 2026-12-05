@@ -41,6 +41,8 @@ type Config struct {
 	HelpFitsMin     float64       `env:"HELP_FITS_MIN" envDefault:"0.70"`
 	DuplicateMin    float64       `env:"DUPLICATE_MIN" envDefault:"0.80"`
 	SameMin         float64       `env:"SAME_MIN" envDefault:"0.75"`
+	GateMin         float64       `env:"GATE_MIN" envDefault:"0.70"`
+	GateMax         float64       `env:"GATE_MAX" envDefault:"0.30"`
 	DailyLimit      int           `env:"DAILY_LIMIT" envDefault:"100"`
 	MaxText         int           `env:"MAX_TEXT" envDefault:"2000"`
 	MaxBodyBytes    int64         `env:"MAX_BODY_BYTES" envDefault:"65536"`
@@ -63,7 +65,7 @@ func (c Config) Thresholds() domain.Thresholds {
 		NoiseAboutMax: c.NoiseAboutMax, AboutRealMin: c.AboutRealMin, TargetMin: c.TargetMin,
 		SocialMin: c.SocialMin, SignalMin: c.SignalMin, SignalMax: c.SignalMax, InjectionMin: c.InjectionMin, ConfirmMin: c.ConfirmMin,
 		IntentMin: c.IntentMin, DeckMin: c.DeckMin, NamedMin: c.NamedMin, HelpMin: c.HelpMin, HelpFitsMin: c.HelpFitsMin,
-		DuplicateMin: c.DuplicateMin, SameMin: c.SameMin,
+		DuplicateMin: c.DuplicateMin, SameMin: c.SameMin, GateMin: c.GateMin, GateMax: c.GateMax,
 	}
 }
 

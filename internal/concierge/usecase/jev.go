@@ -15,27 +15,28 @@ import (
 	"github.com/aretedu/mneme-assistant/internal/concierge/replies"
 )
 
-func (s *Service) shortcut(ctx context.Context, userID uuid.UUID, act *ActInput, prev []Turn, seed string) (string, bool) {
+func (s *Service) shortcut(ctx context.Context, userID uuid.UUID, act *ActInput, prev []Turn, v voice) (string, string, bool) {
 	t := s.settings.Thresholds
 	switch act.Route {
 	case domain.RouteBusinessBlocked:
-		return s.helpAnswer(ctx, act, prev, seed)
+		answer, ok := s.helpAnswer(ctx, act, prev, v)
+		return answer, "", ok
 	case domain.RouteRequest:
 		if s.decks == nil {
-			return "", false
+			return "", "", false
 		}
 		decks, err := s.decks.ListDecks(ctx, userID)
 		if err != nil {
 			slog.WarnContext(ctx, "list decks for intent failed", "err", err)
-			return "", false
+			return "", "", false
 		}
 		intent, err := s.classifier.Intent(ctx, IntentInput{Text: act.Text, Previous: prev, Page: act.Page, Decks: decks})
 		if err != nil {
 			slog.WarnContext(ctx, "intent classification failed", "err", err)
-			return "", false
+			return "", "", false
 		}
 		if intent.Confidence < t.IntentMin {
-			return "", false
+			return "", "", false
 		}
 		if intent.Deck != nil && (intent.DeckP < t.DeckMin || intent.Named < t.NamedMin) {
 			intent.Deck = nil
@@ -43,13 +44,16 @@ func (s *Service) shortcut(ctx context.Context, userID uuid.UUID, act *ActInput,
 		act.Intent = &intent
 		if intent.Action == domain.IntentListDecks {
 			shortcuts.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.shortcut", "list_decks")))
-			return s.listDecks(decks, seed), true
+			if len(decks) == 0 {
+				return s.say(v, "done.list_empty", nil), "list_empty", true
+			}
+			return s.listDecks(decks, v), "", true
 		}
 	}
-	return "", false
+	return "", "", false
 }
 
-func (s *Service) helpAnswer(ctx context.Context, act *ActInput, prev []Turn, seed string) (string, bool) {
+func (s *Service) helpAnswer(ctx context.Context, act *ActInput, prev []Turn, v voice) (string, bool) {
 	if s.help == nil || len(s.help.All()) == 0 {
 		return "", false
 	}
@@ -68,13 +72,10 @@ func (s *Service) helpAnswer(ctx context.Context, act *ActInput, prev []Turn, se
 		return "", false
 	}
 	shortcuts.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.shortcut", "help_"+a.ID)))
-	return s.book.Render("help.answer", seed, replies.Vars{"answer": a.Answer}), true
+	return s.say(v, "help.answer", replies.Vars{"answer": a.Answer}), true
 }
 
-func (s *Service) listDecks(decks []DeckRef, seed string) string {
-	if len(decks) == 0 {
-		return s.book.Render("done.list_empty", seed, nil)
-	}
+func (s *Service) listDecks(decks []DeckRef, v voice) string {
 	lines := make([]string, 0, len(decks))
 	for i, d := range decks {
 		if i == 20 {
@@ -87,7 +88,7 @@ func (s *Service) listDecks(decks []DeckRef, seed string) string {
 		}
 		lines = append(lines, line)
 	}
-	return s.book.Render("done.list", seed, replies.Vars{"count": replies.Count(len(decks)), "decks": strings.Join(lines, "\n")})
+	return s.say(v, "done.list", replies.Vars{"count": replies.Count(len(decks)), "decks": strings.Join(lines, "\n")})
 }
 
 func (s *Service) duplicateOf(ctx context.Context, kind domain.ReportKind, w Writeup, now time.Time) *uuid.UUID {
@@ -110,4 +111,11 @@ func (s *Service) duplicateOf(ctx context.Context, kind domain.ReportKind, w Wri
 		return nil
 	}
 	return m.Of
+}
+
+func (s *Service) chips(kind string) []string {
+	if kind == "" {
+		return nil
+	}
+	return s.book.Variants("chips." + kind)
 }

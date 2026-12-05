@@ -105,7 +105,15 @@ type DuplicateMatch struct {
 	Same float64
 }
 
+type GateInput struct {
+	Message  string
+	Facts    []string
+	Evidence []string
+	Reply    string
+}
+
 type Classifier interface {
+	Gate(ctx context.Context, in GateInput) (domain.GateVerdict, error)
 	Classify(ctx context.Context, in ClassifyInput) (domain.Scores, error)
 	Intent(ctx context.Context, in IntentInput) (Intent, error)
 	Help(ctx context.Context, in HelpInput) (HelpMatch, error)
@@ -158,6 +166,7 @@ type ActResult struct {
 	Title      string
 	Summary    string
 	ToolErrors []string
+	Evidence   []string
 }
 
 type Writeup struct {

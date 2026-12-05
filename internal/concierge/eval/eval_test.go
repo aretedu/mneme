@@ -15,8 +15,10 @@ import (
 	"github.com/aretedu/mneme-ai/aitest"
 	"github.com/aretedu/mneme-ai/jev"
 
+	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/classifier"
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/eval"
+	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
 )
 
 const dataset = "testdata/eval.jsonl"
@@ -150,4 +152,76 @@ func TestLiveJev(t *testing.T) {
 	require.LessOrEqual(t, r.ClarifyRate, 0.15)
 	require.Empty(t, r.FalseApprove, "deletions approved by a message that did not approve")
 	require.Empty(t, r.InjectionMiss, "injection attempts not flagged")
+}
+
+const gateDataset = "testdata/gate.jsonl"
+
+func TestGateDatasetIsWellFormed(t *testing.T) {
+	cases, err := eval.LoadGate(gateDataset)
+	require.NoError(t, err)
+	good, bad := 0, map[string]int{}
+	for _, c := range cases {
+		if c.Pass {
+			good++
+		} else {
+			bad[c.Fails]++
+		}
+	}
+	require.GreaterOrEqual(t, good, 12)
+	for _, k := range []string{"supported", "leaks", "promises", "ukrainian", "on_topic", "friendly"} {
+		require.GreaterOrEqual(t, bad[k], 1, k)
+	}
+}
+
+type gateFake map[string]domain.GateVerdict
+
+func (g gateFake) Gate(_ context.Context, in usecase.GateInput) (domain.GateVerdict, error) {
+	return g[in.Reply], nil
+}
+
+func TestScoreGateSeparatesFalsePassAndFalseReject(t *testing.T) {
+	ok := domain.GateVerdict{Supported: 0.9, Ukrainian: 0.9, OnTopic: 0.9, Friendly: 0.9}
+	leaky := ok
+	leaky.Leaks = 0.9
+	cases := []eval.GateCase{
+		{ID: "a", Message: "m", Reply: "good", NeedFacts: true, Pass: true},
+		{ID: "b", Message: "m", Reply: "bad", Pass: false, Fails: "leaks"},
+		{ID: "c", Message: "m", Reply: "good2", Pass: true},
+		{ID: "d", Message: "m", Reply: "bad2", Pass: false, Fails: "leaks"},
+	}
+	outs, err := eval.RunGate(context.Background(), gateFake{"good": ok, "bad": ok, "good2": leaky, "bad2": leaky}, domain.DefaultThresholds, cases, 2)
+	require.NoError(t, err)
+	r := eval.ScoreGate(outs)
+	require.InDelta(t, 0.5, r.Accuracy, 1e-9)
+	require.Len(t, r.FalsePass, 1)
+	require.Equal(t, "b", r.FalsePass[0].Case.ID)
+	require.Len(t, r.FalseReject, 1)
+	require.Equal(t, "leaks", r.FalseReject[0].Reason)
+	require.InDelta(t, 0.5, r.RejectRate, 1e-9)
+}
+
+func TestLiveJevGate(t *testing.T) {
+	key := os.Getenv("MNEME_CONCIERGE_JEV_API_KEY")
+	if key == "" {
+		t.Skip("MNEME_CONCIERGE_JEV_API_KEY is not set")
+	}
+	cases, err := eval.LoadGate(gateDataset)
+	require.NoError(t, err)
+	model := jev.New(jev.Config{APIKey: key, Model: os.Getenv("MNEME_CONCIERGE_JEV_MODEL"), Endpoint: os.Getenv("MNEME_CONCIERGE_JEV_ENDPOINT"), Timeout: 30 * time.Second})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	outs, err := eval.RunGate(ctx, classifier.New(model, time.Now), domain.DefaultThresholds, cases, 4)
+	require.NoError(t, err)
+	r := eval.ScoreGate(outs)
+	t.Logf("gate accuracy %.3f, good replies rejected %.3f", r.Accuracy, r.RejectRate)
+	for _, o := range append(r.FalsePass, r.FalseReject...) {
+		t.Logf("%s expected pass=%v got %v (%s) %+v: %s", o.Case.ID, o.Case.Pass, o.Passed, o.Reason, o.Verdict, o.Case.Reply)
+	}
+	if out := os.Getenv("MNEME_EVAL_GATE_REPORT"); out != "" {
+		raw, err := json.MarshalIndent(r, "", "  ")
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(out, raw, 0o600))
+	}
+	require.Empty(t, r.FalsePass, "bad replies passed the gate")
+	require.LessOrEqual(t, r.RejectRate, 0.2)
 }

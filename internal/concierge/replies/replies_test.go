@@ -17,7 +17,7 @@ var required = []string{
 	"noise.ignored", "noise.abusive", "confirm.delete_cards", "confirm.delete_deck",
 	"action.cancelled", "action.expired", "locked", "agent.off", "agent.question", "agent.refused", "busy", "limit.daily",
 	"social.greeting", "social.thanks", "social.farewell", "social.capabilities", "social.identity", "social.praise",
-	"feedback.taken", "guard.injection", "help.answer", "done.list", "done.list_empty",
+	"feedback.taken", "guard.injection", "help.answer", "done.list", "done.list_empty", "agent.unsure",
 }
 
 var robotic = []string{
@@ -43,7 +43,7 @@ func TestEveryRouteAndOutcomeHasHumanVariants(t *testing.T) {
 				require.NotContains(t, lower, phrase, "%s: %q", key, v)
 			}
 			require.LessOrEqual(t, len([]rune(v)), 160, "%s: %q is too long", key, v)
-			require.LessOrEqual(t, strings.Count(v, "!"), 0, "%s: %q", key, v)
+			require.LessOrEqual(t, strings.Count(v, "!"), 1, "%s: %q", key, v)
 			for _, m := range slot.FindAllStringSubmatch(v, -1) {
 				require.True(t, allowedSlots[m[1]], "%s: unknown slot %s", key, m[1])
 			}
@@ -81,4 +81,16 @@ func TestCardsAccusative(t *testing.T) {
 func TestParseRejectsEmptyKeys(t *testing.T) {
 	_, err := replies.Parse([]byte(`{"a":[]}`))
 	require.Error(t, err)
+}
+
+func TestPickAvoidsRecentTexts(t *testing.T) {
+	book, err := replies.Parse([]byte(`{"k":["один {x}","два {x}","три {x}"]}`))
+	require.NoError(t, err)
+	first := book.Pick("k", "seed", replies.Vars{"x": "a"}, nil)
+	second := book.Pick("k", "seed", replies.Vars{"x": "a"}, []string{first})
+	require.NotEqual(t, first, second)
+	all := []string{"один a", "два a", "три a"}
+	require.Contains(t, all, book.Pick("k", "seed", replies.Vars{"x": "a"}, all))
+	require.True(t, book.Said("k", replies.Vars{"x": "a"}, "два a"))
+	require.False(t, book.Said("k", replies.Vars{"x": "b"}, "два a"))
 }

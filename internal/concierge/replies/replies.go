@@ -68,6 +68,56 @@ func CardsAccusative(n int) string {
 	return strconv.Itoa(n) + " " + word
 }
 
+func fill(text string, vars Vars) string {
+	for k, v := range vars {
+		text = strings.ReplaceAll(text, "{"+k+"}", v)
+	}
+	return text
+}
+
+func (b *Book) Said(key string, vars Vars, text string) bool {
+	for _, v := range b.variants[key] {
+		if fill(v, vars) == text {
+			return true
+		}
+	}
+	return false
+}
+
+func (b *Book) Fresh(key string, vars Vars, avoid []string) bool {
+	used := make(map[string]bool, len(avoid))
+	for _, a := range avoid {
+		used[a] = true
+	}
+	for _, v := range b.variants[key] {
+		if !used[fill(v, vars)] {
+			return true
+		}
+	}
+	return false
+}
+
+func (b *Book) Pick(key, seed string, vars Vars, avoid []string) string {
+	list, ok := b.variants[key]
+	if !ok {
+		return ""
+	}
+	used := make(map[string]bool, len(avoid))
+	for _, a := range avoid {
+		used[a] = true
+	}
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(seed))
+	start := int(h.Sum32() % uint32(len(list)))
+	for i := range list {
+		text := fill(list[(start+i)%len(list)], vars)
+		if !used[text] {
+			return text
+		}
+	}
+	return fill(list[start], vars)
+}
+
 func (b *Book) Render(key, seed string, vars Vars) string {
 	list, ok := b.variants[key]
 	if !ok {

@@ -41,7 +41,7 @@ model clients from [mneme-ai](../ai); the stack runs from
 | `POST /api/assistant/editor` | via gateway | `{"mode":"edit"\|"import","document","messages":[{"role":"user"\|"model","text"}]}` → `{"reply","document"\|null,"remaining"}` |
 | `GET /api/assistant/chat/status` | via gateway | `{"enabled","actions","developer","remaining","daily"}` |
 | `GET /api/assistant/chat` | via gateway | the current conversation `{"conversationId","messages":[{"id","role","text","createdAt"}]}` |
-| `POST /api/assistant/chat` | via gateway | `{"conversationId","new","text","page":{"route","deckId"},"clientErrors":[…],"appVersion"}` → `{"conversationId","reply","route","clarify","pending","reported"}`; 422 invalid, 429 daily limit, 503 off or busy |
+| `POST /api/assistant/chat` | via gateway | `{"conversationId","new","text","page":{"route","deckId"},"clientErrors":[…],"appVersion"}` → `{"conversationId","reply","route","clarify","pending","reported","suggestions"}`; the `X-Timezone` header picks morning, evening and night greetings; 422 invalid, 429 daily limit, 503 off or busy |
 | `POST /api/assistant/chat/actions/{id}` | via gateway | `{"approve":true\|false}` confirms or cancels a pending deletion |
 | `GET /api/assistant/reports?status=` | developers | reports, newest first; 404 for everyone else |
 | `PATCH /api/assistant/reports/{id}` | developers | `{"status":"seen"\|"fixed"\|"wontfix"}` |
@@ -119,9 +119,20 @@ cleared for.
    only prepares a pending action; the user confirms it with a button or a
    plain «так» within ten minutes. When Claude cannot finish, the chat files
    a `failed_task` report.
-5. Replies are templates in `internal/concierge/replies/uk.json`, several
-   variants per situation, picked by the message id so a retry gives the same
-   text.
+5. Replies come from two places. Templates in
+   `internal/concierge/replies/uk.json` cover every situation with several
+   variants: picked by the message id, so a retry gives the same text, never
+   one the assistant already said in the conversation, with `.again`
+   variants for a repeated greeting or thanks, time-of-day greetings and
+   softer variants for a heated tone. After deck work or a read, Claude
+   writes its own short reply, and Jev checks it before the user sees it
+   (`supported` by what the tools did or returned, `leaks` internals,
+   `ukrainian`, `on_topic`, `promises` something not done, `friendly`);
+   a reply that fails, is too long, or meets a Jev error falls back to the
+   template. Rejections are logged with the scores and counted in
+   `mneme.concierge.gate`. Greetings, «what can you do» and an empty deck
+   list also return `suggestions`, ready-made messages the web shows as
+   chips.
 6. Reports keep the route scores, tone, severity, page, recent failed API
    calls of the web app, the user agent, app version and the last messages.
    Jev links a report to an open one about the same problem (`duplicateOf`,
@@ -143,6 +154,14 @@ real complaint lands in noise, routed accuracy is at least 0.9, at most 15%
 of messages get a clarifying question, no reply approves a deletion it did
 not approve and every labelled injection is flagged. Set
 `MNEME_EVAL_REPORT=path.json` to keep the full report.
+
+The reply gate has its own set, `internal/concierge/eval/testdata/gate.jsonl`
+(36 replies with the message, facts and tool evidence: good ones, and bad
+ones that invent counts or decks, echo an injection from a card, promise
+things, leak tools or ids, use another language, drift off topic or are
+rude). `task eval` also runs it and fails if any bad reply passes or more
+than 20% of good ones are rejected; `MNEME_EVAL_GATE_REPORT=path.json`
+keeps the report.
 
 ## config
 
@@ -167,6 +186,7 @@ not approve and every labelled injection is flagged. Set
 | `MNEME_CONCIERGE_SOCIAL_MIN` / `_SIGNAL_MIN` / `_SIGNAL_MAX` / `_INJECTION_MIN` / `_CONFIRM_MIN` | `0.70` / `0.80` / `0.30` / `0.70` / `0.85` |
 | `MNEME_CONCIERGE_INTENT_MIN` / `_DECK_MIN` / `_NAMED_MIN` | `0.75` / `0.70` / `0.60` |
 | `MNEME_CONCIERGE_HELP_MIN` / `_HELP_FITS_MIN` / `_DUPLICATE_MIN` / `_SAME_MIN` | `0.70` / `0.70` / `0.80` / `0.75` |
+| `MNEME_CONCIERGE_GATE_MIN` / `_GATE_MAX` | `0.70` / `0.30`: a Claude reply needs `supported`, `ukrainian`, `on_topic`, `friendly` at least the first and `leaks`, `promises` at most the second |
 | `MNEME_CONCIERGE_ROUTE_MIN` / `_ROUTE_MARGIN` | `0.70` / `0.20`: a route below this probability or margin gets a question |
 | `MNEME_CONCIERGE_NOISE_MIN` / `_NOISE_ABOUT_MAX` | `0.85` / `0.25`: noise only when this sure and this far from mneme |
 | `MNEME_CONCIERGE_ABOUT_REAL_MIN` / `_TARGET_MIN` | `0.50` / `0.40` |
