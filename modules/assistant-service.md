@@ -4,11 +4,11 @@ type: module
 title: assistant service
 summary: MCP server for agents over cards AgentService, public SKILL.md, the Gemini assistant of the JSON editor and the assistant chat (Jev triage, Claude deck work, reports).
 tags: [module, assistant, mcp, gemini, jev, claude]
-related: [adr-0012-mcp-agents-and-ai-lock, adr-0013-editor-assistant-proposes-only, adr-0020-assistant-chat-triage, ai-library, deck-format-four-places, account-deletion-flow]
+related: [adr-0012-mcp-agents-and-ai-lock, adr-0013-editor-assistant-proposes-only, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, ai-library, deck-format-four-places, account-deletion-flow]
 sources: [assistant/README.md, assistant/internal/tools, assistant/internal/skill/files/SKILL.md, assistant/internal/editor, assistant/internal/concierge, assistant/internal/deckops/deckops.go]
 status: active
 confidence: verified
-last_verified: 2026-12-01@cdea5ca
+last_verified: 2026-12-06@02209ee
 ---
 # assistant service
 
@@ -31,8 +31,14 @@ Tools, routes, limits, config: `assistant/README.md`; docs `ai-agents`, `editor-
   (`concierge/adapter/out/agent/agent_test.go`).
 - Chat data is deleted by `mneme.assistant.v1.UserDataService/DeleteUserData` on account deletion.
 - `FailedPrecondition` from cards means the AI lock (`deckops/cards/client.go`).
+- Chat: Jev runs before Claude on every message ([ADR-0022](../decisions/ADR-0022-jev-first-gate.md));
+  flagged injection never reaches Claude; a confident Jev intent narrows Claude's tools
+  (`agent.ToolsFor`); a text «так» settles a deletion only above `CONFIRM_MIN`, with «approve»
+  listed last (`classifier.confirmQuestion`).
 
 ## Status
 MCP via go-sdk, stateless (no sampling). Editor limits are in memory per instance. Voice removed from the skill on 2026-11-29.
 Chat built 2026-12-01 ([ADR-0020](../decisions/ADR-0020-assistant-chat-triage.md)); off without
-`MNEME_JEV_API_KEY`; not yet evaluated against the real Jev.
+`MNEME_JEV_API_KEY`. Jev-first round 2026-12-06: small talk, feedback, injection gate, severity,
+text confirmations, intent/deck resolution, help catalog (`concierge/help`), duplicates; checked
+live, full `task eval` with the real key still pending. Editor still on Gemini.

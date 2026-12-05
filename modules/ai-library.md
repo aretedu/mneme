@@ -4,11 +4,11 @@ type: module
 title: ai library (mneme-ai)
 summary: Reusable model clients behind small interfaces: Jev classifier, Claude tool agent, Gemini JSON generator, and fakes for tests. No product rules.
 tags: [module, ai, library]
-related: [adr-0020-assistant-chat-triage, assistant-service, kit-library, jev-first-option-bias]
+related: [adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, assistant-service, kit-library, jev-first-option-bias]
 sources: [ai/ai.go, ai/jev/jev.go, ai/claude/claude.go, ai/gemini/gemini.go, ai/aitest/aitest.go, ai/README.md]
 status: active
 confidence: verified
-last_verified: 2026-12-01@0000000
+last_verified: 2026-12-06@77d8046
 ---
 # ai library (mneme-ai)
 
@@ -25,6 +25,7 @@ Module `github.com/aretedu/mneme-ai`, repo `ai`, wired through `go.work` like ki
 - Claude tool schemas get `additionalProperties: false`; the loop stops on refusal, max tokens or
   the step limit and reports which (`ai.StopReason`).
 - `aitest` fakes are the only way services test model behaviour; no test needs a key.
+- Jev questions: choice, yes/no and score (2–10 levels); a busy Jev is retried once (`jev.Config.Attempts`).
 
 ## Decisions (cheap to reverse)
 - Manual tool loop instead of the SDK runner — control over step limits and stop reasons — 2026-12-01.
