@@ -5,7 +5,7 @@ import { linkProps, type Route } from "../lib/route";
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || import.meta.env.MODE;
 
-type Entry = ChatMessage & { pending?: ChatPending; note?: string };
+type Entry = ChatMessage & { pending?: ChatPending; note?: string; suggestions?: string[] };
 
 export function useChatStatus(api: Api) {
   const [status, setStatus] = useState<ChatStatus | null | undefined>(undefined);
@@ -74,12 +74,12 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
     setConversationId(reply.conversationId);
     setEntries((list) => [
       ...list,
-      { ...reply.reply, pending: reply.pending, note: reply.reported ? "передано розробникам" : undefined },
+      { ...reply.reply, pending: reply.pending, note: reply.reported ? "передано розробникам" : undefined, suggestions: reply.suggestions },
     ]);
   };
 
-  const send = async () => {
-    const text = draft.trim();
+  const send = async (picked?: string) => {
+    const text = (picked ?? draft).trim();
     if (!text || busy || status.remaining === 0) return;
     const local: Entry = { id: `local-${Date.now()}`, role: "user", text, createdAt: new Date().toISOString() };
     setEntries((list) => [...list, local]);
@@ -100,7 +100,7 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
       absorb(reply);
     } catch (e) {
       setEntries((list) => list.filter((x) => x.id !== local.id));
-      setDraft(text);
+      if (picked === undefined) setDraft(text);
       setError(e instanceof ApiError && e.status === 503 ? "Асистент зараз недоступний. Спробуйте за хвилину." : e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
@@ -121,6 +121,8 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
       setBusy(false);
     }
   };
+
+  const last = entries.at(-1);
 
   const restart = () => {
     setEntries([]);
@@ -181,6 +183,15 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
             {entry.pending && <PendingAction pending={entry.pending} busy={busy} onDecide={(approve) => void decide(entry, approve)} />}
           </div>
         ))}
+        {!busy && last?.role === "assistant" && last.suggestions && last.suggestions.length > 0 && status.remaining > 0 && (
+          <div className="choices chat-suggestions" aria-label="підказки">
+            {last.suggestions.map((s) => (
+              <button key={s} className="chip" onClick={() => void send(s)}>
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
         {busy && <div className="bubble model typing">думаю…</div>}
       </div>
 

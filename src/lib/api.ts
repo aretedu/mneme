@@ -367,6 +367,7 @@ export type ChatReply = {
   clarify?: string;
   pending?: ChatPending;
   reported: boolean;
+  suggestions?: string[];
 };
 
 export type ChatHistory = { conversationId: string | null; messages: ChatMessage[] };
