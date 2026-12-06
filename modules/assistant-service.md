@@ -2,7 +2,7 @@
 id: assistant-service
 type: module
 title: assistant service
-summary: MCP server for agents over cards AgentService, public SKILL.md, the Gemini assistant of the JSON editor and the assistant chat (Jev triage, Claude deck work, reports).
+summary: MCP server for agents over cards AgentService, public SKILL.md, the Claude Haiku assistant of the JSON editor behind a Jev gate and the assistant chat (Jev triage, Claude deck work, reports).
 tags: [module, assistant, mcp, gemini, jev, claude]
 related: [adr-0012-mcp-agents-and-ai-lock, adr-0013-editor-assistant-proposes-only, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, ai-library, deck-format-four-places, account-deletion-flow]
 sources: [assistant/README.md, assistant/internal/tools, assistant/internal/skill/files/SKILL.md, assistant/internal/editor, assistant/internal/concierge, assistant/internal/deckops/deckops.go]
@@ -13,7 +13,7 @@ last_verified: 2026-12-06@02209ee
 # assistant service
 
 Responsibility: AI around decks. Modules `skill` (embedded static files), `tools` (MCP), `editor`
-(Gemini), `concierge` (assistant chat, database `assistant`); shared package `deckops` for deck
+(Claude Haiku behind a Jev gate, Gemini fallback), `concierge` (assistant chat, database `assistant`); shared package `deckops` for deck
 operations used by `tools` and `concierge`. Model clients come from [ai-library](ai-library.md).
 Tools, routes, limits, config: `assistant/README.md`; docs `ai-agents`, `editor-assistant`,
 `assistant-chat`.
@@ -52,4 +52,7 @@ variants without repeats in a conversation, time-of-day and `.again` greetings, 
 replies behind the Jev gate, suggestion chips. Injection defence round the same night: four-question
 input battery, invisible-character guard, call gate, link block, spotlighting, run caps, editor
 diff flags new links. Then: 16k output tokens with decks in parts, Jev-decided retry on Sonnet,
-ask modes, deck links, SSE progress with stop. Editor still on Gemini.
+ask modes, deck links, SSE progress with stop. Phase 4 the same day: editor on Claude Haiku
+through `claude.Generate` (Gemini fallback), Jev gate on every editor message and a leak check
+on the reply, invisible-character guard and new-link notes; `internal/textguard` shared with the
+chat. Haiku needs `document` in the schema's required list, else it sometimes drops it.

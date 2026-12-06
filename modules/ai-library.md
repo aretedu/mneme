@@ -2,7 +2,7 @@
 id: ai-library
 type: module
 title: ai library (mneme-ai)
-summary: Reusable model clients behind small interfaces: Jev classifier, Claude tool agent, Gemini JSON generator, and fakes for tests. No product rules.
+summary: Reusable model clients behind small interfaces: Jev classifier, Claude tool agent and JSON generator, Gemini JSON generator, and fakes for tests. No product rules.
 tags: [module, ai, library]
 related: [adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, assistant-service, kit-library, jev-first-option-bias]
 sources: [ai/ai.go, ai/jev/jev.go, ai/claude/claude.go, ai/gemini/gemini.go, ai/aitest/aitest.go, ai/README.md]
@@ -16,7 +16,7 @@ Responsibility: talk to AI providers behind `ai.Classifier`, `ai.Agent`, `ai.Gen
 Module `github.com/aretedu/mneme-ai`, repo `ai`, wired through `go.work` like kit.
 
 ## Depends on / used by
-- Used by assistant: `concierge` (Jev, Claude) and `editor` (Gemini via `editor.FromGenerator`).
+- Used by assistant: `concierge` (Jev, Claude) and `editor` (Claude `Generate`, or Gemini as fallback, via `editor.FromGenerator`).
 - Depends on the Anthropic Go SDK v2 and otelhttp only; never on kit or contracts.
 
 ## Invariants
