@@ -9,6 +9,7 @@ function overview(sub: Partial<Subscription> | null): BillingOverview {
     plan: sub ? (sub.plan ?? "plus") : "free",
     limits,
     method: sub ? "Visa •••• 4242" : null,
+    lastPayment: null,
     subscription: sub
       ? {
           plan: "plus",

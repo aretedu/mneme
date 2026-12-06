@@ -564,7 +564,9 @@ export type Subscription = {
   retries: number;
 };
 
-export type BillingOverview = { plan: PlanId; limits: PlanLimits; subscription: Subscription | null; method: string | null };
+export type LastPayment = { plan: PlanId; period: BillingPeriod; amount: number; currency: string; paidAt: string };
+
+export type BillingOverview = { plan: PlanId; limits: PlanLimits; subscription: Subscription | null; method: string | null; lastPayment: LastPayment | null };
 
 export type Quote = { price: number; credit: number; amount: number; currency: string };
 
@@ -886,7 +888,7 @@ export function createApi(
       cancel: () => request<BillingOverview>("POST", "/billing/subscription/cancel"),
       resume: () => request<BillingOverview>("POST", "/billing/subscription/resume"),
       schedule: (plan: PlanId, period: BillingPeriod) => request<BillingOverview>("POST", "/billing/subscription/schedule", { plan, period }),
-      payments: async () => (await request<{ payments: Payment[] }>("GET", "/billing/payments?limit=20")).payments,
+      payments: async (limit = 20) => (await request<{ payments: Payment[] }>("GET", `/billing/payments?limit=${limit}`)).payments,
       fake: {
         show: (checkoutId: string) => request<FakeCheckout>("GET", `/billing/fake/checkouts/${id(checkoutId)}`),
         pay: (checkoutId: string, card: string) => request<FakeCheckout>("POST", `/billing/fake/checkouts/${id(checkoutId)}`, { card }),

@@ -16,6 +16,8 @@ type Props = {
 
 const date = new Intl.DateTimeFormat("uk", { dateStyle: "long" });
 const dateTime = new Intl.DateTimeFormat("uk", { dateStyle: "medium", timeStyle: "short" });
+const PAGE = 20;
+const MAX_PAYMENTS = 100;
 const POLLS = 20;
 const POLL_MS = 1500;
 
@@ -30,7 +32,8 @@ function message(e: unknown): string {
 export function BillingPage({ api, checkout }: Props) {
   const [catalog, setCatalog] = useState<PlanCatalog | null>(null);
   const [overview, setOverview] = useState<BillingOverview | null>(null);
-  const [payments, setPayments] = useState<Payment[]>([]);
+  const [payments, setPayments] = useState<Payment[] | null>(null);
+  const [shown, setShown] = useState(PAGE);
   const [period, setPeriod] = useState<BillingPeriod>("month");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +43,7 @@ export function BillingPage({ api, checkout }: Props) {
 
   const load = useCallback(async () => {
     try {
-      const [c, o, p] = await Promise.all([api.billing.plans(), api.billing.overview(), api.billing.payments()]);
+      const [c, o, p] = await Promise.all([api.billing.plans(), api.billing.overview(), api.billing.payments(shown)]);
       setCatalog(c);
       setOverview(o);
       setPayments(p);
@@ -48,7 +51,7 @@ export function BillingPage({ api, checkout }: Props) {
     } catch (e) {
       setError(message(e));
     }
-  }, [api]);
+  }, [api, shown]);
 
   useEffect(() => {
     void load();
@@ -151,7 +154,17 @@ export function BillingPage({ api, checkout }: Props) {
             <span className="muted">ШІ сьогодні</span> <AiUsageMeter usage={usage} />
           </li>
         </ul>
-        {overview.method && <p className="muted billing-method">картка: {overview.method}</p>}
+        {(overview.method || overview.lastPayment) && (
+          <p className="muted billing-method">
+            {overview.method && <>картка: {overview.method}</>}
+            {overview.method && overview.lastPayment && " · "}
+            {overview.lastPayment && (
+              <>
+                остання оплата: {when(overview.lastPayment.paidAt)}, {formatPrice(overview.lastPayment.amount, overview.lastPayment.currency)}
+              </>
+            )}
+          </p>
+        )}
       </div>
 
       <div className="billing-period">
@@ -183,32 +196,41 @@ export function BillingPage({ api, checkout }: Props) {
         ))}
       </div>
 
-      {payments.length > 0 && (
+      {payments && (
         <div className="stack billing-history">
-          <h2 className="billing-subtitle">Платежі</h2>
-          <table className="billing-table">
-            <thead>
-              <tr>
-                <th>дата</th>
-                <th>що</th>
-                <th>сума</th>
-                <th>стан</th>
-              </tr>
-            </thead>
-            <tbody>
-              {payments.map((p) => (
-                <tr key={p.id}>
-                  <td>{dateTime.format(new Date(p.createdAt))}</td>
-                  <td>
-                    {planName(p.plan)}, {periodLabel(p.period)}
-                    {p.kind === "renewal" && <span className="muted"> · продовження</span>}
-                  </td>
-                  <td>{formatPrice(p.amount, p.currency)}</td>
-                  <td className={`billing-status ${p.status}`}>{p.status === "succeeded" ? "оплачено" : p.status === "failed" ? failureText(p.failure) : "обробляється"}</td>
+          <h2 className="billing-subtitle">Історія оплат</h2>
+          {payments.length === 0 ? (
+            <p className="muted">Оплат ще не було.</p>
+          ) : (
+            <table className="billing-table">
+              <thead>
+                <tr>
+                  <th>дата</th>
+                  <th>що</th>
+                  <th>сума</th>
+                  <th>стан</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {payments.map((p) => (
+                  <tr key={p.id}>
+                    <td>{dateTime.format(new Date(p.createdAt))}</td>
+                    <td>
+                      {planName(p.plan)}, {periodLabel(p.period)}
+                      {p.kind === "renewal" && <span className="muted"> · продовження</span>}
+                    </td>
+                    <td>{formatPrice(p.amount, p.currency)}</td>
+                    <td className={`billing-status ${p.status}`}>{p.status === "succeeded" ? "оплачено" : p.status === "failed" ? failureText(p.failure) : "обробляється"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {payments.length >= shown && shown < MAX_PAYMENTS && (
+            <button className="link billing-more" onClick={() => setShown(Math.min(shown + PAGE, MAX_PAYMENTS))}>
+              показати ще
+            </button>
+          )}
         </div>
       )}
 

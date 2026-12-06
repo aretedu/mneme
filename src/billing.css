@@ -25,6 +25,7 @@
 
 .billing-subtitle { font: 600 24px/1.1 var(--display); margin: 0; }
 .billing-history { gap: 12px; }
+.billing-more { align-self: flex-start; }
 .billing-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .billing-table th { text-align: left; font-weight: 500; color: var(--pencil); padding: 6px 8px; border-bottom: 1px solid var(--rule); }
 .billing-table td { padding: 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
