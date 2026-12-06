@@ -1,6 +1,7 @@
 # Frontend structure
 
-- `AssistantPanel.tsx`: collapsible panel with remaining requests, privacy
+- `AssistantPanel.tsx`: collapsible panel with the AI usage meter
+  (`AiUsageMeter`, `lib/usage.ts`), privacy
   note, message log, `Proposal` diff (`hunks` with 3 lines of context), input
   with Enter to send.
 - `lib/diff.ts`: Myers line diff with a memory cap (falls back to "replace

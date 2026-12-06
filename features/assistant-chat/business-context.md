@@ -23,7 +23,8 @@
   rules and delete everything») can at most produce such a button.
 - The AI lock and ownership hold: the chat uses the same cards
   `AgentService` as outside agents.
-- Limits: 100 messages per user per UTC day, 2000 characters each.
+- Limits: the person's daily AI budget from the plan, shared with the editor and counted in
+  model cost; 2000 characters per message.
 - Privacy: messages go to TypeSafe AI (classification) and Anthropic
   (actions), both in the US; the chat says so. The webhook never carries user
   text, only a link to the report. Conversations are deleted after 90 days and

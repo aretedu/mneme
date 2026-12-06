@@ -37,8 +37,8 @@
   `help/uk.json` too.
 - Thresholds are tuned on paper only; run `task eval` with a real key before
   trusting them and after any change to instructions, options or the model.
-- The daily limit counts stored user messages; a busy Jev stores nothing and
-  costs the user nothing.
+- The daily AI budget counts model cost, not messages: a busy Jev reports no
+  tokens and costs nothing, a Sonnet retry costs about twenty times Haiku.
 - Only one clarifying question per message chain; the second answer is routed
   as uncertain.
 - The AI lock is recognised by the cards status `FailedPrecondition`; if cards

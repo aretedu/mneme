@@ -2,8 +2,8 @@
 
 `assistant/internal/editor`:
 
-- `Service` with `Enabled`, `Remaining`, `Ask`; port `Model.Generate(system,
-  turns)`; in-memory counters per UTC day and per minute
+- `Service` with `Enabled`, `Ask`; ports `Model.Generate(system, turns)` and
+  `Budget.Begin`; an in-memory counter per minute
 - `FromGenerator` (`generator.go`) adapts any `mneme-ai` generator with the
   schema `{reply, document|null}`, both required: `ai/claude` (streaming
   Messages API with structured output, the default) or `ai/gemini`
@@ -20,14 +20,14 @@
 | endpoint | codes |
 | --- | --- |
 | `GET /api/assistant/status` | 200 |
-| `POST /api/assistant/editor` | 200, 422 invalid, 429 daily limit, 503 disabled or busy, 502 model error |
+| `POST /api/assistant/editor` | 200, 422 invalid, 429 AI budget used, 503 disabled or busy, 502 model error |
 
 Config `MNEME_EDITOR_*`: `ANTHROPIC_API_KEY` (compose reads
 `MNEME_ANTHROPIC_API_KEY`), `CLAUDE_MODEL` (`claude-haiku-5-5`),
 `CLAUDE_EFFORT` (`medium`), `GEMINI_API_KEY` (compose reads
 `MNEME_GEMINI_API_KEY`), `GEMINI_MODEL` (`gemini-2.5-flash`),
 `GEMINI_ENDPOINT`, `TIMEOUT` 90 s,
-`DAILY_LIMIT` 50, `PER_MINUTE` 8, `MAX_DOCUMENT_BYTES` 300000,
+`PER_MINUTE` 8, `MAX_DOCUMENT_BYTES` 300000,
 `MAX_OUTPUT_TOKENS` 32768. Jev comes from the chat config
 (`MNEME_CONCIERGE_JEV_*`); without it the editor is off. The HTTP write
 timeout is 120 s. The status answers `provider: claude|gemini` for the

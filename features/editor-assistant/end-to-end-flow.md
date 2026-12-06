@@ -1,12 +1,15 @@
 # End-to-end flow
 
-1. The panel loads `GET /api/assistant/status` → `{enabled, remaining, daily}`;
-   it is hidden when disabled.
+1. The panel loads `GET /api/assistant/status` → `{enabled, provider}` and
+   `GET /api/assistant/usage` → `{percent, exhausted, resetsAt}`; it is hidden
+   when disabled and blocks input when the day's AI budget is used.
 2. The user writes a message → `POST /api/assistant/editor {mode: edit|import,
    document, messages}` (last 20 messages).
 3. assistant `editor.Service` validates sizes (document ≤ 300 KB, ≤ 30
-   messages of ≤ 4000 characters), reserves the per-user and per-minute
-   budget.
+   messages of ≤ 4000 characters), asks `usage` to begin (429 when the
+   day's AI budget is used) and takes a slot of the per-minute limit. Jev and
+   the model are metered: their tokens are priced and added to the person's
+   day.
 4. The prompt: system instructions with the rules for the mode and the whole
    SKILL.md, a first user turn with the current document, then the chat.
    Before that, invisible characters are removed (a last message that hid

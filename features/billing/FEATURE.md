@@ -10,7 +10,7 @@ by a fake provider until a real one is chosen.
 - plan catalog and the page «підписка» (account menu)
 - checkout, the fake checkout page with test cards, webhooks
 - renewals, retries, past due, cancel and resume, scheduled plan changes, proration on upgrade
-- entitlements for drive (quota) and assistant (editor and chat daily limits)
+- entitlements for drive (quota) and assistant (one daily AI budget in micro-dollars of model cost)
 
 Not here: how files and AI requests are counted ([library](../library/FEATURE.md),
 [editor-assistant](../editor-assistant/FEATURE.md), [assistant-chat](../assistant-chat/FEATURE.md)).

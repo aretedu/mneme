@@ -45,7 +45,7 @@
 | --- | --- |
 | `GET /api/assistant/chat/status` | 200 |
 | `GET /api/assistant/chat` | 200 |
-| `POST /api/assistant/chat` | 200, 422 invalid, 429 daily limit, 503 off or busy |
+| `POST /api/assistant/chat` | 200, 422 invalid, 429 AI budget used, 503 off or busy |
 | `POST /api/assistant/chat/actions/{id}` | 200, 404 unknown or not yours |
 | `GET /api/assistant/reports` | 200, 404 for non-developers |
 | `PATCH /api/assistant/reports/{id}` | 204, 404, 422 |

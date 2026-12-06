@@ -1,7 +1,8 @@
 # End-to-end flow
 
 1. The user opens «підписка» from the account menu (`/billing`); the page loads plans, the
-   current subscription and payment history.
+   current subscription, the last succeeded payment (date and amount) and the payment history
+   (20 rows, «показати ще» asks for 20 more up to 100).
 2. «оформити» / «перейти й доплатити» → `POST /api/billing/checkouts`. billing quotes the price
    (minus unused days on an upgrade), asks the provider for a checkout and returns its `url`.
 3. The browser goes to the url. With the fake provider that is `/billing/fake-checkout/{id}`: the

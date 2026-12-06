@@ -4,7 +4,8 @@
   (`{page: "reports", id}`) in `lib/route.ts`; the «асистент» tab in the top
   switch.
 - `components/ChatPanel.tsx`:
-  - `useChatStatus` loads the status and counts down the remaining messages;
+  - `useChatStatus` loads the status and the AI usage (`useAiUsage`), refreshed
+    after every answer, stop or error;
   - `ChatPanel` (variants `page` and `popover`) restores history, sends
     messages, shows replies, «передано розробникам» notes, pending
     deletions with a live expiry, the ask mode chips («одразу роби»,

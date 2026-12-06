@@ -2,7 +2,7 @@
   "feature": "assistant-chat",
   "entries": [
     { "repo": "assistant", "path": "assistant/internal/concierge/module.go", "symbol": "New", "kind": "module", "description": "wires Jev, Claude, webhook and the repository from config" },
-    { "repo": "assistant", "path": "assistant/internal/concierge/usecase/service.go", "symbol": "Service.Chat", "kind": "usecase", "description": "limits, classification, routing, reports, actions" },
+    { "repo": "assistant", "path": "assistant/internal/concierge/usecase/service.go", "symbol": "Service.Chat", "kind": "usecase", "description": "budget check, classification, routing, reports, actions" },
     { "repo": "assistant", "path": "assistant/internal/concierge/domain/policy.go", "symbol": "Decide", "kind": "usecase", "description": "the decision policy over the scores" },
     { "repo": "assistant", "path": "assistant/internal/concierge/adapter/out/classifier/classifier.go", "symbol": "Questions", "kind": "adapter", "description": "Jev questions and option descriptions" },
     { "repo": "assistant", "path": "assistant/internal/concierge/adapter/out/agent/agent.go", "symbol": "Agent.Act", "kind": "adapter", "description": "Claude tools and pending deletions" },
