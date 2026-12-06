@@ -81,6 +81,7 @@ type Repository interface {
 	Checkout(ctx context.Context, userID, id uuid.UUID) (domain.Checkout, error)
 	InsertCheckout(ctx context.Context, c domain.Checkout) error
 	Payments(ctx context.Context, userID uuid.UUID, limit int) ([]domain.Payment, error)
+	LastPaid(ctx context.Context, userID uuid.UUID) (*domain.Payment, error)
 	StalePayments(ctx context.Context, before time.Time, limit int) ([]domain.Payment, error)
 	DeleteUser(ctx context.Context, userID uuid.UUID) (int64, error)
 }

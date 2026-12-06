@@ -105,6 +105,15 @@ type overviewResponse struct {
 	Limits       limitsResponse        `json:"limits"`
 	Subscription *subscriptionResponse `json:"subscription"`
 	Method       *string               `json:"method"`
+	LastPayment  *lastPaymentResponse  `json:"lastPayment"`
+}
+
+type lastPaymentResponse struct {
+	Plan     string    `json:"plan"`
+	Period   string    `json:"period"`
+	Amount   int64     `json:"amount"`
+	Currency string    `json:"currency"`
+	PaidAt   time.Time `json:"paidAt"`
 }
 
 func (h *Handler) subscription(w http.ResponseWriter, r *http.Request) error {
@@ -119,6 +128,13 @@ func (h *Handler) subscription(w http.ResponseWriter, r *http.Request) error {
 	out := overviewResponse{Plan: string(o.Entitlements.Plan), Limits: toLimits(o.Entitlements.Limits)}
 	if o.Method != nil {
 		out.Method = &o.Method.Label
+	}
+	if p := o.LastPayment; p != nil {
+		paid := p.CreatedAt
+		if p.SettledAt != nil {
+			paid = *p.SettledAt
+		}
+		out.LastPayment = &lastPaymentResponse{Plan: string(p.Plan), Period: string(p.Period), Amount: p.Amount.Amount, Currency: p.Amount.Currency, PaidAt: paid}
 	}
 	if s := o.Subscription; s != nil {
 		sub := &subscriptionResponse{

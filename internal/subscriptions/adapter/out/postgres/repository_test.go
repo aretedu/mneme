@@ -125,6 +125,10 @@ func TestCheckoutsPaymentsAndDelete(t *testing.T) {
 	payments, err := r.Payments(ctx, user, 10)
 	require.NoError(t, err)
 	require.Len(t, payments, 2)
+	last, err := r.LastPaid(ctx, user)
+	require.NoError(t, err)
+	require.NotNil(t, last)
+	assert.EqualValues(t, 4960, last.Amount.Amount)
 	stale, err := r.StalePayments(ctx, now.Add(-time.Hour), 10)
 	require.NoError(t, err)
 	require.Len(t, stale, 1)
@@ -141,4 +145,7 @@ func TestCheckoutsPaymentsAndDelete(t *testing.T) {
 	payments, err = r.Payments(ctx, user, 10)
 	require.NoError(t, err)
 	assert.Empty(t, payments)
+	last, err = r.LastPaid(ctx, user)
+	require.NoError(t, err)
+	assert.Nil(t, last)
 }

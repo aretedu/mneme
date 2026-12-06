@@ -77,6 +77,7 @@ func (s *Service) entitlements(sub *domain.Subscription) Entitlements {
 type Overview struct {
 	Subscription *domain.Subscription
 	Method       *domain.Method
+	LastPayment  *domain.Payment
 	Entitlements Entitlements
 }
 
@@ -89,10 +90,14 @@ func (s *Service) Overview(ctx context.Context, userID uuid.UUID) (Overview, err
 	if err != nil {
 		return Overview{}, err
 	}
+	last, err := s.repo.LastPaid(ctx, userID)
+	if err != nil {
+		return Overview{}, err
+	}
 	if !sub.Current() {
 		sub = nil
 	}
-	return Overview{Subscription: sub, Method: method, Entitlements: s.entitlements(sub)}, nil
+	return Overview{Subscription: sub, Method: method, LastPayment: last, Entitlements: s.entitlements(sub)}, nil
 }
 
 func (s *Service) Quote(ctx context.Context, userID uuid.UUID, plan domain.PlanID, period domain.Period) (domain.Quote, error) {

@@ -96,6 +96,21 @@ func (m *memory) Payments(_ context.Context, userID uuid.UUID, limit int) ([]dom
 	return out[:min(limit, len(out))], nil
 }
 
+func (m *memory) LastPaid(_ context.Context, userID uuid.UUID) (*domain.Payment, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var last *domain.Payment
+	for _, p := range m.payments {
+		if p.UserID != userID || p.Status != domain.PaymentSucceeded || p.SettledAt == nil {
+			continue
+		}
+		if last == nil || p.SettledAt.After(*last.SettledAt) {
+			last = &p
+		}
+	}
+	return last, nil
+}
+
 func (m *memory) StalePayments(_ context.Context, before time.Time, limit int) ([]domain.Payment, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -462,4 +477,26 @@ func TestDeleteUserData(t *testing.T) {
 	require.NoError(t, err)
 	assert.EqualValues(t, 4, n)
 	assert.Equal(t, domain.Free, h.entitlements(t).Plan)
+}
+
+func TestOverviewShowsLastSucceededPayment(t *testing.T) {
+	h := setup(t)
+	ctx := context.Background()
+	o, err := h.svc.Overview(ctx, h.user)
+	require.NoError(t, err)
+	assert.Nil(t, o.LastPayment)
+
+	h.pay(t, domain.Plus, domain.Month, "4242424242424242")
+	o, err = h.svc.Overview(ctx, h.user)
+	require.NoError(t, err)
+	require.NotNil(t, o.LastPayment)
+	assert.Equal(t, domain.PaymentCheckout, o.LastPayment.Kind)
+	assert.EqualValues(t, 100, o.LastPayment.Amount.Amount)
+
+	h.clock.now = h.clock.now.Add(time.Hour)
+	require.NoError(t, h.svc.EndPeriodNow(ctx, h.user))
+	o, err = h.svc.Overview(ctx, h.user)
+	require.NoError(t, err)
+	require.NotNil(t, o.LastPayment)
+	assert.Equal(t, domain.PaymentRenewal, o.LastPayment.Kind)
 }

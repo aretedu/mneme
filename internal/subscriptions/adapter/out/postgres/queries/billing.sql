@@ -75,6 +75,12 @@ WHERE user_id = $1
 ORDER BY created_at DESC, id DESC
 LIMIT $2;
 
+-- name: LastPaidPayment :one
+SELECT * FROM payments
+WHERE user_id = $1 AND status = 'succeeded'
+ORDER BY settled_at DESC NULLS LAST, created_at DESC, id DESC
+LIMIT 1;
+
 -- name: StalePayments :many
 SELECT * FROM payments
 WHERE status = 'pending' AND kind = 'renewal' AND created_at < sqlc.arg(before)

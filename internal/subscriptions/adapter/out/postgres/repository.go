@@ -99,6 +99,18 @@ func (r *Repository) Payments(ctx context.Context, userID uuid.UUID, limit int) 
 	return toPayments(rows), nil
 }
 
+func (r *Repository) LastPaid(ctx context.Context, userID uuid.UUID) (*domain.Payment, error) {
+	row, err := r.queries.LastPaidPayment(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("select last payment: %w", err)
+	}
+	p := toPayment(row)
+	return &p, nil
+}
+
 func (r *Repository) StalePayments(ctx context.Context, before time.Time, limit int) ([]domain.Payment, error) {
 	rows, err := r.queries.StalePayments(ctx, dbgen.StalePaymentsParams{Before: before, MaxRows: int32(limit)})
 	if err != nil {

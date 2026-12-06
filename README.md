@@ -40,7 +40,7 @@ Signed in (gateway sets `X-User-ID`):
 | route | body → response |
 |---|---|
 | `GET /api/billing/plans` | `{"currency","provider","plans":[{"id","limits","prices"}]}` |
-| `GET /api/billing/subscription` | `{"plan","limits","subscription":{…}\|null,"method"}` |
+| `GET /api/billing/subscription` | `{"plan","limits","subscription":{…}\|null,"method","lastPayment":{"plan","period","amount","currency","paidAt"}\|null}` |
 | `POST /api/billing/quote` | `{"plan","period"}` → `{"price","credit","amount","currency"}`; 409 same plan or schedule-only |
 | `POST /api/billing/checkouts` | `{"plan","period"}` → 201 checkout with `url` to open |
 | `GET /api/billing/checkouts/{id}` | checkout with `status` `open\|paid\|failed\|expired` |

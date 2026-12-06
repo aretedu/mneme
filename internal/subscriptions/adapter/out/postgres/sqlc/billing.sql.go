@@ -276,6 +276,35 @@ func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) er
 	return err
 }
 
+const lastPaidPayment = `-- name: LastPaidPayment :one
+SELECT id, user_id, kind, plan, period, amount, currency, status, provider, provider_ref, failure, checkout_id, created_at, settled_at FROM payments
+WHERE user_id = $1 AND status = 'succeeded'
+ORDER BY settled_at DESC NULLS LAST, created_at DESC, id DESC
+LIMIT 1
+`
+
+func (q *Queries) LastPaidPayment(ctx context.Context, userID uuid.UUID) (Payment, error) {
+	row := q.db.QueryRow(ctx, lastPaidPayment, userID)
+	var i Payment
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Plan,
+		&i.Period,
+		&i.Amount,
+		&i.Currency,
+		&i.Status,
+		&i.Provider,
+		&i.ProviderRef,
+		&i.Failure,
+		&i.CheckoutID,
+		&i.CreatedAt,
+		&i.SettledAt,
+	)
+	return i, err
+}
+
 const listPayments = `-- name: ListPayments :many
 SELECT id, user_id, kind, plan, period, amount, currency, status, provider, provider_ref, failure, checkout_id, created_at, settled_at FROM payments
 WHERE user_id = $1
