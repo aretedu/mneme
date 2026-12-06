@@ -1,4 +1,4 @@
-import type { ChatPage, ChatPending } from "./api";
+import type { AskMode, ChatPage, ChatPending } from "./api";
 import type { Route } from "./route";
 
 export function chatPage(route: Route): ChatPage {
@@ -33,4 +33,21 @@ export function cardsWord(n: number): string {
 
 export function expired(p: ChatPending, now: Date): boolean {
   return Date.parse(p.expiresAt) <= now.getTime();
+}
+
+export const ASK_MODES: { id: AskMode; label: string; hint: string }[] = [
+  { id: "guess", label: "одразу роби", hint: "асистент сам обере обсяг і рівень, а ви виправите набір" },
+  { id: "brief", label: "мінімум питань", hint: "спитає лише тему чи кількість карток, якщо їх немає" },
+  { id: "detailed", label: "детально", hint: "один раз спитає до трьох речей: рівень, обсяг, мову" },
+];
+
+const ASK_KEY = "mneme.chat.ask";
+
+export function loadAsk(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): AskMode {
+  const v = storage?.getItem(ASK_KEY);
+  return ASK_MODES.some((m) => m.id === v) ? (v as AskMode) : "guess";
+}
+
+export function saveAsk(mode: AskMode, storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage): void {
+  storage?.setItem(ASK_KEY, mode);
 }

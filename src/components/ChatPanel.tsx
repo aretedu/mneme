@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, type Api, type ChatMessage, type ChatPending, type ChatReply, type ChatStatus } from "../lib/api";
-import { chatPage, expired, pendingQuestion } from "../lib/chat";
+import { ApiError, type Api, type ChatDeckLink, type ChatMessage, type ChatPending, type ChatReply, type ChatStatus } from "../lib/api";
+import { ASK_MODES, chatPage, expired, loadAsk, pendingQuestion, saveAsk } from "../lib/chat";
 import { linkProps, type Route } from "../lib/route";
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || import.meta.env.MODE;
 
-type Entry = ChatMessage & { pending?: ChatPending; note?: string; suggestions?: string[] };
+type Entry = ChatMessage & { pending?: ChatPending; note?: string; suggestions?: string[]; decks?: ChatDeckLink[] };
 
 export function useChatStatus(api: Api) {
   const [status, setStatus] = useState<ChatStatus | null | undefined>(undefined);
@@ -42,6 +42,9 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [ask, setAsk] = useState(() => loadAsk());
+  const [step, setStep] = useState<string | null>(null);
+  const stopper = useRef<AbortController | null>(null);
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const full = linkProps({ page: "assistant" });
@@ -74,7 +77,7 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
     setConversationId(reply.conversationId);
     setEntries((list) => [
       ...list,
-      { ...reply.reply, pending: reply.pending, note: reply.reported ? "передано розробникам" : undefined, suggestions: reply.suggestions },
+      { ...reply.reply, pending: reply.pending, note: reply.reported ? "передано розробникам" : undefined, suggestions: reply.suggestions, decks: reply.decks },
     ]);
   };
 
@@ -86,23 +89,48 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
     setDraft("");
     setBusy(true);
     setError(null);
+    setStep(null);
+    const controller = new AbortController();
+    stopper.current = controller;
     try {
-      const reply = await api.chat.send({
+      const reply = await api.chat.stream(
+        {
         conversationId: fresh ? null : conversationId,
         new: fresh,
         text,
         page: chatPage(route),
         clientErrors: api.chat.recentFailures(),
-        appVersion: APP_VERSION,
-      });
+          appVersion: APP_VERSION,
+          ask,
+        },
+        (s) => setStep(s.text),
+        controller.signal,
+      );
       setFresh(false);
       onSpend();
       absorb(reply);
     } catch (e) {
+      if (controller.signal.aborted) {
+        setFresh(false);
+        onSpend();
+        setEntries((list) => [...list, { id: `stopped-${Date.now()}`, role: "assistant", text: "Зупинено.", createdAt: new Date().toISOString() }]);
+        window.setTimeout(() => {
+          api.chat
+            .history()
+            .then((h) => {
+              setConversationId(h.conversationId);
+              if (h.messages.length > 0) setEntries(h.messages);
+            })
+            .catch(() => undefined);
+        }, 2000);
+        return;
+      }
       setEntries((list) => list.filter((x) => x.id !== local.id));
       if (picked === undefined) setDraft(text);
       setError(e instanceof ApiError && e.status === 503 ? "Асистент зараз недоступний. Спробуйте за хвилину." : e instanceof Error ? e.message : String(e));
     } finally {
+      stopper.current = null;
+      setStep(null);
       setBusy(false);
     }
   };
@@ -166,6 +194,25 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
         </div>
       </header>
 
+      {status.actions && (
+        <div className="choices" role="radiogroup" aria-label="як уточнювати прохання">
+          {ASK_MODES.map((m) => (
+            <button
+              key={m.id}
+              role="radio"
+              aria-checked={ask === m.id}
+              title={m.hint}
+              className={ask === m.id ? "chip active" : "chip"}
+              onClick={() => {
+                setAsk(m.id);
+                saveAsk(m.id);
+              }}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="chat-log" ref={log} aria-live="polite">
         {loaded && entries.length === 0 && (
           <div className="chat-hello muted small">
@@ -180,6 +227,9 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
           <div key={entry.id} className={`bubble ${entry.role === "user" ? "user" : "model"}`}>
             <p>{entry.text}</p>
             {entry.note && <p className="bubble-note">{entry.note}</p>}
+            {entry.decks?.map((d) => (
+              <DeckLink key={d.id} deck={d} onOpen={onClose} />
+            ))}
             {entry.pending && <PendingAction pending={entry.pending} busy={busy} onDecide={(approve) => void decide(entry, approve)} />}
           </div>
         ))}
@@ -192,7 +242,16 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
             ))}
           </div>
         )}
-        {busy && <div className="bubble model typing">думаю…</div>}
+        {busy && (
+          <div className="bubble model typing">
+            {step ? `${step}…` : "думаю…"}{" "}
+            {stopper.current && (
+              <button className="link small" onClick={() => stopper.current?.abort()}>
+                зупинити
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {error && <p className="form-error">{error}</p>}
@@ -231,6 +290,24 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
         )}
       </p>
     </section>
+  );
+}
+
+function DeckLink({ deck, onOpen }: { deck: ChatDeckLink; onOpen?: () => void }) {
+  const link = linkProps({ page: "deck", deck: deck.id, tab: "cards" });
+  return (
+    <p className="bubble-note">
+      <a
+        className="link"
+        href={link.href}
+        onClick={(e) => {
+          link.onClick(e);
+          onOpen?.();
+        }}
+      >
+        відкрити «{deck.name}» →
+      </a>
+    </p>
   );
 }
 

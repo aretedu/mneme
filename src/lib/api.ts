@@ -1,3 +1,4 @@
+import { readEvents } from "./sse";
 import type { Drawing } from "./poetry";
 
 export type Visibility = "private" | "shared" | "public";
@@ -358,7 +359,10 @@ export type ChatInput = {
   page: ChatPage;
   clientErrors: ApiFailure[];
   appVersion: string;
+  ask?: AskMode;
 };
+
+export type AskMode = "guess" | "brief" | "detailed";
 
 export type ChatReply = {
   conversationId: string;
@@ -368,7 +372,12 @@ export type ChatReply = {
   pending?: ChatPending;
   reported: boolean;
   suggestions?: string[];
+  decks?: ChatDeckLink[];
 };
+
+export type ChatDeckLink = { id: string; name: string };
+
+export type ChatStep = { stage: string; text: string };
 
 export type ChatHistory = { conversationId: string | null; messages: ChatMessage[] };
 
@@ -642,7 +651,7 @@ export function createApi(
     return failures.filter((f) => Date.parse(f.at) >= since);
   }
 
-  async function exchange(method: string, url: string, body?: unknown, raw?: Raw, extra?: Record<string, string>): Promise<Response> {
+  async function exchange(method: string, url: string, body?: unknown, raw?: Raw, extra?: Record<string, string>, signal?: AbortSignal): Promise<Response> {
     const headers: Record<string, string> = { "X-Timezone": getTimezone(), ...extra };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (raw) headers["Content-Type"] = raw.type;
@@ -654,8 +663,10 @@ export function createApi(
         headers,
         credentials: "same-origin",
         body: raw ? raw.data : body === undefined ? undefined : JSON.stringify(body),
+        signal,
       });
-    } catch {
+    } catch (e) {
+      if (signal?.aborted) throw e;
       remember(method, url, 0);
       throw new ApiError(0, "сервер недоступний");
     }
@@ -894,6 +905,24 @@ export function createApi(
       status: () => request<ChatStatus>("GET", "/assistant/chat/status"),
       history: () => request<ChatHistory>("GET", "/assistant/chat"),
       send: (input: ChatInput) => request<ChatReply>("POST", "/assistant/chat", input),
+      stream: async (input: ChatInput, onProgress: (step: ChatStep) => void, signal?: AbortSignal): Promise<ChatReply> => {
+        const res = await exchange("POST", "/api/assistant/chat", input, undefined, { Accept: "text/event-stream" }, signal);
+        if (!res.body || !(res.headers.get("Content-Type") ?? "").includes("text/event-stream")) return (await res.json()) as ChatReply;
+        let reply: ChatReply | null = null;
+        let failure: ApiError | null = null;
+        await readEvents(res.body, (e) => {
+          const data: unknown = JSON.parse(e.data);
+          if (e.event === "progress") onProgress(data as ChatStep);
+          else if (e.event === "reply") reply = data as ChatReply;
+          else if (e.event === "error") {
+            const err = data as { status: number; message: string };
+            failure = new ApiError(err.status, err.message);
+          }
+        });
+        if (failure) throw failure;
+        if (!reply) throw new ApiError(0, "відповідь обірвалась");
+        return reply;
+      },
       decide: (actionId: string, approve: boolean) => request<ChatReply>("POST", `/assistant/chat/actions/${id(actionId)}`, { approve }),
       recentFailures,
     },

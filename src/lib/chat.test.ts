@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardsWord, chatPage, expired, pendingQuestion } from "./chat";
+import { cardsWord, chatPage, expired, loadAsk, pendingQuestion, saveAsk } from "./chat";
 
 const DECK = "0195f4d2-8b1e-7c3a-9f00-0000000000d1";
 
@@ -23,5 +23,17 @@ describe("chat helpers", () => {
     expect(pendingQuestion({ ...pending, kind: "delete_deck" })).toBe("Видалити набір «Слова»?");
     expect(expired(pending, new Date("2026-12-01T10:09:59Z"))).toBe(false);
     expect(expired(pending, new Date("2026-12-01T10:10:00Z"))).toBe(true);
+  });
+});
+
+describe("ask mode", () => {
+  it("defaults to guess and keeps a valid choice", () => {
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    expect(loadAsk(storage)).toBe("guess");
+    saveAsk("detailed", storage);
+    expect(loadAsk(storage)).toBe("detailed");
+    store.set("mneme.chat.ask", "never");
+    expect(loadAsk(storage)).toBe("guess");
   });
 });
