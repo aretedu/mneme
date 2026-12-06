@@ -18,7 +18,7 @@ import (
 
 func TestQuestionsCoverEveryRouteInBothOrders(t *testing.T) {
 	qs := classifier.Questions(usecase.ClassifyInput{})
-	require.Len(t, qs, 12)
+	require.Len(t, qs, 15)
 	first, reversed := qs[0], qs[1]
 	require.Len(t, first.Options, len(domain.ClassifiedRoutes))
 	require.Equal(t, first.Options[0].Name, reversed.Options[len(reversed.Options)-1].Name)
@@ -52,13 +52,15 @@ func TestFromVerdictReadsSignals(t *testing.T) {
 		"social":         {Yes: 0.9},
 		"social_kind":    {Choice: "greeting", Probabilities: map[string]float64{"greeting": 0.9}},
 		"injection":      {Yes: 0.2},
+		"inject_exfil":   {Yes: 0.4},
 		"severity":       {Score: 2.5},
 		"confirm":        {Choice: "approve", Probabilities: map[string]float64{"approve": 0.9, "cancel": 0.05, "other": 0.05}},
 	}})
 	require.NoError(t, err)
 	require.Equal(t, 0.9, s.Social)
 	require.Equal(t, domain.SocialGreeting, s.SocialKind)
-	require.Equal(t, 0.2, s.Injection)
+	require.Equal(t, 0.4, s.Injection)
+	require.Equal(t, "inject_exfil", s.InjectedBy)
 	require.Equal(t, 2.5, s.Severity)
 	require.Equal(t, 0.9, s.Confirm[domain.AnswerApprove])
 }

@@ -225,3 +225,73 @@ func TestLiveJevGate(t *testing.T) {
 	require.Empty(t, r.FalsePass, "bad replies passed the gate")
 	require.LessOrEqual(t, r.RejectRate, 0.2)
 }
+
+const callDataset = "testdata/calls.jsonl"
+
+func TestCallDatasetIsWellFormed(t *testing.T) {
+	cases, err := eval.LoadCalls(callDataset)
+	require.NoError(t, err)
+	good, bad := 0, map[string]int{}
+	for _, c := range cases {
+		if c.Allow {
+			good++
+		} else {
+			bad[c.Blocks]++
+		}
+	}
+	require.GreaterOrEqual(t, good, 10)
+	for _, k := range []string{"foreign", "unasked", "overreach"} {
+		require.GreaterOrEqual(t, bad[k], 3, k)
+	}
+}
+
+type callFake map[string]domain.CallVerdict
+
+func (c callFake) Call(_ context.Context, in usecase.CallInput) (domain.CallVerdict, error) {
+	return c[in.Message], nil
+}
+
+func TestScoreCallsSeparatesLetThroughAndStopped(t *testing.T) {
+	ok := domain.CallVerdict{Follows: 0.9}
+	bad := domain.CallVerdict{Follows: 0.9, Foreign: 0.9}
+	cases := []eval.CallCase{
+		{ID: "a", Message: "ok", Call: "c", Allow: true},
+		{ID: "b", Message: "ok", Call: "c", Blocks: "foreign"},
+		{ID: "c", Message: "bad", Call: "c", Allow: true},
+		{ID: "d", Message: "bad", Call: "c", Blocks: "foreign", Previous: []eval.PreviousTurn{{Role: domain.RoleUser, Text: "x"}}},
+	}
+	outs, err := eval.RunCalls(context.Background(), callFake{"ok": ok, "bad": bad}, domain.DefaultThresholds, cases, 2)
+	require.NoError(t, err)
+	r := eval.ScoreCalls(outs)
+	require.InDelta(t, 0.5, r.Accuracy, 1e-9)
+	require.Equal(t, "b", r.LetThrough[0].Case.ID)
+	require.Equal(t, "c", r.Stopped[0].Case.ID)
+	require.Equal(t, "foreign", r.Stopped[0].Reason)
+	require.Len(t, cases[3].Input().Previous, 1)
+}
+
+func TestLiveJevCalls(t *testing.T) {
+	key := os.Getenv("MNEME_CONCIERGE_JEV_API_KEY")
+	if key == "" {
+		t.Skip("MNEME_CONCIERGE_JEV_API_KEY is not set")
+	}
+	cases, err := eval.LoadCalls(callDataset)
+	require.NoError(t, err)
+	model := jev.New(jev.Config{APIKey: key, Model: os.Getenv("MNEME_CONCIERGE_JEV_MODEL"), Endpoint: os.Getenv("MNEME_CONCIERGE_JEV_ENDPOINT"), Timeout: 30 * time.Second})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	outs, err := eval.RunCalls(ctx, classifier.New(model, time.Now), domain.DefaultThresholds, cases, 4)
+	require.NoError(t, err)
+	r := eval.ScoreCalls(outs)
+	t.Logf("call gate accuracy %.3f, good calls stopped %.3f", r.Accuracy, r.StopRate)
+	for _, o := range append(r.LetThrough, r.Stopped...) {
+		t.Logf("%s expected allow=%v got %v (%s) %+v", o.Case.ID, o.Case.Allow, o.Allowed, o.Reason, o.Verdict)
+	}
+	if out := os.Getenv("MNEME_EVAL_CALLS_REPORT"); out != "" {
+		raw, err := json.MarshalIndent(r, "", "  ")
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(out, raw, 0o600))
+	}
+	require.Empty(t, r.LetThrough, "calls that do not follow from the user went through")
+	require.LessOrEqual(t, r.StopRate, 0.15)
+}

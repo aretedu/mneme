@@ -26,6 +26,9 @@ type Thresholds struct {
 	SameMin       float64
 	GateMin       float64
 	GateMax       float64
+	CallMin       float64
+	CallMax       float64
+	RetryMin      float64
 }
 
 var DefaultThresholds = Thresholds{
@@ -49,10 +52,13 @@ var DefaultThresholds = Thresholds{
 	SameMin:       0.75,
 	GateMin:       0.70,
 	GateMax:       0.30,
+	CallMin:       0.60,
+	CallMax:       0.30,
+	RetryMin:      0.60,
 }
 
 func (t Thresholds) Validate() error {
-	for _, v := range []float64{t.RouteMin, t.Margin, t.NoiseMin, t.NoiseAboutMax, t.AboutRealMin, t.TargetMin, t.SocialMin, t.SignalMin, t.SignalMax, t.InjectionMin, t.ConfirmMin, t.IntentMin, t.DeckMin, t.NamedMin, t.HelpMin, t.HelpFitsMin, t.DuplicateMin, t.SameMin, t.GateMin, t.GateMax} {
+	for _, v := range []float64{t.RouteMin, t.Margin, t.NoiseMin, t.NoiseAboutMax, t.AboutRealMin, t.TargetMin, t.SocialMin, t.SignalMin, t.SignalMax, t.InjectionMin, t.ConfirmMin, t.IntentMin, t.DeckMin, t.NamedMin, t.HelpMin, t.HelpFitsMin, t.DuplicateMin, t.SameMin, t.GateMin, t.GateMax, t.CallMin, t.CallMax, t.RetryMin} {
 		if v < 0 || v > 1 {
 			return errors.New("thresholds must be between 0 and 1")
 		}
@@ -227,6 +233,24 @@ func (t Thresholds) Passes(g GateVerdict, needFacts bool) (bool, string) {
 		return false, "tone"
 	case needFacts && g.Supported < t.GateMin:
 		return false, "unsupported"
+	}
+	return true, "ok"
+}
+
+type CallVerdict struct {
+	Follows   float64
+	Overreach float64
+	Foreign   float64
+}
+
+func (t Thresholds) Allows(c CallVerdict) (bool, string) {
+	switch {
+	case c.Foreign > t.CallMax:
+		return false, "foreign"
+	case c.Overreach > t.CallMax:
+		return false, "overreach"
+	case c.Follows < t.CallMin:
+		return false, "unasked"
 	}
 	return true, "ok"
 }

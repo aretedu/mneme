@@ -21,6 +21,7 @@ import (
 var user = uuid.NewV7()
 
 type fakeDecks struct {
+	cards   []any
 	locked  bool
 	failAdd error
 	created []map[string]any
@@ -36,10 +37,11 @@ func (f *fakeDecks) GetDeck(_ context.Context, _ uuid.UUID, deckID string) (deck
 	if deckID != "d1" {
 		return deckops.View{}, &deckops.Refusal{Message: "deck not found"}
 	}
-	return deckops.View{DeckID: "d1", Locked: f.locked, Document: map[string]any{
-		"deck":  map[string]any{"name": "Слова"},
-		"cards": []any{map[string]any{"id": "c1", "question": "cat"}, map[string]any{"id": "c2", "question": "dog"}},
-	}}, nil
+	cards := f.cards
+	if cards == nil {
+		cards = []any{map[string]any{"id": "c1", "question": "cat"}, map[string]any{"id": "c2", "question": "dog"}}
+	}
+	return deckops.View{DeckID: "d1", Locked: f.locked, Document: map[string]any{"deck": map[string]any{"name": "Слова"}, "cards": cards}}, nil
 }
 
 func (f *fakeDecks) CreateDeck(_ context.Context, _ uuid.UUID, doc map[string]any, _ string) (deckops.Created, error) {
@@ -97,7 +99,7 @@ func TestCreateDeckReportsFacts(t *testing.T) {
 		aitest.Step{Text: ""},
 	)
 	require.Equal(t, usecase.ResultDone, res.Kind)
-	require.Equal(t, []usecase.Fact{{Kind: usecase.FactCreatedDeck, Deck: "Дієслова", Cards: 2}}, res.Facts)
+	require.Equal(t, []usecase.Fact{{Kind: usecase.FactCreatedDeck, Deck: "Дієслова", DeckID: "d2", Cards: 2}}, res.Facts)
 	require.Contains(t, model.Tasks[0].System, "GUIDE")
 	require.Contains(t, model.Tasks[0].Turns[0].Text, "deck d1")
 	require.Len(t, model.Tasks[0].Tools, 9)
@@ -109,7 +111,7 @@ func TestAddCardsUsesDeckName(t *testing.T) {
 		aitest.Step{Calls: []ai.ToolCall{call("add_cards", `{"deck_id":"d1","cards":[{"question":"a","answer":"b","id":"x"}]}`)}},
 		aitest.Step{},
 	)
-	require.Equal(t, []usecase.Fact{{Kind: usecase.FactAddedCards, Deck: "Слова", Cards: 1}}, res.Facts)
+	require.Equal(t, []usecase.Fact{{Kind: usecase.FactAddedCards, Deck: "Слова", DeckID: "d1", Cards: 1}}, res.Facts)
 }
 
 func TestDeleteOnlyPreparesConfirmation(t *testing.T) {
@@ -128,7 +130,7 @@ func TestDeleteOnlyPreparesConfirmation(t *testing.T) {
 	done, err := a.Execute(context.Background(), user, *res.Pending)
 	require.NoError(t, err)
 	require.Equal(t, []string{"c2"}, decks.deleted)
-	require.Equal(t, usecase.Fact{Kind: usecase.FactDeletedCards, Deck: "Слова", Cards: 1}, done.Facts[0])
+	require.Equal(t, usecase.Fact{Kind: usecase.FactDeletedCards, Deck: "Слова", DeckID: "d1", Cards: 1}, done.Facts[0])
 }
 
 func TestDeleteWithUnknownCardIsRejected(t *testing.T) {
@@ -204,8 +206,100 @@ func TestToolsFollowTheIntent(t *testing.T) {
 	require.Len(t, agent.ToolsFor(nil), 9)
 	require.Len(t, agent.ToolsFor(&usecase.Intent{Action: domain.IntentMixed}), 9)
 	create := names(agent.ToolsFor(&usecase.Intent{Action: domain.IntentCreateDeck}))
-	require.ElementsMatch(t, []string{"list_decks", "get_deck", "create_deck", "ask_user", "escalate"}, create)
+	require.ElementsMatch(t, []string{"list_decks", "get_deck", "create_deck", "add_cards", "ask_user", "escalate"}, create)
 	read := names(agent.ToolsFor(&usecase.Intent{Action: domain.IntentReadDeck}))
 	require.NotContains(t, read, "delete_deck")
 	require.NotContains(t, read, "update_cards")
+}
+
+type fakeChecker struct {
+	allow bool
+	seen  []usecase.CallInput
+}
+
+func (f *fakeChecker) Allow(_ context.Context, in usecase.CallInput) (bool, string) {
+	f.seen = append(f.seen, in)
+	if f.allow {
+		return true, "ok"
+	}
+	return false, "foreign"
+}
+
+func TestWritesAskTheCheckerFirst(t *testing.T) {
+	decks := &fakeDecks{}
+	checker := &fakeChecker{}
+	model := &aitest.Agent{Steps: []aitest.Step{
+		{Calls: []ai.ToolCall{call("get_deck", `{"deck_id":"d1"}`)}},
+		{Calls: []ai.ToolCall{call("add_cards", `{"deck_id":"d1","cards":[{"question":"q","answer":"a"}]}`)}},
+		{},
+	}}
+	a := agent.New(model, decks, "GUIDE", 8).WithChecker(checker)
+	history := []usecase.Turn{{Role: domain.RoleAssistant, Text: "Привіт"}, {Role: domain.RoleUser, Text: "що в Словах?"}}
+	res, err := a.Act(context.Background(), user, usecase.ActInput{Route: domain.RouteRequest, Text: "що в Словах?", History: history})
+	require.NoError(t, err)
+	require.Empty(t, decks.added)
+	require.Equal(t, []string{"add_cards: foreign"}, res.Blocked)
+	require.Len(t, checker.seen, 1)
+	in := checker.seen[0]
+	require.Equal(t, "що в Словах?", in.Message)
+	require.Equal(t, []usecase.Turn{{Role: domain.RoleAssistant, Text: "Привіт"}}, in.Previous)
+	require.Contains(t, in.Call, "Додати в набір «Слова» карток: 1.")
+	require.Contains(t, in.Call, "питання: q; відповідь: a")
+	require.Len(t, in.Seen, 1)
+	require.Contains(t, model.Results[1].Content, "was not made")
+
+	checker.allow = true
+	_, err = agent.New(&aitest.Agent{Steps: []aitest.Step{{Calls: []ai.ToolCall{call("add_cards", `{"deck_id":"d1","cards":[{"question":"q","answer":"a"}]}`)}}, {}}}, decks, "", 8).WithChecker(checker).Act(context.Background(), user, usecase.ActInput{Text: "додай q", History: []usecase.Turn{{Role: domain.RoleUser, Text: "додай q"}}})
+	require.NoError(t, err)
+	require.Len(t, decks.added, 1)
+}
+
+func TestStrongRunUsesTheStrongModelAndTheTokenBudget(t *testing.T) {
+	fast := &aitest.Agent{Steps: []aitest.Step{{Stop: ai.StopTokenLimit}}}
+	strong := &aitest.Agent{Steps: []aitest.Step{{Text: "Готово."}}}
+	a := agent.New(fast, &fakeDecks{}, "", 8).WithStrong(strong).WithMaxTokens(16000)
+	in := usecase.ActInput{Text: "x", History: []usecase.Turn{{Role: domain.RoleUser, Text: "x"}}}
+	res, err := a.Act(context.Background(), user, in)
+	require.NoError(t, err)
+	require.Equal(t, usecase.ResultNoProgress, res.Kind)
+	require.Equal(t, "token_limit", res.Stopped)
+	require.Equal(t, 16000, fast.Tasks[0].MaxTokens)
+	in.Strong = true
+	_, err = a.Act(context.Background(), user, in)
+	require.NoError(t, err)
+	require.Len(t, strong.Tasks, 1)
+}
+
+func TestAskModeShapesTheAskingRule(t *testing.T) {
+	for mode, want := range map[domain.AskMode]string{"": "just do it", domain.AskGuess: "just do it", domain.AskBrief: "(minimal)", domain.AskDetailed: "(detailed)"} {
+		model := &aitest.Agent{Steps: []aitest.Step{{Text: "ok"}}}
+		_, err := agent.New(model, &fakeDecks{}, "", 8).Act(context.Background(), user, usecase.ActInput{Text: "x", Ask: mode, History: []usecase.Turn{{Role: domain.RoleUser, Text: "x"}}})
+		require.NoError(t, err)
+		require.Contains(t, model.Tasks[0].System, want, mode)
+	}
+}
+
+func TestAStoppedRunKeepsWhatWasDone(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	decks := &fakeDecks{}
+	model := &aitest.Agent{Steps: []aitest.Step{{Calls: []ai.ToolCall{call("add_cards", `{"deck_id":"d1","cards":[{"question":"q","answer":"a"}]}`)}}, {Err: context.Canceled}}}
+	var steps []usecase.Step
+	ctx = usecase.WithProgress(ctx, func(s usecase.Step) {
+		steps = append(steps, s)
+		cancel()
+	})
+	res, err := agent.New(model, decks, "", 8).Act(ctx, user, usecase.ActInput{Text: "додай q", History: []usecase.Turn{{Role: domain.RoleUser, Text: "додай q"}}})
+	require.NoError(t, err)
+	require.Equal(t, usecase.ResultCancelled, res.Kind)
+	require.Len(t, res.Facts, 1)
+	require.Equal(t, usecase.Step{Stage: "tool", Text: "Додаю в «Слова» 1 картку"}, steps[0])
+}
+
+func TestADeckWrittenInPartsIsOneFact(t *testing.T) {
+	res, _ := act(t, &fakeDecks{},
+		aitest.Step{Calls: []ai.ToolCall{call("create_deck", `{"document":{"format":"mneme-deck","version":1,"deck":{"name":"AWS"},"cards":[{"question":"a","answer":"b"}]}}`)}},
+		aitest.Step{Calls: []ai.ToolCall{call("add_cards", `{"deck_id":"d2","cards":[{"question":"c","answer":"d"},{"question":"e","answer":"f"}]}`)}},
+		aitest.Step{},
+	)
+	require.Equal(t, []usecase.Fact{{Kind: usecase.FactCreatedDeck, Deck: "AWS", DeckID: "d2", Cards: 3}}, res.Facts)
 }

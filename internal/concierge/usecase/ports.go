@@ -105,6 +105,18 @@ type DuplicateMatch struct {
 	Same float64
 }
 
+type CallInput struct {
+	Message  string
+	Previous []Turn
+	Call     string
+	Seen     []string
+}
+
+type RetryInput struct {
+	Message string
+	Failure string
+}
+
 type GateInput struct {
 	Message  string
 	Facts    []string
@@ -114,6 +126,8 @@ type GateInput struct {
 
 type Classifier interface {
 	Gate(ctx context.Context, in GateInput) (domain.GateVerdict, error)
+	Call(ctx context.Context, in CallInput) (domain.CallVerdict, error)
+	Retry(ctx context.Context, in RetryInput) (float64, error)
 	Classify(ctx context.Context, in ClassifyInput) (domain.Scores, error)
 	Intent(ctx context.Context, in IntentInput) (Intent, error)
 	Help(ctx context.Context, in HelpInput) (HelpMatch, error)
@@ -131,6 +145,7 @@ const (
 	ResultRefused    ResultKind = "refused"
 	ResultFailed     ResultKind = "failed"
 	ResultNoProgress ResultKind = "no_progress"
+	ResultCancelled  ResultKind = "cancelled"
 )
 
 type FactKind string
@@ -144,9 +159,10 @@ const (
 )
 
 type Fact struct {
-	Kind  FactKind
-	Deck  string
-	Cards int
+	Kind   FactKind
+	Deck   string
+	DeckID string
+	Cards  int
 }
 
 type ActInput struct {
@@ -155,6 +171,8 @@ type ActInput struct {
 	History []Turn
 	Page    domain.Page
 	Intent  *Intent
+	Strong  bool
+	Ask     domain.AskMode
 }
 
 type ActResult struct {
@@ -167,6 +185,8 @@ type ActResult struct {
 	Summary    string
 	ToolErrors []string
 	Evidence   []string
+	Blocked    []string
+	Stopped    string
 }
 
 type Writeup struct {

@@ -101,6 +101,7 @@ type Scores struct {
 	Social     float64
 	SocialKind Social
 	Injection  float64
+	InjectedBy string
 	Severity   float64
 	Confirm    map[Answer]float64
 	Latency    time.Duration
@@ -247,4 +248,18 @@ type PendingAction struct {
 	Questions      []string
 	ExpiresAt      time.Time
 	CreatedAt      time.Time
+}
+
+type AskMode string
+
+const (
+	AskGuess    AskMode = "guess"
+	AskBrief    AskMode = "brief"
+	AskDetailed AskMode = "detailed"
+)
+
+var AskModes = []AskMode{AskGuess, AskBrief, AskDetailed}
+
+func (m AskMode) Valid() bool {
+	return m == AskGuess || m == AskBrief || m == AskDetailed
 }

@@ -1,9 +1,14 @@
 package rest
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
+	"strings"
+	"sync"
 	"time"
 	"uuid"
 
@@ -86,6 +91,7 @@ type chatRequest struct {
 	Page           domain.Page          `json:"page"`
 	ClientErrors   []domain.ClientError `json:"clientErrors"`
 	AppVersion     string               `json:"appVersion"`
+	Ask            domain.AskMode       `json:"ask"`
 }
 
 type chatResponse struct {
@@ -96,10 +102,11 @@ type chatResponse struct {
 	Pending        *usecase.PendingView `json:"pending,omitempty"`
 	Reported       bool                 `json:"reported"`
 	Suggestions    []string             `json:"suggestions,omitempty"`
+	Decks          []usecase.DeckLink   `json:"decks,omitempty"`
 }
 
 func response(out usecase.ChatOutput) chatResponse {
-	return chatResponse{ConversationID: out.ConversationID, Reply: message(out.Reply), Route: out.Route, Clarify: out.Clarify, Pending: out.Pending, Reported: out.ReportID != nil, Suggestions: out.Suggestions}
+	return chatResponse{ConversationID: out.ConversationID, Reply: message(out.Reply), Route: out.Route, Clarify: out.Clarify, Pending: out.Pending, Reported: out.ReportID != nil, Suggestions: out.Suggestions, Decks: out.Decks}
 }
 
 func (h *Handler) chat(w http.ResponseWriter, r *http.Request) error {
@@ -111,14 +118,84 @@ func (h *Handler) chat(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	out, err := h.service.Chat(r.Context(), userID, usecase.ChatInput{
+	in := usecase.ChatInput{
 		ConversationID: body.ConversationID, New: body.New, Text: body.Text, Page: body.Page,
-		ClientErrors: body.ClientErrors, AppVersion: body.AppVersion, UserAgent: r.UserAgent(), Timezone: r.Header.Get("X-Timezone"),
-	})
+		ClientErrors: body.ClientErrors, AppVersion: body.AppVersion, UserAgent: r.UserAgent(), Timezone: r.Header.Get("X-Timezone"), Ask: body.Ask,
+	}
+	rc := http.NewResponseController(w)
+	_ = rc.SetWriteDeadline(time.Now().Add(chatDeadline))
+	if strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
+		return h.stream(w, r, rc, userID, in)
+	}
+	out, err := h.service.Chat(r.Context(), userID, in)
 	if err != nil {
 		return err
 	}
 	return httpx.WriteJSON(w, http.StatusOK, response(out))
+}
+
+const (
+	chatDeadline = 6 * time.Minute
+	heartbeat    = 15 * time.Second
+)
+
+type streamError struct {
+	Status  int    `json:"status"`
+	Message string `json:"message"`
+}
+
+func (h *Handler) stream(w http.ResponseWriter, r *http.Request, rc *http.ResponseController, userID uuid.UUID, in usecase.ChatInput) error {
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	var mu sync.Mutex
+	send := func(event string, v any) {
+		raw, err := json.Marshal(v)
+		if err != nil {
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, raw); err == nil {
+			_ = rc.Flush()
+		}
+	}
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		t := time.NewTicker(heartbeat)
+		defer t.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-r.Context().Done():
+				return
+			case <-t.C:
+				mu.Lock()
+				if _, err := io.WriteString(w, ": ping\n\n"); err == nil {
+					_ = rc.Flush()
+				}
+				mu.Unlock()
+			}
+		}
+	}()
+	ctx := usecase.WithProgress(r.Context(), func(s usecase.Step) { send("progress", s) })
+	out, err := h.service.Chat(ctx, userID, in)
+	if err != nil {
+		if r.Context().Err() != nil {
+			return nil
+		}
+		e := mapError(err)
+		if e == nil {
+			e = httpx.NewError(http.StatusInternalServerError, "internal error")
+		}
+		send("error", streamError{Status: e.Status, Message: e.Message})
+		return nil
+	}
+	send("reply", response(out))
+	return nil
 }
 
 type confirmRequest struct {

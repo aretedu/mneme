@@ -27,14 +27,15 @@ type Module struct {
 }
 
 type Ports struct {
-	Repository usecase.Repository
-	Classifier usecase.Classifier
-	Actor      usecase.Actor
-	Notifier   usecase.Notifier
-	Clock      usecase.Clock
-	IDs        usecase.IDs
-	Allowance  usecase.Allowance
-	Decks      usecase.Decks
+	Repository  usecase.Repository
+	Classifier  usecase.Classifier
+	Actor       usecase.Actor
+	Notifier    usecase.Notifier
+	Clock       usecase.Clock
+	IDs         usecase.IDs
+	Allowance   usecase.Allowance
+	Decks       usecase.Decks
+	StrongRetry bool
 }
 
 type deckList struct {
@@ -63,7 +64,15 @@ func New(cfg config.Config, db postgres.Querier, decks agent.Decks, guide, origi
 	}
 	if cfg.AnthropicAPIKey != "" {
 		model := claude.New(claude.Config{APIKey: cfg.AnthropicAPIKey, Model: cfg.ClaudeModel, Effort: cfg.ClaudeEffort, Timeout: cfg.ClaudeTimeout, Retries: 1})
-		ports.Actor = agent.New(model, decks, guide, cfg.ClaudeMaxSteps)
+		actor := agent.New(model, decks, guide, cfg.ClaudeMaxSteps).WithMaxTokens(cfg.ClaudeMaxTokens)
+		if cfg.StrongModel != "" {
+			actor.WithStrong(claude.New(claude.Config{APIKey: cfg.AnthropicAPIKey, Model: cfg.StrongModel, Effort: cfg.ClaudeEffort, Timeout: cfg.ClaudeTimeout, Retries: 1}))
+			ports.StrongRetry = true
+		}
+		if ports.Classifier != nil {
+			actor.WithChecker(usecase.CallGate{Classifier: ports.Classifier, Thresholds: cfg.Thresholds()})
+		}
+		ports.Actor = actor
 	}
 	if cfg.WebhookURL != "" {
 		ports.Notifier = webhook.New(cfg.WebhookURL, webhook.Format(cfg.WebhookFormat), origin, cfg.WebhookTimeout)
@@ -89,7 +98,7 @@ func NewWith(cfg config.Config, p Ports) (*Module, error) {
 	}
 	service := usecase.NewService(p.Repository, p.Classifier, p.Actor, p.Notifier, book, p.Clock, p.IDs, usecase.Settings{
 		Thresholds: cfg.Thresholds(), DailyLimit: cfg.DailyLimit, Allowance: p.Allowance, MaxText: cfg.MaxText, HistoryTurns: cfg.HistoryTurns,
-		ConversationTTL: cfg.ConversationTTL, ActionTTL: cfg.ActionTTL, Retention: cfg.Retention, Developers: developers,
+		ConversationTTL: cfg.ConversationTTL, ActionTTL: cfg.ActionTTL, Retention: cfg.Retention, Developers: developers, StrongRetry: p.StrongRetry && p.Classifier != nil,
 	}).WithHelp(articles)
 	if p.Decks != nil {
 		service.WithDecks(p.Decks)

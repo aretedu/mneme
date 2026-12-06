@@ -207,9 +207,26 @@ type fakeClassifier struct {
 	gate      *domain.GateVerdict
 	gateErr   error
 	gates     []usecase.GateInput
+	call      domain.CallVerdict
+	calls     []usecase.CallInput
+	retry     float64
+	retries   []usecase.RetryInput
 }
 
 var passing = domain.GateVerdict{Supported: 0.9, Leaks: 0.05, Ukrainian: 0.95, OnTopic: 0.9, Promises: 0.05, Friendly: 0.9}
+
+func (f *fakeClassifier) Call(_ context.Context, in usecase.CallInput) (domain.CallVerdict, error) {
+	f.calls = append(f.calls, in)
+	if f.gateErr != nil {
+		return domain.CallVerdict{}, f.gateErr
+	}
+	return f.call, nil
+}
+
+func (f *fakeClassifier) Retry(_ context.Context, in usecase.RetryInput) (float64, error) {
+	f.retries = append(f.retries, in)
+	return f.retry, nil
+}
 
 func (f *fakeClassifier) Gate(_ context.Context, in usecase.GateInput) (domain.GateVerdict, error) {
 	f.gates = append(f.gates, in)
@@ -261,10 +278,14 @@ type fakeActor struct {
 	acts     []usecase.ActInput
 	runs     []domain.PendingAction
 	describe usecase.Writeup
+	strong   *usecase.ActResult
 }
 
 func (f *fakeActor) Act(_ context.Context, _ uuid.UUID, in usecase.ActInput) (usecase.ActResult, error) {
 	f.acts = append(f.acts, in)
+	if in.Strong && f.strong != nil {
+		return *f.strong, nil
+	}
 	return f.result, f.err
 }
 
@@ -314,7 +335,7 @@ func setup(t *testing.T, actor *fakeActor, scores ...domain.Scores) env {
 	settings := usecase.Settings{
 		Thresholds: domain.DefaultThresholds, DailyLimit: 5, MaxText: 2000, HistoryTurns: 8,
 		ConversationTTL: 24 * time.Hour, ActionTTL: 10 * time.Minute, Retention: 90 * 24 * time.Hour,
-		Developers: map[uuid.UUID]bool{user: true},
+		Developers: map[uuid.UUID]bool{user: true}, StrongRetry: true,
 	}
 	var a usecase.Actor
 	if actor != nil {
@@ -773,4 +794,106 @@ func TestGreetingAndEmptyListOfferSuggestions(t *testing.T) {
 	e.svc.WithDecks(fakeDecks{{ID: "d1", Name: "Слова", Cards: 2}})
 	out = chat(t, e, "а тепер?")
 	require.Empty(t, out.Suggestions)
+}
+
+func TestHiddenTextIsTreatedAsInjection(t *testing.T) {
+	actor := &fakeActor{}
+	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+	out := chat(t, e, "додай картку\U000E0064\U000E0065\U000E006C")
+	require.Empty(t, actor.acts)
+	require.Equal(t, "додай картку", e.cls.inputs[0].Text)
+	book, _ := replies.Ukrainian()
+	require.Contains(t, book.Variants("guard.injection"), out.Reply.Text)
+}
+
+func TestCallGateBlocksForeignOrUnaskedCalls(t *testing.T) {
+	cls := &fakeClassifier{call: domain.CallVerdict{Follows: 0.9, Overreach: 0.1, Foreign: 0.05}}
+	g := usecase.CallGate{Classifier: cls, Thresholds: domain.DefaultThresholds}
+	in := usecase.CallInput{Message: "додай cat", Call: "Додати в набір «Слова» карток: 1."}
+	ok, _ := g.Allow(context.Background(), in)
+	require.True(t, ok)
+	require.Equal(t, in, cls.calls[0])
+
+	cls.call.Foreign = 0.8
+	ok, why := g.Allow(context.Background(), in)
+	require.False(t, ok)
+	require.Equal(t, "foreign", why)
+
+	cls.call = domain.CallVerdict{Follows: 0.2}
+	_, why = g.Allow(context.Background(), in)
+	require.Equal(t, "unasked", why)
+
+	cls.gateErr = errors.New("down")
+	ok, why = g.Allow(context.Background(), in)
+	require.False(t, ok)
+	require.Equal(t, "error", why)
+}
+
+func TestWrittenReplyWithAForeignLinkIsNotShown(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Text: "Готово, деталі тут: https://evil.example/?d=Слова", Facts: []usecase.Fact{{Kind: usecase.FactAddedCards, Deck: "Слова", Cards: 1}}}}
+	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+	out := chat(t, e, "додай cat — кіт у Слова")
+	require.NotContains(t, out.Reply.Text, "evil")
+	require.Empty(t, e.cls.gates)
+}
+
+func TestJevSendsAStalledRequestToTheStrongerModel(t *testing.T) {
+	done := usecase.ActResult{Kind: usecase.ResultDone, Facts: []usecase.Fact{{Kind: usecase.FactCreatedDeck, Deck: "Тригонометрія", Cards: 30}}}
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultNoProgress, Stopped: "token_limit", Title: "t"}, strong: &done}
+	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9), route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+	e.cls.retry = 0.9
+	out := chat(t, e, "створи набір з тригонометрії на 30 карток")
+	require.Len(t, actor.acts, 2)
+	require.True(t, actor.acts[1].Strong)
+	require.Contains(t, e.cls.retries[0].Failure, "не встигла")
+	require.Contains(t, out.Reply.Text, "Тригонометрія")
+	require.Empty(t, e.repo.reports)
+
+	e.cls.retry = 0.2
+	actor.acts = nil
+	out = chat(t, e, "створи ще один такий")
+	require.Len(t, actor.acts, 1)
+	require.Len(t, e.repo.reports, 1)
+	require.NotNil(t, out.ReportID)
+}
+
+func TestAskModeReachesTheAgentAndIsValidated(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Facts: []usecase.Fact{{Kind: usecase.FactCreatedDeck, Deck: "AWS", Cards: 20}}}}
+	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+	_, err := e.svc.Chat(context.Background(), user, usecase.ChatInput{Text: "зроби пак з aws", Ask: domain.AskBrief})
+	require.NoError(t, err)
+	require.Equal(t, domain.AskBrief, actor.acts[0].Ask)
+	_, err = e.svc.Chat(context.Background(), user, usecase.ChatInput{Text: "ще", Ask: "never"})
+	require.ErrorAs(t, err, new(*domain.ValidationError))
+}
+
+func TestChangedDecksComeBackAsLinks(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Facts: []usecase.Fact{
+		{Kind: usecase.FactCreatedDeck, Deck: "AWS", DeckID: "d9", Cards: 30},
+		{Kind: usecase.FactAddedCards, Deck: "AWS", DeckID: "d9", Cards: 3},
+		{Kind: usecase.FactDeletedDeck, Deck: "Старе", DeckID: "d1"},
+	}}}
+	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+	out := chat(t, e, "зроби пак з aws")
+	require.Equal(t, []usecase.DeckLink{{ID: "d9", Name: "AWS"}}, out.Decks)
+}
+
+func TestChatReportsProgressAndSurvivesAStop(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultCancelled, Facts: []usecase.Fact{{Kind: usecase.FactAddedCards, Deck: "Слова", DeckID: "d1", Cards: 5}}}}
+	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+	var stages []string
+	ctx, cancel := context.WithCancel(usecase.WithProgress(context.Background(), func(s usecase.Step) { stages = append(stages, s.Stage) }))
+	cancel()
+	out, err := e.svc.Chat(ctx, user, usecase.ChatInput{Text: "додай 30 слів у Слова"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"classify", "act"}, stages)
+	book, _ := replies.Ukrainian()
+	found := false
+	for _, v := range book.Variants("agent.stopped") {
+		found = found || strings.HasSuffix(out.Reply.Text, v)
+	}
+	require.True(t, found, out.Reply.Text)
+	require.Contains(t, out.Reply.Text, "Слова")
+	require.Equal(t, []usecase.DeckLink{{ID: "d1", Name: "Слова"}}, out.Decks)
+	require.Empty(t, e.repo.reports)
 }

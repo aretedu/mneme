@@ -41,6 +41,7 @@ type Settings struct {
 	ActionTTL       time.Duration
 	Retention       time.Duration
 	Developers      map[uuid.UUID]bool
+	StrongRetry     bool
 }
 
 type Service struct {
@@ -114,6 +115,7 @@ type ChatInput struct {
 	UserAgent      string
 	AppVersion     string
 	Timezone       string
+	Ask            domain.AskMode
 }
 
 type PendingView struct {
@@ -133,6 +135,25 @@ type ChatOutput struct {
 	Pending        *PendingView
 	ReportID       *uuid.UUID
 	Suggestions    []string
+	Decks          []DeckLink
+}
+
+type DeckLink struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func deckLinks(facts []Fact) []DeckLink {
+	var out []DeckLink
+	seen := map[string]bool{}
+	for _, f := range facts {
+		if f.Kind == FactDeletedDeck || f.DeckID == "" || seen[f.DeckID] {
+			continue
+		}
+		seen[f.DeckID] = true
+		out = append(out, DeckLink{ID: f.DeckID, Name: f.Deck})
+	}
+	return out
 }
 
 func (s *Service) validate(in ChatInput) error {
@@ -148,6 +169,8 @@ func (s *Service) validate(in ChatInput) error {
 		return &domain.ValidationError{Message: "too many client errors"}
 	case len(in.Page.Route) > 200 || len(in.Page.DeckID) > 64 || len(in.UserAgent) > 400 || len(in.AppVersion) > 64:
 		return &domain.ValidationError{Message: "context fields are too long"}
+	case in.Ask != "" && !in.Ask.Valid():
+		return &domain.ValidationError{Message: "ask must be guess, brief or detailed"}
 	}
 	for _, e := range in.ClientErrors {
 		if len(e.Method) > 10 || len(e.Path) > 300 || len(e.At) > 40 {
@@ -211,7 +234,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	if err := s.validate(in); err != nil {
 		return ChatOutput{}, err
 	}
-	text := strings.TrimSpace(in.Text)
+	text, hidden := domain.Unhide(strings.TrimSpace(in.Text))
 	used, err := s.repo.CountUserMessagesSince(ctx, userID, s.dayStart())
 	if err != nil {
 		return ChatOutput{}, err
@@ -249,12 +272,16 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		classifyIn.Text = text
 		classifyIn.Pending = &PendingInfo{Kind: pending.Kind, Deck: pending.DeckName, Cards: len(pending.CardIDs)}
 	}
+	Report(ctx, "classify", "Читаю повідомлення")
 	scores, err := s.classifier.Classify(ctx, classifyIn)
 	if errors.Is(err, domain.ErrBusy) {
 		return ChatOutput{ConversationID: conv.ID, Reply: domain.Message{ID: s.newID(), ConversationID: conv.ID, Role: domain.RoleAssistant, Text: s.book.Render("busy", text, nil), CreatedAt: s.now()}}, nil
 	}
 	if err != nil {
 		return ChatOutput{}, fmt.Errorf("classify: %w", err)
+	}
+	if hidden {
+		scores.Injection, scores.InjectedBy = 1, domain.InjectedByHiddenText
 	}
 
 	userMsg := domain.Message{ID: s.newID(), ConversationID: conv.ID, UserID: userID, Role: domain.RoleUser, Text: text, CreatedAt: s.now()}
@@ -289,7 +316,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	conv.Awaiting, conv.PendingText = domain.AwaitingNothing, ""
 
 	if decision.Injection && decision.Route != domain.RouteUIBug && decision.Route != domain.RouteEdgeCase {
-		guarded.Add(ctx, 1)
+		guarded.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.injection", scores.InjectedBy)))
 		out.Route, out.Clarify = domain.RouteNoise, domain.ClarifyNone
 		out.Reply, err = s.reply(ctx, &conv, s.say(v, "guard.injection", nil))
 		return out, err
@@ -340,7 +367,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		out.ReportID = &id
 		replyText = s.say(v, key, nil)
 	case domain.RouteBusinessBlocked, domain.RouteRequest:
-		act := ActInput{Route: decision.Route, Text: combined, History: history, Page: in.Page}
+		act := ActInput{Route: decision.Route, Text: combined, History: history, Page: in.Page, Ask: in.Ask}
 		if answer, chips, ok := s.shortcut(ctx, userID, &act, prev, v); ok {
 			replyText, out.Suggestions = answer, s.chips(chips)
 			break
@@ -350,7 +377,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 			return ChatOutput{}, err
 		}
 	}
-	out.Reply, err = s.reply(ctx, &conv, replyText)
+	out.Reply, err = s.reply(context.WithoutCancel(ctx), &conv, replyText)
 	return out, err
 }
 
@@ -414,6 +441,7 @@ func (s *Service) act(ctx context.Context, conv domain.Conversation, out *ChatOu
 	if s.actor == nil {
 		return s.say(v, "agent.off", nil), nil
 	}
+	Report(ctx, "act", "Працюю з наборами")
 	result, err := s.actor.Act(ctx, conv.UserID, in)
 	if errors.Is(err, domain.ErrBusy) {
 		return s.say(v, "busy", nil), nil
@@ -422,11 +450,24 @@ func (s *Service) act(ctx context.Context, conv domain.Conversation, out *ChatOu
 		slog.ErrorContext(ctx, "agent failed", "err", err)
 		return s.say(v, "busy", nil), nil
 	}
+	if s.retryStronger(ctx, in, result) {
+		in.Strong = true
+		Report(ctx, "strong", "Передаю потужнішій моделі")
+		again, err := s.actor.Act(ctx, conv.UserID, in)
+		switch {
+		case err == nil:
+			result = again
+		case errors.Is(err, domain.ErrBusy):
+		default:
+			slog.ErrorContext(ctx, "strong agent failed", "err", err)
+		}
+	}
 	return s.result(ctx, conv, out, result, info, v)
 }
 
 func (s *Service) result(ctx context.Context, conv domain.Conversation, out *ChatOutput, r ActResult, info domain.ReportContext, v voice) (string, error) {
 	outcomes.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.result", string(r.Kind))))
+	out.Decks = deckLinks(r.Facts)
 	switch r.Kind {
 	case ResultDone:
 		return s.written(ctx, v, r), nil
@@ -434,6 +475,12 @@ func (s *Service) result(ctx context.Context, conv domain.Conversation, out *Cha
 		return s.asked(ctx, v, r), nil
 	case ResultLocked:
 		return s.say(v, "locked", replies.Vars{"deck": r.Deck}), nil
+	case ResultCancelled:
+		prefix := ""
+		if len(r.Facts) > 0 {
+			prefix = s.facts(r, v) + " "
+		}
+		return prefix + s.say(v, "agent.stopped", nil), nil
 	case ResultRefused:
 		return s.say(v, "agent.refused", nil), nil
 	case ResultConfirm:

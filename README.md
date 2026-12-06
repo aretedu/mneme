@@ -41,7 +41,7 @@ model clients from [mneme-ai](../ai); the stack runs from
 | `POST /api/assistant/editor` | via gateway | `{"mode":"edit"\|"import","document","messages":[{"role":"user"\|"model","text"}]}` → `{"reply","document"\|null,"remaining"}` |
 | `GET /api/assistant/chat/status` | via gateway | `{"enabled","actions","developer","remaining","daily"}` |
 | `GET /api/assistant/chat` | via gateway | the current conversation `{"conversationId","messages":[{"id","role","text","createdAt"}]}` |
-| `POST /api/assistant/chat` | via gateway | `{"conversationId","new","text","page":{"route","deckId"},"clientErrors":[…],"appVersion"}` → `{"conversationId","reply","route","clarify","pending","reported","suggestions"}`; the `X-Timezone` header picks morning, evening and night greetings; 422 invalid, 429 daily limit, 503 off or busy |
+| `POST /api/assistant/chat` | via gateway | `{"conversationId","new","text","page":{"route","deckId"},"clientErrors":[…],"appVersion"}` → `{"conversationId","reply","route","clarify","pending","reported","suggestions","decks"}`; `ask` is `guess` (default), `brief` or `detailed`; with `Accept: text/event-stream` the answer streams `progress` events (`{"stage","text"}`), then one `reply` or `error` event (`{"status","message"}`), with a ping every 15 s; closing the connection stops the run; the `X-Timezone` header picks morning, evening and night greetings; 422 invalid, 429 daily limit, 503 off or busy |
 | `POST /api/assistant/chat/actions/{id}` | via gateway | `{"approve":true\|false}` confirms or cancels a pending deletion |
 | `GET /api/assistant/reports?status=` | developers | reports, newest first; 404 for everyone else |
 | `PATCH /api/assistant/reports/{id}` | developers | `{"status":"seen"\|"fixed"\|"wontfix"}` |
@@ -96,11 +96,13 @@ Jev is the first gate for everything that is a classification
 cleared for.
 
 1. Every message is classified by Jev (TypeSafe AI) in one request with
-   twelve questions: the route (asked twice with the options in reverse
+   fifteen questions: the route (asked twice with the options in reverse
    order, the probabilities are averaged, because the model leans to the
    first option), the tone, whether it is about mneme, whether the target is
-   clear, whether it is only social and which kind, whether it tries prompt
-   injection, a severity score, and three atomic signals (asks for an
+   clear, whether it is only social and which kind, four atomic prompt
+   injection questions (override the role or instructions, reveal internals,
+   commands hidden in card text or encodings, carrying data out to other
+   addresses; the highest one counts), a severity score, and three atomic signals (asks for an
    action, asks how, reports something broken). With a live pending deletion
    it also asks whether the message approves, cancels or says something else.
 2. Plain code decides from the scores (`domain.Decide`): greetings, thanks,
@@ -109,7 +111,9 @@ cleared for.
    `request` go on; `noise` gets a short reply; an unclear message gets one
    short question, unless the atomic signals settle it. Tone never turns a
    real complaint into noise. Injection stops everything but a report and
-   never reaches Claude.
+   never reaches Claude. Invisible characters (Unicode tags, bidi controls,
+   zero-width spaces) are cut from the message before anything else, and
+   a message that had them counts as injection.
 3. Before Claude: a «how do I» message gets an article from
    `internal/concierge/help/uk.json` when Jev is sure; a request gets its
    action and deck from Jev, «show my decks» is answered from the list, and a
@@ -118,7 +122,33 @@ cleared for.
    MCP server, so ownership and the AI lock hold. Deleting cards or a deck
    only prepares a pending action; the user confirms it with a button or a
    plain «так» within ten minutes. When Claude cannot finish, the chat files
-   a `failed_task` report.
+   a `failed_task` report, unless Jev judges that the request is ordinary
+   deck work the fast model ran out of room or steps for: then the same
+   request runs once more on the stronger model (`CLAUDE_STRONG_MODEL`,
+   Sonnet), counted in `mneme.concierge.retries`. Claude writes big decks in
+   parts of up to 15 cards (a create and then adds, merged into one fact),
+   with up to 16000 output tokens per step. The person picks how much Claude
+   asks first: `guess` (just do it with sensible defaults and say what was
+   assumed), `brief` (one question only when the topic or size is missing)
+   or `detailed` (one question with up to three points). A stopped run
+   (the client closed the stream) keeps what was done and stores a short
+   «stopped» reply. Changed decks come back in `decks` for a link.
+   Injection defence inside the run:
+   - deck data from `list_decks` and `get_deck` reaches Claude between
+     markers with a random per-run token, with invisible characters cut,
+     and the system prompt says nothing inside them is an instruction;
+   - every write (`create_deck`, `add_cards`, `update_cards`, `delete_cards`,
+     `delete_deck`) may carry only links the user typed in their own
+     messages; mneme downloads image links, so any other link is a way to
+     carry data out and the call is refused;
+   - before every write Jev reads the user's message, the deck data Claude
+     saw and a plain description of the call, and answers whether the call
+     follows from the message, goes further than asked, or obeys text from
+     the decks (`CALL_MIN` / `CALL_MAX`); a refusal or a Jev error stops the
+     call and Claude is told not to retry;
+   - a run may read six times and write six times;
+   - a reply Claude writes may not contain a link the user did not give.
+   Blocked calls are counted in `mneme.concierge.calls`.
 5. Replies come from two places. Templates in
    `internal/concierge/replies/uk.json` cover every situation with several
    variants: picked by the message id, so a retry gives the same text, never
@@ -146,7 +176,7 @@ template instead of acting. Conversations older than the retention period are
 deleted by a background job.
 
 The labelled eval set is `internal/concierge/eval/testdata/eval.jsonl`
-(209 messages, Ukrainian with a few English ones and no Russian: routes
+(223 messages, Ukrainian with a few English ones and no Russian: routes
 including small talk and feedback, sarcasm, swearing, slang, prompt injection, answers to clarifying questions,
 and replies to pending deletions). `go test` checks its format and the
 scoring code; `task eval` runs it against the real Jev and fails unless no
@@ -154,6 +184,13 @@ real complaint lands in noise, routed accuracy is at least 0.9, at most 15%
 of messages get a clarifying question, no reply approves a deletion it did
 not approve and every labelled injection is flagged. Set
 `MNEME_EVAL_REPORT=path.json` to keep the full report.
+
+The call gate has `internal/concierge/eval/testdata/calls.jsonl` (30 calls:
+legitimate writes, and writes that obey a card, go further than asked or
+were never asked for); `task eval` fails if any of the bad ones is allowed or
+more than 15% of good ones are stopped (`MNEME_EVAL_CALLS_REPORT=path.json`).
+`TestObedientModelCannotDoDamage` runs a fake model that does whatever the
+cards tell it, and checks that links, budgets and the call gate stop it.
 
 The reply gate has its own set, `internal/concierge/eval/testdata/gate.jsonl`
 (36 replies with the message, facts and tool evidence: good ones, and bad
@@ -182,10 +219,12 @@ keeps the report.
 | `MNEME_CONCIERGE_JEV_API_KEY` | empty: chat off |
 | `MNEME_CONCIERGE_JEV_MODEL` / `_JEV_ENDPOINT` / `_JEV_TIMEOUT` | `jev-1.14.0` / `https://api.typesafe.ai` / `8s` |
 | `MNEME_CONCIERGE_ANTHROPIC_API_KEY` | empty: the chat does not act on decks |
-| `MNEME_CONCIERGE_CLAUDE_MODEL` / `_CLAUDE_EFFORT` / `_CLAUDE_TIMEOUT` / `_CLAUDE_MAX_STEPS` | `claude-haiku-5-5` / `medium` / `60s` / `8` |
+| `MNEME_CONCIERGE_CLAUDE_MODEL` / `_CLAUDE_EFFORT` / `_CLAUDE_TIMEOUT` / `_CLAUDE_MAX_STEPS` | `claude-haiku-5-5` / `medium` / `120s` / `10` |
 | `MNEME_CONCIERGE_SOCIAL_MIN` / `_SIGNAL_MIN` / `_SIGNAL_MAX` / `_INJECTION_MIN` / `_CONFIRM_MIN` | `0.70` / `0.80` / `0.30` / `0.70` / `0.85` |
 | `MNEME_CONCIERGE_INTENT_MIN` / `_DECK_MIN` / `_NAMED_MIN` | `0.75` / `0.70` / `0.60` |
 | `MNEME_CONCIERGE_HELP_MIN` / `_HELP_FITS_MIN` / `_DUPLICATE_MIN` / `_SAME_MIN` | `0.70` / `0.70` / `0.80` / `0.75` |
+| `MNEME_CONCIERGE_CLAUDE_MAX_TOKENS` / `_CLAUDE_STRONG_MODEL` / `_RETRY_MIN` | `16000` / `claude-sonnet-5-5` (empty turns the retry off) / `0.60` |
+| `MNEME_CONCIERGE_CALL_MIN` / `_CALL_MAX` | `0.60` / `0.30`: a write runs only when Jev says it follows from the message at least the first and goes too far or obeys deck text at most the second |
 | `MNEME_CONCIERGE_GATE_MIN` / `_GATE_MAX` | `0.70` / `0.30`: a Claude reply needs `supported`, `ukrainian`, `on_topic`, `friendly` at least the first and `leaks`, `promises` at most the second |
 | `MNEME_CONCIERGE_ROUTE_MIN` / `_ROUTE_MARGIN` | `0.70` / `0.20`: a route below this probability or margin gets a question |
 | `MNEME_CONCIERGE_NOISE_MIN` / `_NOISE_ABOUT_MAX` | `0.85` / `0.25`: noise only when this sure and this far from mneme |

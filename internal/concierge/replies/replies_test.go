@@ -17,7 +17,7 @@ var required = []string{
 	"noise.ignored", "noise.abusive", "confirm.delete_cards", "confirm.delete_deck",
 	"action.cancelled", "action.expired", "locked", "agent.off", "agent.question", "agent.refused", "busy", "limit.daily",
 	"social.greeting", "social.thanks", "social.farewell", "social.capabilities", "social.identity", "social.praise",
-	"feedback.taken", "guard.injection", "help.answer", "done.list", "done.list_empty", "agent.unsure",
+	"feedback.taken", "guard.injection", "help.answer", "done.list", "done.list_empty", "agent.unsure", "agent.stopped",
 }
 
 var robotic = []string{

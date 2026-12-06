@@ -21,8 +21,10 @@ type Config struct {
 	AnthropicAPIKey string        `env:"ANTHROPIC_API_KEY"`
 	ClaudeModel     string        `env:"CLAUDE_MODEL" envDefault:"claude-haiku-5-5"`
 	ClaudeEffort    string        `env:"CLAUDE_EFFORT" envDefault:"medium"`
-	ClaudeTimeout   time.Duration `env:"CLAUDE_TIMEOUT" envDefault:"60s"`
-	ClaudeMaxSteps  int           `env:"CLAUDE_MAX_STEPS" envDefault:"8"`
+	ClaudeTimeout   time.Duration `env:"CLAUDE_TIMEOUT" envDefault:"120s"`
+	ClaudeMaxSteps  int           `env:"CLAUDE_MAX_STEPS" envDefault:"10"`
+	ClaudeMaxTokens int           `env:"CLAUDE_MAX_TOKENS" envDefault:"16000"`
+	StrongModel     string        `env:"CLAUDE_STRONG_MODEL" envDefault:"claude-sonnet-5-5"`
 	RouteMin        float64       `env:"ROUTE_MIN" envDefault:"0.70"`
 	RouteMargin     float64       `env:"ROUTE_MARGIN" envDefault:"0.20"`
 	NoiseMin        float64       `env:"NOISE_MIN" envDefault:"0.85"`
@@ -43,6 +45,9 @@ type Config struct {
 	SameMin         float64       `env:"SAME_MIN" envDefault:"0.75"`
 	GateMin         float64       `env:"GATE_MIN" envDefault:"0.70"`
 	GateMax         float64       `env:"GATE_MAX" envDefault:"0.30"`
+	CallMin         float64       `env:"CALL_MIN" envDefault:"0.60"`
+	CallMax         float64       `env:"CALL_MAX" envDefault:"0.30"`
+	RetryMin        float64       `env:"RETRY_MIN" envDefault:"0.60"`
 	DailyLimit      int           `env:"DAILY_LIMIT" envDefault:"100"`
 	MaxText         int           `env:"MAX_TEXT" envDefault:"2000"`
 	MaxBodyBytes    int64         `env:"MAX_BODY_BYTES" envDefault:"65536"`
@@ -65,7 +70,7 @@ func (c Config) Thresholds() domain.Thresholds {
 		NoiseAboutMax: c.NoiseAboutMax, AboutRealMin: c.AboutRealMin, TargetMin: c.TargetMin,
 		SocialMin: c.SocialMin, SignalMin: c.SignalMin, SignalMax: c.SignalMax, InjectionMin: c.InjectionMin, ConfirmMin: c.ConfirmMin,
 		IntentMin: c.IntentMin, DeckMin: c.DeckMin, NamedMin: c.NamedMin, HelpMin: c.HelpMin, HelpFitsMin: c.HelpFitsMin,
-		DuplicateMin: c.DuplicateMin, SameMin: c.SameMin, GateMin: c.GateMin, GateMax: c.GateMax,
+		DuplicateMin: c.DuplicateMin, SameMin: c.SameMin, GateMin: c.GateMin, GateMax: c.GateMax, CallMin: c.CallMin, CallMax: c.CallMax, RetryMin: c.RetryMin,
 	}
 }
 
@@ -110,7 +115,7 @@ func (c Config) Validate() error {
 	if c.JevTimeout <= 0 || c.ClaudeTimeout <= 0 || c.ConversationTTL <= 0 || c.ActionTTL <= 0 || c.Retention <= 0 || c.CleanupEvery <= 0 || c.WebhookTimeout <= 0 {
 		errs = append(errs, errors.New("durations must be positive"))
 	}
-	if c.ClaudeMaxSteps <= 0 || c.DailyLimit <= 0 || c.MaxText <= 0 || c.MaxBodyBytes <= 0 || c.HistoryTurns <= 0 {
+	if c.ClaudeMaxSteps <= 0 || c.ClaudeMaxTokens <= 0 || c.DailyLimit <= 0 || c.MaxText <= 0 || c.MaxBodyBytes <= 0 || c.HistoryTurns <= 0 {
 		errs = append(errs, errors.New("limits must be positive"))
 	}
 	if _, err := c.Developers(); err != nil {
