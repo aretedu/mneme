@@ -51,12 +51,13 @@ tasks:
       - go test -count=1 ./internal/concierge/adapter/out/postgres/...
 
   eval:
-    desc: Run the concierge classification, reply gate and call gate evals against the real Jev (needs MNEME_CONCIERGE_JEV_API_KEY, costs money)
+    desc: Run the concierge classification, reply gate and call gate evals against the real Jev (key from ../infra/.env as MNEME_JEV_API_KEY, costs money)
+    dotenv: ['../infra/.env']
     preconditions:
-      - sh: test -n "$MNEME_CONCIERGE_JEV_API_KEY"
-        msg: MNEME_CONCIERGE_JEV_API_KEY is not set
+      - sh: test -n "${MNEME_CONCIERGE_JEV_API_KEY:-$MNEME_JEV_API_KEY}"
+        msg: MNEME_JEV_API_KEY is not set in ../infra/.env
     cmds:
-      - go test -count=1 -v -run TestLiveJev ./internal/concierge/eval/
+      - MNEME_CONCIERGE_JEV_API_KEY="${MNEME_CONCIERGE_JEV_API_KEY:-$MNEME_JEV_API_KEY}" go test -count=1 -v -run TestLiveJev ./internal/concierge/eval/
 
   generate:sqlc:
     desc: Generate sqlc code

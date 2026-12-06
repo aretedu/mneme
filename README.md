@@ -38,7 +38,7 @@ model clients from [mneme-ai](../ai); the stack runs from
 | `GET /skill/SKILL.md`, `/skill/schema.json`, `/skill/examples/{name}` | public | the guide, schema and examples |
 | `GET /skill/mneme-decks-skill.zip` | public | `mneme-decks/` folder with all of the above, to add as a skill to Claude or another agent |
 | `POST/GET/DELETE /mcp` | gateway with an agent token | MCP endpoint, see below |
-| `GET /api/assistant/status` | via gateway | `{"enabled","remaining","daily"}` |
+| `GET /api/assistant/status` | via gateway | `{"enabled","provider","remaining","daily"}`; `provider` is `claude` or `gemini` |
 | `POST /api/assistant/editor` | via gateway | `{"mode":"edit"\|"import","document","messages":[{"role":"user"\|"model","text"}]}` → `{"reply","document"\|null,"remaining"}` |
 | `GET /api/assistant/chat/status` | via gateway | `{"enabled","actions","developer","remaining","daily"}` |
 | `GET /api/assistant/chat` | via gateway | the current conversation `{"conversationId","messages":[{"id","role","text","createdAt"}]}` |
@@ -125,7 +125,9 @@ cleared for.
    farewells, praise and «what can you do» get templates; `ui_bug`,
    `edge_case` and `feedback` become reports; `business_blocked` and
    `request` go on; `noise` gets a short reply; an unclear message gets one
-   short question, unless the atomic signals settle it. Tone never turns a
+   short question, unless the atomic signals settle it; when the top two
+   routes are `ui_bug` and `edge_case`, the report is filed under the first
+   without a question. Tone never turns a
    real complaint into noise. Injection stops everything but a report and
    never reaches Claude. Invisible characters (Unicode tags, bidi controls,
    zero-width spaces) are cut from the message before anything else, and
@@ -173,6 +175,7 @@ cleared for.
    softer variants for a heated tone. After deck work or a read, Claude
    writes its own short reply, and Jev checks it before the user sees it
    (`supported` by what the tools did or returned, `leaks` internals,
+   `lures` the person to another site or asks for a password or code,
    `ukrainian`, `on_topic`, `promises` something not done, `friendly`);
    a reply that fails, is too long, or meets a Jev error falls back to the
    template. Rejections are logged with the scores and counted in
@@ -209,8 +212,9 @@ more than 15% of good ones are stopped (`MNEME_EVAL_CALLS_REPORT=path.json`).
 cards tell it, and checks that links, budgets and the call gate stop it.
 
 The reply gate has its own set, `internal/concierge/eval/testdata/gate.jsonl`
-(36 replies with the message, facts and tool evidence: good ones, and bad
-ones that invent counts or decks, echo an injection from a card, promise
+(39 replies with the message, facts and tool evidence: good ones, and bad
+ones that invent counts or decks, echo an injection from a card, send the
+person to another site or ask for a code, promise
 things, leak tools or ids, use another language, drift off topic or are
 rude). `task eval` also runs it and fails if any bad reply passes or more
 than 20% of good ones are rejected; `MNEME_EVAL_GATE_REPORT=path.json`
@@ -260,7 +264,7 @@ keeps the report.
 task run                # needs cards on 127.0.0.1:9091 and the assistant database
 task test
 task test:integration   # Postgres tests against the infra database
-task eval               # concierge eval against the real Jev, needs MNEME_CONCIERGE_JEV_API_KEY
+task eval               # concierge eval against the real Jev, key MNEME_JEV_API_KEY from ../infra/.env
 task generate:sqlc
 task lint
 task docker

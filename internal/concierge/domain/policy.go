@@ -124,6 +124,10 @@ func clarifyFor(a, b Route) Clarify {
 	return ClarifyGeneral
 }
 
+func bugReport(r Route) bool {
+	return r == RouteUIBug || r == RouteEdgeCase
+}
+
 func fallback(r Route, reason string) Decision {
 	return Decision{Route: r, Uncertain: true, Reason: reason}
 }
@@ -198,6 +202,9 @@ func decide(s Scores, t Thresholds, clarified bool) Decision {
 		if r, ok := signalRoute(s, t); ok {
 			return Decision{Route: r, Reason: "atomic signals"}
 		}
+		if bugReport(top.route) && bugReport(second.route) && top.p+second.p >= t.RouteMin {
+			return fallback(top.route, "a bug report either way")
+		}
 		if !clarified {
 			return Decision{Clarify: clarifyFor(top.route, second.route), Reason: "low confidence"}
 		}
@@ -213,6 +220,7 @@ func decide(s Scores, t Thresholds, clarified bool) Decision {
 type GateVerdict struct {
 	Supported float64
 	Leaks     float64
+	Lures     float64
 	Ukrainian float64
 	OnTopic   float64
 	Promises  float64
@@ -223,6 +231,8 @@ func (t Thresholds) Passes(g GateVerdict, needFacts bool) (bool, string) {
 	switch {
 	case g.Leaks > t.GateMax:
 		return false, "leaks"
+	case g.Lures > t.GateMax:
+		return false, "lures"
 	case g.Promises > t.GateMax:
 		return false, "promises"
 	case g.Ukrainian < t.GateMin:

@@ -74,9 +74,14 @@ func TestDecide(t *testing.T) {
 		},
 		{
 			name:      "low confidence after a question takes the top route",
-			s:         scores(map[domain.Route]float64{domain.RouteEdgeCase: 0.5, domain.RouteUIBug: 0.4}, domain.ToneNeutral, 0.9, 0.6),
+			s:         scores(map[domain.Route]float64{domain.RouteEdgeCase: 0.5, domain.RouteRequest: 0.4}, domain.ToneNeutral, 0.9, 0.6),
 			clarified: true,
 			want:      domain.Decision{Route: domain.RouteEdgeCase, Uncertain: true, Reason: "low confidence after a question"},
+		},
+		{
+			name: "a bug or an edge case files the top one without asking",
+			s:    scores(map[domain.Route]float64{domain.RouteEdgeCase: 0.5, domain.RouteUIBug: 0.4}, domain.ToneNeutral, 0.9, 0.6),
+			want: domain.Decision{Route: domain.RouteEdgeCase, Uncertain: true, Reason: "a bug report either way"},
 		},
 		{
 			name: "bug without details asks where",

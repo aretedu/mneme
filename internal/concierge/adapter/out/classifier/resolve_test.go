@@ -93,23 +93,23 @@ func TestHelpAndDuplicate(t *testing.T) {
 	require.Nil(t, none.Of)
 }
 
-func TestGateAsksSixQuestionsAboutTheReply(t *testing.T) {
+func TestGateAsksSevenQuestionsAboutTheReply(t *testing.T) {
 	var seen ai.Classification
 	fake := &aitest.Classifier{Respond: func(c ai.Classification) (ai.Verdict, error) {
 		seen = c
 		return ai.Verdict{Answers: map[string]ai.Answer{
-			"supported": {Yes: 0.9}, "leaks": {Yes: 0.1}, "ukrainian": {Yes: 0.95},
+			"supported": {Yes: 0.9}, "leaks": {Yes: 0.1}, "lures": {Yes: 0.05}, "ukrainian": {Yes: 0.95},
 			"on_topic": {Yes: 0.8}, "promises": {Yes: 0.2}, "friendly": {Yes: 0.85},
 		}}, nil
 	}}
 	c := classifier.New(fake, time.Now)
 	g, err := c.Gate(context.Background(), usecase.GateInput{Message: "що в Фізиці?", Evidence: []string{"Закон Ома"}, Reply: "Там картка про закон Ома."})
 	require.NoError(t, err)
-	require.Len(t, seen.Questions, 6)
+	require.Len(t, seen.Questions, 7)
 	for _, q := range seen.Questions {
 		require.Equal(t, ai.YesNo, q.Kind)
 	}
-	require.Equal(t, domain.GateVerdict{Supported: 0.9, Leaks: 0.1, Ukrainian: 0.95, OnTopic: 0.8, Promises: 0.2, Friendly: 0.85}, g)
+	require.Equal(t, domain.GateVerdict{Supported: 0.9, Leaks: 0.1, Lures: 0.05, Ukrainian: 0.95, OnTopic: 0.8, Promises: 0.2, Friendly: 0.85}, g)
 	ok, _ := domain.DefaultThresholds.Passes(g, true)
 	require.True(t, ok)
 

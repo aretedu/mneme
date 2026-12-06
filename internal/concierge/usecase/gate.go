@@ -42,7 +42,7 @@ func (s *Service) vet(ctx context.Context, v voice, facts, evidence []string, re
 	ok, why := s.settings.Thresholds.Passes(g, needFacts)
 	reason = why
 	if !ok {
-		slog.InfoContext(ctx, "reply gate rejected", "reason", why, "supported", g.Supported, "leaks", g.Leaks, "ukrainian", g.Ukrainian, "on_topic", g.OnTopic, "promises", g.Promises, "friendly", g.Friendly)
+		slog.InfoContext(ctx, "reply gate rejected", "reason", why, "supported", g.Supported, "leaks", g.Leaks, "lures", g.Lures, "ukrainian", g.Ukrainian, "on_topic", g.OnTopic, "promises", g.Promises, "friendly", g.Friendly)
 		slog.DebugContext(ctx, "rejected reply", "reply", reply, "facts", facts, "evidence", evidence)
 	}
 	return ok
