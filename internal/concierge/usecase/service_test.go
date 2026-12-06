@@ -91,18 +91,6 @@ func (r *memRepo) RecentMessages(_ context.Context, conversationID uuid.UUID, li
 	return out, nil
 }
 
-func (r *memRepo) CountUserMessagesSince(_ context.Context, userID uuid.UUID, since time.Time) (int, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	n := 0
-	for _, m := range r.messages {
-		if m.UserID == userID && m.Role == domain.RoleUser && !m.CreatedAt.Before(since) {
-			n++
-		}
-	}
-	return n, nil
-}
-
 func (r *memRepo) InsertClassification(_ context.Context, c domain.Classification) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -211,6 +199,7 @@ type fakeClassifier struct {
 	calls     []usecase.CallInput
 	retry     float64
 	retries   []usecase.RetryInput
+	ctx       context.Context
 }
 
 var passing = domain.GateVerdict{Supported: 0.9, Leaks: 0.05, Ukrainian: 0.95, OnTopic: 0.9, Promises: 0.05, Friendly: 0.9}
@@ -259,7 +248,8 @@ func (f fakeDecks) ListDecks(context.Context, uuid.UUID) ([]usecase.DeckRef, err
 	return f, nil
 }
 
-func (f *fakeClassifier) Classify(_ context.Context, in usecase.ClassifyInput) (domain.Scores, error) {
+func (f *fakeClassifier) Classify(ctx context.Context, in usecase.ClassifyInput) (domain.Scores, error) {
+	f.ctx = ctx
 	f.inputs = append(f.inputs, in)
 	if f.err != nil {
 		return domain.Scores{}, f.err
@@ -322,7 +312,31 @@ type env struct {
 	cls      *fakeClassifier
 	actor    *fakeActor
 	notifier *fakeNotifier
+	budget   *fakeBudget
 	now      *time.Time
+}
+
+type boundKey struct{}
+
+type fakeBudget struct {
+	mu    sync.Mutex
+	left  int
+	begun int
+	err   error
+}
+
+func (b *fakeBudget) Begin(ctx context.Context, userID uuid.UUID) (context.Context, bool, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.err != nil {
+		return ctx, false, b.err
+	}
+	if b.left <= 0 {
+		return ctx, false, nil
+	}
+	b.left--
+	b.begun++
+	return context.WithValue(ctx, boundKey{}, userID), true, nil
 }
 
 func setup(t *testing.T, actor *fakeActor, scores ...domain.Scores) env {
@@ -330,10 +344,10 @@ func setup(t *testing.T, actor *fakeActor, scores ...domain.Scores) env {
 	book, err := replies.Ukrainian()
 	require.NoError(t, err)
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	e := env{repo: newRepo(), cls: &fakeClassifier{scores: scores}, actor: actor, notifier: &fakeNotifier{}, now: &now}
+	e := env{repo: newRepo(), cls: &fakeClassifier{scores: scores}, actor: actor, notifier: &fakeNotifier{}, budget: &fakeBudget{left: 5}, now: &now}
 	clock := func() time.Time { *e.now = e.now.Add(time.Second); return *e.now }
 	settings := usecase.Settings{
-		Thresholds: domain.DefaultThresholds, DailyLimit: 5, MaxText: 2000, HistoryTurns: 8,
+		Thresholds: domain.DefaultThresholds, Budget: e.budget, MaxText: 2000, HistoryTurns: 8,
 		ConversationTTL: 24 * time.Hour, ActionTTL: 10 * time.Minute, Retention: 90 * 24 * time.Hour,
 		Developers: map[uuid.UUID]bool{user: true}, StrongRetry: true,
 	}
@@ -467,17 +481,14 @@ func TestWithoutActorRequestsAreDeclined(t *testing.T) {
 	require.Contains(t, book.Variants("agent.off"), out.Reply.Text)
 }
 
-func TestBusyClassifierDoesNotSpendTheLimit(t *testing.T) {
+func TestBusyClassifierStillAnswers(t *testing.T) {
 	e := setup(t, &fakeActor{})
 	e.cls.err = domain.ErrBusy
 	out := chat(t, e, "привіт")
 	require.NotEmpty(t, out.Reply.Text)
-	st, err := e.svc.Status(context.Background(), user)
-	require.NoError(t, err)
-	require.Equal(t, 5, st.Remaining)
 }
 
-func TestDailyLimitAndValidation(t *testing.T) {
+func TestUsedBudgetAndValidation(t *testing.T) {
 	scores := route(domain.RouteNoise, 0.97, domain.ToneNeutral, 0.01, 0)
 	e := setup(t, &fakeActor{}, scores)
 	for range 5 {
@@ -504,30 +515,35 @@ func TestReportsAreForDevelopersOnly(t *testing.T) {
 
 func TestDisabledWithoutClassifier(t *testing.T) {
 	book, _ := replies.Ukrainian()
-	svc := usecase.NewService(newRepo(), nil, nil, nil, book, time.Now, uuid.NewV7, usecase.Settings{DailyLimit: 1, MaxText: 10})
+	svc := usecase.NewService(newRepo(), nil, nil, nil, book, time.Now, uuid.NewV7, usecase.Settings{MaxText: 10})
 	_, err := svc.Chat(context.Background(), user, usecase.ChatInput{Text: "x"})
 	require.ErrorIs(t, err, domain.ErrDisabled)
 }
 
-func TestDailyLimitFollowsThePlan(t *testing.T) {
-	scores := route(domain.RouteNoise, 0.97, domain.ToneNeutral, 0.01, 0)
-	e := setup(t, &fakeActor{}, scores)
-	book, err := replies.Ukrainian()
-	require.NoError(t, err)
-	clock := func() time.Time { *e.now = e.now.Add(time.Second); return *e.now }
-	e.svc = usecase.NewService(e.repo, e.cls, nil, e.notifier, book, clock, uuid.NewV7, usecase.Settings{
-		Thresholds: domain.DefaultThresholds, DailyLimit: 5, MaxText: 2000, HistoryTurns: 8,
-		ConversationTTL: 24 * time.Hour, ActionTTL: 10 * time.Minute, Retention: 90 * 24 * time.Hour,
-		Allowance: func(context.Context, uuid.UUID) int { return 2 },
-	})
-	chat(t, e, "тест")
-	chat(t, e, "тест")
-	_, err = e.svc.Chat(context.Background(), user, usecase.ChatInput{Text: "ще"})
+func TestModelCallsRunUnderTheBoundUser(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Deck: "Фізика"}}
+	e := setup(t, actor, route(domain.RouteRequest, 0.95, domain.ToneNeutral, 0.95, 0.8))
+	chat(t, e, "додай картку у фізику")
+	require.Equal(t, 1, e.budget.begun)
+	require.Equal(t, user, e.cls.ctx.Value(boundKey{}))
+}
+
+func TestBudgetStoreFailureIsAnError(t *testing.T) {
+	e := setup(t, &fakeActor{}, route(domain.RouteNoise, 0.97, domain.ToneNeutral, 0.01, 0))
+	e.budget.err = errors.New("down")
+	_, err := e.svc.Chat(context.Background(), user, usecase.ChatInput{Text: "тест"})
+	require.Error(t, err)
+	require.NotErrorIs(t, err, domain.ErrDailyLimit)
+}
+
+func TestApprovingAnActionNeedsBudgetButDecliningDoesNot(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Deck: "Фізика"}}
+	e := setup(t, actor, route(domain.RouteRequest, 0.95, domain.ToneNeutral, 0.95, 0.8))
+	e.budget.left = 0
+	_, err := e.svc.Confirm(context.Background(), user, uuid.NewV7(), true)
 	require.ErrorIs(t, err, domain.ErrDailyLimit)
-	st, err := e.svc.Status(context.Background(), user)
-	require.NoError(t, err)
-	require.Equal(t, 2, st.Daily)
-	require.Equal(t, 0, st.Remaining)
+	_, err = e.svc.Confirm(context.Background(), user, uuid.NewV7(), false)
+	require.ErrorIs(t, err, domain.ErrNotFound)
 }
 
 func social(kind domain.Social) domain.Scores {

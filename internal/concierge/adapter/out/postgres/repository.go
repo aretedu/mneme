@@ -99,14 +99,6 @@ func (r *Repository) RecentMessages(ctx context.Context, conversationID uuid.UUI
 	return out, nil
 }
 
-func (r *Repository) CountUserMessagesSince(ctx context.Context, userID uuid.UUID, since time.Time) (int, error) {
-	n, err := r.queries.CountUserMessagesSince(ctx, dbgen.CountUserMessagesSinceParams{UserID: userID, CreatedAt: since})
-	if err != nil {
-		return 0, fmt.Errorf("count messages: %w", err)
-	}
-	return int(n), nil
-}
-
 type storedSignals struct {
 	AsksAction float64                   `json:"asksAction"`
 	AsksHow    float64                   `json:"asksHow"`

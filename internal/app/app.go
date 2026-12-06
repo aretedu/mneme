@@ -19,6 +19,7 @@ import (
 	"github.com/aretedu/mneme-assistant/internal/editor"
 	"github.com/aretedu/mneme-assistant/internal/skill"
 	"github.com/aretedu/mneme-assistant/internal/tools"
+	"github.com/aretedu/mneme-assistant/internal/usage"
 	assistantv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/assistant/v1"
 	billingv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/billing/v1"
 	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
@@ -73,7 +74,15 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err != nil {
 		return service.App{}, err
 	}
-	limits := plans{client: billingv1.NewEntitlementServiceClient(billingConn), timeout: cfg.Billing.Timeout}
+	limits := plans{client: billingv1.NewEntitlementServiceClient(billingConn), timeout: cfg.Billing.Timeout, fallback: cfg.Usage.DailyMicros}
+	usagePool, err := rt.Postgres(ctx, "usage", cfg.Usage.DatabaseURL)
+	if err != nil {
+		return service.App{}, err
+	}
+	usageModule, err := usage.New(cfg.Usage, usagePool, limits.aiDailyMicros)
+	if err != nil {
+		return service.App{}, fmt.Errorf("init usage module: %w", err)
+	}
 
 	cardsClient := cards.New(cardsv1.NewAgentServiceClient(cardsConn), cfg.Cards.Timeout)
 	toolsModule := tools.New(cardsClient, tools.Options{
@@ -91,21 +100,21 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	switch {
 	case cfg.Editor.AnthropicAPIKey != "":
 		provider = "claude"
-		model = editor.FromGenerator(claude.New(claude.Config{
+		model = editor.FromGenerator(usageModule.Generator(claude.New(claude.Config{
 			APIKey:  cfg.Editor.AnthropicAPIKey,
 			Model:   cfg.Editor.ClaudeModel,
 			Effort:  cfg.Editor.ClaudeEffort,
 			Timeout: cfg.Editor.Timeout,
 			Retries: 1,
-		}), cfg.Editor.MaxOutputTokens)
+		}), cfg.Editor.ClaudeModel), cfg.Editor.MaxOutputTokens)
 	case cfg.Editor.GeminiAPIKey != "":
 		provider = "gemini"
-		model = editor.FromGenerator(gemini.New(gemini.Config{
+		model = editor.FromGenerator(usageModule.Generator(gemini.New(gemini.Config{
 			Endpoint: cfg.Editor.GeminiEndpoint,
 			APIKey:   cfg.Editor.GeminiAPIKey,
 			Model:    cfg.Editor.GeminiModel,
 			Timeout:  cfg.Editor.Timeout,
-		}), cfg.Editor.MaxOutputTokens)
+		}), cfg.Editor.GeminiModel), cfg.Editor.MaxOutputTokens)
 	}
 	if cfg.Concierge.JevAPIKey == "" {
 		model = nil
@@ -114,25 +123,24 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		slog.WarnContext(ctx, "editor assistant disabled: no anthropic or gemini api key")
 	}
 	editorService := editor.NewService(model, skillModule.Markdown(), editor.Limits{
-		Daily:          cfg.Editor.DailyLimit,
 		PerMinute:      cfg.Editor.PerMinute,
 		MaxDocument:    cfg.Editor.MaxDocumentBytes,
 		MaxMessages:    30,
 		MaxMessageText: 4000,
-	}, limits.allowance(editorDaily, cfg.Editor.DailyLimit), time.Now).WithProvider(provider)
+	}, usageModule, time.Now).WithProvider(provider)
 	if cfg.Concierge.JevAPIKey != "" {
-		editorService.WithGuard(editor.NewJevGuard(jev.New(jev.Config{
+		editorService.WithGuard(editor.NewJevGuard(usageModule.Classifier(jev.New(jev.Config{
 			Endpoint: cfg.Concierge.JevEndpoint,
 			APIKey:   cfg.Concierge.JevAPIKey,
 			Model:    cfg.Concierge.JevModel,
 			Timeout:  cfg.Concierge.JevTimeout,
-		})), editor.DefaultThresholds)
+		}), cfg.Concierge.JevModel)), editor.DefaultThresholds)
 	}
 	conciergePool, err := rt.Postgres(ctx, "concierge", cfg.Concierge.DatabaseURL)
 	if err != nil {
 		return service.App{}, err
 	}
-	conciergeModule, err := concierge.New(cfg.Concierge, conciergePool, deckops.New(cardsClient), skillModule.Markdown(), cfg.PublicOrigin, limits.allowance(chatDaily, cfg.Concierge.DailyLimit))
+	conciergeModule, err := concierge.New(cfg.Concierge, conciergePool, deckops.New(cardsClient), skillModule.Markdown(), cfg.PublicOrigin, usageModule, usageModule)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init concierge module: %w", err)
 	}
@@ -142,7 +150,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if cfg.Concierge.AnthropicAPIKey == "" {
 		slog.WarnContext(ctx, "concierge actions disabled: no anthropic api key")
 	}
-	slog.InfoContext(ctx, "modules ready", "modules", []string{"skill", "tools", "editor", "concierge"})
+	slog.InfoContext(ctx, "modules ready", "modules", []string{"skill", "tools", "editor", "concierge", "usage"})
 
 	signedIn := service.Router{Mux: http.NewServeMux(), Middleware: auth.TrustedHeader(cfg.Auth.UserIDHeader)}
 	mux := signedIn.Mux
@@ -151,14 +159,15 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	toolsModule.Routes(signedIn)
 	editor.NewHandler(editorService, int64(cfg.Editor.MaxDocumentBytes)+64<<10).Routes(signedIn)
 	conciergeModule.Routes(signedIn)
+	usageModule.Routes(signedIn)
 
 	srv := grpcx.NewServer()
-	assistantv1.RegisterUserDataServiceServer(srv, userData{concierge: conciergeModule})
+	assistantv1.RegisterUserDataServiceServer(srv, userData{concierge: conciergeModule, usage: usageModule})
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 	return service.App{
 		HTTP:       service.Handler(mux),
 		GRPC:       srv,
 		GRPCConfig: cfg.GRPC,
-		Workers:    []func(context.Context) error{conciergeModule.Run},
+		Workers:    []func(context.Context) error{conciergeModule.Run, usageModule.Run},
 	}, nil
 }

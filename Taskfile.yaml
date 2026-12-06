@@ -17,6 +17,7 @@ tasks:
       MNEME_PUBLIC_ORIGIN: '{{.MNEME_PUBLIC_ORIGIN | default "http://localhost:5173"}}'
       MNEME_GRPC_ADDR: '{{.MNEME_GRPC_ADDR | default "127.0.0.1:9096"}}'
       MNEME_CONCIERGE_DATABASE_URL: '{{.MNEME_CONCIERGE_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
+      MNEME_USAGE_DATABASE_URL: '{{.MNEME_USAGE_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
     cmds:
       - go run ./cmd/assistant
 

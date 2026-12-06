@@ -27,6 +27,9 @@ model clients from [mneme-ai](../ai); the stack runs from
 - `concierge` — the assistant chat (see below). Stores conversations, the
   classification of every message, reports for developers and pending
   confirmations in its own `assistant` database.
+- `usage` — one daily AI budget per person, shared by `editor` and
+  `concierge` (see below). Stores what each person spent per UTC day in the
+  `ai_usage` table of the `assistant` database.
 - `deckops` — deck operations shared by `tools` and `concierge`: one retry on
   a stale version, the AI lock as a refusal, plans for document changes. It is
   a plain package, so the modules still never import each other.
@@ -38,11 +41,12 @@ model clients from [mneme-ai](../ai); the stack runs from
 | `GET /skill/SKILL.md`, `/skill/schema.json`, `/skill/examples/{name}` | public | the guide, schema and examples |
 | `GET /skill/mneme-decks-skill.zip` | public | `mneme-decks/` folder with all of the above, to add as a skill to Claude or another agent |
 | `POST/GET/DELETE /mcp` | gateway with an agent token | MCP endpoint, see below |
-| `GET /api/assistant/status` | via gateway | `{"enabled","provider","remaining","daily"}`; `provider` is `claude` or `gemini` |
-| `POST /api/assistant/editor` | via gateway | `{"mode":"edit"\|"import","document","messages":[{"role":"user"\|"model","text"}]}` → `{"reply","document"\|null,"remaining"}` |
-| `GET /api/assistant/chat/status` | via gateway | `{"enabled","actions","developer","remaining","daily"}` |
+| `GET /api/assistant/status` | via gateway | `{"enabled","provider"}`; `provider` is `claude` or `gemini` |
+| `POST /api/assistant/editor` | via gateway | `{"mode":"edit"\|"import","document","messages":[{"role":"user"\|"model","text"}]}` → `{"reply","document"\|null}`; 429 when the day's AI budget is used |
+| `GET /api/assistant/usage` | via gateway | `{"percent","exhausted","resetsAt"}`: share of today's AI budget used, 0–100 |
+| `GET /api/assistant/chat/status` | via gateway | `{"enabled","actions","developer"}` |
 | `GET /api/assistant/chat` | via gateway | the current conversation `{"conversationId","messages":[{"id","role","text","createdAt"}]}` |
-| `POST /api/assistant/chat` | via gateway | `{"conversationId","new","text","page":{"route","deckId"},"clientErrors":[…],"appVersion"}` → `{"conversationId","reply","route","clarify","pending","reported","suggestions","decks"}`; `ask` is `guess` (default), `brief` or `detailed`; with `Accept: text/event-stream` the answer streams `progress` events (`{"stage","text"}`), then one `reply` or `error` event (`{"status","message"}`), with a ping every 15 s; closing the connection stops the run; the `X-Timezone` header picks morning, evening and night greetings; 422 invalid, 429 daily limit, 503 off or busy |
+| `POST /api/assistant/chat` | via gateway | `{"conversationId","new","text","page":{"route","deckId"},"clientErrors":[…],"appVersion"}` → `{"conversationId","reply","route","clarify","pending","reported","suggestions","decks"}`; `ask` is `guess` (default), `brief` or `detailed`; with `Accept: text/event-stream` the answer streams `progress` events (`{"stage","text"}`), then one `reply` or `error` event (`{"status","message"}`), with a ping every 15 s; closing the connection stops the run; the `X-Timezone` header picks morning, evening and night greetings; 422 invalid, 429 the day's AI budget is used, 503 off or busy |
 | `POST /api/assistant/chat/actions/{id}` | via gateway | `{"approve":true\|false}` confirms or cancels a pending deletion |
 | `GET /api/assistant/reports?status=` | developers | reports, newest first; 404 for everyone else |
 | `PATCH /api/assistant/reports/{id}` | developers | `{"status":"seen"\|"fixed"\|"wontfix"}` |
@@ -234,7 +238,7 @@ keeps the report.
 | `MNEME_EDITOR_GEMINI_API_KEY` | empty: no fallback; with no model key the assistant is off |
 | `MNEME_EDITOR_GEMINI_MODEL` / `_GEMINI_ENDPOINT` | `gemini-2.5-flash` / `https://generativelanguage.googleapis.com` |
 | `MNEME_EDITOR_TIMEOUT` | `90s` |
-| `MNEME_EDITOR_DAILY_LIMIT` / `_PER_MINUTE` | `50` / `8`; the daily limit comes from the user's plan in billing, this value only when billing is unreachable |
+| `MNEME_EDITOR_PER_MINUTE` | `8` model calls per minute for the whole server |
 | `MNEME_EDITOR_MAX_DOCUMENT_BYTES` / `_MAX_OUTPUT_TOKENS` | `300000` / `32768` |
 | `MNEME_GRPC_ADDR` | `:9090` |
 | `MNEME_CONCIERGE_DATABASE_URL` | required |
@@ -251,7 +255,12 @@ keeps the report.
 | `MNEME_CONCIERGE_ROUTE_MIN` / `_ROUTE_MARGIN` | `0.70` / `0.20`: a route below this probability or margin gets a question |
 | `MNEME_CONCIERGE_NOISE_MIN` / `_NOISE_ABOUT_MAX` | `0.85` / `0.25`: noise only when this sure and this far from mneme |
 | `MNEME_CONCIERGE_ABOUT_REAL_MIN` / `_TARGET_MIN` | `0.50` / `0.40` |
-| `MNEME_CONCIERGE_DAILY_LIMIT` / `_MAX_TEXT` / `_MAX_BODY_BYTES` / `_HISTORY_TURNS` | `100` / `2000` / `65536` / `8`; the daily limit comes from the plan, this value only when billing is unreachable |
+| `MNEME_CONCIERGE_MAX_TEXT` / `_MAX_BODY_BYTES` / `_HISTORY_TURNS` | `2000` / `65536` / `8` |
+| `MNEME_USAGE_DATABASE_URL` | required; the `assistant` database |
+| `MNEME_USAGE_PRICES` | `claude-haiku-5-5=0.10/0.50,claude-sonnet-5-5=2/10,gemini-2.5-flash=0.30/2.50,jev=0.042/0`: input/output dollars per million tokens; a name also matches longer model names that start with it (`jev` → `jev-1.14.0`) |
+| `MNEME_USAGE_UNKNOWN_PRICE` | `2/10`: charged for a model missing from the list, with a warning in the log |
+| `MNEME_USAGE_DAILY_MICROS` | `10000` ($0.01): the budget when billing is unreachable; normally the plan's `ai_daily_micros` |
+| `MNEME_USAGE_KEEP` / `_CLEANUP_EVERY` | `840h` / `1h` |
 | `MNEME_BILLING_GRPC_TARGET` / `MNEME_BILLING_TIMEOUT` | required / `10s` |
 | `MNEME_CONCIERGE_CONVERSATION_TTL` / `_ACTION_TTL` / `_RETENTION` / `_CLEANUP_EVERY` | `24h` / `10m` / `2160h` / `1h` |
 | `MNEME_CONCIERGE_DEVELOPER_IDS` | comma-separated user ids that see reports |
@@ -269,3 +278,24 @@ task generate:sqlc
 task lint
 task docker
 ```
+
+## AI budget
+
+Every person has one AI budget per UTC day, in micro-dollars of model cost,
+taken from their billing plan (`ai_daily_micros`: free $0.01, plus $0.03,
+pro $0.10). The editor and the chat share it. People see only the percent
+used (`GET /api/assistant/usage`), never dollars.
+
+- Before work starts, `editor` and `concierge` ask `usage` to begin: a used-up
+  budget refuses the request with 429, otherwise the request context carries
+  the person.
+- Model clients are wrapped in a meter (Jev, Claude and Gemini). After each
+  call it prices the reported tokens with `MNEME_USAGE_PRICES` and adds the
+  cost to the person's row for the day, even when the call failed or was
+  refused, because the provider bills those tokens too.
+- The check happens only before a request, so one large request can go past
+  100 %; the next one is refused. A stronger-model retry costs what it costs
+  (Sonnet is twenty times Haiku), so it uses the budget faster.
+- Calls without a person in the context (the eval runner) are not charged.
+- Rows older than `MNEME_USAGE_KEEP` are deleted; account deletion removes
+  them at once.

@@ -6,6 +6,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/aretedu/mneme-ai"
 	"github.com/aretedu/mneme-ai/claude"
 	"github.com/aretedu/mneme-ai/jev"
 
@@ -33,10 +34,21 @@ type Ports struct {
 	Notifier    usecase.Notifier
 	Clock       usecase.Clock
 	IDs         usecase.IDs
-	Allowance   usecase.Allowance
+	Budget      usecase.Budget
 	Decks       usecase.Decks
 	StrongRetry bool
 }
+
+type Meter interface {
+	Classifier(next ai.Classifier, model string) ai.Classifier
+	Agent(next ai.Agent, model string) ai.Agent
+}
+
+type passThrough struct{}
+
+func (passThrough) Classifier(next ai.Classifier, _ string) ai.Classifier { return next }
+
+func (passThrough) Agent(next ai.Agent, _ string) ai.Agent { return next }
 
 type deckList struct {
 	decks agent.Decks
@@ -54,19 +66,23 @@ func (d deckList) ListDecks(ctx context.Context, userID uuid.UUID) ([]usecase.De
 	return out, nil
 }
 
-func New(cfg config.Config, db postgres.Querier, decks agent.Decks, guide, origin string, allowance usecase.Allowance) (*Module, error) {
+func New(cfg config.Config, db postgres.Querier, decks agent.Decks, guide, origin string, budget usecase.Budget, meter Meter) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	ports := Ports{Repository: postgres.NewRepository(db), Clock: time.Now, IDs: uuid.NewV7, Allowance: allowance, Decks: deckList{decks: decks}}
+	if meter == nil {
+		meter = passThrough{}
+	}
+	ports := Ports{Repository: postgres.NewRepository(db), Clock: time.Now, IDs: uuid.NewV7, Budget: budget, Decks: deckList{decks: decks}}
 	if cfg.JevAPIKey != "" {
-		ports.Classifier = classifier.New(jev.New(jev.Config{Endpoint: cfg.JevEndpoint, APIKey: cfg.JevAPIKey, Model: cfg.JevModel, Timeout: cfg.JevTimeout}), time.Now)
+		jevClient := meter.Classifier(jev.New(jev.Config{Endpoint: cfg.JevEndpoint, APIKey: cfg.JevAPIKey, Model: cfg.JevModel, Timeout: cfg.JevTimeout}), cfg.JevModel)
+		ports.Classifier = classifier.New(jevClient, time.Now)
 	}
 	if cfg.AnthropicAPIKey != "" {
-		model := claude.New(claude.Config{APIKey: cfg.AnthropicAPIKey, Model: cfg.ClaudeModel, Effort: cfg.ClaudeEffort, Timeout: cfg.ClaudeTimeout, Retries: 1})
+		model := meter.Agent(claude.New(claude.Config{APIKey: cfg.AnthropicAPIKey, Model: cfg.ClaudeModel, Effort: cfg.ClaudeEffort, Timeout: cfg.ClaudeTimeout, Retries: 1}), cfg.ClaudeModel)
 		actor := agent.New(model, decks, guide, cfg.ClaudeMaxSteps).WithMaxTokens(cfg.ClaudeMaxTokens)
 		if cfg.StrongModel != "" {
-			actor.WithStrong(claude.New(claude.Config{APIKey: cfg.AnthropicAPIKey, Model: cfg.StrongModel, Effort: cfg.ClaudeEffort, Timeout: cfg.ClaudeTimeout, Retries: 1}))
+			actor.WithStrong(meter.Agent(claude.New(claude.Config{APIKey: cfg.AnthropicAPIKey, Model: cfg.StrongModel, Effort: cfg.ClaudeEffort, Timeout: cfg.ClaudeTimeout, Retries: 1}), cfg.StrongModel))
 			ports.StrongRetry = true
 		}
 		if ports.Classifier != nil {
@@ -97,7 +113,7 @@ func NewWith(cfg config.Config, p Ports) (*Module, error) {
 		return nil, err
 	}
 	service := usecase.NewService(p.Repository, p.Classifier, p.Actor, p.Notifier, book, p.Clock, p.IDs, usecase.Settings{
-		Thresholds: cfg.Thresholds(), DailyLimit: cfg.DailyLimit, Allowance: p.Allowance, MaxText: cfg.MaxText, HistoryTurns: cfg.HistoryTurns,
+		Thresholds: cfg.Thresholds(), Budget: p.Budget, MaxText: cfg.MaxText, HistoryTurns: cfg.HistoryTurns,
 		ConversationTTL: cfg.ConversationTTL, ActionTTL: cfg.ActionTTL, Retention: cfg.Retention, Developers: developers, StrongRetry: p.StrongRetry && p.Classifier != nil,
 	}).WithHelp(articles)
 	if p.Decks != nil {

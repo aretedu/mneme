@@ -9,6 +9,7 @@ import (
 	"time"
 
 	conciergeconfig "github.com/aretedu/mneme-assistant/internal/concierge/config"
+	usageconfig "github.com/aretedu/mneme-assistant/internal/usage/config"
 	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/service"
 )
@@ -30,6 +31,7 @@ type Config struct {
 	Cards        service.Client         `envPrefix:"CARDS_"`
 	Billing      service.Client         `envPrefix:"BILLING_"`
 	Editor       EditorConfig           `envPrefix:"EDITOR_"`
+	Usage        usageconfig.Config     `envPrefix:"USAGE_"`
 	PublicOrigin string                 `env:"PUBLIC_ORIGIN,required,notEmpty"`
 }
 
@@ -45,7 +47,6 @@ type EditorConfig struct {
 	GeminiModel      string        `env:"GEMINI_MODEL" envDefault:"gemini-2.5-flash"`
 	GeminiEndpoint   string        `env:"GEMINI_ENDPOINT" envDefault:"https://generativelanguage.googleapis.com"`
 	Timeout          time.Duration `env:"TIMEOUT" envDefault:"90s"`
-	DailyLimit       int           `env:"DAILY_LIMIT" envDefault:"50"`
 	PerMinute        int           `env:"PER_MINUTE" envDefault:"8"`
 	MaxDocumentBytes int           `env:"MAX_DOCUMENT_BYTES" envDefault:"300000"`
 	MaxOutputTokens  int           `env:"MAX_OUTPUT_TOKENS" envDefault:"32768"`
@@ -64,6 +65,7 @@ func (c Config) Validate() error {
 		c.Cards.Validate("cards"),
 		c.Billing.Validate("billing"),
 		c.Editor.Validate(),
+		c.Usage.Validate(),
 		validOrigin(c.PublicOrigin),
 	)
 }
@@ -90,7 +92,7 @@ func (c EditorConfig) Validate() error {
 	if c.Timeout <= 0 {
 		errs = append(errs, errors.New("timeout must be positive"))
 	}
-	if c.DailyLimit <= 0 || c.PerMinute <= 0 || c.MaxDocumentBytes <= 0 || c.MaxOutputTokens <= 0 {
+	if c.PerMinute <= 0 || c.MaxDocumentBytes <= 0 || c.MaxOutputTokens <= 0 {
 		errs = append(errs, errors.New("limits must be positive"))
 	}
 	if u, err := url.Parse(c.GeminiEndpoint); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {

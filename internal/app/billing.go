@@ -10,27 +10,21 @@ import (
 )
 
 type plans struct {
-	client  billingv1.EntitlementServiceClient
-	timeout time.Duration
+	client   billingv1.EntitlementServiceClient
+	timeout  time.Duration
+	fallback int64
 }
 
-func (p plans) allowance(pick func(*billingv1.Entitlements) int32, fallback int) func(context.Context, uuid.UUID) int {
-	return func(ctx context.Context, userID uuid.UUID) int {
-		ctx, cancel := context.WithTimeout(ctx, p.timeout)
-		defer cancel()
-		resp, err := p.client.GetEntitlements(ctx, &billingv1.GetEntitlementsRequest{UserId: userID.String()})
-		if err != nil {
-			slog.WarnContext(ctx, "plan limits unavailable, using the default", "user_id", userID, "err", err)
-			return fallback
-		}
-		return int(pick(resp.GetEntitlements()))
+func (p plans) aiDailyMicros(ctx context.Context, userID uuid.UUID) int64 {
+	ctx, cancel := context.WithTimeout(ctx, p.timeout)
+	defer cancel()
+	resp, err := p.client.GetEntitlements(ctx, &billingv1.GetEntitlementsRequest{UserId: userID.String()})
+	if err != nil {
+		slog.WarnContext(ctx, "plan limits unavailable, using the default", "user_id", userID, "err", err)
+		return p.fallback
 	}
-}
-
-func editorDaily(e *billingv1.Entitlements) int32 {
-	return e.GetEditorDaily()
-}
-
-func chatDaily(e *billingv1.Entitlements) int32 {
-	return e.GetChatDaily()
+	if budget := resp.GetEntitlements().GetAiDailyMicros(); budget > 0 {
+		return budget
+	}
+	return p.fallback
 }

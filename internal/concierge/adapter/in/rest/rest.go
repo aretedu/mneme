@@ -286,7 +286,7 @@ func mapError(err error) *httpx.Error {
 	case errors.Is(err, domain.ErrDisabled):
 		return httpx.NewError(http.StatusServiceUnavailable, domain.ErrDisabled.Error())
 	case errors.Is(err, domain.ErrDailyLimit):
-		return httpx.NewError(http.StatusTooManyRequests, "you have used all assistant messages for today; they renew at midnight UTC")
+		return httpx.NewError(http.StatusTooManyRequests, "you have used today's AI budget; it renews at midnight UTC")
 	case errors.Is(err, domain.ErrBusy):
 		return httpx.NewError(http.StatusServiceUnavailable, "the assistant is busy right now; try again in a minute")
 	}

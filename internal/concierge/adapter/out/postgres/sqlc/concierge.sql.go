@@ -12,22 +12,6 @@ import (
 	"uuid"
 )
 
-const countUserMessagesSince = `-- name: CountUserMessagesSince :one
-SELECT count(*) FROM concierge_messages WHERE user_id = $1 AND role = 'user' AND created_at >= $2
-`
-
-type CountUserMessagesSinceParams struct {
-	UserID    uuid.UUID
-	CreatedAt time.Time
-}
-
-func (q *Queries) CountUserMessagesSince(ctx context.Context, arg CountUserMessagesSinceParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countUserMessagesSince, arg.UserID, arg.CreatedAt)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const deleteConversationsBefore = `-- name: DeleteConversationsBefore :execrows
 DELETE FROM concierge_conversations WHERE updated_at < $1
 `

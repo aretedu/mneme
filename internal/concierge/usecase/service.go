@@ -34,8 +34,7 @@ const duplicateWindow = 14 * 24 * time.Hour
 
 type Settings struct {
 	Thresholds      domain.Thresholds
-	DailyLimit      int
-	Allowance       Allowance
+	Budget          Budget
 	MaxText         int
 	HistoryTurns    int
 	ConversationTTL time.Duration
@@ -76,35 +75,25 @@ type Status struct {
 	Enabled   bool `json:"enabled"`
 	Actions   bool `json:"actions"`
 	Developer bool `json:"developer"`
-	Remaining int  `json:"remaining"`
-	Daily     int  `json:"daily"`
 }
 
-func (s *Service) dayStart() time.Time {
-	now := s.now().UTC()
-	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-}
-
-func (s *Service) daily(ctx context.Context, userID uuid.UUID) int {
-	if s.settings.Allowance == nil {
-		return s.settings.DailyLimit
-	}
-	return s.settings.Allowance(ctx, userID)
-}
-
-func (s *Service) Status(ctx context.Context, userID uuid.UUID) (Status, error) {
-	used, err := s.repo.CountUserMessagesSince(ctx, userID, s.dayStart())
-	if err != nil {
-		return Status{}, err
-	}
-	daily := s.daily(ctx, userID)
+func (s *Service) Status(_ context.Context, userID uuid.UUID) (Status, error) {
 	return Status{
 		Enabled:   s.classifier != nil,
 		Actions:   s.actor != nil,
 		Developer: s.settings.Developers[userID],
-		Remaining: max(0, daily-used),
-		Daily:     daily,
 	}, nil
+}
+
+func (s *Service) begin(ctx context.Context, userID uuid.UUID) (context.Context, bool, error) {
+	if s.settings.Budget == nil {
+		return ctx, true, nil
+	}
+	bound, ok, err := s.settings.Budget.Begin(ctx, userID)
+	if err != nil {
+		return ctx, false, fmt.Errorf("check ai budget: %w", err)
+	}
+	return bound, ok, nil
 }
 
 type ChatInput struct {
@@ -236,11 +225,11 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		return ChatOutput{}, err
 	}
 	text, hidden := textguard.Unhide(strings.TrimSpace(in.Text))
-	used, err := s.repo.CountUserMessagesSince(ctx, userID, s.dayStart())
+	ctx, ok, err := s.begin(ctx, userID)
 	if err != nil {
 		return ChatOutput{}, err
 	}
-	if used >= s.daily(ctx, userID) {
+	if !ok {
 		return ChatOutput{}, domain.ErrDailyLimit
 	}
 	conv, err := s.conversation(ctx, userID, in)
@@ -524,6 +513,14 @@ func (s *Service) facts(r ActResult, v voice) string {
 }
 
 func (s *Service) Confirm(ctx context.Context, userID, actionID uuid.UUID, approve bool) (ChatOutput, error) {
+	bound, ok, err := s.begin(ctx, userID)
+	if err != nil {
+		return ChatOutput{}, err
+	}
+	if !ok && approve {
+		return ChatOutput{}, domain.ErrDailyLimit
+	}
+	ctx = bound
 	a, err := s.repo.TakePendingAction(ctx, userID, actionID)
 	if err != nil {
 		return ChatOutput{}, err

@@ -28,18 +28,15 @@ func (h *Handler) Routes(mux Router) {
 }
 
 type statusResponse struct {
-	Enabled   bool   `json:"enabled"`
-	Provider  string `json:"provider,omitempty"`
-	Remaining int    `json:"remaining"`
-	Daily     int    `json:"daily"`
+	Enabled  bool   `json:"enabled"`
+	Provider string `json:"provider,omitempty"`
 }
 
 func (h *Handler) status(w http.ResponseWriter, r *http.Request) error {
-	userID, err := auth.RequireUserID(r.Context())
-	if err != nil {
+	if _, err := auth.RequireUserID(r.Context()); err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, statusResponse{Enabled: h.service.Enabled(), Provider: h.service.Provider(), Remaining: h.service.Remaining(r.Context(), userID), Daily: h.service.Daily(r.Context(), userID)})
+	return httpx.WriteJSON(w, http.StatusOK, statusResponse{Enabled: h.service.Enabled(), Provider: h.service.Provider()})
 }
 
 type messageBody struct {
@@ -54,9 +51,8 @@ type askRequest struct {
 }
 
 type askResponse struct {
-	Reply     string  `json:"reply"`
-	Document  *string `json:"document"`
-	Remaining int     `json:"remaining"`
+	Reply    string  `json:"reply"`
+	Document *string `json:"document"`
 }
 
 func (h *Handler) ask(w http.ResponseWriter, r *http.Request) error {
@@ -76,7 +72,7 @@ func (h *Handler) ask(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	resp := askResponse{Reply: answer.Reply, Remaining: h.service.Remaining(r.Context(), userID)}
+	resp := askResponse{Reply: answer.Reply}
 	if answer.Document != "" {
 		resp.Document = &answer.Document
 	}

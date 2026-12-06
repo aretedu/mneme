@@ -26,7 +26,7 @@ var requests = telemetry.Counter(instrumentation, "mneme.editor.requests", "{req
 
 var (
 	ErrDisabled   = errors.New("the assistant is not configured on this server")
-	ErrDailyLimit = errors.New("you have used all assistant requests for today; they renew at midnight UTC")
+	ErrDailyLimit = errors.New("you have used today's AI budget; it renews at midnight UTC")
 	ErrBusy       = errors.New("the assistant is busy right now; try again in a minute")
 	ErrModel      = errors.New("the model did not return a usable answer; try rephrasing")
 )
@@ -79,14 +79,15 @@ type Model interface {
 }
 
 type Limits struct {
-	Daily          int
 	PerMinute      int
 	MaxDocument    int
 	MaxMessages    int
 	MaxMessageText int
 }
 
-type Allowance func(ctx context.Context, userID uuid.UUID) int
+type Budget interface {
+	Begin(ctx context.Context, userID uuid.UUID) (context.Context, bool, error)
+}
 
 type Service struct {
 	model      Model
@@ -95,18 +96,16 @@ type Service struct {
 	guide      string
 	provider   string
 	limits     Limits
-	allowance  Allowance
+	budget     Budget
 	now        func() time.Time
 
 	mu     sync.Mutex
-	day    string
-	used   map[uuid.UUID]int
 	window time.Time
 	calls  int
 }
 
-func NewService(model Model, guide string, limits Limits, allowance Allowance, now func() time.Time) *Service {
-	return &Service{model: model, guide: guide, limits: limits, allowance: allowance, now: now, used: map[uuid.UUID]int{}}
+func NewService(model Model, guide string, limits Limits, budget Budget, now func() time.Time) *Service {
+	return &Service{model: model, guide: guide, limits: limits, budget: budget, now: now}
 }
 
 func (s *Service) WithGuard(g Guard, t Thresholds) *Service {
@@ -120,13 +119,6 @@ const (
 	hiddenNote   = "\n\n(У документі були невидимі символи; я їх прибрав.)"
 	quietReply   = "Ось запропоновані зміни."
 )
-
-func (s *Service) Daily(ctx context.Context, userID uuid.UUID) int {
-	if s.allowance == nil {
-		return s.limits.Daily
-	}
-	return s.allowance(ctx, userID)
-}
 
 func (s *Service) Enabled() bool {
 	return s.model != nil
@@ -144,48 +136,28 @@ func (s *Service) Provider() string {
 	return s.provider
 }
 
-func (s *Service) Remaining(ctx context.Context, userID uuid.UUID) int {
-	daily := s.Daily(ctx, userID)
+func (s *Service) begin(ctx context.Context, userID uuid.UUID) (context.Context, error) {
+	if s.budget != nil {
+		bound, ok, err := s.budget.Begin(ctx, userID)
+		if err != nil {
+			return ctx, fmt.Errorf("check ai budget: %w", err)
+		}
+		if !ok {
+			return ctx, ErrDailyLimit
+		}
+		ctx = bound
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.rollDay()
-	return max(0, daily-s.used[userID])
-}
-
-func (s *Service) rollDay() {
-	day := s.now().UTC().Format(time.DateOnly)
-	if day != s.day {
-		s.day = day
-		s.used = map[uuid.UUID]int{}
-	}
-}
-
-func (s *Service) reserve(ctx context.Context, userID uuid.UUID) error {
-	daily := s.Daily(ctx, userID)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.rollDay()
-	if s.used[userID] >= daily {
-		return ErrDailyLimit
-	}
 	now := s.now()
 	if now.Sub(s.window) >= time.Minute {
 		s.window, s.calls = now, 0
 	}
 	if s.calls >= s.limits.PerMinute {
-		return ErrBusy
+		return ctx, ErrBusy
 	}
 	s.calls++
-	s.used[userID]++
-	return nil
-}
-
-func (s *Service) refund(userID uuid.UUID) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.used[userID] > 0 {
-		s.used[userID]--
-	}
+	return ctx, nil
 }
 
 func (s *Service) validate(req Request) error {
@@ -228,7 +200,8 @@ func (s *Service) Ask(ctx context.Context, userID uuid.UUID, req Request) (_ Ans
 		outcome = "invalid"
 		return Answer{}, err
 	}
-	if err := s.reserve(ctx, userID); err != nil {
+	ctx, err = s.begin(ctx, userID)
+	if err != nil {
 		outcome = "limited"
 		return Answer{}, err
 	}
@@ -249,7 +222,6 @@ func (s *Service) Ask(ctx context.Context, userID uuid.UUID, req Request) (_ Ans
 	if s.guard != nil {
 		v, err := s.guard.Check(ctx, GuardInput{Mode: req.Mode, Message: last, Previous: req.Messages[:len(req.Messages)-1]})
 		if err != nil {
-			s.refund(userID)
 			outcome = "guard_error"
 			slog.WarnContext(ctx, "editor guard failed", "err", err)
 			return Answer{}, ErrBusy
@@ -274,7 +246,6 @@ func (s *Service) Ask(ctx context.Context, userID uuid.UUID, req Request) (_ Ans
 	answer, err := s.model.Generate(ctx, s.system(req.Mode), turns)
 	if err != nil {
 		if errors.Is(err, ErrBusy) {
-			s.refund(userID)
 			outcome = "busy"
 		}
 		return Answer{}, err

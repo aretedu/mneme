@@ -18,14 +18,33 @@ type fakeModel struct {
 	err    error
 	system string
 	turns  []editor.Turn
+	ctx    context.Context
 }
 
-func (f *fakeModel) Generate(_ context.Context, system string, turns []editor.Turn) (editor.Answer, error) {
-	f.system, f.turns = system, turns
+func (f *fakeModel) Generate(ctx context.Context, system string, turns []editor.Turn) (editor.Answer, error) {
+	f.system, f.turns, f.ctx = system, turns, ctx
 	return f.answer, f.err
 }
 
-var limits = editor.Limits{Daily: 2, PerMinute: 10, MaxDocument: 1000, MaxMessages: 4, MaxMessageText: 50}
+type boundKey struct{}
+
+type fakeBudget struct {
+	left map[uuid.UUID]int
+	err  error
+}
+
+func (b *fakeBudget) Begin(ctx context.Context, userID uuid.UUID) (context.Context, bool, error) {
+	if b.err != nil {
+		return ctx, false, b.err
+	}
+	if b.left[userID] <= 0 {
+		return ctx, false, nil
+	}
+	b.left[userID]--
+	return context.WithValue(ctx, boundKey{}, userID), true, nil
+}
+
+var limits = editor.Limits{PerMinute: 10, MaxDocument: 1000, MaxMessages: 4, MaxMessageText: 50}
 
 func ask(text string) editor.Request {
 	return editor.Request{Mode: editor.Edit, Document: `{"cards":[]}`, Messages: []editor.Message{{Role: editor.RoleUser, Text: text}}}
@@ -45,7 +64,6 @@ func TestAskSendsDocumentAndGuide(t *testing.T) {
 	require.Contains(t, model.system, "keep every id")
 	require.Contains(t, model.turns[0].Text, `{"cards":[]}`)
 	require.Equal(t, "додай картку", model.turns[len(model.turns)-1].Text)
-	require.Equal(t, 1, svc.Remaining(context.Background(), user))
 }
 
 func TestAskRejectsBrokenModelJSON(t *testing.T) {
@@ -58,37 +76,30 @@ func TestAskRejectsBrokenModelJSON(t *testing.T) {
 	require.Contains(t, answer.Reply, "зламаний JSON")
 }
 
-func TestDailyLimitAndRollover(t *testing.T) {
-	now := time.Date(2026, 11, 17, 23, 0, 0, 0, time.UTC)
-	svc := editor.NewService(&fakeModel{answer: editor.Answer{Reply: "ok"}}, "", limits, nil, func() time.Time { return now })
+func TestUsedBudgetRefusesAndBindsTheUser(t *testing.T) {
 	user := uuid.NewV7()
+	budget := &fakeBudget{left: map[uuid.UUID]int{user: 1}}
+	model := &fakeModel{answer: editor.Answer{Reply: "ok"}}
+	svc := editor.NewService(model, "", limits, budget, time.Now)
 
-	for range 2 {
-		_, err := svc.Ask(context.Background(), user, ask("x"))
-		require.NoError(t, err)
-	}
 	_, err := svc.Ask(context.Background(), user, ask("x"))
-	require.ErrorIs(t, err, editor.ErrDailyLimit)
-	_, err = svc.Ask(context.Background(), uuid.NewV7(), ask("x"))
 	require.NoError(t, err)
+	require.Equal(t, user, model.ctx.Value(boundKey{}))
 
-	now = now.Add(2 * time.Hour)
-	require.Equal(t, 2, svc.Remaining(context.Background(), user))
+	_, err = svc.Ask(context.Background(), user, ask("x"))
+	require.ErrorIs(t, err, editor.ErrDailyLimit)
 }
 
-func TestBusyModelDoesNotSpendTheLimit(t *testing.T) {
-	svc := editor.NewService(&fakeModel{err: editor.ErrBusy}, "", limits, nil, time.Now)
-	user := uuid.NewV7()
-
-	_, err := svc.Ask(context.Background(), user, ask("x"))
-
-	require.ErrorIs(t, err, editor.ErrBusy)
-	require.Equal(t, 2, svc.Remaining(context.Background(), user))
+func TestBudgetStoreFailureIsAnError(t *testing.T) {
+	svc := editor.NewService(&fakeModel{answer: editor.Answer{Reply: "ok"}}, "", limits, &fakeBudget{err: errors.New("down")}, time.Now)
+	_, err := svc.Ask(context.Background(), uuid.NewV7(), ask("x"))
+	require.Error(t, err)
+	require.NotErrorIs(t, err, editor.ErrDailyLimit)
 }
 
 func TestGlobalRateLimit(t *testing.T) {
 	small := limits
-	small.PerMinute, small.Daily = 1, 10
+	small.PerMinute = 1
 	svc := editor.NewService(&fakeModel{answer: editor.Answer{Reply: "ok"}}, "", small, nil, time.Now)
 
 	_, err := svc.Ask(context.Background(), uuid.NewV7(), ask("x"))
@@ -123,28 +134,4 @@ func TestDisabledWithoutModel(t *testing.T) {
 	require.Empty(t, svc.WithProvider("claude").Provider())
 	_, err := svc.Ask(context.Background(), uuid.NewV7(), ask("x"))
 	require.ErrorIs(t, err, editor.ErrDisabled)
-}
-
-func TestDailyLimitFollowsThePlan(t *testing.T) {
-	pro := uuid.NewV7()
-	allowance := func(_ context.Context, userID uuid.UUID) int {
-		if userID == pro {
-			return 3
-		}
-		return 1
-	}
-	svc := editor.NewService(&fakeModel{answer: editor.Answer{Reply: "ok"}}, "", limits, allowance, time.Now)
-	free := uuid.NewV7()
-
-	_, err := svc.Ask(context.Background(), free, ask("x"))
-	require.NoError(t, err)
-	_, err = svc.Ask(context.Background(), free, ask("x"))
-	require.ErrorIs(t, err, editor.ErrDailyLimit)
-
-	for range 3 {
-		_, err := svc.Ask(context.Background(), pro, ask("x"))
-		require.NoError(t, err)
-	}
-	require.Equal(t, 3, svc.Daily(context.Background(), pro))
-	require.Equal(t, 0, svc.Remaining(context.Background(), pro))
 }

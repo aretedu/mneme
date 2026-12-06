@@ -15,7 +15,6 @@ type Repository interface {
 	UpdateConversation(ctx context.Context, c domain.Conversation) error
 	InsertMessage(ctx context.Context, m domain.Message) error
 	RecentMessages(ctx context.Context, conversationID uuid.UUID, limit int) ([]domain.Message, error)
-	CountUserMessagesSince(ctx context.Context, userID uuid.UUID, since time.Time) (int, error)
 	InsertClassification(ctx context.Context, c domain.Classification) error
 	InsertReport(ctx context.Context, r domain.Report) error
 	ListReports(ctx context.Context, status domain.ReportStatus, limit int) ([]domain.Report, error)
@@ -208,4 +207,6 @@ type Clock func() time.Time
 
 type IDs func() uuid.UUID
 
-type Allowance func(ctx context.Context, userID uuid.UUID) int
+type Budget interface {
+	Begin(ctx context.Context, userID uuid.UUID) (context.Context, bool, error)
+}

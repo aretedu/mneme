@@ -40,9 +40,6 @@ func TestConciergeRepository(t *testing.T) {
 	recent, err := repo.RecentMessages(ctx, conv.ID, 2)
 	require.NoError(t, err)
 	require.Equal(t, []string{"друге", "третє"}, []string{recent[0].Text, recent[1].Text})
-	n, err := repo.CountUserMessagesSince(ctx, user, now.Add(time.Second))
-	require.NoError(t, err)
-	require.Equal(t, 2, n)
 
 	require.NoError(t, repo.InsertClassification(ctx, domain.Classification{
 		MessageID: ids[0], UserID: user, CreatedAt: now,
@@ -116,9 +113,8 @@ func TestConciergeRepository(t *testing.T) {
 	deleted, err := repo.DeleteUserData(ctx, user)
 	require.NoError(t, err)
 	require.Equal(t, 2, deleted)
-	n, err = repo.CountUserMessagesSince(ctx, user, now.Add(-time.Hour))
-	require.NoError(t, err)
-	require.Zero(t, n)
+	_, err = repo.GetConversation(ctx, user, conv.ID)
+	require.ErrorIs(t, err, domain.ErrNotFound)
 	again, err := repo.DeleteUserData(ctx, user)
 	require.NoError(t, err)
 	require.Zero(t, again)

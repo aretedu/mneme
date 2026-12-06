@@ -24,9 +24,6 @@ SELECT * FROM (
     SELECT * FROM concierge_messages WHERE conversation_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2
 ) recent ORDER BY created_at, id;
 
--- name: CountUserMessagesSince :one
-SELECT count(*) FROM concierge_messages WHERE user_id = $1 AND role = 'user' AND created_at >= $2;
-
 -- name: InsertClassification :exec
 INSERT INTO concierge_classifications (message_id, user_id, classifier, model, scores, tone, about_mneme, has_target, route, clarify, uncertain, reason, latency_ms, created_at, signals)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15);

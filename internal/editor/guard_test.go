@@ -32,7 +32,7 @@ func (f *fakeGuard) Leaks(context.Context, string, string) (float64, error) {
 }
 
 func guarded(model *fakeModel, g *fakeGuard) *editor.Service {
-	return editor.NewService(model, "", editor.Limits{Daily: 10, PerMinute: 10, MaxDocument: 1000, MaxMessages: 4, MaxMessageText: 200}, nil, time.Now).WithGuard(g, editor.DefaultThresholds)
+	return editor.NewService(model, "", editor.Limits{PerMinute: 10, MaxDocument: 1000, MaxMessages: 4, MaxMessageText: 200}, nil, time.Now).WithGuard(g, editor.DefaultThresholds)
 }
 
 func TestGuardStopsInjectionAndOffTaskBeforeTheModel(t *testing.T) {
@@ -52,10 +52,8 @@ func TestGuardStopsInjectionAndOffTaskBeforeTheModel(t *testing.T) {
 	require.Empty(t, model.turns)
 
 	g.err = errors.New("down")
-	user := uuid.NewV7()
-	_, err = svc.Ask(context.Background(), user, ask("додай картку"))
+	_, err = svc.Ask(context.Background(), uuid.NewV7(), ask("додай картку"))
 	require.ErrorIs(t, err, editor.ErrBusy)
-	require.Equal(t, 10, svc.Remaining(context.Background(), user))
 }
 
 func TestHiddenTextNewLinksAndLeaksAreHandled(t *testing.T) {
