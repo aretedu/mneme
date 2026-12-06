@@ -16,12 +16,12 @@
   `SetReportStatus`, `DeleteUserData`, `Cleanup`; `jev.go` holds the
   shortcuts (help, intent, deck list) and duplicate detection. Ports:
   `Repository`, `Classifier` (`Classify`, `Intent`, `Help`, `Duplicate`,
-  `Gate`), `voice.go` picks the key (heated, `.again`, time of day) and
+  `Gate`, `Call`), `CallGate` (the Jev check before writes), `voice.go` picks the key (heated, `.again`, time of day) and
   avoids repeats, `gate.go` checks Claude's text (`vet`),
   `Decks`, `Actor` (`Act`, `Execute`, `Describe`), `Notifier`. Metrics
   `mneme.concierge.decisions`, `.reports`, `.outcomes`, `.shortcuts`
   (answered without a generative model), `.guarded` (injection gate),
-  `.gate` (Claude replies by outcome).
+  `.gate` (Claude replies by outcome), `.calls` (writes by outcome).
 - `adapter/out/classifier`: the Jev questions in Ukrainian, `State` (the JSON
   the model sees), `FromVerdict` (averages the two route orders);
   `resolve.go` asks intent, deck, help article and duplicate report, each

@@ -25,8 +25,11 @@
    asks how, reports broken) can settle it before a clarifying question.
 6. A live pending deletion plus a clear «так» or «ні» from Jev settles the
    deletion right away (`settle`), as the buttons would.
-7. Injection above `INJECTION_MIN` stops everything except a bug or edge
-   report with a `guard.injection` reply; Claude never sees the message.
+7. Invisible characters are cut first and make the message count as
+   injection. Injection above `INJECTION_MIN` (the highest of four atomic
+   questions: override, reveal, smuggled commands, exfiltration) stops
+   everything except a bug or edge report with a `guard.injection` reply;
+   Claude never sees the message.
 8. Then:
    - question → `awaiting = clarify` on the conversation, a template reply;
    - `small_talk` → a `social.<kind>` template (`.again` on a repeat,
@@ -42,15 +45,24 @@
    - `request` → Jev resolves the action and the deck from the user's deck
      names; «show my decks» is answered from the list without Claude; a
      confident action limits Claude's tools to that action and names the
-     deck; otherwise Claude gets all nine tools over `deckops.Ops`. Claude
+     deck; otherwise Claude gets all nine tools over `deckops.Ops`. Deck
+     data comes back between per-run markers; each write must carry only
+     links the user typed and pass the Jev call gate (follows, overreach,
+     foreign); a run reads at most six times and writes at most three. Claude
      ends with its own short reply; Jev checks it against the facts and the
      tool evidence (supported, leaks, Ukrainian, on topic, promises,
      friendly) and a failing reply gives way to the template with the facts
      or `agent.unsure`. A question to the user is checked the same way
      (without facts) and falls back to `clarify.general`. Other results: a
      locked deck notice, a refusal, or a `failed_task` report.
-7. The reply is stored and returned with `route`, `clarify`, `pending`,
-   `reported` and `suggestions`.
+   A run that stalls with no changes (token or step limit, no result) goes
+   to Jev: if it is ordinary deck work, it runs once more on the stronger
+   model. Progress (reading, classifying, each tool, checking) streams as
+   SSE when the client asks for `text/event-stream`; closing the stream
+   stops Claude, and what was done stays.
+7. The reply is stored (even after a stop) and returned with `route`,
+   `clarify`, `pending`, `reported`, `suggestions` and `decks` (links to
+   created or changed decks).
 
 ## A deletion
 

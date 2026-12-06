@@ -7,12 +7,18 @@
   - `useChatStatus` loads the status and counts down the remaining messages;
   - `ChatPanel` (variants `page` and `popover`) restores history, sends
     messages, shows replies, «передано розробникам» notes, pending
-    deletions with a live expiry, suggestion chips under the last reply
+    deletions with a live expiry, the ask mode chips («одразу роби»,
+    «мінімум питань», «детально», kept in localStorage), streamed progress
+    with «зупинити» (`api.chat.stream`, `lib/sse.ts`), «відкрити «набір»»
+    links under replies, suggestion chips under the last reply
     (a click sends the text), «нова розмова», the privacy note and, for
     developers, a link to reports;
   - `ChatDock` is the round button above the font picker; hidden when the
     chat is off and on `/assistant`;
   - `AssistantPage` hosts the full-page chat.
+- `components/AssistantPanel.tsx` (JSON editor assistant): the proposal
+  lists links Gemini added that were neither in the document nor in the
+  user's messages and marks them in the diff (`lib/links.ts`).
 - `components/ReportsPage.tsx`: filter by status, report cards with context
   (page, tone, scores, failed calls, tool errors, the last messages, user
   agent, version), status buttons; a non-developer gets a 404 and sees «лише

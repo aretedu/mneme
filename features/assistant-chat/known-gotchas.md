@@ -5,7 +5,25 @@
 - The confirm choice lists «approve» last on purpose (first-option bias must
   never approve a deletion); keep it last.
 - The injection gate is one layer: Jev does not treat input as hostile, so
-  tool limits, confirmations and the AI lock stay in place.
+  tool limits, confirmations and the AI lock stay in place. Inside a run the
+  layers are: deck data between per-run markers, links only from the user's
+  own messages, a Jev check before each write, six reads and three writes.
+- Image links in cards are downloaded by mneme when saved, so a link in a
+  write is an exfiltration channel; only links the user typed pass
+  (`agent/links.go`, `domain.Links`). A user who wants a picture must paste
+  its link in the chat.
+- A 30-card deck in one tool call ran out of output tokens (4096 then);
+  Claude now writes parts of 15 and `create_deck` intent also allows
+  `add_cards`. The call gate questions say that a part of a big deck and
+  cards Claude invents on the user's topic follow from the request; without
+  that Jev blocked them (seen live 2026-12-06).
+- The chat request may run for minutes: the handler moves its write
+  deadline to six minutes; the gateway must not buffer
+  `text/event-stream`.
+- Deck links are only in the live reply; the history endpoint does not
+  return them.
+- The call gate fails closed: a Jev outage stops all chat writes, reads and
+  replies still work.
 - Every reply Claude writes goes through the Jev gate (`classifier/gate.go`);
   Jev only sees `facts` and `evidence`, so a tool whose output the reply may
   quote must call `note()`, or good replies about it fall back to templates.
