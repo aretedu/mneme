@@ -37,10 +37,9 @@ func (s *Entitlements) GetEntitlements(ctx context.Context, req *billingv1.GetEn
 		return nil, status.Error(codes.Internal, "read entitlements")
 	}
 	return &billingv1.GetEntitlementsResponse{Entitlements: &billingv1.Entitlements{
-		Plan:         string(e.Plan),
-		StorageBytes: e.Limits.StorageBytes,
-		EditorDaily:  int32(e.Limits.EditorDaily),
-		ChatDaily:    int32(e.Limits.ChatDaily),
+		Plan:          string(e.Plan),
+		StorageBytes:  e.Limits.StorageBytes,
+		AiDailyMicros: e.Limits.AIDailyMicros,
 	}}, nil
 }
 

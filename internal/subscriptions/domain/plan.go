@@ -56,9 +56,8 @@ type Money struct {
 }
 
 type Limits struct {
-	StorageBytes int64
-	EditorDaily  int
-	ChatDaily    int
+	StorageBytes  int64
+	AIDailyMicros int64
 }
 
 type Plan struct {
@@ -89,7 +88,7 @@ func NewCatalog(currency string, plans []Plan) (Catalog, error) {
 		if plan.ID != order[i] {
 			errs = append(errs, fmt.Errorf("plan %d must be %q, got %q", i, order[i], plan.ID))
 		}
-		if plan.Limits.StorageBytes <= 0 || plan.Limits.EditorDaily < 0 || plan.Limits.ChatDaily < 0 {
+		if plan.Limits.StorageBytes <= 0 || plan.Limits.AIDailyMicros <= 0 {
 			errs = append(errs, fmt.Errorf("plan %q has invalid limits", plan.ID))
 		}
 		if !plan.Paid() {
@@ -110,7 +109,7 @@ func NewCatalog(currency string, plans []Plan) (Catalog, error) {
 		}
 		if i > 0 {
 			prev := plans[i-1]
-			if plan.Limits.StorageBytes < prev.Limits.StorageBytes || plan.Limits.EditorDaily < prev.Limits.EditorDaily || plan.Limits.ChatDaily < prev.Limits.ChatDaily {
+			if plan.Limits.StorageBytes < prev.Limits.StorageBytes || plan.Limits.AIDailyMicros < prev.Limits.AIDailyMicros {
 				errs = append(errs, fmt.Errorf("plan %q must not give less than %q", plan.ID, prev.ID))
 			}
 		}

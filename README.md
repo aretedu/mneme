@@ -1,7 +1,7 @@
 # mneme-billing
 
-Subscriptions and payments. Plans give more library space (drive) and more AI requests per day
-(assistant editor and chat). The service owns the subscription state machine and the renewal
+Subscriptions and payments. Plans give more library space (drive) and a larger daily AI budget
+(assistant editor and chat share it). The service owns the subscription state machine and the renewal
 scheduler; a payment provider only runs checkouts, charges a saved method and sends webhooks.
 Today the only provider is `fake`: a simulated checkout with test cards, no money moves.
 
@@ -9,13 +9,16 @@ Docs: `docs/features/billing`. Module: `subscriptions`.
 
 ## Plans
 
-| plan | storage | editor / day | chat / day | month | year |
-|---|---|---|---|---|---|
-| free | 128 MiB | 50 | 100 | — | — |
-| plus | 2 GiB | 150 | 300 | $1 | $10 |
-| pro | 10 GiB | 500 | 1000 | $5 | $50 |
+| plan | storage | AI budget / day | month | year |
+|---|---|---|---|---|
+| free | 128 MiB | $0.01 | — | — |
+| plus | 2 GiB | $0.03 | $1 | $10 |
+| pro | 10 GiB | $0.10 | $5 | $50 |
 
-Amounts are integer minor units (cents). Every number is configurable (see config); the catalog
+Prices are integer minor units (cents). The AI budget is in micro-dollars (`10000` = $0.01) of
+model cost: assistant prices every model call by its tokens and shows people only the percent of
+the day's budget they used, never dollars. A full month at the daily maximum stays below the plan
+price ($0.90 for plus, $3 for pro). Every number is configurable (see config); the catalog
 must keep paid plans strictly more expensive per period and never give less than a lower plan.
 
 ## Rules
@@ -75,7 +78,7 @@ Nothing else changes.
 | `MNEME_SUBSCRIPTIONS_FAKE_SECRET` | required for fake, ≥16 chars (webhook HMAC) |
 | `MNEME_SUBSCRIPTIONS_RETURN_URL` | `http://localhost/billing` |
 | `MNEME_SUBSCRIPTIONS_CURRENCY` | `USD` |
-| `MNEME_SUBSCRIPTIONS_{FREE,PLUS,PRO}_{STORAGE_BYTES,EDITOR_DAILY,CHAT_DAILY}` | table above |
+| `MNEME_SUBSCRIPTIONS_{FREE,PLUS,PRO}_{STORAGE_BYTES,AI_DAILY_MICROS}` | table above |
 | `MNEME_SUBSCRIPTIONS_{PLUS,PRO}_PRICE_{MONTH,YEAR}` | table above, cents |
 | `MNEME_SUBSCRIPTIONS_MONTH_LENGTH` | `0s` = calendar month; e.g. `5m` for testing renewals (year = 12×) |
 | `MNEME_SUBSCRIPTIONS_RETRY_DELAYS` | `24h,72h,120h` |

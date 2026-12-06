@@ -54,9 +54,8 @@ func handle(fn httpx.HandlerFunc) http.Handler {
 }
 
 type limitsResponse struct {
-	StorageBytes int64 `json:"storageBytes"`
-	EditorDaily  int   `json:"editorDaily"`
-	ChatDaily    int   `json:"chatDaily"`
+	StorageBytes  int64 `json:"storageBytes"`
+	AIDailyMicros int64 `json:"aiDailyMicros"`
 }
 
 type planResponse struct {
@@ -320,7 +319,7 @@ func (h *Handler) planInput(w http.ResponseWriter, r *http.Request) (uuid.UUID, 
 }
 
 func toLimits(l domain.Limits) limitsResponse {
-	return limitsResponse{StorageBytes: l.StorageBytes, EditorDaily: l.EditorDaily, ChatDaily: l.ChatDaily}
+	return limitsResponse{StorageBytes: l.StorageBytes, AIDailyMicros: l.AIDailyMicros}
 }
 
 func toCheckout(c domain.Checkout) checkoutResponse {

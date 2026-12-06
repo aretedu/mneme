@@ -11,11 +11,10 @@ import (
 )
 
 type PlanConfig struct {
-	StorageBytes int64 `env:"STORAGE_BYTES"`
-	EditorDaily  int   `env:"EDITOR_DAILY"`
-	ChatDaily    int   `env:"CHAT_DAILY"`
-	PriceMonth   int64 `env:"PRICE_MONTH"`
-	PriceYear    int64 `env:"PRICE_YEAR"`
+	StorageBytes  int64 `env:"STORAGE_BYTES"`
+	AIDailyMicros int64 `env:"AI_DAILY_MICROS"`
+	PriceMonth    int64 `env:"PRICE_MONTH"`
+	PriceYear     int64 `env:"PRICE_YEAR"`
 }
 
 type Config struct {
@@ -37,7 +36,7 @@ type Config struct {
 
 func (c Config) Catalog() (domain.Catalog, error) {
 	plan := func(id domain.PlanID, p PlanConfig) domain.Plan {
-		out := domain.Plan{ID: id, Limits: domain.Limits{StorageBytes: p.StorageBytes, EditorDaily: p.EditorDaily, ChatDaily: p.ChatDaily}}
+		out := domain.Plan{ID: id, Limits: domain.Limits{StorageBytes: p.StorageBytes, AIDailyMicros: p.AIDailyMicros}}
 		if id != domain.Free {
 			out.Prices = map[domain.Period]int64{domain.Month: p.PriceMonth, domain.Year: p.PriceYear}
 		}

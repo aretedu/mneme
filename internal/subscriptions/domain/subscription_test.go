@@ -19,9 +19,9 @@ var (
 func catalog(t *testing.T) domain.Catalog {
 	t.Helper()
 	c, err := domain.NewCatalog("USD", []domain.Plan{
-		{ID: domain.Free, Limits: domain.Limits{StorageBytes: 128, EditorDaily: 50, ChatDaily: 100}},
-		{ID: domain.Plus, Limits: domain.Limits{StorageBytes: 2048, EditorDaily: 150, ChatDaily: 300}, Prices: map[domain.Period]int64{domain.Month: 100, domain.Year: 1000}},
-		{ID: domain.Pro, Limits: domain.Limits{StorageBytes: 10240, EditorDaily: 500, ChatDaily: 1000}, Prices: map[domain.Period]int64{domain.Month: 500, domain.Year: 5000}},
+		{ID: domain.Free, Limits: domain.Limits{StorageBytes: 128, AIDailyMicros: 10000}},
+		{ID: domain.Plus, Limits: domain.Limits{StorageBytes: 2048, AIDailyMicros: 30000}, Prices: map[domain.Period]int64{domain.Month: 100, domain.Year: 1000}},
+		{ID: domain.Pro, Limits: domain.Limits{StorageBytes: 10240, AIDailyMicros: 100000}, Prices: map[domain.Period]int64{domain.Month: 500, domain.Year: 5000}},
 	})
 	require.NoError(t, err)
 	return c
