@@ -3,6 +3,8 @@ import type { Api, BillingOverview, BillingPeriod, Checkout, Payment, Plan, Plan
 import { failureText, formatPrice, multiplier, periodLabel, planAction, planName, yearSaving } from "../lib/billing";
 import { formatBytes } from "../lib/library";
 import { navigate } from "../lib/route";
+import { useAiUsage } from "../lib/usage";
+import { AiUsageMeter } from "./AiUsageMeter";
 import { ConfirmDialog } from "./DeckBrowser";
 import { Segmented } from "./Segmented";
 import "../billing.css";
@@ -34,6 +36,7 @@ export function BillingPage({ api, checkout }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Checkout | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const { usage } = useAiUsage(api);
 
   const load = useCallback(async () => {
     try {
@@ -108,7 +111,7 @@ export function BillingPage({ api, checkout }: Props) {
     <section className="stack billing-page">
       <div className="page-head">
         <h1 className="section-title">Підписка</h1>
-        <p className="muted">Більше місця в бібліотеці й більше запитів до ШІ-асистентів.</p>
+        <p className="muted">Більше місця в бібліотеці й більше ШІ щодня.</p>
       </div>
 
       {catalog.provider === "fake" && (
@@ -144,11 +147,8 @@ export function BillingPage({ api, checkout }: Props) {
           <li>
             <span className="muted">бібліотека</span> {formatBytes(overview.limits.storageBytes)}
           </li>
-          <li>
-            <span className="muted">редактор зі ШІ</span> {overview.limits.editorDaily} запитів на день
-          </li>
-          <li>
-            <span className="muted">асистент</span> {overview.limits.chatDaily} повідомлень на день
+          <li className="billing-ai">
+            <span className="muted">ШІ сьогодні</span> <AiUsageMeter usage={usage} />
           </li>
         </ul>
         {overview.method && <p className="muted billing-method">картка: {overview.method}</p>}
@@ -336,10 +336,8 @@ function PlanCard({ plan, free, period, currency, overview, busy, onBuy, onSched
           {formatBytes(plan.limits.storageBytes)} у бібліотеці {base && <span className="badge">{multiplier(plan.limits.storageBytes, base.storageBytes)}</span>}
         </li>
         <li>
-          {plan.limits.editorDaily} запитів до редактора зі ШІ на день {base && <span className="badge">{multiplier(plan.limits.editorDaily, base.editorDaily)}</span>}
-        </li>
-        <li>
-          {plan.limits.chatDaily} повідомлень асистенту на день {base && <span className="badge">{multiplier(plan.limits.chatDaily, base.chatDaily)}</span>}
+          {base && plan.limits.aiDailyMicros > base.aiDailyMicros ? "більше ШІ щодня в редакторі й асистенті" : "ШІ щодня в редакторі й асистенті"}{" "}
+          {base && <span className="badge">{multiplier(plan.limits.aiDailyMicros, base.aiDailyMicros)}</span>}
         </li>
       </ul>
       {action.kind === "current" ? (

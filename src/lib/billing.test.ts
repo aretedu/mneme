@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BillingOverview, Subscription } from "./api";
 import { failureText, formatPrice, testCardNote, isUpgrade, multiplier, planAction, yearSaving } from "./billing";
 
-const limits = { storageBytes: 1, editorDaily: 1, chatDaily: 1 };
+const limits = { storageBytes: 1, aiDailyMicros: 1 };
 
 function overview(sub: Partial<Subscription> | null): BillingOverview {
   return {

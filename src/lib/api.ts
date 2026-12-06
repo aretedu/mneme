@@ -310,8 +310,12 @@ export type AgentToken = {
 export type AssistantStatus = {
   enabled: boolean;
   provider?: "claude" | "gemini";
-  remaining: number;
-  daily: number;
+};
+
+export type AiUsage = {
+  percent: number;
+  exhausted: boolean;
+  resetsAt: string;
 };
 
 export type AssistantMessage = {
@@ -322,15 +326,12 @@ export type AssistantMessage = {
 export type AssistantAnswer = {
   reply: string;
   document: string | null;
-  remaining: number;
 };
 
 export type ChatStatus = {
   enabled: boolean;
   actions: boolean;
   developer: boolean;
-  remaining: number;
-  daily: number;
 };
 
 export type ChatMessage = {
@@ -543,7 +544,7 @@ export type Recording = {
 export type PlanId = "free" | "plus" | "pro";
 export type BillingPeriod = "month" | "year";
 
-export type PlanLimits = { storageBytes: number; editorDaily: number; chatDaily: number };
+export type PlanLimits = { storageBytes: number; aiDailyMicros: number };
 
 export type Plan = { id: PlanId; limits: PlanLimits; prices: Partial<Record<BillingPeriod, number>> };
 
@@ -899,6 +900,7 @@ export function createApi(
     },
     assistant: {
       status: () => request<AssistantStatus>("GET", "/assistant/status"),
+      usage: () => request<AiUsage>("GET", "/assistant/usage"),
       ask: (mode: "edit" | "import", document: string, messages: AssistantMessage[]) =>
         request<AssistantAnswer>("POST", "/assistant/editor", { mode, document, messages }),
     },

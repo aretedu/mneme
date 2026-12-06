@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Api, AssistantMessage, AssistantStatus } from "../lib/api";
+import { ApiError, type Api, type AssistantMessage, type AssistantStatus } from "../lib/api";
 import { diffLines, diffStats, hunks } from "../lib/diff";
 import { newLinks, splitByLinks } from "../lib/links";
+import { exhaustedHint, useAiUsage } from "../lib/usage";
+import { AiUsageMeter } from "./AiUsageMeter";
 
 type Props = {
   api: Api;
@@ -21,6 +23,8 @@ export function AssistantPanel({ api, mode, document, onApply }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [proposal, setProposal] = useState<string | null>(null);
   const log = useRef<HTMLDivElement>(null);
+  const { usage, refresh } = useAiUsage(api, status?.enabled === true);
+  const spent = usage?.exhausted === true;
 
   useEffect(() => {
     let cancelled = false;
@@ -41,7 +45,7 @@ export function AssistantPanel({ api, mode, document, onApply }: Props) {
 
   const send = async () => {
     const text = draft.trim();
-    if (!text || busy) return;
+    if (!text || busy || spent) return;
     const history: Entry[] = [...entries, { role: "user", text }];
     setEntries(history);
     setDraft("");
@@ -55,14 +59,14 @@ export function AssistantPanel({ api, mode, document, onApply }: Props) {
         history.slice(-20).map(({ role, text }) => ({ role, text })),
       );
       setEntries([...history, { role: "model", text: answer.reply || "Готово." }]);
-      setStatus((s) => (s ? { ...s, remaining: answer.remaining } : s));
       if (answer.document && answer.document !== document) setProposal(answer.document);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(e instanceof ApiError && e.status === 429 ? "ШІ на сьогодні вичерпано." : e instanceof Error ? e.message : String(e));
       setEntries(entries);
       setDraft(text);
     } finally {
       setBusy(false);
+      refresh();
     }
   };
 
@@ -80,9 +84,7 @@ export function AssistantPanel({ api, mode, document, onApply }: Props) {
           ✦
         </span>
         Помічник ШІ
-        <span className="muted small">
-          {status.remaining} з {status.daily} на сьогодні
-        </span>
+        <AiUsageMeter usage={usage} />
       </button>
       {open && (
         <div className="assistant-body">
@@ -113,8 +115,8 @@ export function AssistantPanel({ api, mode, document, onApply }: Props) {
               rows={2}
               value={draft}
               maxLength={4000}
-              placeholder="напишіть, що зробити з набором"
-              disabled={busy || status.remaining === 0}
+              placeholder={spent && usage ? exhaustedHint(usage) : "напишіть, що зробити з набором"}
+              disabled={busy || spent}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
@@ -124,7 +126,7 @@ export function AssistantPanel({ api, mode, document, onApply }: Props) {
               }}
               aria-label="повідомлення помічнику"
             />
-            <button className="primary" disabled={busy || !draft.trim() || status.remaining === 0} onClick={() => void send()}>
+            <button className="primary" disabled={busy || !draft.trim() || spent} onClick={() => void send()}>
               надіслати
             </button>
           </div>

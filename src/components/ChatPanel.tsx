@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, type Api, type ChatDeckLink, type ChatMessage, type ChatPending, type ChatReply, type ChatStatus } from "../lib/api";
+import { useEffect, useRef, useState } from "react";
+import { ApiError, type AiUsage, type Api, type ChatDeckLink, type ChatMessage, type ChatPending, type ChatReply, type ChatStatus } from "../lib/api";
 import { ASK_MODES, chatPage, expired, loadAsk, pendingQuestion, saveAsk } from "../lib/chat";
 import { linkProps, type Route } from "../lib/route";
+import { exhaustedHint, useAiUsage } from "../lib/usage";
+import { AiUsageMeter } from "./AiUsageMeter";
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || import.meta.env.MODE;
 
@@ -21,20 +23,22 @@ export function useChatStatus(api: Api) {
     };
   }, [api]);
 
-  const spend = useCallback(() => setStatus((s) => (s ? { ...s, remaining: Math.max(0, s.remaining - 1) } : s)), []);
-  return { status, spend };
+  const { usage, refresh } = useAiUsage(api, status?.enabled === true);
+  return { status, usage, spend: refresh };
 }
 
 type Props = {
   api: Api;
   route: Route;
   status: ChatStatus;
+  usage: AiUsage | null;
   onSpend: () => void;
   variant: "page" | "popover";
   onClose?: () => void;
 };
 
-export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Props) {
+export function ChatPanel({ api, route, status, usage, onSpend, variant, onClose }: Props) {
+  const spent = usage?.exhausted === true;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [fresh, setFresh] = useState(false);
@@ -83,7 +87,7 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
 
   const send = async (picked?: string) => {
     const text = (picked ?? draft).trim();
-    if (!text || busy || status.remaining === 0) return;
+    if (!text || busy || spent) return;
     const local: Entry = { id: `local-${Date.now()}`, role: "user", text, createdAt: new Date().toISOString() };
     setEntries((list) => [...list, local]);
     setDraft("");
@@ -127,7 +131,8 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
       }
       setEntries((list) => list.filter((x) => x.id !== local.id));
       if (picked === undefined) setDraft(text);
-      setError(e instanceof ApiError && e.status === 503 ? "Асистент зараз недоступний. Спробуйте за хвилину." : e instanceof Error ? e.message : String(e));
+      onSpend();
+      setError(e instanceof ApiError && e.status === 503 ? "Асистент зараз недоступний. Спробуйте за хвилину." : e instanceof ApiError && e.status === 429 ? "ШІ на сьогодні вичерпано." : e instanceof Error ? e.message : String(e));
     } finally {
       stopper.current = null;
       setStep(null);
@@ -144,9 +149,10 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
       setEntries((list) => list.map((x) => (x.id === entry.id ? { ...x, pending: undefined } : x)));
       absorb(reply);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(e instanceof ApiError && e.status === 429 ? "ШІ на сьогодні вичерпано." : e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+      onSpend();
     }
   };
 
@@ -164,9 +170,7 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
       <header className="chat-head">
         <div className="chat-title">
           <strong>Асистент</strong>
-          <span className="muted small">
-            {status.remaining} з {status.daily} на сьогодні
-          </span>
+          <AiUsageMeter usage={usage} />
         </div>
         <div className="chat-tools">
           {entries.length > 0 && (
@@ -233,7 +237,7 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
             {entry.pending && <PendingAction pending={entry.pending} busy={busy} onDecide={(approve) => void decide(entry, approve)} />}
           </div>
         ))}
-        {!busy && last?.role === "assistant" && last.suggestions && last.suggestions.length > 0 && status.remaining > 0 && (
+        {!busy && last?.role === "assistant" && last.suggestions && last.suggestions.length > 0 && !spent && (
           <div className="choices chat-suggestions" aria-label="підказки">
             {last.suggestions.map((s) => (
               <button key={s} className="chip" onClick={() => void send(s)}>
@@ -262,8 +266,8 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
           rows={2}
           value={draft}
           maxLength={2000}
-          placeholder={status.remaining === 0 ? "на сьогодні повідомлення закінчились" : "повідомлення асистенту"}
-          disabled={busy || status.remaining === 0}
+          placeholder={spent && usage ? exhaustedHint(usage) : "повідомлення асистенту"}
+          disabled={busy || spent}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
@@ -274,7 +278,7 @@ export function ChatPanel({ api, route, status, onSpend, variant, onClose }: Pro
           }}
           aria-label="повідомлення асистенту"
         />
-        <button className="primary" disabled={busy || !draft.trim() || status.remaining === 0} onClick={() => void send()}>
+        <button className="primary" disabled={busy || !draft.trim() || spent} onClick={() => void send()}>
           надіслати
         </button>
       </div>
@@ -347,7 +351,7 @@ function PendingAction({ pending, busy, onDecide }: { pending: ChatPending; busy
 }
 
 export function ChatDock({ api, route }: { api: Api; route: Route }) {
-  const { status, spend } = useChatStatus(api);
+  const { status, usage, spend } = useChatStatus(api);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -364,7 +368,7 @@ export function ChatDock({ api, route }: { api: Api; route: Route }) {
 
   return (
     <div className="chat-dock" ref={root}>
-      {open && <ChatPanel api={api} route={route} status={status} onSpend={spend} variant="popover" onClose={() => setOpen(false)} />}
+      {open && <ChatPanel api={api} route={route} status={status} usage={usage} onSpend={spend} variant="popover" onClose={() => setOpen(false)} />}
       <button className="chat-toggle" aria-expanded={open} aria-label={open ? "закрити асистента" : "відкрити асистента"} onClick={() => setOpen(!open)}>
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
           <path
@@ -381,7 +385,7 @@ export function ChatDock({ api, route }: { api: Api; route: Route }) {
 }
 
 export function AssistantPage({ api, route }: { api: Api; route: Route }) {
-  const { status, spend } = useChatStatus(api);
+  const { status, usage, spend } = useChatStatus(api);
 
   return (
     <section className="stack assistant-page">
@@ -395,7 +399,7 @@ export function AssistantPage({ api, route }: { api: Api; route: Route }) {
       ) : !status.enabled ? (
         <p className="muted">Асистент зараз вимкнений.</p>
       ) : (
-        <ChatPanel api={api} route={route} status={status} onSpend={spend} variant="page" />
+        <ChatPanel api={api} route={route} status={status} usage={usage} onSpend={spend} variant="page" />
       )}
     </section>
   );
