@@ -9,7 +9,12 @@
    budget.
 4. The prompt: system instructions with the rules for the mode and the whole
    SKILL.md, a first user turn with the current document, then the chat.
-   Gemini runs in JSON mode with a schema `{reply, document|null}`.
+   Before that, invisible characters are removed (a last message that hid
+   text is refused) and Jev checks the last message for injection and for
+   being about the deck.
+   Claude Haiku answers with structured output `{reply, document|null}`;
+   Jev then checks that the reply does not reveal the instructions, and the
+   reply lists links the new document adds.
 5. A returned document is re-indented; broken JSON is dropped with a note.
 6. The panel shows the reply; when the document differs it renders a line diff
    (`lib/diff.ts`, Myers) with +/− counts and "застосувати в редакторі" /
