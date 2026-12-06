@@ -55,4 +55,5 @@ diff flags new links. Then: 16k output tokens with decks in parts, Jev-decided r
 ask modes, deck links, SSE progress with stop. Phase 4 the same day: editor on Claude Haiku
 through `claude.Generate` (Gemini fallback), Jev gate on every editor message and a leak check
 on the reply, invisible-character guard and new-link notes; `internal/textguard` shared with the
-chat. Haiku needs `document` in the schema's required list, else it sometimes drops it.
+chat. Haiku needs `document` in the schema's required list, else it sometimes drops it. First full live eval passed after rewording
+the gates; `task eval` reads the Jev key from `infra/.env`.
