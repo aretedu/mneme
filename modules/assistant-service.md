@@ -38,6 +38,9 @@ Tools, routes, limits, config: `assistant/README.md`; docs `ai-agents`, `editor-
 - Chat replies Claude writes pass a six-question Jev gate against tool facts and evidence; any
   failure, a Jev error or an over-long text shows the template instead (`usecase/gate.go`,
   `classifier/gate.go`, eval `testdata/gate.jsonl`).
+- Chat writes carry only links the user typed, pass a Jev call gate (follows, overreach, foreign)
+  and a budget of six reads and three writes; deck data reaches Claude between per-run markers
+  (`agent/links.go`, `agent/agent.go`, `testdata/calls.jsonl`, `agent/obedient_test.go`).
 
 ## Status
 MCP via go-sdk, stateless (no sampling). Editor limits are in memory per instance. Voice removed from the skill on 2026-11-29.
@@ -46,4 +49,7 @@ Chat built 2026-12-01 ([ADR-0020](../decisions/ADR-0020-assistant-chat-triage.md
 text confirmations, intent/deck resolution, help catalog (`concierge/help`), duplicates; checked
 live, full `task eval` with the real key still pending. Livelier chat the same day: 178 reply
 variants without repeats in a conversation, time-of-day and `.again` greetings, Claude-written
-replies behind the Jev gate, suggestion chips. Editor still on Gemini.
+replies behind the Jev gate, suggestion chips. Injection defence round the same night: four-question
+input battery, invisible-character guard, call gate, link block, spotlighting, run caps, editor
+diff flags new links. Then: 16k output tokens with decks in parts, Jev-decided retry on Sonnet,
+ask modes, deck links, SSE progress with stop. Editor still on Gemini.
