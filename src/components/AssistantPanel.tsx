@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Api, AssistantMessage, AssistantStatus } from "../lib/api";
 import { diffLines, diffStats, hunks } from "../lib/diff";
+import { newLinks, splitByLinks } from "../lib/links";
 
 type Props = {
   api: Api;
@@ -101,7 +102,7 @@ export function AssistantPanel({ api, mode, document, onApply }: Props) {
               </div>
             ))}
             {busy && <div className="bubble model typing">думаю…</div>}
-            {proposal !== null && <Proposal before={document} after={proposal} mode={mode} onDecide={decide} />}
+            {proposal !== null && <Proposal before={document} after={proposal} said={entries.filter((e) => e.role === "user").map((e) => e.text)} mode={mode} onDecide={decide} />}
           </div>
           {error && <p className="form-error">{error}</p>}
           <div className="assistant-input">
@@ -131,8 +132,9 @@ export function AssistantPanel({ api, mode, document, onApply }: Props) {
   );
 }
 
-function Proposal({ before, after, mode, onDecide }: { before: string; after: string; mode: "edit" | "import"; onDecide: (apply: boolean) => void }) {
+function Proposal({ before, after, said, mode, onDecide }: { before: string; after: string; said: string[]; mode: "edit" | "import"; onDecide: (apply: boolean) => void }) {
   const lines = useMemo(() => diffLines(before, after), [before, after]);
+  const fresh = useMemo(() => newLinks(before, after, said), [before, after, said]);
   const stats = diffStats(lines);
   const parts = useMemo(() => hunks(lines), [lines]);
 
@@ -143,6 +145,18 @@ function Proposal({ before, after, mode, onDecide }: { before: string; after: st
         <span className="diff-stat add">+{stats.added}</span>
         <span className="diff-stat del">−{stats.removed}</span>
       </div>
+      {fresh.length > 0 && (
+        <div className="form-error" role="alert">
+          <p>ШІ додав посилання, яких не було ні в тексті, ні у ваших повідомленнях. mneme завантажить ці адреси під час збереження, тож перевірте їх перед застосуванням:</p>
+          <ul>
+            {fresh.map((l) => (
+              <li key={l} className="mono">
+                {l}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="diff" role="table" aria-label="різниця між поточним і запропонованим JSON">
         {parts.map((part, i) => (
           <div key={i}>
@@ -152,7 +166,9 @@ function Proposal({ before, after, mode, onDecide }: { before: string; after: st
                 <span className="diff-num">{line.oldLine ?? ""}</span>
                 <span className="diff-num">{line.newLine ?? ""}</span>
                 <span className="diff-mark">{line.kind === "add" ? "+" : line.kind === "del" ? "−" : " "}</span>
-                <span className="diff-text">{line.text}</span>
+                <span className="diff-text">
+                  {line.kind === "add" ? splitByLinks(line.text, fresh).map((p, k) => (p.link ? <mark key={k}>{p.text}</mark> : p.text)) : line.text}
+                </span>
               </div>
             ))}
           </div>
