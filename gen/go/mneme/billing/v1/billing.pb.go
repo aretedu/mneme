@@ -25,8 +25,7 @@ type Entitlements struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Plan          string                 `protobuf:"bytes,1,opt,name=plan,proto3" json:"plan,omitempty"`
 	StorageBytes  int64                  `protobuf:"varint,2,opt,name=storage_bytes,json=storageBytes,proto3" json:"storage_bytes,omitempty"`
-	EditorDaily   int32                  `protobuf:"varint,3,opt,name=editor_daily,json=editorDaily,proto3" json:"editor_daily,omitempty"`
-	ChatDaily     int32                  `protobuf:"varint,4,opt,name=chat_daily,json=chatDaily,proto3" json:"chat_daily,omitempty"`
+	AiDailyMicros int64                  `protobuf:"varint,5,opt,name=ai_daily_micros,json=aiDailyMicros,proto3" json:"ai_daily_micros,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -75,16 +74,9 @@ func (x *Entitlements) GetStorageBytes() int64 {
 	return 0
 }
 
-func (x *Entitlements) GetEditorDaily() int32 {
+func (x *Entitlements) GetAiDailyMicros() int64 {
 	if x != nil {
-		return x.EditorDaily
-	}
-	return 0
-}
-
-func (x *Entitlements) GetChatDaily() int32 {
-	if x != nil {
-		return x.ChatDaily
+		return x.AiDailyMicros
 	}
 	return 0
 }
@@ -269,13 +261,12 @@ var File_mneme_billing_v1_billing_proto protoreflect.FileDescriptor
 
 const file_mneme_billing_v1_billing_proto_rawDesc = "" +
 	"\n" +
-	"\x1emneme/billing/v1/billing.proto\x12\x10mneme.billing.v1\"\x89\x01\n" +
+	"\x1emneme/billing/v1/billing.proto\x12\x10mneme.billing.v1\"\x95\x01\n" +
 	"\fEntitlements\x12\x12\n" +
 	"\x04plan\x18\x01 \x01(\tR\x04plan\x12#\n" +
-	"\rstorage_bytes\x18\x02 \x01(\x03R\fstorageBytes\x12!\n" +
-	"\feditor_daily\x18\x03 \x01(\x05R\veditorDaily\x12\x1d\n" +
-	"\n" +
-	"chat_daily\x18\x04 \x01(\x05R\tchatDaily\"1\n" +
+	"\rstorage_bytes\x18\x02 \x01(\x03R\fstorageBytes\x12&\n" +
+	"\x0fai_daily_micros\x18\x05 \x01(\x03R\raiDailyMicrosJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\feditor_dailyR\n" +
+	"chat_daily\"1\n" +
 	"\x16GetEntitlementsRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"]\n" +
 	"\x17GetEntitlementsResponse\x12B\n" +

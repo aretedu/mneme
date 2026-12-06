@@ -15,8 +15,9 @@ service UserDataService {
 message Entitlements {
   string plan = 1;
   int64 storage_bytes = 2;
-  int32 editor_daily = 3;
-  int32 chat_daily = 4;
+  reserved 3, 4;
+  reserved "editor_daily", "chat_daily";
+  int64 ai_daily_micros = 5;
 }
 
 message GetEntitlementsRequest {
