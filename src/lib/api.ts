@@ -309,6 +309,7 @@ export type AgentToken = {
 
 export type AssistantStatus = {
   enabled: boolean;
+  provider?: "claude" | "gemini";
   remaining: number;
   daily: number;
 };

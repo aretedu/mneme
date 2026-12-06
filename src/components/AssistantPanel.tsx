@@ -87,7 +87,9 @@ export function AssistantPanel({ api, mode, document, onApply }: Props) {
       {open && (
         <div className="assistant-body">
           <p className="muted small assistant-privacy">
-            Повідомлення й поточний JSON надсилаються в Google Gemini. На безкоштовному тарифі Google може використовувати їх для покращення моделей, тож не надсилайте особистого.
+            {status.provider === "gemini"
+              ? "Повідомлення й поточний JSON надсилаються в Google Gemini. На безкоштовному тарифі Google може використовувати їх для покращення моделей, тож не надсилайте особистого."
+              : "Повідомлення й поточний JSON надсилаються в Anthropic Claude, а повідомлення ще й на перевірку в Jev (TypeSafe). Вони не тренують моделі на цих даних, але все одно не надсилайте особистого."}
           </p>
           <div className="assistant-log" ref={log}>
             {entries.length === 0 && (
