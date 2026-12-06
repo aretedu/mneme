@@ -53,7 +53,9 @@ Each line is a rule, where it is enforced, and how to check it.
 10. Quota is reserved in the same transaction as the file row by a conditional `UPDATE`
     (`drive/.../queries/files.sql`, `used_bytes + size <= COALESCE(quota_bytes, plan_quota)`), so
     concurrent uploads never exceed it. The plan quota comes from billing `EntitlementService`;
-    when billing is down drive and assistant use their free defaults instead of failing. Full library → gRPC `RESOURCE_EXHAUSTED` → HTTP 507.
+    when billing is down drive and assistant use their free defaults instead of failing. The AI
+    budget is model cost per person and UTC day, checked before a request and charged after
+    every model call ([ADR-0023](../decisions/ADR-0023-ai-budget-in-model-cost.md)). Full library → gRPC `RESOURCE_EXHAUSTED` → HTTP 507.
 11. Every user input has a size limit checked before parsing; see [hostile-input](../patterns/hostile-input.md).
 
 ## Concurrency

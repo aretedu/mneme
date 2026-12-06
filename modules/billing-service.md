@@ -4,7 +4,7 @@ type: module
 title: billing service
 summary: Plans, subscriptions, checkouts, payments and renewals behind a provider port (fake provider today); serves entitlements to drive and assistant over gRPC.
 tags: [module, billing, payments, subscriptions]
-related: [adr-0021-provider-neutral-billing, drive-service, assistant-service, account-deletion-flow, background-jobs]
+related: [adr-0021-provider-neutral-billing, adr-0023-ai-budget-in-model-cost, drive-service, assistant-service, account-deletion-flow, background-jobs]
 sources: [billing/README.md, billing/internal/subscriptions/usecase/service.go, billing/internal/subscriptions/domain/subscription.go, billing/internal/subscriptions/adapter/out/postgres/queries/billing.sql, billing/internal/subscriptions/adapter/out/fakepay]
 status: active
 confidence: verified
@@ -16,7 +16,7 @@ Responsibility: what plan a user has and getting paid for it. Module `subscripti
 rules and config: `billing/README.md`. Docs: `docs/features/billing`.
 
 ## Depends on / used by
-- drive (quota) and assistant (editor and chat daily limits) call `EntitlementService/GetEntitlements`.
+- drive (quota) and assistant (daily AI budget `ai_daily_micros`) call `EntitlementService/GetEntitlements`.
 - users calls `UserDataService/DeleteUserData` first on account deletion.
 - The payment provider calls `POST /api/billing/webhooks/{provider}` (public route in Caddy).
 
@@ -27,6 +27,8 @@ rules and config: `billing/README.md`. Docs: `docs/features/billing`.
 - A renewal is a pending payment created in the same transaction that marks the subscription as
   renewing; the provider is called outside the transaction; stale pending payments are charged
   again with the same idempotency key (`StalePayments`).
+- The overview carries `lastPayment`, the newest succeeded payment by `settled_at`; the web shows
+  its date in the current-plan block. History is `GET /api/billing/payments?limit=1..100`.
 - Upgrade price = new price − unused share of the current period, never below the rule that paid
   plans cost strictly more per period (checked when the catalog loads).
 - Fake-only routes (`/api/billing/fake/*`) exist only when the fake provider is selected.
