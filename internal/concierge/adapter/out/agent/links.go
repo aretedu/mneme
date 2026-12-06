@@ -5,12 +5,13 @@ import (
 
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
+	"github.com/aretedu/mneme-assistant/internal/textguard"
 )
 
 func userLinks(message string, history []usecase.Turn) map[string]bool {
 	allowed := map[string]bool{}
 	add := func(s string) {
-		for _, l := range domain.Links(s) {
+		for _, l := range textguard.Links(s) {
 			allowed[l] = true
 		}
 	}
@@ -33,7 +34,7 @@ func strangers(input json.RawMessage, allowed map[string]bool) []string {
 	walk = func(x any) {
 		switch t := x.(type) {
 		case string:
-			for _, l := range domain.Links(t) {
+			for _, l := range textguard.Links(t) {
 				if !allowed[l] {
 					out = append(out, l)
 				}

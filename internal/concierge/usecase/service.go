@@ -16,6 +16,7 @@ import (
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/help"
 	"github.com/aretedu/mneme-assistant/internal/concierge/replies"
+	"github.com/aretedu/mneme-assistant/internal/textguard"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
 
@@ -234,7 +235,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	if err := s.validate(in); err != nil {
 		return ChatOutput{}, err
 	}
-	text, hidden := domain.Unhide(strings.TrimSpace(in.Text))
+	text, hidden := textguard.Unhide(strings.TrimSpace(in.Text))
 	used, err := s.repo.CountUserMessagesSince(ctx, userID, s.dayStart())
 	if err != nil {
 		return ChatOutput{}, err

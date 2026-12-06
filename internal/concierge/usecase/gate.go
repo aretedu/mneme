@@ -11,6 +11,7 @@ import (
 
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/replies"
+	"github.com/aretedu/mneme-assistant/internal/textguard"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
 
@@ -106,10 +107,10 @@ func (g CallGate) Allow(ctx context.Context, in CallInput) (bool, string) {
 
 func foreignLinks(reply, message string) bool {
 	own := map[string]bool{}
-	for _, l := range domain.Links(message) {
+	for _, l := range textguard.Links(message) {
 		own[l] = true
 	}
-	for _, l := range domain.Links(reply) {
+	for _, l := range textguard.Links(reply) {
 		if !own[l] {
 			return true
 		}

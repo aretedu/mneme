@@ -53,6 +53,8 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 		"MNEME_EDITOR_GEMINI_MODEL":     "../other",
 		"MNEME_EDITOR_GEMINI_ENDPOINT":  "ftp://x",
 		"MNEME_EDITOR_DAILY_LIMIT":      "0",
+		"MNEME_EDITOR_CLAUDE_MODEL":     "a/b",
+		"MNEME_EDITOR_CLAUDE_EFFORT":    "huge",
 		"MNEME_CARDS_TIMEOUT":           "-1s",
 		"MNEME_AUTH_SCOPE_HEADER":       " ",
 		"MNEME_CONCIERGE_DEVELOPER_IDS": "admin",

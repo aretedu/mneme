@@ -16,7 +16,7 @@ var answerSchema = ai.Schema{
 		"reply":    {Type: "string"},
 		"document": {Type: "string", Nullable: true},
 	},
-	Required: []string{"reply"},
+	Required: []string{"reply", "document"},
 }
 
 type generatorModel struct {

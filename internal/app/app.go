@@ -10,7 +10,9 @@ import (
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
+	"github.com/aretedu/mneme-ai/claude"
 	"github.com/aretedu/mneme-ai/gemini"
+	"github.com/aretedu/mneme-ai/jev"
 	"github.com/aretedu/mneme-assistant/internal/concierge"
 	"github.com/aretedu/mneme-assistant/internal/deckops"
 	"github.com/aretedu/mneme-assistant/internal/deckops/cards"
@@ -47,8 +49,8 @@ func summary(cfg *Config) []any {
 	return []any{
 		"cards_grpc", cfg.Cards.GRPCTarget,
 		"public_origin", cfg.PublicOrigin,
-		"gemini_model", cfg.Editor.GeminiModel,
-		"editor_enabled", cfg.Editor.GeminiAPIKey != "",
+		"editor_claude_model", cfg.Editor.ClaudeModel,
+		"editor_enabled", cfg.Concierge.JevAPIKey != "" && (cfg.Editor.AnthropicAPIKey != "" || cfg.Editor.GeminiAPIKey != ""),
 		"grpc_addr", cfg.GRPC.Addr,
 		"concierge_classifier", cfg.Concierge.JevAPIKey != "",
 		"concierge_actions", cfg.Concierge.AnthropicAPIKey != "",
@@ -85,15 +87,31 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	})
 
 	var model editor.Model
-	if cfg.Editor.GeminiAPIKey != "" {
+	var provider string
+	switch {
+	case cfg.Editor.AnthropicAPIKey != "":
+		provider = "claude"
+		model = editor.FromGenerator(claude.New(claude.Config{
+			APIKey:  cfg.Editor.AnthropicAPIKey,
+			Model:   cfg.Editor.ClaudeModel,
+			Effort:  cfg.Editor.ClaudeEffort,
+			Timeout: cfg.Editor.Timeout,
+			Retries: 1,
+		}), cfg.Editor.MaxOutputTokens)
+	case cfg.Editor.GeminiAPIKey != "":
+		provider = "gemini"
 		model = editor.FromGenerator(gemini.New(gemini.Config{
 			Endpoint: cfg.Editor.GeminiEndpoint,
 			APIKey:   cfg.Editor.GeminiAPIKey,
 			Model:    cfg.Editor.GeminiModel,
 			Timeout:  cfg.Editor.Timeout,
 		}), cfg.Editor.MaxOutputTokens)
-	} else {
-		slog.WarnContext(ctx, "editor assistant disabled: no gemini api key")
+	}
+	if cfg.Concierge.JevAPIKey == "" {
+		model = nil
+		slog.WarnContext(ctx, "editor assistant disabled: no jev api key")
+	} else if model == nil {
+		slog.WarnContext(ctx, "editor assistant disabled: no anthropic or gemini api key")
 	}
 	editorService := editor.NewService(model, skillModule.Markdown(), editor.Limits{
 		Daily:          cfg.Editor.DailyLimit,
@@ -101,7 +119,15 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		MaxDocument:    cfg.Editor.MaxDocumentBytes,
 		MaxMessages:    30,
 		MaxMessageText: 4000,
-	}, limits.allowance(editorDaily, cfg.Editor.DailyLimit), time.Now)
+	}, limits.allowance(editorDaily, cfg.Editor.DailyLimit), time.Now).WithProvider(provider)
+	if cfg.Concierge.JevAPIKey != "" {
+		editorService.WithGuard(editor.NewJevGuard(jev.New(jev.Config{
+			Endpoint: cfg.Concierge.JevEndpoint,
+			APIKey:   cfg.Concierge.JevAPIKey,
+			Model:    cfg.Concierge.JevModel,
+			Timeout:  cfg.Concierge.JevTimeout,
+		})), editor.DefaultThresholds)
+	}
 	conciergePool, err := rt.Postgres(ctx, "concierge", cfg.Concierge.DatabaseURL)
 	if err != nil {
 		return service.App{}, err

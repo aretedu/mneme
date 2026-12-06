@@ -120,6 +120,7 @@ func TestValidation(t *testing.T) {
 func TestDisabledWithoutModel(t *testing.T) {
 	svc := editor.NewService(nil, "", limits, nil, time.Now)
 	require.False(t, svc.Enabled())
+	require.Empty(t, svc.WithProvider("claude").Provider())
 	_, err := svc.Ask(context.Background(), uuid.NewV7(), ask("x"))
 	require.ErrorIs(t, err, editor.ErrDisabled)
 }

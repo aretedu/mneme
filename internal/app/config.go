@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -37,6 +38,9 @@ type AgentConfig struct {
 }
 
 type EditorConfig struct {
+	AnthropicAPIKey  string        `env:"ANTHROPIC_API_KEY"`
+	ClaudeModel      string        `env:"CLAUDE_MODEL" envDefault:"claude-haiku-5-5"`
+	ClaudeEffort     string        `env:"CLAUDE_EFFORT" envDefault:"medium"`
 	GeminiAPIKey     string        `env:"GEMINI_API_KEY"`
 	GeminiModel      string        `env:"GEMINI_MODEL" envDefault:"gemini-2.5-flash"`
 	GeminiEndpoint   string        `env:"GEMINI_ENDPOINT" envDefault:"https://generativelanguage.googleapis.com"`
@@ -79,6 +83,8 @@ func (c AgentConfig) Validate() error {
 	return nil
 }
 
+var editorEfforts = []string{"low", "medium", "high", "xhigh", "max"}
+
 func (c EditorConfig) Validate() error {
 	var errs []error
 	if c.Timeout <= 0 {
@@ -92,6 +98,12 @@ func (c EditorConfig) Validate() error {
 	}
 	if strings.TrimSpace(c.GeminiModel) == "" || strings.ContainsAny(c.GeminiModel, "/?#: ") {
 		errs = append(errs, errors.New("gemini model is invalid"))
+	}
+	if strings.TrimSpace(c.ClaudeModel) == "" || strings.ContainsAny(c.ClaudeModel, "/?#: ") {
+		errs = append(errs, errors.New("claude model is invalid"))
+	}
+	if !slices.Contains(editorEfforts, c.ClaudeEffort) {
+		errs = append(errs, errors.New("claude effort must be low, medium, high, xhigh or max"))
 	}
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("editor config: %w", err)

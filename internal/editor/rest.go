@@ -28,9 +28,10 @@ func (h *Handler) Routes(mux Router) {
 }
 
 type statusResponse struct {
-	Enabled   bool `json:"enabled"`
-	Remaining int  `json:"remaining"`
-	Daily     int  `json:"daily"`
+	Enabled   bool   `json:"enabled"`
+	Provider  string `json:"provider,omitempty"`
+	Remaining int    `json:"remaining"`
+	Daily     int    `json:"daily"`
 }
 
 func (h *Handler) status(w http.ResponseWriter, r *http.Request) error {
@@ -38,7 +39,7 @@ func (h *Handler) status(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, statusResponse{Enabled: h.service.Enabled(), Remaining: h.service.Remaining(r.Context(), userID), Daily: h.service.Daily(r.Context(), userID)})
+	return httpx.WriteJSON(w, http.StatusOK, statusResponse{Enabled: h.service.Enabled(), Provider: h.service.Provider(), Remaining: h.service.Remaining(r.Context(), userID), Daily: h.service.Daily(r.Context(), userID)})
 }
 
 type messageBody struct {

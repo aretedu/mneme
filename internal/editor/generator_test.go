@@ -23,7 +23,7 @@ func TestGeneratorModelMapsAnswerAndRoles(t *testing.T) {
 	p := gen.Received[0]
 	require.Equal(t, ai.RoleAssistant, p.Turns[1].Role)
 	require.Equal(t, 100, p.MaxTokens)
-	require.Equal(t, []string{"reply"}, p.Schema.Required)
+	require.Equal(t, []string{"reply", "document"}, p.Schema.Required)
 }
 
 func TestGeneratorModelMapsFailures(t *testing.T) {
