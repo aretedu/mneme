@@ -23,7 +23,9 @@ type identityAccounts struct {
 
 var _ identityusecase.Accounts = identityAccounts{}
 
-func (a identityAccounts) SignIn(ctx context.Context, provider string, profile identityusecase.Profile) (uuid.UUID, error) {
+func (a identityAccounts) SignIn(
+	ctx context.Context, provider string, profile identityusecase.Profile,
+) (uuid.UUID, error) {
 	user, err := a.accounts.SignIn(ctx, accountsdomain.ExternalProfile{
 		Provider: provider,
 		Subject:  profile.Subject,

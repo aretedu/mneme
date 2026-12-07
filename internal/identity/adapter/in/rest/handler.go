@@ -126,7 +126,9 @@ func (h *Handler) status(w http.ResponseWriter, r *http.Request) error {
 
 	h.setCookie(w, token, expiresAt)
 
-	return httpx.WriteJSON(w, http.StatusOK, statusResponse{Authenticated: true, UserID: &userID, ExpiresAt: &expiresAt})
+	return httpx.WriteJSON(w, http.StatusOK, statusResponse{
+		Authenticated: true, UserID: &userID, ExpiresAt: &expiresAt,
+	})
 }
 
 func (h *Handler) session(w http.ResponseWriter, r *http.Request) error {

@@ -48,7 +48,9 @@ type renameRequest struct {
 }
 
 func toResponse(user domain.User) userResponse {
-	return userResponse{ID: user.ID, DisplayName: user.DisplayName, AvatarURL: user.AvatarURL, CreatedAt: user.CreatedAt}
+	return userResponse{
+		ID: user.ID, DisplayName: user.DisplayName, AvatarURL: user.AvatarURL, CreatedAt: user.CreatedAt,
+	}
 }
 
 func (h *Handler) me(w http.ResponseWriter, r *http.Request) error {

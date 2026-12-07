@@ -18,10 +18,16 @@ import (
 const instrumentation = "github.com/aretedu/mneme-users/internal/identity"
 
 var (
-	tracer         = telemetry.Tracer(instrumentation)
-	loginOutcomes  = telemetry.Counter(instrumentation, "mneme.identity.logins", "{login}", "Completed sign-in attempts by outcome")
-	authOutcomes   = telemetry.Counter(instrumentation, "mneme.identity.authentications", "{request}", "Session checks by outcome")
-	sessionsClosed = telemetry.Counter(instrumentation, "mneme.identity.logouts", "{session}", "Sessions closed by logout")
+	tracer        = telemetry.Tracer(instrumentation)
+	loginOutcomes = telemetry.Counter(
+		instrumentation, "mneme.identity.logins", "{login}", "Completed sign-in attempts by outcome",
+	)
+	authOutcomes = telemetry.Counter(
+		instrumentation, "mneme.identity.authentications", "{request}", "Session checks by outcome",
+	)
+	sessionsClosed = telemetry.Counter(
+		instrumentation, "mneme.identity.logouts", "{session}", "Sessions closed by logout",
+	)
 )
 
 type Service struct {
@@ -33,8 +39,12 @@ type Service struct {
 	settings Settings
 }
 
-func NewService(repo Repository, provider Provider, accounts Accounts, clock Clock, secret Secrets, settings Settings) *Service {
-	return &Service{repo: repo, provider: provider, accounts: accounts, clock: clock, secret: secret, settings: settings}
+func NewService(
+	repo Repository, provider Provider, accounts Accounts, clock Clock, secret Secrets, settings Settings,
+) *Service {
+	return &Service{
+		repo: repo, provider: provider, accounts: accounts, clock: clock, secret: secret, settings: settings,
+	}
 }
 
 func (s *Service) now() time.Time {
@@ -76,7 +86,9 @@ func (s *Service) Complete(ctx context.Context, state, code string) (_ Completed
 			outcome = "error"
 		}
 
-		loginOutcomes.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.provider", s.provider.Name()), attribute.String("mneme.outcome", outcome)))
+		loginOutcomes.Add(ctx, 1, metric.WithAttributes(
+			attribute.String("mneme.provider", s.provider.Name()), attribute.String("mneme.outcome", outcome),
+		))
 		telemetry.End(span, err)
 	}()
 

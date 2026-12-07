@@ -38,7 +38,9 @@ func (s *Server) GetUser(ctx context.Context, req *usersv1.GetUserRequest) (*use
 	return &usersv1.GetUserResponse{User: toProto(user)}, nil
 }
 
-func (s *Server) BatchGetUsers(ctx context.Context, req *usersv1.BatchGetUsersRequest) (*usersv1.BatchGetUsersResponse, error) {
+func (s *Server) BatchGetUsers(
+	ctx context.Context, req *usersv1.BatchGetUsersRequest,
+) (*usersv1.BatchGetUsersResponse, error) {
 	ids := make([]uuid.UUID, 0, len(req.GetIds()))
 	for _, raw := range req.GetIds() {
 		id, err := parseID(raw)

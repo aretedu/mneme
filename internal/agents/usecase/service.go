@@ -26,8 +26,12 @@ const (
 )
 
 var (
-	issued   = telemetry.Counter(instrumentation, "mneme.agents.tokens_issued", "{token}", "Agent tokens issued by kind and grant")
-	verified = telemetry.Counter(instrumentation, "mneme.agents.verifications", "{request}", "Agent token checks by outcome")
+	issued = telemetry.Counter(
+		instrumentation, "mneme.agents.tokens_issued", "{token}", "Agent tokens issued by kind and grant",
+	)
+	verified = telemetry.Counter(
+		instrumentation, "mneme.agents.verifications", "{request}", "Agent token checks by outcome",
+	)
 )
 
 type OAuthError struct {
@@ -54,7 +58,9 @@ func (e *RedirectError) Error() string {
 }
 
 func (e *RedirectError) Location(issuer string) string {
-	return withQuery(e.RedirectURI, url.Values{"error": {e.Err.Code}, "error_description": {e.Err.Description}, "state": {e.State}, "iss": {issuer}})
+	return withQuery(e.RedirectURI, url.Values{
+		"error": {e.Err.Code}, "error_description": {e.Err.Description}, "state": {e.State}, "iss": {issuer},
+	})
 }
 
 type Service struct {
@@ -79,7 +85,9 @@ func (s *Service) Register(ctx context.Context, name string, redirectURIs []stri
 	}
 
 	if len(redirectURIs) == 0 || len(redirectURIs) > domain.MaxRedirectURIs {
-		return domain.Client{}, oauthError("invalid_redirect_uri", fmt.Sprintf("between 1 and %d redirect uris are required", domain.MaxRedirectURIs))
+		return domain.Client{}, oauthError(
+			"invalid_redirect_uri", fmt.Sprintf("between 1 and %d redirect uris are required", domain.MaxRedirectURIs),
+		)
 	}
 
 	for _, raw := range redirectURIs {
@@ -165,10 +173,15 @@ func (s *Service) Pending(ctx context.Context, id string) (Pending, error) {
 		return Pending{}, err
 	}
 
-	return Pending{ID: request.ID, ClientName: client.Name, RedirectHost: redirectHost(request.RedirectURI), Scope: request.Scope, ExpiresAt: request.ExpiresAt}, nil
+	return Pending{
+		ID: request.ID, ClientName: client.Name, RedirectHost: redirectHost(request.RedirectURI),
+		Scope: request.Scope, ExpiresAt: request.ExpiresAt,
+	}, nil
 }
 
-func (s *Service) Decide(ctx context.Context, userID uuid.UUID, id string, approve bool, scope domain.Scope) (string, error) {
+func (s *Service) Decide(
+	ctx context.Context, userID uuid.UUID, id string, approve bool, scope domain.Scope,
+) (string, error) {
 	request, err := s.repo.TakeRequest(ctx, id, s.now())
 	if err != nil {
 		return "", err
@@ -176,7 +189,12 @@ func (s *Service) Decide(ctx context.Context, userID uuid.UUID, id string, appro
 
 	if !approve {
 		slog.InfoContext(ctx, "oauth access denied", "client_id", request.ClientID)
-		return (&RedirectError{RedirectURI: request.RedirectURI, State: request.State, Err: oauthError("access_denied", "the user denied access")}).Location(s.settings.Issuer), nil
+		denied := &RedirectError{
+			RedirectURI: request.RedirectURI, State: request.State,
+			Err: oauthError("access_denied", "the user denied access"),
+		}
+
+		return denied.Location(s.settings.Issuer), nil
 	}
 
 	if !request.Scope.Allows(scope) {
@@ -275,10 +293,14 @@ func (s *Service) exchangeCode(ctx context.Context, req TokenRequest) (Issued, e
 		return Issued{}, fmt.Errorf("save token: %w", err)
 	}
 
-	issued.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.kind", "oauth"), attribute.String("mneme.grant", "authorization_code")))
+	issued.Add(ctx, 1, metric.WithAttributes(
+		attribute.String("mneme.kind", "oauth"), attribute.String("mneme.grant", "authorization_code"),
+	))
 	slog.InfoContext(ctx, "oauth token issued", "client_id", client.ID, "token_id", token.ID.String())
 
-	return Issued{AccessToken: access, RefreshToken: refresh, ExpiresIn: int(s.settings.AccessTTL.Seconds()), Scope: token.Scope}, nil
+	return Issued{
+		AccessToken: access, RefreshToken: refresh, ExpiresIn: int(s.settings.AccessTTL.Seconds()), Scope: token.Scope,
+	}, nil
 }
 
 func (s *Service) refresh(ctx context.Context, req TokenRequest) (Issued, error) {
@@ -321,9 +343,13 @@ func (s *Service) refresh(ctx context.Context, req TokenRequest) (Issued, error)
 		return Issued{}, fmt.Errorf("rotate token: %w", err)
 	}
 
-	issued.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.kind", "oauth"), attribute.String("mneme.grant", "refresh_token")))
+	issued.Add(ctx, 1, metric.WithAttributes(
+		attribute.String("mneme.kind", "oauth"), attribute.String("mneme.grant", "refresh_token"),
+	))
 
-	return Issued{AccessToken: access, RefreshToken: refresh, ExpiresIn: int(s.settings.AccessTTL.Seconds()), Scope: token.Scope}, nil
+	return Issued{
+		AccessToken: access, RefreshToken: refresh, ExpiresIn: int(s.settings.AccessTTL.Seconds()), Scope: token.Scope,
+	}, nil
 }
 
 func (s *Service) Revoke(ctx context.Context, secret string) error {
@@ -373,7 +399,9 @@ func (s *Service) Verify(ctx context.Context, bearer string) (domain.Principal, 
 	return domain.Principal{UserID: token.UserID, Scope: token.Scope, TokenID: token.ID}, nil
 }
 
-func (s *Service) CreatePersonal(ctx context.Context, userID uuid.UUID, name string, scope domain.Scope) (CreatedToken, error) {
+func (s *Service) CreatePersonal(
+	ctx context.Context, userID uuid.UUID, name string, scope domain.Scope,
+) (CreatedToken, error) {
 	clean, err := domain.CleanName(name)
 	if err != nil {
 		return CreatedToken{}, err
@@ -404,7 +432,9 @@ func (s *Service) CreatePersonal(ctx context.Context, userID uuid.UUID, name str
 		return CreatedToken{}, fmt.Errorf("save token: %w", err)
 	}
 
-	issued.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.kind", "personal"), attribute.String("mneme.grant", "manual")))
+	issued.Add(ctx, 1, metric.WithAttributes(
+		attribute.String("mneme.kind", "personal"), attribute.String("mneme.grant", "manual"),
+	))
 	slog.InfoContext(ctx, "personal access token created", "token_id", token.ID.String(), "scope", string(scope))
 
 	return CreatedToken{Secret: secret, Token: token}, nil
@@ -433,7 +463,12 @@ func (s *Service) Forget(ctx context.Context, userID uuid.UUID) error {
 }
 
 func (s *Service) resourceMatches(resource string) bool {
-	return strings.TrimRight(resource, "/") == strings.TrimRight(s.settings.Resource, "/") || strings.TrimRight(resource, "/") == strings.TrimRight(s.settings.Issuer, "/")
+	trimmed := strings.TrimRight(resource, "/")
+
+	resourceURL := strings.TrimRight(s.settings.Resource, "/")
+	issuerURL := strings.TrimRight(s.settings.Issuer, "/")
+
+	return trimmed == resourceURL || trimmed == issuerURL
 }
 
 func redirectHost(raw string) string {

@@ -37,7 +37,10 @@ func New(cfg config.Config, db postgres.Querier, accounts usecase.Accounts, user
 	return NewWith(cfg, postgres.NewRepository(db), provider, accounts, userHeader, time.Now, rand.Text), nil
 }
 
-func NewWith(cfg config.Config, repo usecase.Repository, provider usecase.Provider, accounts usecase.Accounts, userHeader string, clock usecase.Clock, secret usecase.Secrets) *Module {
+func NewWith(
+	cfg config.Config, repo usecase.Repository, provider usecase.Provider, accounts usecase.Accounts,
+	userHeader string, clock usecase.Clock, secret usecase.Secrets,
+) *Module {
 	service := usecase.NewService(repo, provider, accounts, clock, secret, usecase.Settings{
 		SessionTTL: cfg.SessionTTL,
 		RenewAfter: cfg.SessionRenewAfter,

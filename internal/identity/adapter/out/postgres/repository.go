@@ -104,7 +104,9 @@ func (r *Repository) FindSession(ctx context.Context, tokenHash []byte) (domain.
 }
 
 func (r *Repository) TouchSession(ctx context.Context, tokenHash []byte, lastSeenAt, expiresAt time.Time) error {
-	affected, err := r.queries.TouchSession(ctx, dbgen.TouchSessionParams{TokenHash: tokenHash, LastSeenAt: lastSeenAt, ExpiresAt: expiresAt})
+	affected, err := r.queries.TouchSession(ctx, dbgen.TouchSessionParams{
+		TokenHash: tokenHash, LastSeenAt: lastSeenAt, ExpiresAt: expiresAt,
+	})
 	if err != nil {
 		return fmt.Errorf("update session: %w", err)
 	}

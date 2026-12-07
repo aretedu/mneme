@@ -23,7 +23,12 @@ type Store struct {
 var _ usecase.Repository = (*Store)(nil)
 
 func New() *Store {
-	return &Store{clients: map[string]domain.Client{}, requests: map[string]domain.Request{}, codes: map[string]domain.Code{}, tokens: map[uuid.UUID]domain.Token{}}
+	return &Store{
+		clients:  map[string]domain.Client{},
+		requests: map[string]domain.Request{},
+		codes:    map[string]domain.Code{},
+		tokens:   map[uuid.UUID]domain.Token{},
+	}
 }
 
 func (m *Store) InsertClient(_ context.Context, c domain.Client) error {

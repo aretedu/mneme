@@ -76,7 +76,9 @@ func (h *OAuthHandler) limited(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !h.limiter.Allow(clientIP(r)) {
 			w.Header().Set("Retry-After", "60")
-			writeOAuthError(w, http.StatusTooManyRequests, &usecase.OAuthError{Code: "slow_down", Description: "too many requests, try again in a minute"})
+			writeOAuthError(w, http.StatusTooManyRequests, &usecase.OAuthError{
+				Code: "slow_down", Description: "too many requests, try again in a minute",
+			})
 
 			return
 		}
@@ -182,13 +184,20 @@ type registerResponse struct {
 func (h *OAuthHandler) register(w http.ResponseWriter, r *http.Request) {
 	req, err := httpx.DecodeJSON[registerRequest](w, r, h.opts.MaxBody)
 	if err != nil {
-		writeOAuthError(w, http.StatusBadRequest, &usecase.OAuthError{Code: "invalid_client_metadata", Description: "the body must be a JSON client registration"})
+		writeOAuthError(w, http.StatusBadRequest, &usecase.OAuthError{
+			Code: "invalid_client_metadata", Description: "the body must be a JSON client registration",
+		})
+
 		return
 	}
 
 	for _, grant := range req.GrantTypes {
 		if grant != "authorization_code" && grant != "refresh_token" {
-			writeOAuthError(w, http.StatusBadRequest, &usecase.OAuthError{Code: "invalid_client_metadata", Description: "only authorization_code and refresh_token grants are supported"})
+			writeOAuthError(w, http.StatusBadRequest, &usecase.OAuthError{
+				Code:        "invalid_client_metadata",
+				Description: "only authorization_code and refresh_token grants are supported",
+			})
+
 			return
 		}
 	}
@@ -201,7 +210,9 @@ func (h *OAuthHandler) register(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		slog.ErrorContext(r.Context(), "client registration failed", "err", err)
-		writeOAuthError(w, http.StatusInternalServerError, &usecase.OAuthError{Code: "server_error", Description: "registration failed"})
+		writeOAuthError(w, http.StatusInternalServerError, &usecase.OAuthError{
+			Code: "server_error", Description: "registration failed",
+		})
 
 		return
 	}
@@ -238,7 +249,9 @@ func (h *OAuthHandler) authorize(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if oauthErr, ok := errors.AsType[*usecase.OAuthError](err); ok {
-		http.Redirect(w, r, h.opts.Issuer+"/connect?"+url.Values{"error": {oauthErr.Code}, "error_description": {oauthErr.Description}}.Encode(), http.StatusFound)
+		query := url.Values{"error": {oauthErr.Code}, "error_description": {oauthErr.Description}}.Encode()
+		http.Redirect(w, r, h.opts.Issuer+"/connect?"+query, http.StatusFound)
+
 		return
 	}
 
@@ -266,7 +279,10 @@ func (h *OAuthHandler) token(w http.ResponseWriter, r *http.Request) {
 
 	r.Body = http.MaxBytesReader(w, r.Body, h.opts.MaxBody)
 	if err := r.ParseForm(); err != nil {
-		writeOAuthError(w, http.StatusBadRequest, &usecase.OAuthError{Code: "invalid_request", Description: "the body must be application/x-www-form-urlencoded"})
+		writeOAuthError(w, http.StatusBadRequest, &usecase.OAuthError{
+			Code: "invalid_request", Description: "the body must be application/x-www-form-urlencoded",
+		})
+
 		return
 	}
 
@@ -288,7 +304,9 @@ func (h *OAuthHandler) token(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		slog.ErrorContext(r.Context(), "token exchange failed", "err", err)
-		writeOAuthError(w, http.StatusInternalServerError, &usecase.OAuthError{Code: "server_error", Description: "token exchange failed"})
+		writeOAuthError(w, http.StatusInternalServerError, &usecase.OAuthError{
+			Code: "server_error", Description: "token exchange failed",
+		})
 
 		return
 	}
@@ -305,13 +323,18 @@ func (h *OAuthHandler) token(w http.ResponseWriter, r *http.Request) {
 func (h *OAuthHandler) revoke(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, h.opts.MaxBody)
 	if err := r.ParseForm(); err != nil {
-		writeOAuthError(w, http.StatusBadRequest, &usecase.OAuthError{Code: "invalid_request", Description: "the body must be application/x-www-form-urlencoded"})
+		writeOAuthError(w, http.StatusBadRequest, &usecase.OAuthError{
+			Code: "invalid_request", Description: "the body must be application/x-www-form-urlencoded",
+		})
+
 		return
 	}
 
 	if err := h.oauth.Revoke(r.Context(), r.PostForm.Get("token")); err != nil {
 		slog.ErrorContext(r.Context(), "token revocation failed", "err", err)
-		writeOAuthError(w, http.StatusInternalServerError, &usecase.OAuthError{Code: "server_error", Description: "revocation failed"})
+		writeOAuthError(w, http.StatusInternalServerError, &usecase.OAuthError{
+			Code: "server_error", Description: "revocation failed",
+		})
 
 		return
 	}
@@ -326,7 +349,9 @@ func (h *OAuthHandler) verify(w http.ResponseWriter, r *http.Request) {
 	challenge := `Bearer resource_metadata="` + h.opts.Issuer + `/.well-known/oauth-protected-resource"`
 	if !ok || bearer == "" {
 		w.Header().Set("WWW-Authenticate", challenge)
-		writeOAuthError(w, http.StatusUnauthorized, &usecase.OAuthError{Code: "invalid_token", Description: "an access token is required"})
+		writeOAuthError(w, http.StatusUnauthorized, &usecase.OAuthError{
+			Code: "invalid_token", Description: "an access token is required",
+		})
 
 		return
 	}
@@ -334,14 +359,18 @@ func (h *OAuthHandler) verify(w http.ResponseWriter, r *http.Request) {
 	principal, err := h.oauth.Verify(r.Context(), bearer)
 	if errors.Is(err, domain.ErrUnauthorized) {
 		w.Header().Set("WWW-Authenticate", challenge+`, error="invalid_token"`)
-		writeOAuthError(w, http.StatusUnauthorized, &usecase.OAuthError{Code: "invalid_token", Description: domain.ErrUnauthorized.Error()})
+		writeOAuthError(w, http.StatusUnauthorized, &usecase.OAuthError{
+			Code: "invalid_token", Description: domain.ErrUnauthorized.Error(),
+		})
 
 		return
 	}
 
 	if err != nil {
 		slog.ErrorContext(r.Context(), "agent token check failed", "err", err)
-		writeOAuthError(w, http.StatusInternalServerError, &usecase.OAuthError{Code: "server_error", Description: "token check failed"})
+		writeOAuthError(w, http.StatusInternalServerError, &usecase.OAuthError{
+			Code: "server_error", Description: "token check failed",
+		})
 
 		return
 	}

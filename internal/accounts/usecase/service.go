@@ -20,8 +20,10 @@ const instrumentation = "github.com/aretedu/mneme-users/internal/accounts"
 var (
 	tracer       = telemetry.Tracer(instrumentation)
 	usersCreated = telemetry.Counter(instrumentation, "mneme.users.created", "{user}", "Users created on first sign-in")
-	usersDeleted = telemetry.Counter(instrumentation, "mneme.users.deleted", "{user}", "Users who deleted their account")
-	signIns      = telemetry.Counter(instrumentation, "mneme.users.sign_ins", "{sign_in}", "Successful sign-ins")
+	usersDeleted = telemetry.Counter(
+		instrumentation, "mneme.users.deleted", "{user}", "Users who deleted their account",
+	)
+	signIns = telemetry.Counter(instrumentation, "mneme.users.sign_ins", "{sign_in}", "Successful sign-ins")
 )
 
 type Service struct {
@@ -54,7 +56,9 @@ func (s *Service) SignIn(ctx context.Context, profile domain.ExternalProfile) (_
 	}
 
 	span.SetAttributes(attribute.Bool("mneme.user_created", created))
-	signIns.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.provider", profile.Provider), attribute.Bool("mneme.new_user", created)))
+	signIns.Add(ctx, 1, metric.WithAttributes(
+		attribute.String("mneme.provider", profile.Provider), attribute.Bool("mneme.new_user", created),
+	))
 
 	if created {
 		usersCreated.Add(ctx, 1)

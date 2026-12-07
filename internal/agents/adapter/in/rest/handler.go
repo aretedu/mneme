@@ -66,7 +66,10 @@ func (h *Handler) pending(w http.ResponseWriter, r *http.Request) error {
 
 	w.Header().Set("Cache-Control", "no-store")
 
-	return httpx.WriteJSON(w, http.StatusOK, pendingResponse{ID: p.ID, ClientName: p.ClientName, RedirectHost: p.RedirectHost, Scope: string(p.Scope), ExpiresAt: p.ExpiresAt})
+	return httpx.WriteJSON(w, http.StatusOK, pendingResponse{
+		ID: p.ID, ClientName: p.ClientName, RedirectHost: p.RedirectHost,
+		Scope: string(p.Scope), ExpiresAt: p.ExpiresAt,
+	})
 }
 
 type decideRequest struct {
@@ -118,7 +121,10 @@ type tokenItem struct {
 }
 
 func toItem(t domain.Token) tokenItem {
-	item := tokenItem{ID: t.ID, Kind: string(t.Kind), Name: t.Name, Scope: string(t.Scope), Prefix: t.Prefix, CreatedAt: t.CreatedAt, LastUsedAt: t.LastUsedAt}
+	item := tokenItem{
+		ID: t.ID, Kind: string(t.Kind), Name: t.Name, Scope: string(t.Scope), Prefix: t.Prefix,
+		CreatedAt: t.CreatedAt, LastUsedAt: t.LastUsedAt,
+	}
 	if t.Kind == domain.OAuth {
 		item.ExpiresAt = t.RefreshExpiresAt
 	}

@@ -165,7 +165,9 @@ func CleanName(raw string) (string, error) {
 	return name, nil
 }
 
-var blockedSchemes = []string{"javascript", "data", "file", "vbscript", "about", "blob", "filesystem", "ftp", "ws", "wss"}
+var blockedSchemes = []string{
+	"javascript", "data", "file", "vbscript", "about", "blob", "filesystem", "ftp", "ws", "wss",
+}
 
 var schemePattern = regexp.MustCompile(`^[a-z][a-z0-9+.-]{1,63}$`)
 

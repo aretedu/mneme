@@ -86,7 +86,9 @@ func (r *Repository) Create(ctx context.Context, user domain.User, identity doma
 }
 
 func (r *Repository) TouchIdentity(ctx context.Context, provider, subject, email string, at time.Time) error {
-	affected, err := r.queries.TouchIdentity(ctx, dbgen.TouchIdentityParams{Provider: provider, Subject: subject, Email: email, LastSignInAt: at})
+	affected, err := r.queries.TouchIdentity(ctx, dbgen.TouchIdentityParams{
+		Provider: provider, Subject: subject, Email: email, LastSignInAt: at,
+	})
 	if err != nil {
 		return fmt.Errorf("update identity: %w", err)
 	}

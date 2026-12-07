@@ -47,7 +47,9 @@ func (c Config) Validate() error {
 		errs = append(errs, errors.New("google client secret is required"))
 	}
 
-	for name, d := range map[string]time.Duration{"session ttl": c.SessionTTL, "session renew after": c.SessionRenewAfter, "login ttl": c.LoginTTL} {
+	for name, d := range map[string]time.Duration{
+		"session ttl": c.SessionTTL, "session renew after": c.SessionRenewAfter, "login ttl": c.LoginTTL,
+	} {
 		if d <= 0 {
 			errs = append(errs, fmt.Errorf("%s must be positive", name))
 		}

@@ -35,7 +35,9 @@ func notFound(err error, what string) error {
 }
 
 func (r *Repository) InsertClient(ctx context.Context, c domain.Client) error {
-	err := r.queries.InsertClient(ctx, dbgen.InsertClientParams{ID: c.ID, Name: c.Name, RedirectUris: c.RedirectURIs, CreatedAt: c.CreatedAt})
+	err := r.queries.InsertClient(ctx, dbgen.InsertClientParams{
+		ID: c.ID, Name: c.Name, RedirectUris: c.RedirectURIs, CreatedAt: c.CreatedAt,
+	})
 	if err != nil {
 		return fmt.Errorf("insert client: %w", err)
 	}
@@ -49,7 +51,9 @@ func (r *Repository) GetClient(ctx context.Context, id string) (domain.Client, e
 		return domain.Client{}, notFound(err, "get client")
 	}
 
-	return domain.Client{ID: row.ID, Name: row.Name, RedirectURIs: row.RedirectUris, CreatedAt: row.CreatedAt.UTC()}, nil
+	return domain.Client{
+		ID: row.ID, Name: row.Name, RedirectURIs: row.RedirectUris, CreatedAt: row.CreatedAt.UTC(),
+	}, nil
 }
 
 func (r *Repository) DeleteStaleClients(ctx context.Context, before time.Time) error {

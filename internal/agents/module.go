@@ -30,7 +30,10 @@ func New(cfg config.Config, db postgres.Querier, publicOrigin, userHeader string
 	return NewWith(cfg, postgres.NewRepository(db), publicOrigin, userHeader, time.Now, rand.Text), nil
 }
 
-func NewWith(cfg config.Config, repo usecase.Repository, publicOrigin, userHeader string, clock usecase.Clock, secret usecase.Secrets) *Module {
+func NewWith(
+	cfg config.Config, repo usecase.Repository, publicOrigin, userHeader string,
+	clock usecase.Clock, secret usecase.Secrets,
+) *Module {
 	issuer := strings.TrimRight(publicOrigin, "/")
 	service := usecase.NewService(repo, clock, secret, usecase.Settings{
 		Issuer:          issuer,

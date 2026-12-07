@@ -92,7 +92,9 @@ func (p *Provider) Exchange(ctx context.Context, code, verifier, nonce string) (
 		return usecase.Profile{}, fmt.Errorf("read id token claims: %w", err)
 	}
 
-	return usecase.Profile{Subject: idToken.Subject, Email: claims.Email, Name: claims.Name, Picture: claims.Picture}, nil
+	return usecase.Profile{
+		Subject: idToken.Subject, Email: claims.Email, Name: claims.Name, Picture: claims.Picture,
+	}, nil
 }
 
 func (p *Provider) discover(ctx context.Context) (*oauth2.Config, *oidc.IDTokenVerifier, error) {
