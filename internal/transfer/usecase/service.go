@@ -44,15 +44,22 @@ type Service struct {
 
 var _ Transfer = (*Service)(nil)
 
-func NewService(decks Decks, cards Cards, images Images, limits format.Limits, concurrency int, waitFor time.Duration) *Service {
-	return &Service{decks: decks, cards: cards, images: images, limits: limits, slots: make(chan struct{}, max(1, concurrency)), waitFor: waitFor}
+func NewService(
+	decks Decks, cards Cards, images Images, limits format.Limits, concurrency int, waitFor time.Duration,
+) *Service {
+	return &Service{
+		decks: decks, cards: cards, images: images, limits: limits, slots: make(chan struct{}, max(1, concurrency)),
+		waitFor: waitFor,
+	}
 }
 
 func (s *Service) Limits() format.Limits {
 	return s.limits
 }
 
-func (s *Service) Import(ctx context.Context, userID uuid.UUID, raw []byte, opts ImportOptions) (_ Imported, err error) {
+func (s *Service) Import(
+	ctx context.Context, userID uuid.UUID, raw []byte, opts ImportOptions,
+) (_ Imported, err error) {
 	ctx, span := tracer.Start(ctx, "transfer.Import", trace.WithAttributes(attribute.Int("mneme.bytes", len(raw))))
 
 	defer func() {
@@ -104,7 +111,9 @@ func (s *Service) Import(ctx context.Context, userID uuid.UUID, raw []byte, opts
 
 	items := make([]NewCard, 0, len(doc.Cards))
 	for i, card := range doc.Cards {
-		items = append(items, NewCard{Title: card.Question, Content: card.Answer, Front: card.Front, Back: card.Back, Image: pictures[i]})
+		items = append(items, NewCard{
+			Title: card.Question, Content: card.Answer, Front: card.Front, Back: card.Back, Image: pictures[i],
+		})
 	}
 
 	created := existing == nil

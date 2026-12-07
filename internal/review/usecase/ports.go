@@ -99,7 +99,9 @@ type Repository interface {
 	Record(ctx context.Context, state domain.State, entry domain.LogEntry) error
 	DeleteByCards(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) error
 	CountIntroduced(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time) (int, error)
-	Daily(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time, loc *time.Location) ([]domain.DayStats, error)
+	Daily(
+		ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time, loc *time.Location,
+	) ([]domain.DayStats, error)
 	Restore(ctx context.Context, userID, cardID uuid.UUID) (bool, error)
 	Settings(ctx context.Context, userID, deckID uuid.UUID) (domain.Settings, bool, error)
 	SaveSettings(ctx context.Context, userID, deckID uuid.UUID, settings domain.Settings, at time.Time) error

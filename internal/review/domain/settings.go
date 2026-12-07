@@ -48,7 +48,9 @@ func (s Settings) Validate() error {
 	}
 
 	if s.Retention < MinRetention || s.Retention > MaxRetention {
-		return &ValidationError{Message: fmt.Sprintf("retention must be between %.2f and %.2f", MinRetention, MaxRetention)}
+		return &ValidationError{
+			Message: fmt.Sprintf("retention must be between %.2f and %.2f", MinRetention, MaxRetention),
+		}
 	}
 
 	return nil

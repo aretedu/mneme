@@ -22,13 +22,18 @@ func (s *Service) Document(ctx context.Context, userID, deckID uuid.UUID) (Docum
 	return doc, err
 }
 
-func (s *Service) PlanDocument(ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string) (Plan, error) {
+func (s *Service) PlanDocument(
+	ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string,
+) (Plan, error) {
 	plan, _, _, err := s.prepareEdit(ctx, userID, deckID, raw, version)
 	return plan, err
 }
 
-func (s *Service) ApplyDocument(ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string) (_ Plan, _ Document, err error) {
-	ctx, span := tracer.Start(ctx, "transfer.ApplyDocument", trace.WithAttributes(attribute.String("mneme.deck_id", deckID.String())))
+func (s *Service) ApplyDocument(
+	ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string,
+) (_ Plan, _ Document, err error) {
+	ctx, span := tracer.Start(ctx, "transfer.ApplyDocument",
+		trace.WithAttributes(attribute.String("mneme.deck_id", deckID.String())))
 	defer func() { telemetry.End(span, err) }()
 
 	plan, changes, edit, err := s.prepareEdit(ctx, userID, deckID, raw, version)
@@ -54,10 +59,15 @@ func (s *Service) ApplyDocument(ctx context.Context, userID, deckID uuid.UUID, r
 		}
 
 		slog.InfoContext(ctx, "deck document applied", "deck_id", deckID.String(),
-			"created", plan.Created, "updated", plan.Updated, "deleted", len(plan.Deleted), "images_removed", plan.ImagesRemoved, "images_added", plan.ImagesAdded, "renamed", plan.Renamed)
+			"created", plan.Created, "updated", plan.Updated, "deleted", len(plan.Deleted),
+			"images_removed", plan.ImagesRemoved, "images_added", plan.ImagesAdded, "renamed", plan.Renamed)
 	}
 
-	span.SetAttributes(attribute.Int("mneme.created", plan.Created), attribute.Int("mneme.updated", plan.Updated), attribute.Int("mneme.deleted", len(plan.Deleted)))
+	span.SetAttributes(
+		attribute.Int("mneme.created", plan.Created),
+		attribute.Int("mneme.updated", plan.Updated),
+		attribute.Int("mneme.deleted", len(plan.Deleted)),
+	)
 
 	_, doc, err := s.current(ctx, userID, deckID)
 	if err != nil {
@@ -106,7 +116,9 @@ func (s *Service) attach(ctx context.Context, userID uuid.UUID, changes *pending
 	return nil
 }
 
-func (s *Service) prepareEdit(ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string) (Plan, pendingChanges, format.Edit, error) {
+func (s *Service) prepareEdit(
+	ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string,
+) (Plan, pendingChanges, format.Edit, error) {
 	if version == "" {
 		return Plan{}, pendingChanges{}, format.Edit{}, ErrNoVersion
 	}
@@ -231,14 +243,19 @@ func diff(state deckState, edit format.Edit) (Plan, pendingChanges, error) {
 				changes.images = append(changes.images, pendingImage{create: len(changes.Create), ref: item.Image})
 			}
 
-			changes.Create = append(changes.Create, NewCard{Title: item.Question, Content: item.Answer, Front: item.Front, Back: item.Back})
+			changes.Create = append(changes.Create, NewCard{
+				Title: item.Question, Content: item.Answer, Front: item.Front, Back: item.Back,
+			})
 
 			continue
 		}
 
 		card, ok := byID[item.ID]
 		if !ok {
-			problems = append(problems, fmt.Sprintf("card %d: id %s is not in this deck; remove the id to add it as a new card", row, item.ID))
+			problems = append(problems, fmt.Sprintf(
+				"card %d: id %s is not in this deck; remove the id to add it as a new card", row, item.ID,
+			))
+
 			continue
 		}
 
@@ -253,8 +270,13 @@ func diff(state deckState, edit format.Edit) (Plan, pendingChanges, error) {
 			changes.images = append(changes.images, pendingImage{cardID: card.ID, ref: item.Image})
 		}
 
-		if sideChanged(item.Question, item.Front, card.Title, card.Front) || sideChanged(item.Answer, item.Back, card.Content, card.Back) {
-			changes.Update = append(changes.Update, CardEdit{ID: card.ID, Title: item.Question, Content: item.Answer, Front: item.Front, Back: item.Back})
+		questionChanged := sideChanged(item.Question, item.Front, card.Title, card.Front)
+		answerChanged := sideChanged(item.Answer, item.Back, card.Content, card.Back)
+
+		if questionChanged || answerChanged {
+			changes.Update = append(changes.Update, CardEdit{
+				ID: card.ID, Title: item.Question, Content: item.Answer, Front: item.Front, Back: item.Back,
+			})
 		} else if imageSame {
 			plan.Unchanged++
 		}

@@ -169,7 +169,9 @@ func staleQueue(cards []Card, byCard map[uuid.UUID]domain.State, limit int) Queu
 	return Queue{Items: items[:min(limit, len(items))], Due: len(items), Retired: retired}
 }
 
-func (s *Service) Answer(ctx context.Context, userID, cardID uuid.UUID, grade domain.Grade) (_ domain.State, err error) {
+func (s *Service) Answer(
+	ctx context.Context, userID, cardID uuid.UUID, grade domain.Grade,
+) (_ domain.State, err error) {
 	ctx, span := tracer.Start(ctx, "review.Answer", trace.WithAttributes(
 		attribute.String("mneme.card_id", cardID.String()),
 		attribute.String("mneme.grade", grade.String()),
@@ -303,7 +305,8 @@ func (s *Service) States(ctx context.Context, userID uuid.UUID, deckID *uuid.UUI
 }
 
 func (s *Service) Restore(ctx context.Context, userID, cardID uuid.UUID) (_ domain.State, err error) {
-	ctx, span := tracer.Start(ctx, "review.Restore", trace.WithAttributes(attribute.String("mneme.card_id", cardID.String())))
+	ctx, span := tracer.Start(ctx, "review.Restore",
+		trace.WithAttributes(attribute.String("mneme.card_id", cardID.String())))
 	defer func() { telemetry.End(span, err) }()
 
 	if _, err := s.cards.Get(ctx, userID, cardID); err != nil {
@@ -339,8 +342,11 @@ func (s *Service) Settings(ctx context.Context, userID, deckID uuid.UUID) (DeckS
 	return DeckSettings{Settings: stored, Effective: stored.Resolve(s.opts.Algorithm).Algorithm, Custom: ok}, nil
 }
 
-func (s *Service) SaveSettings(ctx context.Context, userID, deckID uuid.UUID, settings domain.Settings) (_ DeckSettings, err error) {
-	ctx, span := tracer.Start(ctx, "review.SaveSettings", trace.WithAttributes(attribute.String("mneme.algorithm", string(settings.Algorithm))))
+func (s *Service) SaveSettings(
+	ctx context.Context, userID, deckID uuid.UUID, settings domain.Settings,
+) (_ DeckSettings, err error) {
+	ctx, span := tracer.Start(ctx, "review.SaveSettings",
+		trace.WithAttributes(attribute.String("mneme.algorithm", string(settings.Algorithm))))
 	defer func() { telemetry.End(span, err) }()
 
 	if err := settings.Validate(); err != nil {

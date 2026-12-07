@@ -79,7 +79,8 @@ type Plan struct {
 }
 
 func (p Plan) Empty() bool {
-	return !p.Renamed && !p.DescriptionChanged && p.Created == 0 && p.Updated == 0 && len(p.Deleted) == 0 && p.ImagesRemoved == 0 && p.ImagesAdded == 0
+	return !p.Renamed && !p.DescriptionChanged && p.Created == 0 && p.Updated == 0 && len(p.Deleted) == 0 &&
+		p.ImagesRemoved == 0 && p.ImagesAdded == 0
 }
 
 func (p Plan) TouchesCards() bool {

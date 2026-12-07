@@ -26,7 +26,9 @@ func New(decks usecase.Decks, cards usecase.Cards, images usecase.Images, limits
 	return &Module{service: service, rest: rest.NewHandler(service, limits)}
 }
 
-func (m *Module) Import(ctx context.Context, userID uuid.UUID, raw []byte, opts usecase.ImportOptions) (usecase.Imported, error) {
+func (m *Module) Import(
+	ctx context.Context, userID uuid.UUID, raw []byte, opts usecase.ImportOptions,
+) (usecase.Imported, error) {
 	return m.service.Import(ctx, userID, raw, opts)
 }
 
@@ -34,11 +36,15 @@ func (m *Module) Document(ctx context.Context, userID, deckID uuid.UUID) (usecas
 	return m.service.Document(ctx, userID, deckID)
 }
 
-func (m *Module) PlanDocument(ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string) (usecase.Plan, error) {
+func (m *Module) PlanDocument(
+	ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string,
+) (usecase.Plan, error) {
 	return m.service.PlanDocument(ctx, userID, deckID, raw, version)
 }
 
-func (m *Module) ApplyDocument(ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string) (usecase.Plan, usecase.Document, error) {
+func (m *Module) ApplyDocument(
+	ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string,
+) (usecase.Plan, usecase.Document, error) {
 	return m.service.ApplyDocument(ctx, userID, deckID, raw, version)
 }
 

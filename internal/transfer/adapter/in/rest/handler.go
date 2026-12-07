@@ -75,7 +75,9 @@ func (h *Handler) importDeck(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return httpx.WriteJSON(w, http.StatusCreated, importedResponse{DeckID: imported.DeckID, Cards: imported.Cards, Created: imported.Created})
+	return httpx.WriteJSON(w, http.StatusCreated, importedResponse{
+		DeckID: imported.DeckID, Cards: imported.Cards, Created: imported.Created,
+	})
 }
 
 func optionalID(raw, message string) (*uuid.UUID, error) {
@@ -104,7 +106,8 @@ func (h *Handler) exportDeck(w http.ResponseWriter, r *http.Request) error {
 
 	header := w.Header()
 	header.Set("Content-Type", export.ContentType)
-	header.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": export.Filename}))
+	header.Set("Content-Disposition", mime.FormatMediaType("attachment",
+		map[string]string{"filename": export.Filename}))
 	header.Set("X-Content-Type-Options", "nosniff")
 	header.Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
@@ -214,7 +217,9 @@ func (h *Handler) applyDocument(w http.ResponseWriter, r *http.Request) error {
 
 	w.Header().Set("ETag", doc.Version)
 
-	return httpx.WriteJSON(w, http.StatusOK, appliedResponse{Plan: toPlan(plan), Document: doc.Body, Version: doc.Version})
+	return httpx.WriteJSON(w, http.StatusOK, appliedResponse{
+		Plan: toPlan(plan), Document: doc.Body, Version: doc.Version,
+	})
 }
 
 func deckRequest(r *http.Request) (uuid.UUID, uuid.UUID, error) {

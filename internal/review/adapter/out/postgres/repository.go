@@ -41,7 +41,9 @@ func (r *Repository) Find(ctx context.Context, userID, cardID uuid.UUID) (domain
 }
 
 func (r *Repository) ListByCards(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) ([]domain.State, error) {
-	rows, err := r.queries.ListReviewStatesByCards(ctx, dbgen.ListReviewStatesByCardsParams{UserID: userID, CardIds: cardIDs})
+	rows, err := r.queries.ListReviewStatesByCards(ctx, dbgen.ListReviewStatesByCardsParams{
+		UserID: userID, CardIds: cardIDs,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("select review states: %w", err)
 	}
@@ -116,10 +118,14 @@ func (r *Repository) Settings(ctx context.Context, userID, deckID uuid.UUID) (do
 		return domain.Settings{}, false, fmt.Errorf("select review settings: %w", err)
 	}
 
-	return domain.Settings{Algorithm: domain.Algorithm(row.Algorithm), RetireAfter: int(row.RetireAfter), Retention: row.Retention}, true, nil
+	return domain.Settings{
+		Algorithm: domain.Algorithm(row.Algorithm), RetireAfter: int(row.RetireAfter), Retention: row.Retention,
+	}, true, nil
 }
 
-func (r *Repository) SaveSettings(ctx context.Context, userID, deckID uuid.UUID, settings domain.Settings, at time.Time) error {
+func (r *Repository) SaveSettings(
+	ctx context.Context, userID, deckID uuid.UUID, settings domain.Settings, at time.Time,
+) error {
 	err := r.queries.UpsertReviewSettings(ctx, dbgen.UpsertReviewSettingsParams{
 		UserID:      userID,
 		DeckID:      deckID,
@@ -136,7 +142,9 @@ func (r *Repository) SaveSettings(ctx context.Context, userID, deckID uuid.UUID,
 }
 
 func (r *Repository) DeleteSettings(ctx context.Context, userID, deckID uuid.UUID) error {
-	if err := r.queries.DeleteReviewSettings(ctx, dbgen.DeleteReviewSettingsParams{UserID: userID, DeckID: deckID}); err != nil {
+	if err := r.queries.DeleteReviewSettings(ctx, dbgen.DeleteReviewSettingsParams{
+		UserID: userID, DeckID: deckID,
+	}); err != nil {
 		return fmt.Errorf("delete review settings: %w", err)
 	}
 
@@ -145,11 +153,15 @@ func (r *Repository) DeleteSettings(ctx context.Context, userID, deckID uuid.UUI
 
 func (r *Repository) DeleteByCards(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) error {
 	return r.inTx(ctx, func(q *dbgen.Queries) error {
-		if err := q.DeleteReviewStatesByCards(ctx, dbgen.DeleteReviewStatesByCardsParams{UserID: userID, CardIds: cardIDs}); err != nil {
+		if err := q.DeleteReviewStatesByCards(ctx, dbgen.DeleteReviewStatesByCardsParams{
+			UserID: userID, CardIds: cardIDs,
+		}); err != nil {
 			return fmt.Errorf("delete review states: %w", err)
 		}
 
-		if err := q.DeleteReviewLogByCards(ctx, dbgen.DeleteReviewLogByCardsParams{UserID: userID, CardIds: cardIDs}); err != nil {
+		if err := q.DeleteReviewLogByCards(ctx, dbgen.DeleteReviewLogByCardsParams{
+			UserID: userID, CardIds: cardIDs,
+		}); err != nil {
 			return fmt.Errorf("delete review log: %w", err)
 		}
 
@@ -157,8 +169,12 @@ func (r *Repository) DeleteByCards(ctx context.Context, userID uuid.UUID, cardID
 	})
 }
 
-func (r *Repository) CountIntroduced(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time) (int, error) {
-	n, err := r.queries.CountIntroducedSince(ctx, dbgen.CountIntroducedSinceParams{UserID: userID, Since: since, CardIds: cardIDs})
+func (r *Repository) CountIntroduced(
+	ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time,
+) (int, error) {
+	n, err := r.queries.CountIntroducedSince(ctx, dbgen.CountIntroducedSinceParams{
+		UserID: userID, Since: since, CardIds: cardIDs,
+	})
 	if err != nil {
 		return 0, fmt.Errorf("count introduced cards: %w", err)
 	}
@@ -166,7 +182,9 @@ func (r *Repository) CountIntroduced(ctx context.Context, userID uuid.UUID, card
 	return int(n), nil
 }
 
-func (r *Repository) Daily(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time, loc *time.Location) ([]domain.DayStats, error) {
+func (r *Repository) Daily(
+	ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID, since time.Time, loc *time.Location,
+) ([]domain.DayStats, error) {
 	if cardIDs != nil && len(cardIDs) == 0 {
 		return []domain.DayStats{}, nil
 	}
