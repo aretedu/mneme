@@ -12,7 +12,7 @@ mneme/
   drive/       drive service (files, quotas, the only S3 client)
   audio/       audio service (speech synthesis, characters, audio lessons)
   poetry/      poetry service (poems, stress marks, learning, drawings, recordings)
-  assistant/   MCP server for AI agents, SKILL.md, Gemini editor assistant
+  assistant/   MCP server for AI agents, SKILL.md, assistant chat
   billing/     billing service (plans, subscriptions, test payments, entitlements)
   web/         UI
   go.work      local workspace, outside every repo
@@ -81,7 +81,6 @@ Settings come from `.env` (ignored by git, see `.env.example`):
 | `MNEME_PUBLIC_ORIGIN` | `http://localhost` |
 | `MNEME_GOOGLE_ISSUER` | the mock provider |
 | `MNEME_GOOGLE_CLIENT_ID`, `MNEME_GOOGLE_CLIENT_SECRET` | the mock's dummy client |
-| `MNEME_GEMINI_API_KEY` | empty: the editor assistant is off; a key from Google AI Studio turns it on |
 | `MNEME_JEV_API_KEY` | empty: the assistant chat is off; a TypeSafe AI key turns on message classification |
 | `MNEME_ANTHROPIC_API_KEY` | empty: the chat still triages and escalates but cannot act on decks; an Anthropic key lets it create and edit decks and cards |
 | `MNEME_CONCIERGE_DEVELOPER_IDS` | comma-separated user ids that see the «Звернення» inbox |
