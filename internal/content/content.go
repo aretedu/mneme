@@ -94,7 +94,9 @@ func FromText(s string) Document {
 			continue
 		}
 
-		doc.Blocks = append(doc.Blocks, BlockNode{Type: BlockParagraph, Content: []Node{{Type: NodeText, Text: strings.TrimRight(line, " \t")}}})
+		doc.Blocks = append(doc.Blocks, BlockNode{
+			Type: BlockParagraph, Content: []Node{{Type: NodeText, Text: strings.TrimRight(line, " \t")}},
+		})
 	}
 
 	return doc
@@ -164,7 +166,9 @@ func Normalize(doc Document, plugins Plugins, limits Limits) (Document, error) {
 						continue
 					}
 
-					content = append(content, Node{Type: NodePlugin, Plugin: n.Plugin, Version: n.Version, Params: params})
+					content = append(content, Node{
+						Type: NodePlugin, Plugin: n.Plugin, Version: n.Version, Params: params,
+					})
 				default:
 					add("%s: type must be text or plugin", at)
 				}
@@ -190,7 +194,9 @@ func Normalize(doc Document, plugins Plugins, limits Limits) (Document, error) {
 				continue
 			}
 
-			out.Blocks = append(out.Blocks, BlockNode{Type: BlockPlugin, Plugin: b.Plugin, Version: b.Version, Params: params})
+			out.Blocks = append(out.Blocks, BlockNode{
+				Type: BlockPlugin, Plugin: b.Plugin, Version: b.Version, Params: params,
+			})
 		default:
 			add("%s: type must be paragraph or plugin", where)
 		}
@@ -209,7 +215,9 @@ func Normalize(doc Document, plugins Plugins, limits Limits) (Document, error) {
 	}
 
 	if encoded, err := json.Marshal(out); err != nil || len(encoded) > limits.MaxEncodedLen {
-		return Document{}, &Error{Problems: []string{fmt.Sprintf("content is larger than %d bytes", limits.MaxEncodedLen)}}
+		return Document{}, &Error{
+			Problems: []string{fmt.Sprintf("content is larger than %d bytes", limits.MaxEncodedLen)},
+		}
 	}
 
 	return out, nil

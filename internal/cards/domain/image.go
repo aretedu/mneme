@@ -36,7 +36,9 @@ func (e *ImageError) Is(target error) bool {
 	return target == ErrImageRejected
 }
 
-func NewImage(id, cardID, userID, fileID uuid.UUID, contentType string, width, height int, size int64, now time.Time) Image {
+func NewImage(
+	id, cardID, userID, fileID uuid.UUID, contentType string, width, height int, size int64, now time.Time,
+) Image {
 	return Image{
 		ID:          id,
 		CardID:      cardID,

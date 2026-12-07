@@ -26,7 +26,9 @@ func NewFileOwner(cards Releaser) *FileOwner {
 	return &FileOwner{cards: cards}
 }
 
-func (f *FileOwner) ReleaseFiles(ctx context.Context, req *drivev1.ReleaseFilesRequest) (*drivev1.ReleaseFilesResponse, error) {
+func (f *FileOwner) ReleaseFiles(
+	ctx context.Context, req *drivev1.ReleaseFilesRequest,
+) (*drivev1.ReleaseFilesResponse, error) {
 	ownerID, err := uuid.Parse(req.GetOwnerId())
 	if err != nil || ownerID == uuid.Nil() {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid owner id %q", req.GetOwnerId())

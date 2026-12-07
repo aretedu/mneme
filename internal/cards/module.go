@@ -25,11 +25,17 @@ type Module struct {
 	plugins content.Plugins
 }
 
-func New(cfg config.Config, db postgres.Querier, decks usecase.Decks, files usecase.Files, images usecase.ImageProcessor, plugins content.Plugins) (*Module, error) {
+func New(
+	cfg config.Config, db postgres.Querier, decks usecase.Decks, files usecase.Files, images usecase.ImageProcessor,
+	plugins content.Plugins,
+) (*Module, error) {
 	return NewWith(cfg, postgres.NewRepository(db), decks, files, images, time.Now, plugins)
 }
 
-func NewWith(cfg config.Config, repo usecase.Repository, decks usecase.Decks, files usecase.Files, images usecase.ImageProcessor, clock usecase.Clock, plugins content.Plugins) (*Module, error) {
+func NewWith(
+	cfg config.Config, repo usecase.Repository, decks usecase.Decks, files usecase.Files, images usecase.ImageProcessor,
+	clock usecase.Clock, plugins content.Plugins,
+) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -112,7 +118,8 @@ type SpokenSide struct {
 }
 
 func (m *Module) Spoken(card domain.Card) (SpokenSide, SpokenSide) {
-	return SpokenSide{Text: content.Spoken(card.Front, m.plugins)}, SpokenSide{Text: content.Spoken(card.Back, m.plugins)}
+	return SpokenSide{Text: content.Spoken(card.Front, m.plugins)},
+		SpokenSide{Text: content.Spoken(card.Back, m.plugins)}
 }
 
 func (m *Module) OnDelete(hook func(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) error) {

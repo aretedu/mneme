@@ -163,7 +163,9 @@ func (r *Repository) Delete(ctx context.Context, userID, id uuid.UUID) error {
 }
 
 func (r *Repository) DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID) error {
-	if err := r.queries.DeleteCardsByDeck(ctx, dbgen.DeleteCardsByDeckParams{UserID: userID, DeckID: deckID}); err != nil {
+	if err := r.queries.DeleteCardsByDeck(ctx, dbgen.DeleteCardsByDeckParams{
+		UserID: userID, DeckID: deckID,
+	}); err != nil {
 		return fmt.Errorf("delete deck cards: %w", err)
 	}
 
@@ -282,7 +284,9 @@ func (r *Repository) ImageFilesByDeck(ctx context.Context, userID, deckID uuid.U
 }
 
 func (r *Repository) ReleaseFiles(ctx context.Context, userID uuid.UUID, fileIDs []uuid.UUID) (int, error) {
-	released, err := r.queries.DeleteImagesByFiles(ctx, dbgen.DeleteImagesByFilesParams{UserID: userID, FileIds: fileIDs})
+	released, err := r.queries.DeleteImagesByFiles(ctx, dbgen.DeleteImagesByFilesParams{
+		UserID: userID, FileIds: fileIDs,
+	})
 	if err != nil {
 		return 0, fmt.Errorf("delete images by files: %w", err)
 	}

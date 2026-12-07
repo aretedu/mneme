@@ -22,7 +22,9 @@ const instrumentation = "github.com/aretedu/mneme-cards/internal/cards"
 var (
 	tracer       = telemetry.Tracer(instrumentation)
 	cardsCreated = telemetry.Counter(instrumentation, "mneme.cards.created", "{card}", "Cards created")
-	cardsDeleted = telemetry.Counter(instrumentation, "mneme.cards.deleted", "{card}", "Cards deleted, alone or with their deck")
+	cardsDeleted = telemetry.Counter(
+		instrumentation, "mneme.cards.deleted", "{card}", "Cards deleted, alone or with their deck",
+	)
 	imagesStored = telemetry.Counter(instrumentation, "mneme.cards.images_stored", "{image}", "Card images uploaded")
 )
 
@@ -38,11 +40,15 @@ type Service struct {
 
 var _ Cards = (*Service)(nil)
 
-func NewService(repo Repository, decks Decks, files Files, images ImageProcessor, clock Clock, plugins content.Plugins) *Service {
+func NewService(
+	repo Repository, decks Decks, files Files, images ImageProcessor, clock Clock, plugins content.Plugins,
+) *Service {
 	return &Service{repo: repo, decks: decks, files: files, images: images, clock: clock, plugins: plugins}
 }
 
-func (s *Service) build(id, userID, deckID uuid.UUID, title, body string, front, back *content.Document, now time.Time) (domain.Card, error) {
+func (s *Service) build(
+	id, userID, deckID uuid.UUID, title, body string, front, back *content.Document, now time.Time,
+) (domain.Card, error) {
 	in := CardInput{Title: title, Content: body, Front: front, Back: back}
 	if !in.Rich() {
 		return domain.NewCard(id, userID, deckID, title, body, now)
@@ -51,7 +57,9 @@ func (s *Service) build(id, userID, deckID uuid.UUID, title, body string, front,
 	return domain.NewRichCard(id, userID, deckID, in.Sides(), s.plugins, now)
 }
 
-func (s *Service) edit(card *domain.Card, deckID uuid.UUID, title, body string, front, back *content.Document, now time.Time) error {
+func (s *Service) edit(
+	card *domain.Card, deckID uuid.UUID, title, body string, front, back *content.Document, now time.Time,
+) error {
 	in := CardInput{Title: title, Content: body, Front: front, Back: back}
 	if !in.Rich() {
 		return card.Edit(deckID, title, body, now)
@@ -160,7 +168,8 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 }
 
 func (s *Service) DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID) (err error) {
-	ctx, span := tracer.Start(ctx, "cards.DeleteByDeck", trace.WithAttributes(attribute.String("mneme.deck_id", deckID.String())))
+	ctx, span := tracer.Start(ctx, "cards.DeleteByDeck",
+		trace.WithAttributes(attribute.String("mneme.deck_id", deckID.String())))
 	defer func() { telemetry.End(span, err) }()
 
 	ids, err := s.repo.ListIDsByDeck(ctx, userID, deckID)
@@ -342,7 +351,8 @@ func (s *Service) CreateMany(ctx context.Context, userID, deckID uuid.UUID, item
 
 	cards := make([]domain.Card, 0, len(items))
 	for i, item := range items {
-		card, err := s.build(uuid.NewV7(), userID, deckID, item.Title, item.Content, item.Front, item.Back, now.Add(time.Duration(i)*time.Microsecond))
+		card, err := s.build(uuid.NewV7(), userID, deckID, item.Title, item.Content, item.Front, item.Back,
+			now.Add(time.Duration(i)*time.Microsecond))
 		if err != nil {
 			return 0, &domain.ValidationError{Message: fmt.Sprintf("card %d: %s", i+1, err.Error())}
 		}
@@ -439,7 +449,8 @@ func (s *Service) ApplyDeck(ctx context.Context, userID, deckID uuid.UUID, chang
 
 	inserts := make([]domain.Card, 0, len(changes.Create))
 	for i, item := range changes.Create {
-		card, err := s.build(uuid.NewV7(), userID, deckID, item.Title, item.Content, item.Front, item.Back, now.Add(time.Duration(i)*time.Microsecond))
+		card, err := s.build(uuid.NewV7(), userID, deckID, item.Title, item.Content, item.Front, item.Back,
+			now.Add(time.Duration(i)*time.Microsecond))
 		if err != nil {
 			return err
 		}
@@ -458,7 +469,9 @@ func (s *Service) ApplyDeck(ctx context.Context, userID, deckID uuid.UUID, chang
 		}
 
 		if deleting[item.CardID] {
-			return &domain.ValidationError{Message: fmt.Sprintf("card %s is deleted and cannot take a photo", item.CardID)}
+			return &domain.ValidationError{
+				Message: fmt.Sprintf("card %s is deleted and cannot take a photo", item.CardID),
+			}
 		}
 	}
 
@@ -517,14 +530,17 @@ func (s *Service) ApplyDeck(ctx context.Context, userID, deckID uuid.UUID, chang
 	}
 
 	if len(changes.Delete) > 0 {
-		cardsDeleted.Add(ctx, int64(len(changes.Delete)), metric.WithAttributes(attribute.Bool("mneme.with_deck", false)))
+		cardsDeleted.Add(ctx, int64(len(changes.Delete)),
+			metric.WithAttributes(attribute.Bool("mneme.with_deck", false)))
 	}
 
 	if len(change.Images) > 0 {
 		imagesStored.Add(ctx, int64(len(change.Images)))
 	}
 
-	slog.InfoContext(ctx, "deck changes applied", "deck_id", deckID.String(), "created", len(inserts), "updated", len(updates), "deleted", len(changes.Delete), "images_dropped", len(files), "images_stored", len(change.Images))
+	slog.InfoContext(ctx, "deck changes applied",
+		"deck_id", deckID.String(), "created", len(inserts), "updated", len(updates), "deleted", len(changes.Delete),
+		"images_dropped", len(files), "images_stored", len(change.Images))
 
 	return nil
 }
@@ -552,7 +568,8 @@ func (s *Service) CopyDeck(ctx context.Context, fromDeckID, toUserID, toDeckID u
 	for i, card := range source {
 		front, back := card.Front, card.Back
 
-		copied, err := s.build(uuid.NewV7(), toUserID, toDeckID, card.Title, card.Content, &front, &back, now.Add(time.Duration(i)*time.Microsecond))
+		copied, err := s.build(uuid.NewV7(), toUserID, toDeckID, card.Title, card.Content, &front, &back,
+			now.Add(time.Duration(i)*time.Microsecond))
 		if err != nil {
 			return 0, err
 		}
@@ -563,7 +580,8 @@ func (s *Service) CopyDeck(ctx context.Context, fromDeckID, toUserID, toDeckID u
 				return 0, fmt.Errorf("copy image of card %s: %w", card.ID, err)
 			}
 
-			image := domain.NewImage(uuid.NewV7(), copied.ID, toUserID, fileID, card.Image.ContentType, card.Image.Width, card.Image.Height, card.Image.Size, now)
+			image := domain.NewImage(uuid.NewV7(), copied.ID, toUserID, fileID, card.Image.ContentType,
+				card.Image.Width, card.Image.Height, card.Image.Size, now)
 			stored = append(stored, fileID)
 			copied.Image = &image
 		}
@@ -580,13 +598,16 @@ func (s *Service) CopyDeck(ctx context.Context, fromDeckID, toUserID, toDeckID u
 	return len(copies), nil
 }
 
-func (s *Service) storeImage(ctx context.Context, userID uuid.UUID, card domain.Card, picture Picture) (domain.Image, error) {
+func (s *Service) storeImage(
+	ctx context.Context, userID uuid.UUID, card domain.Card, picture Picture,
+) (domain.Image, error) {
 	fileID, err := s.files.Store(ctx, userID, imageName(card), picture)
 	if err != nil {
 		return domain.Image{}, fmt.Errorf("store image: %w", err)
 	}
 
-	return domain.NewImage(uuid.NewV7(), card.ID, userID, fileID, picture.ContentType, picture.Width, picture.Height, int64(len(picture.Data)), s.now()), nil
+	return domain.NewImage(uuid.NewV7(), card.ID, userID, fileID, picture.ContentType, picture.Width, picture.Height,
+		int64(len(picture.Data)), s.now()), nil
 }
 
 func imageName(card domain.Card) string {

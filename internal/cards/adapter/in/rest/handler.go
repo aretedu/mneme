@@ -138,7 +138,8 @@ func (h *Handler) putImage(w http.ResponseWriter, r *http.Request) error {
 
 	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if !imageTypes[mediaType] {
-		return httpx.NewError(http.StatusUnsupportedMediaType, "content type must be image/jpeg, image/png or image/webp")
+		return httpx.NewError(http.StatusUnsupportedMediaType,
+			"content type must be image/jpeg, image/png or image/webp")
 	}
 
 	if r.ContentLength > h.maxImageBytes {
