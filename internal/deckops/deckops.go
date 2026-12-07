@@ -171,7 +171,10 @@ func (o *Ops) AddCards(ctx context.Context, user uuid.UUID, deckID string, cards
 		delete(card, "id")
 	}
 
-	raw, err := encode(map[string]any{"format": "mneme-deck", "version": 1, "deck": map[string]any{"name": "cards"}, "cards": cards})
+	raw, err := encode(map[string]any{
+		"format": "mneme-deck", "version": 1, "deck": map[string]any{"name": "cards"},
+		"cards": cards,
+	})
 	if err != nil {
 		return Created{}, err
 	}
@@ -215,7 +218,9 @@ func (o *Ops) UpdateCards(ctx context.Context, user uuid.UUID, deckID string, pa
 		}
 
 		if found != len(byID) {
-			return nil, &RefusalError{Message: fmt.Sprintf("%d of the given card ids are not in this deck; call get_deck for the ids", len(byID)-found)}
+			return nil,
+				&RefusalError{Message: fmt.Sprintf("%d of the given card ids are not in this deck; call get_deck for "+
+					"the ids", len(byID)-found)}
 		}
 
 		return cards, nil
@@ -274,14 +279,17 @@ func (o *Ops) DeleteCards(ctx context.Context, user uuid.UUID, deckID string, ca
 		}
 
 		if len(cards)-len(kept) != len(remove) {
-			return nil, &RefusalError{Message: "some of the given card ids are not in this deck; call get_deck for the ids"}
+			return nil,
+				&RefusalError{Message: "some of the given card ids are not in this deck; call get_deck for the ids"}
 		}
 
 		return kept, nil
 	})
 }
 
-func (o *Ops) rewrite(ctx context.Context, user uuid.UUID, deckID string, change func([]any) ([]any, error)) (Applied, error) {
+func (o *Ops) rewrite(
+	ctx context.Context, user uuid.UUID, deckID string, change func([]any) ([]any, error),
+) (Applied, error) {
 	for attempt := 0; ; attempt++ {
 		doc, err := o.cards.GetDocument(ctx, user, deckID)
 		if err != nil {
@@ -320,7 +328,9 @@ func (o *Ops) rewrite(ctx context.Context, user uuid.UUID, deckID string, change
 	}
 }
 
-func (o *Ops) UpdateDeck(ctx context.Context, user uuid.UUID, deckID, version string, document map[string]any, dryRun bool) (Applied, error) {
+func (o *Ops) UpdateDeck(
+	ctx context.Context, user uuid.UUID, deckID, version string, document map[string]any, dryRun bool,
+) (Applied, error) {
 	raw, err := encode(document)
 	if err != nil {
 		return Applied{}, err

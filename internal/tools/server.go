@@ -51,7 +51,10 @@ func New(cards Cards, opts Options) *Module {
 		}
 
 		return m.read
-	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: opts.MaxBodyBytes, DisableLocalhostProtection: true})
+	}, &mcp.StreamableHTTPOptions{
+		Stateless: true, JSONResponse: true, MaxRequestBodyBytes: opts.MaxBodyBytes,
+		DisableLocalhostProtection: true,
+	})
 	m.handler = m.guard(streamable)
 
 	return m
@@ -80,26 +83,37 @@ func (m *Module) guard(next http.Handler) http.Handler {
 }
 
 func (m *Module) server(write bool) *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{Name: "mneme", Title: "mneme flashcards", Version: m.opts.Version}, &mcp.ServerOptions{Instructions: m.opts.Instructions})
-	s.AddResource(&mcp.Resource{URI: "mneme://skill/SKILL.md", Name: "SKILL.md", Title: "How to write mneme decks", MIMEType: "text/markdown"}, m.text("mneme://skill/SKILL.md", "text/markdown", m.opts.Skill))
-	s.AddResource(&mcp.Resource{URI: "mneme://skill/schema.json", Name: "schema.json", Title: "JSON Schema of the deck document", MIMEType: "application/schema+json"}, m.text("mneme://skill/schema.json", "application/schema+json", m.opts.Schema))
+	s := mcp.NewServer(&mcp.Implementation{Name: "mneme", Title: "mneme flashcards", Version: m.opts.Version},
+		&mcp.ServerOptions{Instructions: m.opts.Instructions})
+	s.AddResource(&mcp.Resource{
+		URI: "mneme://skill/SKILL.md", Name: "SKILL.md", Title: "How to write mneme decks",
+		MIMEType: "text/markdown",
+	}, m.text("mneme://skill/SKILL.md", "text/markdown", m.opts.Skill))
+	s.AddResource(&mcp.Resource{
+		URI: "mneme://skill/schema.json", Name: "schema.json",
+		Title: "JSON Schema of the deck document", MIMEType: "application/schema+json",
+	},
+		m.text("mneme://skill/schema.json", "application/schema+json", m.opts.Schema))
 
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "list_decks",
-		Title:       "List decks",
-		Description: "List the user's flashcard decks with their ids, card counts, folders and whether the owner locked them against AI changes.",
+		Name:  "list_decks",
+		Title: "List decks",
+		Description: "List the user's flashcard decks with their ids, card counts, folders and whether the owner " +
+			"locked them against AI changes.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(false)},
 	}, track(m, "list_decks", m.listDecks))
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "get_deck",
-		Title:       "Read a deck",
-		Description: "Read one deck as a mneme-deck JSON document. Every card has an id; keep ids when editing. Returns the version needed by update_deck.",
+		Name:  "get_deck",
+		Title: "Read a deck",
+		Description: "Read one deck as a mneme-deck JSON document. Every card has an id; keep ids when editing. " +
+			"Returns the version needed by update_deck.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(false)},
 	}, track(m, "get_deck", m.getDeck))
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "get_deck_format",
-		Title:       "Deck format guide",
-		Description: "Return the guide for writing mneme-deck JSON documents: fields, limits, formulas, code, cloze gaps and photos. Read it before creating or editing cards.",
+		Name:  "get_deck_format",
+		Title: "Deck format guide",
+		Description: "Return the guide for writing mneme-deck JSON documents: fields, limits, formulas, code, cloze " +
+			"gaps and photos. Read it before creating or editing cards.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(false)},
 	}, track(m, "get_deck_format", m.format))
 
@@ -108,21 +122,24 @@ func (m *Module) server(write bool) *mcp.Server {
 	}
 
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "create_deck",
-		Title:       "Create a deck",
-		Description: "Create a new deck from a mneme-deck JSON document (format, version 1, deck, cards). Card ids are ignored. Image links are downloaded into the user's library.",
+		Name:  "create_deck",
+		Title: "Create a deck",
+		Description: "Create a new deck from a mneme-deck JSON document (format, version 1, deck, cards). Card ids " +
+			"are ignored. Image links are downloaded into the user's library.",
 		Annotations: &mcp.ToolAnnotations{OpenWorldHint: new(true), DestructiveHint: new(false)},
 	}, track(m, "create_deck", m.createDeck))
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "add_cards",
-		Title:       "Add cards",
-		Description: "Append new cards to an existing deck. Each card is an object with question/front, answer/back and optional image, as in the deck format.",
+		Name:  "add_cards",
+		Title: "Add cards",
+		Description: "Append new cards to an existing deck. Each card is an object with question/front, answer/back " +
+			"and optional image, as in the deck format.",
 		Annotations: &mcp.ToolAnnotations{OpenWorldHint: new(true), DestructiveHint: new(false)},
 	}, track(m, "add_cards", m.addCards))
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "update_cards",
-		Title:       "Edit cards",
-		Description: "Change fields of existing cards by id. Only the given fields change; set image to an empty string to remove a photo.",
+		Name:  "update_cards",
+		Title: "Edit cards",
+		Description: "Change fields of existing cards by id. Only the given fields change; set image to an empty " +
+			"string to remove a photo.",
 		Annotations: &mcp.ToolAnnotations{IdempotentHint: true, OpenWorldHint: new(true), DestructiveHint: new(false)},
 	}, track(m, "update_cards", m.updateCards))
 	mcp.AddTool(s, &mcp.Tool{
@@ -132,15 +149,17 @@ func (m *Module) server(write bool) *mcp.Server {
 		Annotations: &mcp.ToolAnnotations{IdempotentHint: true, OpenWorldHint: new(false), DestructiveHint: new(true)},
 	}, track(m, "delete_cards", m.deleteCards))
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "update_deck",
-		Title:       "Replace a deck document",
-		Description: "Replace the whole deck with an edited document from get_deck. Cards whose id is missing are deleted with their progress. Use dry_run first to see the plan.",
+		Name:  "update_deck",
+		Title: "Replace a deck document",
+		Description: "Replace the whole deck with an edited document from get_deck. Cards whose id is missing are " +
+			"deleted with their progress. Use dry_run first to see the plan.",
 		Annotations: &mcp.ToolAnnotations{OpenWorldHint: new(true), DestructiveHint: new(true)},
 	}, track(m, "update_deck", m.updateDeck))
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "delete_deck",
-		Title:       "Delete a deck",
-		Description: "Delete a deck with all its cards, photos and review progress. Cannot be undone; ask the user first.",
+		Name:  "delete_deck",
+		Title: "Delete a deck",
+		Description: "Delete a deck with all its cards, photos and review progress. Cannot be undone; ask the user " +
+			"first.",
 		Annotations: &mcp.ToolAnnotations{IdempotentHint: true, OpenWorldHint: new(false), DestructiveHint: new(true)},
 	}, track(m, "delete_deck", m.deleteDeck))
 
@@ -149,7 +168,8 @@ func (m *Module) server(write bool) *mcp.Server {
 
 func (m *Module) text(uri, mimeType, body string) mcp.ResourceHandler {
 	return func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
-		return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: uri, MIMEType: mimeType, Text: body}}}, nil
+		return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: uri, MIMEType: mimeType, Text: body}}},
+			nil
 	}
 }
 
@@ -183,7 +203,8 @@ func track[In, Out any](m *Module, name string, h handler[In, Out]) mcp.ToolHand
 			err = errors.New("mneme could not complete the request; try again later")
 		}
 
-		calls.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.tool", name), attribute.String("mneme.outcome", outcome)))
+		calls.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.tool", name),
+			attribute.String("mneme.outcome", outcome)))
 
 		if err != nil {
 			return nil, zero, err

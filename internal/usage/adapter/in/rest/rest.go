@@ -42,5 +42,8 @@ func (h *Handler) usage(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return httpx.WriteJSON(w, http.StatusOK, usageResponse{Percent: status.Percent, Exhausted: status.Exhausted, ResetsAt: status.ResetsAt})
+	return httpx.WriteJSON(w, http.StatusOK, usageResponse{
+		Percent: status.Percent, Exhausted: status.Exhausted,
+		ResetsAt: status.ResetsAt,
+	})
 }

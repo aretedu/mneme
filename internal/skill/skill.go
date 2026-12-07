@@ -56,7 +56,10 @@ func New(origin string) (*Module, error) {
 		examples[e.Name()] = body
 	}
 
-	m := &Module{markdown: markdown, schema: schema, examples: examples, built: time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)}
+	m := &Module{
+		markdown: markdown, schema: schema, examples: examples,
+		built: time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC),
+	}
 	if m.archive, err = m.zip(); err != nil {
 		return nil, err
 	}
@@ -77,7 +80,10 @@ func (m *Module) zip() ([]byte, error) {
 	w := zip.NewWriter(&buf)
 
 	add := func(name string, body []byte) error {
-		f, err := w.CreateHeader(&zip.FileHeader{Name: path.Join("mneme-decks", name), Method: zip.Deflate, Modified: m.built})
+		f, err := w.CreateHeader(&zip.FileHeader{
+			Name: path.Join("mneme-decks", name), Method: zip.Deflate,
+			Modified: m.built,
+		})
 		if err != nil {
 			return err
 		}
@@ -108,7 +114,8 @@ func (m *Module) zip() ([]byte, error) {
 }
 
 func (m *Module) Routes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /skill/SKILL.md", m.serve("text/markdown; charset=utf-8", "", func() []byte { return m.markdown }))
+	mux.HandleFunc("GET /skill/SKILL.md", m.serve("text/markdown; charset=utf-8", "",
+		func() []byte { return m.markdown }))
 	mux.HandleFunc("GET /skill/schema.json", m.serve("application/schema+json", "", func() []byte { return m.schema }))
 	mux.HandleFunc("GET /skill/"+zipName, m.serve("application/zip", zipName, func() []byte { return m.archive }))
 	mux.HandleFunc("GET /skill/examples/{name}", func(w http.ResponseWriter, r *http.Request) {

@@ -38,7 +38,8 @@ func refusal(err error) error {
 	case codes.InvalidArgument, codes.ResourceExhausted:
 		return &deckops.RefusalError{Message: st.Message()}
 	case codes.Aborted:
-		return &deckops.RefusalError{Message: "the deck changed since it was read; call get_deck again and redo the edit", Stale: true}
+		return &deckops.RefusalError{Message: "the deck changed since it was read; call get_deck again and redo the " +
+			"edit", Stale: true}
 	default:
 		return fmt.Errorf("cards: %w", err)
 	}
@@ -90,7 +91,10 @@ func (c *Client) Import(ctx context.Context, userID uuid.UUID, json, deckID, nam
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	resp, err := c.client.ImportDeck(ctx, &cardsv1.ImportDeckRequest{UserId: userID.String(), Json: json, DeckId: deckID, Name: name})
+	resp, err := c.client.ImportDeck(ctx, &cardsv1.ImportDeckRequest{
+		UserId: userID.String(), Json: json,
+		DeckId: deckID, Name: name,
+	})
 	if err != nil {
 		return deckops.Imported{}, refusal(err)
 	}
@@ -98,11 +102,16 @@ func (c *Client) Import(ctx context.Context, userID uuid.UUID, json, deckID, nam
 	return deckops.Imported{DeckID: resp.GetDeckId(), Cards: int(resp.GetCards()), Created: resp.GetCreated()}, nil
 }
 
-func (c *Client) Apply(ctx context.Context, userID uuid.UUID, deckID, json, version string, dryRun bool) (deckops.Plan, deckops.Document, error) {
+func (c *Client) Apply(
+	ctx context.Context, userID uuid.UUID, deckID, json, version string, dryRun bool,
+) (deckops.Plan, deckops.Document, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	resp, err := c.client.ApplyDeckDocument(ctx, &cardsv1.ApplyDeckDocumentRequest{UserId: userID.String(), DeckId: deckID, Json: json, Version: version, DryRun: dryRun})
+	resp, err := c.client.ApplyDeckDocument(ctx, &cardsv1.ApplyDeckDocumentRequest{
+		UserId: userID.String(),
+		DeckId: deckID, Json: json, Version: version, DryRun: dryRun,
+	})
 	if err != nil {
 		return deckops.Plan{}, deckops.Document{}, refusal(err)
 	}

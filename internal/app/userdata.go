@@ -20,7 +20,9 @@ type userData struct {
 	usage     *usage.Module
 }
 
-func (u userData) DeleteUserData(ctx context.Context, req *assistantv1.DeleteUserDataRequest) (*assistantv1.DeleteUserDataResponse, error) {
+func (u userData) DeleteUserData(
+	ctx context.Context, req *assistantv1.DeleteUserDataRequest,
+) (*assistantv1.DeleteUserDataResponse, error) {
 	owner, err := uuid.Parse(req.GetUserId())
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, "user id must be a uuid")

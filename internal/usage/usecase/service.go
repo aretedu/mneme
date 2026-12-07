@@ -18,8 +18,10 @@ import (
 const instrumentation = "github.com/aretedu/mneme-assistant/internal/usage"
 
 var (
-	spentMicros = telemetry.Counter(instrumentation, "mneme.ai.cost", "u$", "Model cost charged to people, in micro-dollars, by model")
-	refusals    = telemetry.Counter(instrumentation, "mneme.ai.budget_refusals", "{request}", "AI requests refused because the daily budget is used up")
+	spentMicros = telemetry.Counter(instrumentation, "mneme.ai.cost", "u$",
+		"Model cost charged to people, in micro-dollars, by model")
+	refusals = telemetry.Counter(instrumentation, "mneme.ai.budget_refusals", "{request}",
+		"AI requests refused because the daily budget is used up")
 )
 
 type Repository interface {
@@ -43,7 +45,10 @@ type Service struct {
 }
 
 func NewService(repo Repository, prices domain.Prices, budget Budget, now func() time.Time) *Service {
-	return &Service{repo: repo, prices: prices, budget: budget, now: now, writeTimeout: 5 * time.Second, unknown: map[string]bool{}}
+	return &Service{
+		repo: repo, prices: prices, budget: budget, now: now, writeTimeout: 5 * time.Second,
+		unknown: map[string]bool{},
+	}
 }
 
 type userKey struct{}
@@ -108,7 +113,8 @@ func (s *Service) Charge(ctx context.Context, model string, input, output int) {
 	}
 
 	spentMicros.Add(ctx, micros, metric.WithAttributes(attribute.String("mneme.model", model)))
-	slog.DebugContext(ctx, "ai usage charged", "user_id", userID, "model", model, "input_tokens", input, "output_tokens", output, "micros", micros)
+	slog.DebugContext(ctx, "ai usage charged", "user_id", userID, "model", model, "input_tokens", input,
+		"output_tokens", output, "micros", micros)
 }
 
 func (s *Service) warnUnknown(ctx context.Context, model string) {

@@ -26,7 +26,9 @@ import (
 const (
 	version         = "1.0.0"
 	maxMCPBodyBytes = 4 << 20
-	instructions    = "mneme is a spaced repetition flashcard app. Use these tools to read and change the user's decks. Before writing cards call get_deck_format once. Ask the user before deleting cards or decks. Decks locked against AI can only be read."
+	instructions    = "mneme is a spaced repetition flashcard app. Use these tools to read and change the user's " +
+		"decks. Before writing cards call get_deck_format once. Ask the user before deleting cards or decks. Decks " +
+		"locked against AI can only be read."
 )
 
 func Run(ctx context.Context) error {
@@ -70,7 +72,10 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		return service.App{}, err
 	}
 
-	limits := plans{client: billingv1.NewEntitlementServiceClient(billingConn), timeout: cfg.Billing.Timeout, fallback: cfg.Usage.DailyMicros}
+	limits := plans{
+		client: billingv1.NewEntitlementServiceClient(billingConn), timeout: cfg.Billing.Timeout,
+		fallback: cfg.Usage.DailyMicros,
+	}
 
 	usagePool, err := rt.Postgres(ctx, "usage", cfg.Usage.DatabaseURL)
 	if err != nil {
@@ -98,7 +103,8 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		return service.App{}, err
 	}
 
-	conciergeModule, err := concierge.New(cfg.Concierge, conciergePool, deckops.New(cardsClient), skillModule.Markdown(), cfg.PublicOrigin, usageModule, usageModule)
+	conciergeModule, err := concierge.New(cfg.Concierge, conciergePool, deckops.New(cardsClient),
+		skillModule.Markdown(), cfg.PublicOrigin, usageModule, usageModule)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init concierge module: %w", err)
 	}
