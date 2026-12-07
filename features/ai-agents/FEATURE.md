@@ -14,8 +14,8 @@ SKILL.md teaches any chat assistant the deck format, even without MCP.
 - the "Не змінюється ШІ" deck lock enforced on every agent write
 - SKILL.md, JSON Schema and examples served publicly
 
-Not here: the Gemini assistant inside the editor
-([editor-assistant](../editor-assistant/FEATURE.md)), the document format
+Not here: the assistant chat
+([assistant-chat](../assistant-chat/FEATURE.md)), the document format
 ([deck-document](../deck-document/FEATURE.md)).
 
 ## Status

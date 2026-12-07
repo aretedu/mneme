@@ -7,4 +7,4 @@
 | cards `cards` | `CreateMany`, `ApplyDeck` with photos in one transaction | — |
 | drive | stores photo copies | — |
 | kit `fetch` | downloads links safely | follow redirects to private networks |
-| assistant | builds documents for agents and the editor assistant | apply documents itself (always through cards) |
+| assistant | builds documents for agents and the chat | apply documents itself (always through cards) |

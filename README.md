@@ -39,7 +39,6 @@ features/
 | [audio](features/audio/FEATURE.md) | audio lessons, voice characters |
 | [poetry](features/poetry/FEATURE.md) | poems, stress marks, staged learning, drawn associations, own recordings (hidden in the UI) |
 | [ai-agents](features/ai-agents/FEATURE.md) | MCP server, OAuth and personal tokens, AI lock, SKILL.md |
-| [editor-assistant](features/editor-assistant/FEATURE.md) | Gemini chat that edits a deck document with the user |
 | [assistant-chat](features/assistant-chat/FEATURE.md) | one chat that does deck work on request and triages reports for developers |
 
 ## Repositories
@@ -54,7 +53,7 @@ features/
 | `drive` | files and quotas, the only S3 client |
 | `audio` | speech synthesis for lessons and previews, characters, audio jobs |
 | `poetry` | poems, stress dictionary, learning, associations, recordings |
-| `assistant` | MCP server, SKILL.md, Gemini editor assistant, assistant chat |
+| `assistant` | MCP server, SKILL.md, assistant chat |
 | `web` | the React app |
 | `infra` | compose stack, Caddy gateway, observability, seed data |
 

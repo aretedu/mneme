@@ -13,7 +13,7 @@ by a fake provider until a real one is chosen.
 - entitlements for drive (quota) and assistant (one daily AI budget in micro-dollars of model cost)
 
 Not here: how files and AI requests are counted ([library](../library/FEATURE.md),
-[editor-assistant](../editor-assistant/FEATURE.md), [assistant-chat](../assistant-chat/FEATURE.md)).
+[assistant-chat](../assistant-chat/FEATURE.md)).
 
 ## Status
 

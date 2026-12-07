@@ -19,8 +19,7 @@ that is a classification; Claude only does deck work it was cleared for.
 - reports, the optional webhook, deletion of a user's chat data
 - the labelled eval set and its runner
 
-Not here: the JSON editor's Gemini assistant
-([editor-assistant](../editor-assistant/FEATURE.md)), MCP access for outside
+Not here: MCP access for outside
 agents ([ai-agents](../ai-agents/FEATURE.md)), deck rules themselves
 ([decks-and-folders](../decks-and-folders/FEATURE.md)).
 

@@ -17,9 +17,6 @@
   - `ChatDock` is the round button above the font picker; hidden when the
     chat is off and on `/assistant`;
   - `AssistantPage` hosts the full-page chat.
-- `components/AssistantPanel.tsx` (JSON editor assistant): the proposal
-  lists links Gemini added that were neither in the document nor in the
-  user's messages and marks them in the diff (`lib/links.ts`).
 - `components/ReportsPage.tsx`: filter by status, report cards with context
   (page, tone, scores, failed calls, tool errors, the last messages, user
   agent, version), status buttons; a non-developer gets a 404 and sees «лише

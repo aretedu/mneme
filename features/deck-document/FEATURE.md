@@ -12,9 +12,10 @@ agents write, and what SKILL.md teaches chat assistants to produce.
   plan and apply with optimistic versioning
 - photos by library file id or public https link
 
-Not here: the Gemini chat inside the editor
-([editor-assistant](../editor-assistant/FEATURE.md)), MCP tools
-([ai-agents](../ai-agents/FEATURE.md)).
+Not here: deck work through the assistant chat
+([assistant-chat](../assistant-chat/FEATURE.md)), MCP tools
+([ai-agents](../ai-agents/FEATURE.md)). The editor has no AI assistant since
+2026-12-07.
 
 ## Status
 
