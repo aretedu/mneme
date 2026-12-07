@@ -37,6 +37,7 @@ func newModule(t *testing.T) (*decks.Module, *mocks.MockRepository) {
 	repo := mocks.NewMockRepository(t)
 	module, err := decks.NewWith(testConfig, repo, fixedClock, func() string { return "token-part-for-tests" })
 	require.NoError(t, err)
+
 	return module, repo
 }
 
@@ -48,13 +49,17 @@ func do(module *decks.Module, method, path, body string) *httptest.ResponseRecor
 	if body != "" {
 		reader = strings.NewReader(body)
 	}
+
 	req := httptest.NewRequest(method, path, reader)
+
 	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
+
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
+
 	return rec
 }
 
@@ -67,6 +72,7 @@ func TestNewRejectsInvalidConfig(t *testing.T) {
 
 func TestCreateStoresNormalizedDeckWithClockTime(t *testing.T) {
 	module, repo := newModule(t)
+
 	var stored domain.Deck
 	repo.EXPECT().Insert(mock.Anything, mock.Anything).
 		Run(func(_ context.Context, deck domain.Deck) { stored = deck }).
@@ -95,8 +101,9 @@ func TestDeleteRunsRegisteredHooks(t *testing.T) {
 	module, repo := newModule(t)
 	deck, err := domain.NewDeck(uuid.New(), testUser, "Go", "", testTime)
 	require.NoError(t, err)
+
 	var released uuid.UUID
-	module.OnDelete(func(_ context.Context, _ uuid.UUID, deckID uuid.UUID) error {
+	module.OnDelete(func(_ context.Context, _, deckID uuid.UUID) error {
 		released = deckID
 		return nil
 	})

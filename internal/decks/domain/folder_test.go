@@ -12,8 +12,11 @@ import (
 
 func chain(t *testing.T, n int) []domain.Folder {
 	t.Helper()
-	var out []domain.Folder
-	var parent *uuid.UUID
+
+	var (
+		out    []domain.Folder
+		parent *uuid.UUID
+	)
 	for i := range n {
 		f, err := domain.NewFolder(uuid.NewV7(), uuid.NewV7(), "f", parent, time.Now())
 		require.NoError(t, err, i)
@@ -21,6 +24,7 @@ func chain(t *testing.T, n int) []domain.Folder {
 		id := f.ID
 		parent = &id
 	}
+
 	return out
 }
 

@@ -72,6 +72,7 @@ func toDeckResponseWithOrigin(deck domain.Deck) deckResponse {
 	if deck.Origin != nil {
 		out.Origin = &originResponse{DeckID: deck.Origin.DeckID, AuthorID: deck.Origin.AuthorID}
 	}
+
 	return out
 }
 
@@ -80,6 +81,7 @@ func toListResponse(decks []domain.Deck) listResponse {
 	for _, deck := range decks {
 		out = append(out, toDeckResponseWithOrigin(deck))
 	}
+
 	return listResponse{Decks: out}
 }
 

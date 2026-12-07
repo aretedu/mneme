@@ -29,6 +29,7 @@ func NewWith(cfg config.Config, repo usecase.Repository, clock usecase.Clock, se
 	}
 
 	service := usecase.NewService(repo, clock, secret)
+
 	return &Module{service: service, rest: rest.NewHandler(service, cfg)}, nil
 }
 
@@ -93,14 +94,17 @@ func (m *Module) DeleteAllForUser(ctx context.Context, userID uuid.UUID) (int, e
 	if err != nil {
 		return 0, err
 	}
+
 	for _, deck := range decks {
 		if err := m.service.Delete(ctx, userID, deck.ID); err != nil {
 			return 0, err
 		}
 	}
+
 	if _, err := m.service.DeleteUserFolders(ctx, userID); err != nil {
 		return 0, err
 	}
+
 	return len(decks), nil
 }
 

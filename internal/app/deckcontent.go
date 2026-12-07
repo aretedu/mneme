@@ -28,29 +28,36 @@ func (d deckContent) ListDeckCards(ctx context.Context, req *cardsv1.ListDeckCar
 	if err != nil || userID == uuid.Nil() {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid user id %q", req.GetUserId())
 	}
+
 	deckID, err := uuid.Parse(req.GetDeckId())
 	if err != nil || deckID == uuid.Nil() {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid deck id %q", req.GetDeckId())
 	}
+
 	limit := int(req.GetLimit())
 	if limit <= 0 || limit > maxDeckContent {
 		limit = maxDeckContent
 	}
+
 	deck, err := d.decks.Get(ctx, userID, deckID)
 	if errors.Is(err, decksdomain.ErrNotFound) {
 		return nil, status.Error(codes.NotFound, "deck not found")
 	}
+
 	if err != nil {
 		return nil, err
 	}
+
 	list, err := d.cards.List(ctx, userID, cardsusecase.ListFilter{DeckID: &deckID})
 	if err != nil {
 		return nil, err
 	}
+
 	resp := &cardsv1.ListDeckCardsResponse{DeckName: deck.Name, Truncated: len(list) > limit}
 	if len(list) > limit {
 		list = list[:limit]
 	}
+
 	for _, card := range list {
 		front, back := d.cards.Spoken(card)
 		resp.Cards = append(resp.Cards, &cardsv1.DeckCard{
@@ -59,5 +66,6 @@ func (d deckContent) ListDeckCards(ctx context.Context, req *cardsv1.ListDeckCar
 			Back:  &cardsv1.SpokenSide{Text: back.Text, Language: back.Language},
 		})
 	}
+
 	return resp, nil
 }

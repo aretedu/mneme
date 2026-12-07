@@ -36,13 +36,16 @@ func (h *PluginsHandler) list(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	list, err := h.plugins.Published(r.Context(), userID, r.URL.Query().Get("q"))
 	if err != nil {
 		return err
 	}
+
 	out := make([]pluginResponse, 0, len(list))
 	for _, p := range list {
 		out = append(out, pluginResponse{ID: p.ID, Version: p.Version, Name: p.Name, Description: p.Description, Author: p.Author, Builtin: p.Builtin, Placements: p.Placements, Installed: p.Installed})
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"plugins": out})
 }

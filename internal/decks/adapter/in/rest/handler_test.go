@@ -34,6 +34,7 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockDecks) {
 	decks := mocks.NewMockDecks(t)
 	mux := http.NewServeMux()
 	rest.NewHandler(decks, config.Config{MaxBodyBytes: 1024}).Routes(mux)
+
 	return mux, decks
 }
 
@@ -41,6 +42,7 @@ func newDeck(t *testing.T) domain.Deck {
 	t.Helper()
 	deck, err := domain.NewDeck(uuid.New(), testUser, "Go", "basics", testTime)
 	require.NoError(t, err)
+
 	return deck
 }
 
@@ -60,8 +62,10 @@ func newRequest(method, path, body string) *http.Request {
 	if body != "" {
 		reader = strings.NewReader(body)
 	}
+
 	req := httptest.NewRequest(method, path, reader)
 	req.Header.Set("Content-Type", "application/json")
+
 	return req
 }
 
@@ -70,6 +74,7 @@ func do(mux http.Handler, method, path, body string) *httptest.ResponseRecorder 
 	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
+
 	return rec
 }
 

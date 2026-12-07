@@ -43,10 +43,12 @@ func (r *Repository) Insert(ctx context.Context, deck domain.Deck) error {
 		params.OriginDeckID = &deck.Origin.DeckID
 		params.OriginAuthorID = &deck.Origin.AuthorID
 	}
+
 	err := r.queries.InsertDeck(ctx, params)
 	if err != nil {
 		return fmt.Errorf("insert into decks: %w", err)
 	}
+
 	return nil
 }
 
@@ -55,9 +57,11 @@ func (r *Repository) Get(ctx context.Context, userID, id uuid.UUID) (domain.Deck
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Deck{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.Deck{}, fmt.Errorf("select deck: %w", err)
 	}
+
 	return toDomain(row), nil
 }
 
@@ -71,6 +75,7 @@ func (r *Repository) List(ctx context.Context, userID uuid.UUID) ([]domain.Deck,
 	for _, row := range rows {
 		decks = append(decks, toDomain(row))
 	}
+
 	return decks, nil
 }
 
@@ -88,9 +93,11 @@ func (r *Repository) Update(ctx context.Context, deck domain.Deck) error {
 	if err != nil {
 		return fmt.Errorf("update decks: %w", err)
 	}
+
 	if affected == 0 {
 		return domain.ErrNotFound
 	}
+
 	return nil
 }
 
@@ -99,9 +106,11 @@ func (r *Repository) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	if err != nil {
 		return fmt.Errorf("delete from decks: %w", err)
 	}
+
 	if affected == 0 {
 		return domain.ErrNotFound
 	}
+
 	return nil
 }
 
@@ -110,6 +119,7 @@ func (r *Repository) Exists(ctx context.Context, userID, id uuid.UUID) (bool, er
 	if err != nil {
 		return false, fmt.Errorf("select deck existence: %w", err)
 	}
+
 	return ok, nil
 }
 
@@ -118,9 +128,11 @@ func (r *Repository) GetPublic(ctx context.Context, id uuid.UUID) (domain.Deck, 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Deck{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.Deck{}, fmt.Errorf("select public deck: %w", err)
 	}
+
 	return toDomain(row), nil
 }
 
@@ -129,9 +141,11 @@ func (r *Repository) GetShared(ctx context.Context, token string) (domain.Deck, 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Deck{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.Deck{}, fmt.Errorf("select shared deck: %w", err)
 	}
+
 	return toDomain(row), nil
 }
 
@@ -144,10 +158,12 @@ func (r *Repository) ListPublic(ctx context.Context, query string, limit, offset
 	if err != nil {
 		return nil, fmt.Errorf("select public decks: %w", err)
 	}
+
 	decks := make([]domain.Deck, 0, len(rows))
 	for _, row := range rows {
 		decks = append(decks, toDomain(row))
 	}
+
 	return decks, nil
 }
 
@@ -155,6 +171,7 @@ func (r *Repository) IncrementCopies(ctx context.Context, id uuid.UUID) error {
 	if err := r.queries.IncrementDeckCopies(ctx, id); err != nil {
 		return fmt.Errorf("increment deck copies: %w", err)
 	}
+
 	return nil
 }
 
@@ -166,6 +183,7 @@ func optional(value string) *string {
 	if value == "" {
 		return nil
 	}
+
 	return &value
 }
 
@@ -185,13 +203,16 @@ func toDomain(row dbgen.Deck) domain.Deck {
 	if row.ShareToken != nil {
 		deck.ShareToken = *row.ShareToken
 	}
+
 	if row.PublishedAt != nil {
 		published := row.PublishedAt.UTC()
 		deck.PublishedAt = &published
 	}
+
 	if row.OriginDeckID != nil && row.OriginAuthorID != nil {
 		deck.Origin = &domain.Origin{DeckID: *row.OriginDeckID, AuthorID: *row.OriginAuthorID}
 	}
+
 	return deck
 }
 
@@ -200,9 +221,11 @@ func (r *Repository) MoveDeck(ctx context.Context, userID, deckID uuid.UUID, fol
 	if err != nil {
 		return fmt.Errorf("move deck: %w", err)
 	}
+
 	if n == 0 {
 		return domain.ErrNotFound
 	}
+
 	return nil
 }
 
@@ -211,9 +234,11 @@ func (r *Repository) SetAILock(ctx context.Context, userID, deckID uuid.UUID, lo
 	if err != nil {
 		return fmt.Errorf("set deck ai lock: %w", err)
 	}
+
 	if n == 0 {
 		return domain.ErrNotFound
 	}
+
 	return nil
 }
 
@@ -222,10 +247,12 @@ func (r *Repository) ListFolders(ctx context.Context, userID uuid.UUID) ([]domai
 	if err != nil {
 		return nil, fmt.Errorf("select folders: %w", err)
 	}
+
 	out := make([]domain.Folder, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, domain.Folder{ID: row.ID, UserID: row.UserID, ParentID: row.ParentID, Name: row.Name, CreatedAt: row.CreatedAt.UTC(), UpdatedAt: row.UpdatedAt.UTC()})
 	}
+
 	return out, nil
 }
 
@@ -233,6 +260,7 @@ func (r *Repository) InsertFolder(ctx context.Context, f domain.Folder) error {
 	if err := r.queries.InsertFolder(ctx, dbgen.InsertFolderParams{ID: f.ID, UserID: f.UserID, ParentID: f.ParentID, Name: f.Name, CreatedAt: f.CreatedAt, UpdatedAt: f.UpdatedAt}); err != nil {
 		return fmt.Errorf("insert folder: %w", err)
 	}
+
 	return nil
 }
 
@@ -241,9 +269,11 @@ func (r *Repository) UpdateFolder(ctx context.Context, f domain.Folder) error {
 	if err != nil {
 		return fmt.Errorf("update folder: %w", err)
 	}
+
 	if n == 0 {
 		return domain.ErrFolderNotFound
 	}
+
 	return nil
 }
 
@@ -252,19 +282,24 @@ func (r *Repository) DeleteFolder(ctx context.Context, userID, id uuid.UUID) err
 	if err != nil {
 		return fmt.Errorf("check folder: %w", err)
 	}
+
 	if !empty {
 		return domain.ErrFolderNotEmpty
 	}
+
 	n, err := r.queries.DeleteFolder(ctx, dbgen.DeleteFolderParams{ID: id, UserID: userID})
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23503" {
 		return domain.ErrFolderNotEmpty
 	}
+
 	if err != nil {
 		return fmt.Errorf("delete folder: %w", err)
 	}
+
 	if n == 0 {
 		return domain.ErrFolderNotFound
 	}
+
 	return nil
 }
 
@@ -273,5 +308,6 @@ func (r *Repository) DeleteUserFolders(ctx context.Context, userID uuid.UUID) (i
 	if err != nil {
 		return 0, fmt.Errorf("delete folders: %w", err)
 	}
+
 	return int(n), nil
 }

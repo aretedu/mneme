@@ -37,6 +37,7 @@ func newFixture(t *testing.T, concurrency int) fixture {
 	cards := mocks.NewMockCards(t)
 	images := mocks.NewMockImages(t)
 	svc := usecase.NewService(decks, cards, images, format.DefaultLimits(), concurrency, 50*time.Millisecond)
+
 	return fixture{svc: svc, decks: decks, cards: cards, images: images}
 }
 
@@ -123,9 +124,10 @@ func TestImportResolvesEachImageOnce(t *testing.T) {
 	f.images.EXPECT().OpenLibrary(mock.Anything, testUser, file).Return(io.NopCloser(strings.NewReader("raw-jpeg")), nil).Once()
 	f.images.EXPECT().Normalize(mock.Anything).Return(picture, nil).Twice()
 	f.decks.EXPECT().Create(mock.Anything, testUser, "Words", "d", (*uuid.UUID)(nil)).Return(deck, nil).Once()
+
 	var created []usecase.NewCard
 	f.cards.EXPECT().CreateMany(mock.Anything, testUser, deck.ID, mock.Anything).
-		Run(func(_ context.Context, _ uuid.UUID, _ uuid.UUID, items []usecase.NewCard) { created = items }).Return(4, nil).Once()
+		Run(func(_ context.Context, _, _ uuid.UUID, items []usecase.NewCard) { created = items }).Return(4, nil).Once()
 
 	_, err := f.svc.Import(context.Background(), testUser, deckJSON(`
 		{"question":"1","answer":"a","image":"https://example.com/a.png"},
@@ -178,6 +180,7 @@ func TestImportIsBoundedWhenBusy(t *testing.T) {
 			<-release
 		}).Return(1, nil).Once()
 	done := make(chan error, 1)
+
 	raw := deckJSON(`{"question":"a","answer":"b"}`)
 	go func() {
 		_, err := f.svc.Import(context.Background(), testUser, raw, usecase.ImportOptions{})
@@ -204,6 +207,7 @@ func TestExport(t *testing.T) {
 
 	export, err := f.svc.Export(context.Background(), testUser, deckID)
 	require.NoError(t, err)
+
 	var buf bytes.Buffer
 	require.NoError(t, export.Write(&buf))
 

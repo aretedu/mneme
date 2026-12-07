@@ -26,9 +26,11 @@ func (r reviewCards) Get(ctx context.Context, userID, cardID uuid.UUID) (reviewu
 	if errors.Is(err, cardsdomain.ErrNotFound) {
 		return reviewusecase.Card{}, reviewdomain.ErrCardNotFound
 	}
+
 	if err != nil {
 		return reviewusecase.Card{}, err
 	}
+
 	return toReviewCard(card), nil
 }
 
@@ -42,6 +44,7 @@ func (r reviewCards) List(ctx context.Context, userID uuid.UUID, deckID *uuid.UU
 	for _, card := range list {
 		out = append(out, toReviewCard(card))
 	}
+
 	return out, nil
 }
 
@@ -50,9 +53,11 @@ func (r reviewCards) DeckExists(ctx context.Context, userID, deckID uuid.UUID) (
 	if errors.Is(err, decksdomain.ErrNotFound) {
 		return false, nil
 	}
+
 	if err != nil {
 		return false, err
 	}
+
 	return true, nil
 }
 
@@ -65,5 +70,6 @@ func toReviewCard(card cardsdomain.Card) reviewusecase.Card {
 			Height: card.Image.Height,
 		}
 	}
+
 	return out
 }

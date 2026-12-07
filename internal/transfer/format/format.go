@@ -66,10 +66,12 @@ func (e *Error) Error() string {
 	if len(shown) > maxProblems {
 		shown = shown[:maxProblems]
 	}
+
 	msg := strings.Join(shown, "; ")
 	if extra := len(e.Problems) - len(shown); extra > 0 {
 		msg += fmt.Sprintf("; and %d more", extra)
 	}
+
 	return msg
 }
 
@@ -85,11 +87,13 @@ func cleanText(s string) (string, bool) {
 	if !utf8.ValidString(s) || strings.ContainsRune(s, 0) {
 		return "", false
 	}
+
 	return strings.TrimSpace(s), true
 }
 
 func sides(card Card) (string, string, string) {
 	question, okQ := cleanText(card.Question)
+
 	answer, okA := cleanText(card.Answer)
 	switch {
 	case !okQ || !okA:
@@ -103,6 +107,7 @@ func sides(card Card) (string, string, string) {
 	case utf8.RuneCountInString(answer) > MaxFieldRunes:
 		return "", "", fmt.Sprintf("answer is longer than %d characters", MaxFieldRunes)
 	}
+
 	return question, answer, ""
 }
 
@@ -110,8 +115,10 @@ func checkHeader(doc Document) error {
 	if doc.Format != DocumentFormat {
 		return invalid("format must be %q", DocumentFormat)
 	}
+
 	if doc.Version != DocumentVersion {
 		return invalid("version %d is not supported, expected %d", doc.Version, DocumentVersion)
 	}
+
 	return nil
 }

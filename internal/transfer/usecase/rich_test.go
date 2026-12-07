@@ -26,8 +26,10 @@ func TestExportKeepsDocuments(t *testing.T) {
 
 	export, err := f.svc.Export(context.Background(), testUser, deck.ID)
 	require.NoError(t, err)
+
 	var out bytes.Buffer
 	require.NoError(t, export.Write(&out))
+
 	var doc format.Document
 	require.NoError(t, json.Unmarshal(out.Bytes(), &doc))
 	require.Empty(t, doc.Cards[0].Question)

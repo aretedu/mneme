@@ -34,6 +34,7 @@ func newServiceAt(t *testing.T, now time.Time) (*usecase.Service, *mocks.MockRep
 		n++
 		return fmt.Sprintf("token-part-%02d", n)
 	}
+
 	return usecase.NewService(repo, func() time.Time { return now }, secret), repo
 }
 
@@ -47,12 +48,14 @@ func existingDeck(t *testing.T) domain.Deck {
 
 	deck, err := domain.NewDeck(uuid.New(), testUser, "Go", "basics", testTime)
 	require.NoError(t, err)
+
 	return deck
 }
 
 func TestServiceCreate(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newService(t)
+
 	var inserted domain.Deck
 	repo.EXPECT().Insert(mock.Anything, mock.Anything).
 		Run(func(_ context.Context, deck domain.Deck) { inserted = deck }).
@@ -154,6 +157,7 @@ func TestServiceUpdate(t *testing.T) {
 	later := testTime.Add(time.Hour)
 	svc, repo := newServiceAt(t, later)
 	existing := existingDeck(t)
+
 	var saved domain.Deck
 	repo.EXPECT().Get(mock.Anything, testUser, existing.ID).Return(existing, nil).Once()
 	repo.EXPECT().Update(mock.Anything, mock.Anything).
@@ -199,11 +203,13 @@ func TestServiceDeleteRunsHooksBeforeDeleting(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newService(t)
 	deck := existingDeck(t)
+
 	var calls []string
 	svc.OnDelete(func(_ context.Context, userID, deckID uuid.UUID) error {
 		require.Equal(t, testUser, userID)
 		require.Equal(t, deck.ID, deckID)
 		calls = append(calls, "first")
+
 		return nil
 	})
 	svc.OnDelete(func(context.Context, uuid.UUID, uuid.UUID) error {

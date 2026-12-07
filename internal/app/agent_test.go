@@ -42,6 +42,7 @@ func TestAgentErrors(t *testing.T) {
 	} {
 		require.Equal(t, code, status.Code(agentError(err)), err.Error())
 	}
+
 	require.Nil(t, agentError(nil))
 	require.Contains(t, status.Convert(agentError(&format.Error{Problems: []string{"card 1: answer is empty"}})).Message(), "card 1")
 }

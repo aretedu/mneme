@@ -9,10 +9,6 @@ import (
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
-	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
-	drivev1 "github.com/aretedu/mneme-contracts/gen/go/mneme/drive/v1"
-	usersv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/users/v1"
-
 	"github.com/aretedu/mneme-cards/internal/cards"
 	"github.com/aretedu/mneme-cards/internal/cards/adapter/out/drive"
 	"github.com/aretedu/mneme-cards/internal/cards/adapter/out/processor"
@@ -22,6 +18,9 @@ import (
 	"github.com/aretedu/mneme-cards/internal/review"
 	"github.com/aretedu/mneme-cards/internal/transfer"
 	"github.com/aretedu/mneme-cards/internal/transfer/format"
+	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
+	drivev1 "github.com/aretedu/mneme-contracts/gen/go/mneme/drive/v1"
+	usersv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/users/v1"
 	driveclient "github.com/aretedu/mneme-drive/client"
 	"github.com/aretedu/mneme-kit/auth"
 	"github.com/aretedu/mneme-kit/fetch"
@@ -44,6 +43,7 @@ func load() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &cfg, nil
 }
 
@@ -55,12 +55,15 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
+
 	rt := &service.Runtime{}
+
 	built, err := build(ctx, &cfg, rt)
 	if err != nil {
 		rt.Close()
 		return nil, err
 	}
+
 	return &App{app: built, rt: rt}, nil
 }
 
@@ -92,6 +95,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err != nil {
 		return service.App{}, err
 	}
+
 	files := drive.NewFiles(driveclient.New(drivev1.NewFileServiceClient(driveConn), "cards", cfg.Drive.Timeout))
 	imageLimits := images.DefaultLimits()
 	imageLimits.MaxBytes = cfg.Cards.MaxImageBytes
@@ -100,6 +104,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err != nil {
 		return service.App{}, err
 	}
+
 	pluginsModule, err := plugins.New(pluginsPool)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init plugins module: %w", err)
@@ -109,19 +114,24 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err != nil {
 		return service.App{}, fmt.Errorf("init decks module: %w", err)
 	}
+
 	imageProcessor := processor.NewProcessor(imageLimits)
+
 	cardsModule, err := cards.New(cfg.Cards, cardsPool, decksModule, files, imageProcessor, pluginsModule)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init cards module: %w", err)
 	}
+
 	reviewModule, err := review.New(cfg.Review, reviewPool, reviewCards{cards: cardsModule, decks: decksModule})
 	if err != nil {
 		return service.App{}, fmt.Errorf("init review module: %w", err)
 	}
+
 	usersConn, err := rt.Dial("users", cfg.Users.GRPCTarget)
 	if err != nil {
 		return service.App{}, err
 	}
+
 	registryModule := registry.New(
 		registryDecks{decks: decksModule},
 		registryCards{cards: cardsModule},
@@ -157,6 +167,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	cardsv1.RegisterDeckContentServiceServer(srv, deckContent{decks: decksModule, cards: cardsModule})
 	cardsv1.RegisterAgentServiceServer(srv, agentServer{decks: decksModule, cards: cardsModule, transfer: transferModule})
 	healthpb.RegisterHealthServer(srv, health.NewServer())
+
 	return service.App{HTTP: Handler(*cfg, mux), GRPC: srv, GRPCConfig: cfg.GRPC}, nil
 }
 
@@ -168,5 +179,6 @@ func fetchOptions(maxBytes int64) fetch.Options {
 	opts := fetch.DefaultOptions()
 	opts.MaxBytes = maxBytes
 	opts.UserAgent = "mneme-cards/1"
+
 	return opts
 }

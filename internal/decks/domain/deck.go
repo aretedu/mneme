@@ -32,13 +32,16 @@ func NewDeck(id, userID uuid.UUID, name, description string, now time.Time) (Dec
 	if id == uuid.Nil() {
 		return Deck{}, &ValidationError{Message: "id is required"}
 	}
+
 	if userID == uuid.Nil() {
 		return Deck{}, &ValidationError{Message: "user id is required"}
 	}
+
 	cleanName, cleanDescription, err := normalize(name, description)
 	if err != nil {
 		return Deck{}, err
 	}
+
 	return Deck{
 		ID:          id,
 		UserID:      userID,
@@ -55,9 +58,11 @@ func (d *Deck) Edit(name, description string, now time.Time) error {
 	if err != nil {
 		return err
 	}
+
 	d.Name = cleanName
 	d.Description = cleanDescription
 	d.UpdatedAt = now
+
 	return nil
 }
 
@@ -73,5 +78,6 @@ func normalize(name, description string) (string, string, error) {
 	case utf8.RuneCountInString(description) > MaxDescriptionRunes:
 		return "", "", &ValidationError{Message: "description is too long"}
 	}
+
 	return name, description, nil
 }

@@ -62,7 +62,9 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in DeckInput) (d
 	if err := s.repo.Insert(ctx, deck); err != nil {
 		return domain.Deck{}, fmt.Errorf("insert deck: %w", err)
 	}
+
 	decksCreated.Add(ctx, 1)
+
 	return deck, nil
 }
 
@@ -71,6 +73,7 @@ func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (domain.Deck, e
 	if err != nil {
 		return domain.Deck{}, fmt.Errorf("get deck %s: %w", id, err)
 	}
+
 	return deck, nil
 }
 
@@ -79,6 +82,7 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID) ([]domain.Deck, er
 	if err != nil {
 		return nil, fmt.Errorf("list decks: %w", err)
 	}
+
 	return decks, nil
 }
 
@@ -95,6 +99,7 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, in DeckInput
 	if err := s.repo.Update(ctx, deck); err != nil {
 		return domain.Deck{}, fmt.Errorf("update deck %s: %w", id, err)
 	}
+
 	return deck, nil
 }
 
@@ -115,8 +120,10 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) (err error) 
 	if err := s.repo.Delete(ctx, userID, id); err != nil {
 		return fmt.Errorf("delete deck %s: %w", id, err)
 	}
+
 	decksDeleted.Add(ctx, 1)
 	slog.InfoContext(ctx, "deck deleted", "deck_id", id.String())
+
 	return nil
 }
 
@@ -125,6 +132,7 @@ func (s *Service) Exists(ctx context.Context, userID, id uuid.UUID) (bool, error
 	if err != nil {
 		return false, fmt.Errorf("check deck %s: %w", id, err)
 	}
+
 	return ok, nil
 }
 
@@ -133,14 +141,18 @@ func (s *Service) SetVisibility(ctx context.Context, userID, id uuid.UUID, v dom
 	if err != nil {
 		return domain.Deck{}, fmt.Errorf("get deck %s: %w", id, err)
 	}
+
 	if err := deck.SetVisibility(v, s.secret()+s.secret(), s.now()); err != nil {
 		return domain.Deck{}, err
 	}
+
 	if err := s.repo.Update(ctx, deck); err != nil {
 		return domain.Deck{}, fmt.Errorf("update deck %s: %w", id, err)
 	}
+
 	visibility.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.visibility", string(v))))
 	slog.InfoContext(ctx, "deck visibility changed", "deck_id", id.String(), "visibility", string(v))
+
 	return deck, nil
 }
 
@@ -149,12 +161,15 @@ func (s *Service) RotateShareLink(ctx context.Context, userID, id uuid.UUID) (do
 	if err != nil {
 		return domain.Deck{}, fmt.Errorf("get deck %s: %w", id, err)
 	}
+
 	if err := deck.RotateShareToken(s.secret()+s.secret(), s.now()); err != nil {
 		return domain.Deck{}, err
 	}
+
 	if err := s.repo.Update(ctx, deck); err != nil {
 		return domain.Deck{}, fmt.Errorf("update deck %s: %w", id, err)
 	}
+
 	return deck, nil
 }
 
@@ -163,6 +178,7 @@ func (s *Service) Public(ctx context.Context, id uuid.UUID) (domain.Deck, error)
 	if err != nil {
 		return domain.Deck{}, fmt.Errorf("get public deck %s: %w", id, err)
 	}
+
 	return deck, nil
 }
 
@@ -170,10 +186,12 @@ func (s *Service) Shared(ctx context.Context, token string) (domain.Deck, error)
 	if len(token) < minShareTokenLength || len(token) > maxShareTokenLength {
 		return domain.Deck{}, domain.ErrNotFound
 	}
+
 	deck, err := s.repo.GetShared(ctx, token)
 	if err != nil {
 		return domain.Deck{}, fmt.Errorf("get shared deck: %w", err)
 	}
+
 	return deck, nil
 }
 
@@ -182,6 +200,7 @@ func (s *Service) ListPublic(ctx context.Context, query string, limit, offset in
 	if err != nil {
 		return nil, fmt.Errorf("list public decks: %w", err)
 	}
+
 	return decks, nil
 }
 
@@ -190,9 +209,11 @@ func (s *Service) CreateCopy(ctx context.Context, userID uuid.UUID, source domai
 	if err != nil {
 		return domain.Deck{}, err
 	}
+
 	if err := s.repo.Insert(ctx, deck); err != nil {
 		return domain.Deck{}, fmt.Errorf("insert deck copy: %w", err)
 	}
+
 	return deck, nil
 }
 
@@ -200,7 +221,9 @@ func (s *Service) CountCopy(ctx context.Context, sourceID uuid.UUID) error {
 	if err := s.repo.IncrementCopies(ctx, sourceID); err != nil {
 		return fmt.Errorf("count copy of deck %s: %w", sourceID, err)
 	}
+
 	decksCopied.Add(ctx, 1)
+
 	return nil
 }
 
@@ -212,13 +235,16 @@ func (s *Service) MoveDeck(ctx context.Context, userID, id uuid.UUID, folderID *
 		if err != nil {
 			return domain.Deck{}, err
 		}
+
 		if !slices.ContainsFunc(folders, func(f domain.Folder) bool { return f.ID == *folderID }) {
 			return domain.Deck{}, domain.ErrFolderNotFound
 		}
 	}
+
 	if err := s.repo.MoveDeck(ctx, userID, id, folderID, s.now()); err != nil {
 		return domain.Deck{}, err
 	}
+
 	return s.repo.Get(ctx, userID, id)
 }
 
@@ -226,7 +252,9 @@ func (s *Service) SetAILock(ctx context.Context, userID, id uuid.UUID, locked bo
 	if err := s.repo.SetAILock(ctx, userID, id, locked); err != nil {
 		return domain.Deck{}, err
 	}
+
 	slog.InfoContext(ctx, "deck ai lock changed", "deck_id", id.String(), "locked", locked)
+
 	return s.repo.Get(ctx, userID, id)
 }
 
@@ -239,19 +267,24 @@ func (s *Service) CreateFolder(ctx context.Context, userID uuid.UUID, name strin
 	if err != nil {
 		return domain.Folder{}, err
 	}
+
 	if len(folders) >= maxFolders {
 		return domain.Folder{}, &domain.ValidationError{Message: "too many folders"}
 	}
+
 	folder, err := domain.NewFolder(uuid.NewV7(), userID, name, parentID, s.now())
 	if err != nil {
 		return domain.Folder{}, err
 	}
+
 	if err := domain.CheckPlacement(folders, folder.ID, parentID); err != nil {
 		return domain.Folder{}, err
 	}
+
 	if err := s.repo.InsertFolder(ctx, folder); err != nil {
 		return domain.Folder{}, err
 	}
+
 	return folder, nil
 }
 
@@ -260,20 +293,25 @@ func (s *Service) UpdateFolder(ctx context.Context, userID, id uuid.UUID, name s
 	if err != nil {
 		return domain.Folder{}, err
 	}
+
 	i := slices.IndexFunc(folders, func(f domain.Folder) bool { return f.ID == id })
 	if i < 0 {
 		return domain.Folder{}, domain.ErrFolderNotFound
 	}
+
 	folder := folders[i]
 	if err := folder.Edit(name, parentID, s.now()); err != nil {
 		return domain.Folder{}, err
 	}
+
 	if err := domain.CheckPlacement(folders, id, parentID); err != nil {
 		return domain.Folder{}, err
 	}
+
 	if err := s.repo.UpdateFolder(ctx, folder); err != nil {
 		return domain.Folder{}, err
 	}
+
 	return folder, nil
 }
 

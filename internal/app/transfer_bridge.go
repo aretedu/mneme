@@ -31,9 +31,11 @@ func (t transferDecks) Get(ctx context.Context, userID, deckID uuid.UUID) (trans
 	if errors.Is(err, decksdomain.ErrNotFound) {
 		return transfer.Deck{}, transfer.ErrNotFound
 	}
+
 	if err != nil {
 		return transfer.Deck{}, err
 	}
+
 	return transfer.Deck{ID: deck.ID, Name: deck.Name, Description: deck.Description}, nil
 }
 
@@ -42,17 +44,21 @@ func (t transferDecks) Create(ctx context.Context, userID uuid.UUID, name, descr
 	if err != nil {
 		return transfer.Deck{}, err
 	}
+
 	if folderID != nil {
 		if deck, err = t.decks.Move(ctx, userID, deck.ID, folderID); err != nil {
 			if cleanupErr := t.decks.Delete(context.WithoutCancel(ctx), userID, deck.ID); cleanupErr != nil {
 				return transfer.Deck{}, errors.Join(err, cleanupErr)
 			}
+
 			if validation, ok := errors.AsType[*decksdomain.ValidationError](err); ok {
 				return transfer.Deck{}, &format.Error{Problems: []string{validation.Message}}
 			}
+
 			return transfer.Deck{}, err
 		}
 	}
+
 	return transfer.Deck{ID: deck.ID, Name: deck.Name, Description: deck.Description}, nil
 }
 
@@ -61,9 +67,11 @@ func (t transferDecks) Update(ctx context.Context, userID, deckID uuid.UUID, nam
 	if errors.Is(err, decksdomain.ErrNotFound) {
 		return transfer.Deck{}, transfer.ErrNotFound
 	}
+
 	if err != nil {
 		return transfer.Deck{}, err
 	}
+
 	return transfer.Deck{ID: deck.ID, Name: deck.Name, Description: deck.Description}, nil
 }
 
@@ -82,6 +90,7 @@ func (t transferCards) List(ctx context.Context, userID, deckID uuid.UUID) ([]tr
 	if err != nil {
 		return nil, err
 	}
+
 	out := make([]transfer.Card, 0, len(list))
 	for _, card := range list {
 		item := transfer.Card{ID: card.ID, Title: card.Title, Content: card.Content, Front: card.Front, Back: card.Back}
@@ -89,8 +98,10 @@ func (t transferCards) List(ctx context.Context, userID, deckID uuid.UUID) ([]tr
 			item.ImageType = card.Image.ContentType
 			item.ImageFile = card.Image.FileID
 		}
+
 		out = append(out, item)
 	}
+
 	return out, nil
 }
 
@@ -101,12 +112,15 @@ func (t transferCards) CreateMany(ctx context.Context, userID, deckID uuid.UUID,
 		if item.Image != nil {
 			card.Image = &cardsusecase.Picture{Data: item.Image.Data, ContentType: item.Image.ContentType, Width: item.Image.Width, Height: item.Image.Height}
 		}
+
 		converted = append(converted, card)
 	}
+
 	count, err := t.cards.CreateMany(ctx, userID, deckID, converted)
 	if errors.Is(err, cardsdomain.ErrStorageFull) {
 		return 0, fmt.Errorf("%w: %w", transfer.ErrStorageFull, err)
 	}
+
 	return count, err
 }
 
@@ -117,25 +131,32 @@ func (t transferCards) Apply(ctx context.Context, userID, deckID uuid.UUID, chan
 		if item.Image != nil {
 			card.Image = &cardsusecase.Picture{Data: item.Image.Data, ContentType: item.Image.ContentType, Width: item.Image.Width, Height: item.Image.Height}
 		}
+
 		converted.Create = append(converted.Create, card)
 	}
+
 	for _, item := range changes.Images {
 		p := item.Picture
 		converted.Images = append(converted.Images, cardsusecase.CardPicture{CardID: item.CardID, Picture: cardsusecase.Picture{Data: p.Data, ContentType: p.ContentType, Width: p.Width, Height: p.Height}})
 	}
+
 	for _, item := range changes.Update {
 		converted.Update = append(converted.Update, cardsusecase.CardEdit{ID: item.ID, Title: item.Title, Content: item.Content, Front: item.Front, Back: item.Back})
 	}
+
 	err := t.cards.ApplyDeck(ctx, userID, deckID, converted)
 	if errors.Is(err, cardsdomain.ErrStorageFull) {
 		return fmt.Errorf("%w: %w", transfer.ErrStorageFull, err)
 	}
+
 	if validation, ok := errors.AsType[*cardsdomain.ValidationError](err); ok {
 		return &format.Error{Problems: []string{validation.Message}}
 	}
+
 	if errors.Is(err, cardsdomain.ErrNotFound) {
 		return transfer.ErrStale
 	}
+
 	return err
 }
 
@@ -152,9 +173,11 @@ func (t transferImages) Normalize(r io.Reader) (transfer.Picture, error) {
 	if imageErr, ok := errors.AsType[*cardsdomain.ImageError](err); ok {
 		return transfer.Picture{}, &transfer.ImageProblem{Message: imageErr.Message}
 	}
+
 	if err != nil {
 		return transfer.Picture{}, err
 	}
+
 	return transfer.Picture{Data: picture.Data, ContentType: picture.ContentType, Width: picture.Width, Height: picture.Height}, nil
 }
 
@@ -163,6 +186,7 @@ func (t transferImages) OpenLibrary(ctx context.Context, userID, fileID uuid.UUI
 	if errors.Is(err, cardsdomain.ErrImageNotFound) {
 		return nil, &transfer.ImageProblem{Message: "the file is not in your library"}
 	}
+
 	return body, err
 }
 
@@ -173,8 +197,10 @@ func (t transferImages) Download(ctx context.Context, url string) ([]byte, error
 			return nil, &transfer.ImageProblem{Message: err.Error()}
 		}
 	}
+
 	if err != nil {
 		return nil, err
 	}
+
 	return file.Data, nil
 }

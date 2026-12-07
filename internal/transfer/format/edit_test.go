@@ -40,6 +40,7 @@ func TestValidateEditAllowsEmptyDeck(t *testing.T) {
 
 func TestValidateEditRejects(t *testing.T) {
 	id := uuid.NewV7()
+
 	tests := map[string]struct {
 		doc  format.Document
 		want string

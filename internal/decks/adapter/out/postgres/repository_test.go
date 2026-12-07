@@ -9,10 +9,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/pgtest"
-
 	"github.com/aretedu/mneme-cards/internal/decks/adapter/out/postgres"
 	"github.com/aretedu/mneme-cards/internal/decks/domain"
+	"github.com/aretedu/mneme-kit/pgtest"
 )
 
 const testDatabaseURLEnv = "MNEME_DECKS_TEST_DATABASE_URL"
@@ -32,6 +31,7 @@ func newDeckOf(t *testing.T, userID uuid.UUID, name string, offset time.Duration
 
 	deck, err := domain.NewDeck(uuid.NewV7(), userID, name, "about "+name, base.Add(offset))
 	require.NoError(t, err)
+
 	return deck
 }
 
@@ -70,6 +70,7 @@ func TestRepositoryListOrdersByCreation(t *testing.T) {
 	repo := newRepository(t)
 	ctx := context.Background()
 	second := newDeckOf(t, owner, "b", time.Minute)
+
 	first := newDeckOf(t, owner, "a", 0)
 	for _, deck := range []domain.Deck{second, first} {
 		require.NoError(t, repo.Insert(ctx, deck))
@@ -174,6 +175,7 @@ func TestRepositoryVisibilityAndRegistryQueries(t *testing.T) {
 	require.NoError(t, other.SetVisibility(domain.Public, "", base.Add(time.Minute)))
 	shared := newDeckOf(t, owner, "Secret", 2*time.Minute)
 	require.NoError(t, shared.SetVisibility(domain.Shared, "shared-token-0123456789", base))
+
 	private := newDeckOf(t, owner, "Mine", 3*time.Minute)
 	for _, deck := range []domain.Deck{public, other, shared, private} {
 		require.NoError(t, repo.Insert(ctx, deck))

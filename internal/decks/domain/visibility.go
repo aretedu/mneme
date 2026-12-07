@@ -18,6 +18,7 @@ func ParseVisibility(raw string) (Visibility, error) {
 	case Private, Shared, Public:
 		return v, nil
 	}
+
 	return "", &ValidationError{Message: "visibility must be one of private, shared, public"}
 }
 
@@ -36,8 +37,10 @@ func (d *Deck) SetVisibility(v Visibility, token string, now time.Time) error {
 			if token == "" {
 				return &ValidationError{Message: "share token is required"}
 			}
+
 			d.ShareToken = token
 		}
+
 		d.PublishedAt = nil
 	case Public:
 		d.ShareToken = ""
@@ -48,8 +51,10 @@ func (d *Deck) SetVisibility(v Visibility, token string, now time.Time) error {
 	default:
 		return &ValidationError{Message: "visibility must be one of private, shared, public"}
 	}
+
 	d.Visibility = v
 	d.UpdatedAt = now
+
 	return nil
 }
 
@@ -57,11 +62,14 @@ func (d *Deck) RotateShareToken(token string, now time.Time) error {
 	if d.Visibility != Shared {
 		return &ValidationError{Message: "only shared decks have a share link"}
 	}
+
 	if token == "" || token == d.ShareToken {
 		return &ValidationError{Message: "a new share token is required"}
 	}
+
 	d.ShareToken = token
 	d.UpdatedAt = now
+
 	return nil
 }
 
@@ -74,10 +82,13 @@ func NewCopy(id, userID uuid.UUID, source Deck, now time.Time) (Deck, error) {
 	if err != nil {
 		return Deck{}, err
 	}
+
 	author := source.UserID
 	if source.Origin != nil {
 		author = source.Origin.AuthorID
 	}
+
 	deck.Origin = &Origin{DeckID: source.ID, AuthorID: author}
+
 	return deck, nil
 }

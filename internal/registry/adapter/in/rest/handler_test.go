@@ -28,6 +28,7 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockRegistry) {
 	registry := mocks.NewMockRegistry(t)
 	mux := http.NewServeMux()
 	rest.NewHandler(registry).Routes(mux)
+
 	return mux, registry
 }
 
@@ -36,8 +37,10 @@ func do(mux http.Handler, method, path string, signedIn bool) *httptest.Response
 	if signedIn {
 		req = req.WithContext(auth.WithUserID(req.Context(), testUser))
 	}
+
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
+
 	return rec
 }
 

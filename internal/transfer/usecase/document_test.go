@@ -32,6 +32,7 @@ func newDocFixture(t *testing.T) docFixture {
 	f.edit = usecase.Card{ID: uuid.New(), Title: "edit", Content: "a"}
 	f.gone = usecase.Card{ID: uuid.New(), Title: "gone", Content: "a"}
 	f.photo = usecase.Card{ID: uuid.New(), Title: "photo", Content: "a", ImageType: "image/jpeg", ImageFile: uuid.New()}
+
 	return f
 }
 
@@ -45,8 +46,10 @@ func (f docFixture) current(t *testing.T) (format.Document, string) {
 	f.state(1)
 	doc, err := f.svc.Document(context.Background(), testUser, f.deck.ID)
 	require.NoError(t, err)
+
 	var parsed format.Document
 	require.NoError(t, json.Unmarshal(doc.Body, &parsed))
+
 	return parsed, doc.Version
 }
 
@@ -54,6 +57,7 @@ func encode(t *testing.T, doc format.Document) []byte {
 	t.Helper()
 	raw, err := json.Marshal(doc)
 	require.NoError(t, err)
+
 	return raw
 }
 

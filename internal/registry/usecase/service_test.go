@@ -33,6 +33,7 @@ func newFixture(t *testing.T) fixture {
 	decks := mocks.NewMockDecks(t)
 	cards := mocks.NewMockCards(t)
 	authors := mocks.NewMockAuthors(t)
+
 	return fixture{svc: usecase.NewService(decks, cards, authors), decks: decks, cards: cards, authors: authors}
 }
 
@@ -195,6 +196,7 @@ func TestAuthorsKeepsRequestOrder(t *testing.T) {
 	require.Equal(t, []string{"A", "B"}, []string{got[0].DisplayName, got[1].DisplayName})
 
 	_, err = f.svc.Authors(context.Background(), make([]uuid.UUID, usecase.MaxAuthorIDs+1))
+
 	var validation *usecase.ValidationError
 	require.ErrorAs(t, err, &validation)
 }

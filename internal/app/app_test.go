@@ -52,6 +52,7 @@ func TestHandlerAppliesMiddleware(t *testing.T) {
 		"MNEME_USERS_GRPC_TARGET":    "users:9090",
 	})
 	require.NoError(t, err)
+
 	var seen uuid.UUID
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /whoami", func(w http.ResponseWriter, r *http.Request) {

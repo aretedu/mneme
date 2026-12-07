@@ -35,28 +35,35 @@ func (s *Service) ApplyDocument(ctx context.Context, userID, deckID uuid.UUID, r
 	if err != nil {
 		return Plan{}, Document{}, err
 	}
+
 	if !plan.Empty() {
 		if plan.TouchesCards() {
 			if err := s.attach(ctx, userID, &changes); err != nil {
 				return Plan{}, Document{}, err
 			}
+
 			if err := s.cards.Apply(ctx, userID, deckID, changes.Changes); err != nil {
 				return Plan{}, Document{}, fmt.Errorf("apply cards: %w", err)
 			}
 		}
+
 		if plan.Renamed || plan.DescriptionChanged {
 			if _, err := s.decks.Update(ctx, userID, deckID, edit.Name, edit.Description); err != nil {
 				return Plan{}, Document{}, fmt.Errorf("update deck: %w", err)
 			}
 		}
+
 		slog.InfoContext(ctx, "deck document applied", "deck_id", deckID.String(),
 			"created", plan.Created, "updated", plan.Updated, "deleted", len(plan.Deleted), "images_removed", plan.ImagesRemoved, "images_added", plan.ImagesAdded, "renamed", plan.Renamed)
 	}
+
 	span.SetAttributes(attribute.Int("mneme.created", plan.Created), attribute.Int("mneme.updated", plan.Updated), attribute.Int("mneme.deleted", len(plan.Deleted)))
+
 	_, doc, err := s.current(ctx, userID, deckID)
 	if err != nil {
 		return Plan{}, Document{}, err
 	}
+
 	return plan, doc, nil
 }
 
@@ -75,21 +82,26 @@ func (s *Service) attach(ctx context.Context, userID uuid.UUID, changes *pending
 	if len(changes.images) == 0 {
 		return nil
 	}
+
 	refs := make([]format.ImageRef, len(changes.images))
 	for i, p := range changes.images {
 		refs[i] = p.ref
 	}
+
 	pictures, err := s.resolve(ctx, userID, refs)
 	if err != nil {
 		return err
 	}
+
 	for i, p := range changes.images {
 		if p.cardID == uuid.Nil() {
 			changes.Create[p.create].Image = pictures[i]
 			continue
 		}
+
 		changes.Images = append(changes.Images, CardPicture{CardID: p.cardID, Picture: *pictures[i]})
 	}
+
 	return nil
 }
 
@@ -97,25 +109,31 @@ func (s *Service) prepareEdit(ctx context.Context, userID, deckID uuid.UUID, raw
 	if version == "" {
 		return Plan{}, pendingChanges{}, format.Edit{}, ErrNoVersion
 	}
+
 	state, doc, err := s.current(ctx, userID, deckID)
 	if err != nil {
 		return Plan{}, pendingChanges{}, format.Edit{}, err
 	}
+
 	if version != doc.Version {
 		return Plan{}, pendingChanges{}, format.Edit{}, ErrStale
 	}
+
 	parsed, err := format.ParseJSON(raw, s.limits)
 	if err != nil {
 		return Plan{}, pendingChanges{}, format.Edit{}, err
 	}
+
 	edit, err := format.ValidateEdit(parsed, s.limits)
 	if err != nil {
 		return Plan{}, pendingChanges{}, format.Edit{}, err
 	}
+
 	plan, changes, err := diff(state, edit)
 	if err != nil {
 		return Plan{}, pendingChanges{}, format.Edit{}, err
 	}
+
 	return plan, changes, edit, nil
 }
 
@@ -129,10 +147,12 @@ func (s *Service) load(ctx context.Context, userID, deckID uuid.UUID) (deckState
 	if err != nil {
 		return deckState{}, err
 	}
+
 	cards, err := s.cards.List(ctx, userID, deckID)
 	if err != nil {
 		return deckState{}, fmt.Errorf("list cards: %w", err)
 	}
+
 	return deckState{deck: deck, cards: cards}, nil
 }
 
@@ -148,21 +168,26 @@ func render(state deckState, withIDs bool) format.Document {
 		if withIDs {
 			item.ID = card.ID.String()
 		}
+
 		if front := richOnly(card.Front); front != nil {
 			item.Front = front
 		} else {
 			item.Question = card.Title
 		}
+
 		if back := richOnly(card.Back); back != nil {
 			item.Back = back
 		} else {
 			item.Answer = card.Content
 		}
+
 		if card.ImageFile != uuid.Nil() {
 			item.Image = card.ImageFile.String()
 		}
+
 		doc.Cards = append(doc.Cards, item)
 	}
+
 	return doc
 }
 
@@ -171,11 +196,14 @@ func (s *Service) current(ctx context.Context, userID, deckID uuid.UUID) (deckSt
 	if err != nil {
 		return deckState{}, Document{}, err
 	}
+
 	var body bytes.Buffer
 	if err := format.WriteJSON(&body, render(state, true)); err != nil {
 		return deckState{}, Document{}, fmt.Errorf("encode document: %w", err)
 	}
+
 	sum := sha256.Sum256(body.Bytes())
+
 	return state, Document{Body: body.Bytes(), Version: `"` + hex.EncodeToString(sum[:16]) + `"`}, nil
 }
 
@@ -192,22 +220,29 @@ func diff(state deckState, edit format.Edit) (Plan, pendingChanges, error) {
 	for _, card := range state.cards {
 		byID[card.ID] = card
 	}
+
 	kept := make(map[uuid.UUID]bool, len(edit.Cards))
 	for i, item := range edit.Cards {
 		row := i + 1
+
 		if item.ID == uuid.Nil() {
 			if !item.Image.Empty() {
 				changes.images = append(changes.images, pendingImage{create: len(changes.Create), ref: item.Image})
 			}
+
 			changes.Create = append(changes.Create, NewCard{Title: item.Question, Content: item.Answer, Front: item.Front, Back: item.Back})
+
 			continue
 		}
+
 		card, ok := byID[item.ID]
 		if !ok {
 			problems = append(problems, fmt.Sprintf("card %d: id %s is not in this deck; remove the id to add it as a new card", row, item.ID))
 			continue
 		}
+
 		kept[item.ID] = true
+
 		imageSame := item.Image.URL == "" && item.Image.File == card.ImageFile
 		switch {
 		case imageSame:
@@ -216,25 +251,30 @@ func diff(state deckState, edit format.Edit) (Plan, pendingChanges, error) {
 		default:
 			changes.images = append(changes.images, pendingImage{cardID: card.ID, ref: item.Image})
 		}
+
 		if sideChanged(item.Question, item.Front, card.Title, card.Front) || sideChanged(item.Answer, item.Back, card.Content, card.Back) {
 			changes.Update = append(changes.Update, CardEdit{ID: card.ID, Title: item.Question, Content: item.Answer, Front: item.Front, Back: item.Back})
 		} else if imageSame {
 			plan.Unchanged++
 		}
 	}
+
 	if len(problems) > 0 {
 		return Plan{}, pendingChanges{}, &format.Error{Problems: problems}
 	}
+
 	for _, card := range state.cards {
 		if !kept[card.ID] {
 			changes.Delete = append(changes.Delete, card.ID)
 			plan.Deleted = append(plan.Deleted, PlanCard{ID: card.ID, Question: card.Title})
 		}
 	}
+
 	plan.Created = len(changes.Create)
 	plan.Updated = len(changes.Update)
 	plan.ImagesRemoved = len(changes.DropImages)
 	plan.ImagesAdded = len(changes.images)
+
 	return plan, changes, nil
 }
 
@@ -242,5 +282,6 @@ func sideChanged(text string, doc *content.Document, currentText string, current
 	if doc != nil {
 		return !content.Equal(*doc, current)
 	}
+
 	return !content.IsPlain(current) || text != currentText
 }

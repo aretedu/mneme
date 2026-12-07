@@ -16,15 +16,19 @@ import (
 
 func send(mux http.Handler, method, path, contentType, version, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
+
 	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
+
 	if version != "" {
 		req.Header.Set("If-Match", version)
 	}
+
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
+
 	return rec
 }
 

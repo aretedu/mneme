@@ -29,6 +29,7 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockTransfer) {
 	limits.MaxTextBytes = 64
 	mux := http.NewServeMux()
 	rest.NewHandler(transfer, limits).Routes(mux)
+
 	return mux, transfer
 }
 
@@ -37,9 +38,11 @@ func do(mux http.Handler, method, path string, body io.Reader) *httptest.Respons
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+
 	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
+
 	return rec
 }
 

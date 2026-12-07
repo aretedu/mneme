@@ -97,23 +97,29 @@ func (h *Handler) browse(w http.ResponseWriter, r *http.Request) error {
 	if _, err := auth.RequireUserID(r.Context()); err != nil {
 		return err
 	}
+
 	q := r.URL.Query()
+
 	limit, err := intParam(q, "limit", defaultPageSize)
 	if err != nil {
 		return err
 	}
+
 	offset, err := intParam(q, "offset", 0)
 	if err != nil {
 		return err
 	}
+
 	summaries, err := h.registry.Browse(r.Context(), q.Get("q"), limit, offset)
 	if err != nil {
 		return err
 	}
+
 	out := make([]summaryResponse, 0, len(summaries))
 	for _, s := range summaries {
 		out = append(out, toSummary(s))
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, browseResponse{Decks: out})
 }
 
@@ -121,15 +127,19 @@ func (h *Handler) public(w http.ResponseWriter, r *http.Request) error {
 	if _, err := auth.RequireUserID(r.Context()); err != nil {
 		return err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return usecase.ErrNotFound
 	}
+
 	detail, err := h.registry.Public(r.Context(), id)
 	if err != nil {
 		return err
 	}
+
 	base := "/api/registry/decks/" + id.String()
+
 	return httpx.WriteJSON(w, http.StatusOK, toDetail(detail, base))
 }
 
@@ -137,12 +147,16 @@ func (h *Handler) shared(w http.ResponseWriter, r *http.Request) error {
 	if _, err := auth.RequireUserID(r.Context()); err != nil {
 		return err
 	}
+
 	token := r.PathValue("token")
+
 	detail, err := h.registry.Shared(r.Context(), token)
 	if err != nil {
 		return err
 	}
+
 	base := "/api/registry/shared/" + url.PathEscape(token)
+
 	return httpx.WriteJSON(w, http.StatusOK, toDetail(detail, base))
 }
 
@@ -151,14 +165,17 @@ func (h *Handler) copyPublic(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return usecase.ErrNotFound
 	}
+
 	copied, err := h.registry.CopyPublic(r.Context(), userID, id)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusCreated, copiedResponse{DeckID: copied.DeckID, Cards: copied.Cards})
 }
 
@@ -167,10 +184,12 @@ func (h *Handler) copyShared(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	copied, err := h.registry.CopyShared(r.Context(), userID, r.PathValue("token"))
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusCreated, copiedResponse{DeckID: copied.DeckID, Cards: copied.Cards})
 }
 
@@ -178,20 +197,25 @@ func (h *Handler) publicImage(w http.ResponseWriter, r *http.Request) error {
 	if _, err := auth.RequireUserID(r.Context()); err != nil {
 		return err
 	}
+
 	deckID, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return usecase.ErrNotFound
 	}
+
 	cardID, ok := httpx.PathUUID(r, "card")
 	if !ok {
 		return usecase.ErrImageNotFound
 	}
+
 	body, info, err := h.registry.PublicImage(r.Context(), deckID, cardID)
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = body.Close() }()
 	serveImage(w, body, info)
+
 	return nil
 }
 
@@ -199,16 +223,20 @@ func (h *Handler) sharedImage(w http.ResponseWriter, r *http.Request) error {
 	if _, err := auth.RequireUserID(r.Context()); err != nil {
 		return err
 	}
+
 	cardID, ok := httpx.PathUUID(r, "card")
 	if !ok {
 		return usecase.ErrImageNotFound
 	}
+
 	body, info, err := h.registry.SharedImage(r.Context(), r.PathValue("token"), cardID)
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = body.Close() }()
 	serveImage(w, body, info)
+
 	return nil
 }
 
@@ -220,26 +248,32 @@ func (h *Handler) authors(w http.ResponseWriter, r *http.Request) error {
 	if _, err := auth.RequireUserID(r.Context()); err != nil {
 		return err
 	}
+
 	raw := r.URL.Query()["id"]
 	if len(raw) > usecase.MaxAuthorIDs {
 		return httpx.NewError(http.StatusBadRequest, "too many ids")
 	}
+
 	ids := make([]uuid.UUID, 0, len(raw))
 	for _, value := range raw {
 		id, err := uuid.Parse(value)
 		if err != nil || id == uuid.Nil() {
 			return httpx.NewError(http.StatusBadRequest, "invalid id")
 		}
+
 		ids = append(ids, id)
 	}
+
 	authors, err := h.registry.Authors(r.Context(), ids)
 	if err != nil {
 		return err
 	}
+
 	out := make([]authorResponse, 0, len(authors))
 	for _, a := range authors {
 		out = append(out, *toAuthor(&a))
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, authorsResponse{Authors: out})
 }
 
@@ -259,10 +293,12 @@ func intParam(q url.Values, name string, fallback int) (int, error) {
 	if raw == "" {
 		return fallback, nil
 	}
+
 	n, err := strconv.Atoi(raw)
 	if err != nil {
 		return 0, httpx.NewError(http.StatusBadRequest, name+" must be a number")
 	}
+
 	return n, nil
 }
 
@@ -270,6 +306,7 @@ func toAuthor(a *usecase.Author) *authorResponse {
 	if a == nil {
 		return nil
 	}
+
 	return &authorResponse{ID: a.ID, DisplayName: a.DisplayName, AvatarURL: a.AvatarURL}
 }
 
@@ -287,6 +324,7 @@ func toSummary(s usecase.Summary) summaryResponse {
 	if s.Deck.Origin != nil {
 		out.Origin = &originResponse{DeckID: s.Deck.Origin.DeckID, Author: toAuthor(s.OriginAuthor)}
 	}
+
 	return out
 }
 
@@ -301,8 +339,10 @@ func toDetail(d usecase.Detail, base string) detailResponse {
 				Height: c.Image.Height,
 			}
 		}
+
 		cards = append(cards, card)
 	}
+
 	return detailResponse{summaryResponse: toSummary(d.Summary), CardList: cards, Truncated: d.Truncated}
 }
 
@@ -315,8 +355,10 @@ func mapError(err error) *httpx.Error {
 	case errors.Is(err, usecase.ErrStorageFull):
 		return httpx.NewError(http.StatusInsufficientStorage, usecase.ErrStorageFull.Error())
 	}
+
 	if validation, ok := errors.AsType[*usecase.ValidationError](err); ok {
 		return httpx.NewError(http.StatusBadRequest, validation.Message)
 	}
+
 	return nil
 }

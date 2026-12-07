@@ -44,10 +44,12 @@ func TestNewDeck(t *testing.T) {
 
 			if tt.wantMessage != "" {
 				require.ErrorIs(t, err, domain.ErrInvalid)
+
 				var validation *domain.ValidationError
 				require.ErrorAs(t, err, &validation)
 				require.Equal(t, tt.wantMessage, validation.Message)
 				require.Equal(t, domain.Deck{}, deck)
+
 				return
 			}
 

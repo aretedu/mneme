@@ -28,9 +28,11 @@ func (r registryDecks) Public(ctx context.Context, id uuid.UUID) (registry.Deck,
 	if errors.Is(err, decksdomain.ErrNotFound) {
 		return registry.Deck{}, registry.ErrNotFound
 	}
+
 	if err != nil {
 		return registry.Deck{}, err
 	}
+
 	return toRegistryDeck(deck), nil
 }
 
@@ -39,9 +41,11 @@ func (r registryDecks) Shared(ctx context.Context, token string) (registry.Deck,
 	if errors.Is(err, decksdomain.ErrNotFound) {
 		return registry.Deck{}, registry.ErrNotFound
 	}
+
 	if err != nil {
 		return registry.Deck{}, err
 	}
+
 	return toRegistryDeck(deck), nil
 }
 
@@ -50,10 +54,12 @@ func (r registryDecks) ListPublic(ctx context.Context, query string, limit, offs
 	if err != nil {
 		return nil, err
 	}
+
 	out := make([]registry.Deck, 0, len(list))
 	for _, deck := range list {
 		out = append(out, toRegistryDeck(deck))
 	}
+
 	return out, nil
 }
 
@@ -62,10 +68,12 @@ func (r registryDecks) CreateCopy(ctx context.Context, userID uuid.UUID, source 
 	if source.Origin != nil {
 		src.Origin = &decksdomain.Origin{DeckID: source.Origin.DeckID, AuthorID: source.Origin.AuthorID}
 	}
+
 	deck, err := r.decks.CreateCopy(ctx, userID, src)
 	if err != nil {
 		return uuid.UUID{}, err
 	}
+
 	return deck.ID, nil
 }
 
@@ -89,6 +97,7 @@ func toRegistryDeck(deck decksdomain.Deck) registry.Deck {
 	if deck.Origin != nil {
 		out.Origin = &registry.Origin{DeckID: deck.Origin.DeckID, AuthorID: deck.Origin.AuthorID}
 	}
+
 	return out
 }
 
@@ -103,14 +112,17 @@ func (r registryCards) List(ctx context.Context, deckID uuid.UUID) ([]registry.C
 	if err != nil {
 		return nil, err
 	}
+
 	out := make([]registry.Card, 0, len(list))
 	for _, card := range list {
 		item := registry.Card{ID: card.ID, Title: card.Title, Content: card.Content, Front: card.Front, Back: card.Back}
 		if card.Image != nil {
 			item.Image = &registry.Image{ID: card.Image.ID, Width: card.Image.Width, Height: card.Image.Height}
 		}
+
 		out = append(out, item)
 	}
+
 	return out, nil
 }
 
@@ -123,6 +135,7 @@ func (r registryCards) Copy(ctx context.Context, fromDeckID, toUserID, toDeckID 
 	if errors.Is(err, cardsdomain.ErrStorageFull) {
 		return 0, fmt.Errorf("%w: %w", registry.ErrStorageFull, err)
 	}
+
 	return count, err
 }
 
@@ -131,9 +144,11 @@ func (r registryCards) OpenImage(ctx context.Context, deckID, cardID uuid.UUID) 
 	if errors.Is(err, cardsdomain.ErrNotFound) || errors.Is(err, cardsdomain.ErrImageNotFound) {
 		return nil, registry.ImageInfo{}, registry.ErrImageNotFound
 	}
+
 	if err != nil {
 		return nil, registry.ImageInfo{}, err
 	}
+
 	return body, registry.ImageInfo{ContentType: image.ContentType, Size: image.Size}, nil
 }
 
@@ -147,22 +162,27 @@ var _ registry.Authors = registryAuthors{}
 func (r registryAuthors) Lookup(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]registry.Author, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
+
 	raw := make([]string, 0, len(ids))
 	for _, id := range ids {
 		raw = append(raw, id.String())
 	}
+
 	resp, err := r.client.BatchGetUsers(ctx, &usersv1.BatchGetUsersRequest{Ids: raw})
 	if err != nil {
 		return nil, fmt.Errorf("batch get users: %w", err)
 	}
+
 	out := make(map[uuid.UUID]registry.Author, len(resp.GetUsers()))
 	for _, user := range resp.GetUsers() {
 		id, err := uuid.Parse(user.GetId())
 		if err != nil {
 			continue
 		}
+
 		out[id] = registry.Author{ID: id, DisplayName: user.GetDisplayName(), AvatarURL: user.GetAvatarUrl()}
 	}
+
 	return out, nil
 }
 
@@ -177,14 +197,18 @@ func (r registryPlugins) Published(ctx context.Context, userID uuid.UUID, query 
 	if err != nil {
 		return nil, err
 	}
+
 	out := make([]registry.Plugin, 0, len(list))
 	for _, l := range list {
 		p := l.Manifest
+
 		placements := make([]string, 0, len(p.Placements))
 		for _, pl := range p.Placements {
 			placements = append(placements, string(pl))
 		}
+
 		out = append(out, registry.Plugin{ID: p.ID, Version: p.Version, Name: p.Name, Description: p.Description, Author: p.Author, Builtin: p.Builtin, Placements: placements, Installed: l.Installed})
 	}
+
 	return out, nil
 }

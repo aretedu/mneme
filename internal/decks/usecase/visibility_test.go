@@ -16,6 +16,7 @@ func TestSetVisibilityShared(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newService(t)
 	deck := existingDeck(t)
+
 	var saved domain.Deck
 	repo.EXPECT().Get(mock.Anything, testUser, deck.ID).Return(deck, nil).Once()
 	repo.EXPECT().Update(mock.Anything, mock.Anything).Run(func(_ context.Context, d domain.Deck) { saved = d }).Return(nil).Once()
@@ -101,6 +102,7 @@ func TestCreateCopyAndCountCopy(t *testing.T) {
 	svc, repo := newService(t)
 	source := existingDeck(t)
 	reader := uuid.New()
+
 	var inserted domain.Deck
 	repo.EXPECT().Insert(mock.Anything, mock.Anything).Run(func(_ context.Context, d domain.Deck) { inserted = d }).Return(nil).Once()
 	repo.EXPECT().IncrementCopies(mock.Anything, source.ID).Return(nil).Once()

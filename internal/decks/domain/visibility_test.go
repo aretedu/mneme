@@ -14,6 +14,7 @@ func newPrivate(t *testing.T) domain.Deck {
 	t.Helper()
 	deck, err := domain.NewDeck(uuid.New(), uuid.New(), "Go", "basics", now)
 	require.NoError(t, err)
+
 	return deck
 }
 
@@ -23,6 +24,7 @@ func TestParseVisibility(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, domain.Visibility(raw), v)
 	}
+
 	_, err := domain.ParseVisibility("PUBLIC")
 	require.ErrorIs(t, err, domain.ErrInvalid)
 }
