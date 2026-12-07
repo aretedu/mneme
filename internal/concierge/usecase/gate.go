@@ -17,7 +17,8 @@ import (
 
 const maxWritten = 600
 
-var gated = telemetry.Counter(instrumentation, "mneme.concierge.gate", "{reply}", "Model-written replies checked by the Jev output gate, by outcome")
+var gated = telemetry.Counter(instrumentation, "mneme.concierge.gate", "{reply}",
+	"Model-written replies checked by the Jev output gate, by outcome")
 
 func (s *Service) vet(ctx context.Context, v voice, facts, evidence []string, reply string, needFacts bool) bool {
 	reason := "ok"
@@ -49,7 +50,8 @@ func (s *Service) vet(ctx context.Context, v voice, facts, evidence []string, re
 
 	reason = why
 	if !ok {
-		slog.InfoContext(ctx, "reply gate rejected", "reason", why, "supported", g.Supported, "leaks", g.Leaks, "lures", g.Lures, "ukrainian", g.Ukrainian, "on_topic", g.OnTopic, "promises", g.Promises, "friendly", g.Friendly)
+		slog.InfoContext(ctx, "reply gate rejected", "reason", why, "supported", g.Supported, "leaks", g.Leaks, "lures",
+			g.Lures, "ukrainian", g.Ukrainian, "on_topic", g.OnTopic, "promises", g.Promises, "friendly", g.Friendly)
 		slog.DebugContext(ctx, "rejected reply", "reply", reply, "facts", facts, "evidence", evidence)
 	}
 
@@ -93,7 +95,8 @@ func (s *Service) asked(ctx context.Context, v voice, r ActResult) string {
 	return s.say(v, "clarify.general", nil)
 }
 
-var calls = telemetry.Counter(instrumentation, "mneme.concierge.calls", "{call}", "Write tool calls checked by the Jev call gate, by outcome")
+var calls = telemetry.Counter(instrumentation, "mneme.concierge.calls", "{call}",
+	"Write tool calls checked by the Jev call gate, by outcome")
 
 type CallGate struct {
 	Classifier Classifier
@@ -118,7 +121,8 @@ func (g CallGate) Allow(ctx context.Context, in CallInput) (bool, string) {
 
 	reason = why
 	if !ok {
-		slog.InfoContext(ctx, "call gate blocked", "reason", why, "follows", v.Follows, "overreach", v.Overreach, "foreign", v.Foreign)
+		slog.InfoContext(ctx, "call gate blocked", "reason", why, "follows", v.Follows, "overreach", v.Overreach,
+			"foreign", v.Foreign)
 		slog.DebugContext(ctx, "blocked call", "call", in.Call)
 	}
 
@@ -140,7 +144,8 @@ func foreignLinks(reply, message string) bool {
 	return false
 }
 
-var retries = telemetry.Counter(instrumentation, "mneme.concierge.retries", "{run}", "Failed agent runs Jev judged for a stronger model, by outcome")
+var retries = telemetry.Counter(instrumentation, "mneme.concierge.retries", "{run}",
+	"Failed agent runs Jev judged for a stronger model, by outcome")
 
 func failure(r ActResult) string {
 	switch {

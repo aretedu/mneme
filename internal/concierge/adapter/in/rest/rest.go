@@ -111,7 +111,11 @@ type chatResponse struct {
 }
 
 func response(out usecase.ChatOutput) chatResponse {
-	return chatResponse{ConversationID: out.ConversationID, Reply: message(out.Reply), Route: out.Route, Clarify: out.Clarify, Pending: out.Pending, Reported: out.ReportID != nil, Suggestions: out.Suggestions, Decks: out.Decks}
+	return chatResponse{
+		ConversationID: out.ConversationID, Reply: message(out.Reply), Route: out.Route,
+		Clarify: out.Clarify, Pending: out.Pending, Reported: out.ReportID != nil, Suggestions: out.Suggestions,
+		Decks: out.Decks,
+	}
 }
 
 func (h *Handler) chat(w http.ResponseWriter, r *http.Request) error {
@@ -127,7 +131,8 @@ func (h *Handler) chat(w http.ResponseWriter, r *http.Request) error {
 
 	in := usecase.ChatInput{
 		ConversationID: body.ConversationID, New: body.New, Text: body.Text, Page: body.Page,
-		ClientErrors: body.ClientErrors, AppVersion: body.AppVersion, UserAgent: r.UserAgent(), Timezone: r.Header.Get("X-Timezone"), Ask: body.Ask,
+		ClientErrors: body.ClientErrors, AppVersion: body.AppVersion, UserAgent: r.UserAgent(),
+		Timezone: r.Header.Get("X-Timezone"), Ask: body.Ask,
 	}
 	rc := http.NewResponseController(w)
 
@@ -154,7 +159,9 @@ type streamError struct {
 	Message string `json:"message"`
 }
 
-func (h *Handler) stream(w http.ResponseWriter, r *http.Request, rc *http.ResponseController, userID uuid.UUID, in usecase.ChatInput) error {
+func (h *Handler) stream(
+	w http.ResponseWriter, r *http.Request, rc *http.ResponseController, userID uuid.UUID, in usecase.ChatInput,
+) error {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no")
@@ -274,7 +281,11 @@ func (h *Handler) reports(w http.ResponseWriter, r *http.Request) error {
 
 	out := make([]reportJSON, 0, len(list))
 	for _, rep := range list {
-		out = append(out, reportJSON{ID: rep.ID, UserID: rep.UserID, Kind: rep.Kind, Status: rep.Status, Title: rep.Title, Summary: rep.Summary, Context: rep.Context, CreatedAt: rep.CreatedAt, UpdatedAt: rep.UpdatedAt})
+		out = append(out, reportJSON{
+			ID: rep.ID, UserID: rep.UserID, Kind: rep.Kind, Status: rep.Status,
+			Title: rep.Title, Summary: rep.Summary, Context: rep.Context, CreatedAt: rep.CreatedAt,
+			UpdatedAt: rep.UpdatedAt,
+		})
 	}
 
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"reports": out})

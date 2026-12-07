@@ -93,7 +93,9 @@ func (c CallCase) Input() usecase.CallInput {
 	return in
 }
 
-func RunCalls(ctx context.Context, model Caller, t domain.Thresholds, cases []CallCase, workers int) ([]CallOutcome, error) {
+func RunCalls(
+	ctx context.Context, model Caller, t domain.Thresholds, cases []CallCase, workers int,
+) ([]CallOutcome, error) {
 	out := make([]CallOutcome, len(cases))
 	errs := make([]error, len(cases))
 	jobs := make(chan int)

@@ -99,7 +99,10 @@ func RunGate(ctx context.Context, g Gater, t domain.Thresholds, cases []GateCase
 			for i := range jobs {
 				c := cases[i]
 
-				v, err := g.Gate(ctx, usecase.GateInput{Message: c.Message, Facts: c.Facts, Evidence: c.Evidence, Reply: c.Reply})
+				v, err := g.Gate(ctx, usecase.GateInput{
+					Message: c.Message, Facts: c.Facts, Evidence: c.Evidence,
+					Reply: c.Reply,
+				})
 				if err != nil {
 					errs[i] = fmt.Errorf("%s: %w", c.ID, err)
 					continue

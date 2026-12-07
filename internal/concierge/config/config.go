@@ -67,9 +67,12 @@ func (c Config) Thresholds() domain.Thresholds {
 	return domain.Thresholds{
 		RouteMin: c.RouteMin, Margin: c.RouteMargin, NoiseMin: c.NoiseMin,
 		NoiseAboutMax: c.NoiseAboutMax, AboutRealMin: c.AboutRealMin, TargetMin: c.TargetMin,
-		SocialMin: c.SocialMin, SignalMin: c.SignalMin, SignalMax: c.SignalMax, InjectionMin: c.InjectionMin, ConfirmMin: c.ConfirmMin,
-		IntentMin: c.IntentMin, DeckMin: c.DeckMin, NamedMin: c.NamedMin, HelpMin: c.HelpMin, HelpFitsMin: c.HelpFitsMin,
-		DuplicateMin: c.DuplicateMin, SameMin: c.SameMin, GateMin: c.GateMin, GateMax: c.GateMax, CallMin: c.CallMin, CallMax: c.CallMax, RetryMin: c.RetryMin,
+		SocialMin: c.SocialMin, SignalMin: c.SignalMin, SignalMax: c.SignalMax, InjectionMin: c.InjectionMin,
+		ConfirmMin: c.ConfirmMin,
+		IntentMin:  c.IntentMin, DeckMin: c.DeckMin, NamedMin: c.NamedMin, HelpMin: c.HelpMin,
+		HelpFitsMin:  c.HelpFitsMin,
+		DuplicateMin: c.DuplicateMin, SameMin: c.SameMin, GateMin: c.GateMin, GateMax: c.GateMax, CallMin: c.CallMin,
+		CallMax: c.CallMax, RetryMin: c.RetryMin,
 	}
 }
 
@@ -120,7 +123,8 @@ func (c Config) Validate() error {
 		errs = append(errs, errors.New("claude effort must be low, medium, high, xhigh or max"))
 	}
 
-	if c.JevTimeout <= 0 || c.ClaudeTimeout <= 0 || c.ConversationTTL <= 0 || c.ActionTTL <= 0 || c.Retention <= 0 || c.CleanupEvery <= 0 || c.WebhookTimeout <= 0 {
+	if c.JevTimeout <= 0 || c.ClaudeTimeout <= 0 || c.ConversationTTL <= 0 || c.ActionTTL <= 0 || c.Retention <= 0 ||
+		c.CleanupEvery <= 0 || c.WebhookTimeout <= 0 {
 		errs = append(errs, errors.New("durations must be positive"))
 	}
 

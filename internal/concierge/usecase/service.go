@@ -23,11 +23,15 @@ import (
 const instrumentation = "github.com/aretedu/mneme-assistant/internal/concierge"
 
 var (
-	decisions = telemetry.Counter(instrumentation, "mneme.concierge.decisions", "{message}", "Classified messages by route and decision")
-	reports   = telemetry.Counter(instrumentation, "mneme.concierge.reports", "{report}", "Reports escalated to developers by kind")
+	decisions = telemetry.Counter(instrumentation, "mneme.concierge.decisions", "{message}",
+		"Classified messages by route and decision")
+	reports = telemetry.Counter(instrumentation, "mneme.concierge.reports", "{report}",
+		"Reports escalated to developers by kind")
 	outcomes  = telemetry.Counter(instrumentation, "mneme.concierge.outcomes", "{message}", "Agent results by kind")
-	shortcuts = telemetry.Counter(instrumentation, "mneme.concierge.shortcuts", "{message}", "Messages answered from Jev decisions without a generative model")
-	guarded   = telemetry.Counter(instrumentation, "mneme.concierge.guarded", "{message}", "Messages stopped by the Jev injection gate")
+	shortcuts = telemetry.Counter(instrumentation, "mneme.concierge.shortcuts", "{message}",
+		"Messages answered from Jev decisions without a generative model")
+	guarded = telemetry.Counter(instrumentation, "mneme.concierge.guarded", "{message}",
+		"Messages stopped by the Jev injection gate")
 )
 
 const duplicateWindow = 14 * 24 * time.Hour
@@ -57,8 +61,13 @@ type Service struct {
 	settings   Settings
 }
 
-func NewService(repo Repository, classifier Classifier, actor Actor, notifier Notifier, book *replies.Book, now Clock, newID IDs, settings Settings) *Service {
-	return &Service{repo: repo, classifier: classifier, actor: actor, notifier: notifier, book: book, now: now, newID: newID, settings: settings}
+func NewService(repo Repository, classifier Classifier, actor Actor, notifier Notifier, book *replies.Book, now Clock,
+	newID IDs, settings Settings,
+) *Service {
+	return &Service{
+		repo: repo, classifier: classifier, actor: actor, notifier: notifier, book: book, now: now,
+		newID: newID, settings: settings,
+	}
 }
 
 func (s *Service) WithDecks(d Decks) *Service {
@@ -159,7 +168,8 @@ func (s *Service) validate(in ChatInput) error {
 	case !utf8.ValidString(text):
 		return &domain.ValidationError{Message: "the message is not valid text"}
 	case utf8.RuneCountInString(text) > s.settings.MaxText:
-		return &domain.ValidationError{Message: fmt.Sprintf("the message is longer than %d characters", s.settings.MaxText)}
+		return &domain.ValidationError{Message: fmt.Sprintf("the message is longer than %d characters",
+			s.settings.MaxText)}
 	case len(in.ClientErrors) > 10:
 		return &domain.ValidationError{Message: "too many client errors"}
 	case len(in.Page.Route) > 200 || len(in.Page.DeckID) > 64 || len(in.UserAgent) > 400 || len(in.AppVersion) > 64:
@@ -219,7 +229,10 @@ func turns(ms []domain.Message) []Turn {
 }
 
 func (s *Service) reply(ctx context.Context, conv *domain.Conversation, text string) (domain.Message, error) {
-	m := domain.Message{ID: s.newID(), ConversationID: conv.ID, UserID: conv.UserID, Role: domain.RoleAssistant, Text: text, CreatedAt: s.now()}
+	m := domain.Message{
+		ID: s.newID(), ConversationID: conv.ID, UserID: conv.UserID, Role: domain.RoleAssistant,
+		Text: text, CreatedAt: s.now(),
+	}
 	if err := s.repo.InsertMessage(ctx, m); err != nil {
 		return domain.Message{}, err
 	}
@@ -291,7 +304,13 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 
 	scores, err := s.classifier.Classify(ctx, classifyIn)
 	if errors.Is(err, domain.ErrBusy) {
-		return ChatOutput{ConversationID: conv.ID, Reply: domain.Message{ID: s.newID(), ConversationID: conv.ID, Role: domain.RoleAssistant, Text: s.book.Render("busy", text, nil), CreatedAt: s.now()}}, nil
+		return ChatOutput{
+			ConversationID: conv.ID,
+			Reply: domain.Message{
+				ID: s.newID(), ConversationID: conv.ID, Role: domain.RoleAssistant,
+				Text: s.book.Render("busy", text, nil), CreatedAt: s.now(),
+			},
+		}, nil
 	}
 
 	if err != nil {
@@ -302,13 +321,19 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		scores.Injection, scores.InjectedBy = 1, domain.InjectedByHiddenText
 	}
 
-	userMsg := domain.Message{ID: s.newID(), ConversationID: conv.ID, UserID: userID, Role: domain.RoleUser, Text: text, CreatedAt: s.now()}
+	userMsg := domain.Message{
+		ID: s.newID(), ConversationID: conv.ID, UserID: userID, Role: domain.RoleUser, Text: text,
+		CreatedAt: s.now(),
+	}
 	if err := s.repo.InsertMessage(ctx, userMsg); err != nil {
 		return ChatOutput{}, err
 	}
 
 	decision := domain.Decide(scores, s.settings.Thresholds, clarified)
-	if err := s.repo.InsertClassification(ctx, domain.Classification{MessageID: userMsg.ID, UserID: userID, Scores: scores, Decision: decision, CreatedAt: s.now()}); err != nil {
+	if err := s.repo.InsertClassification(ctx, domain.Classification{
+		MessageID: userMsg.ID, UserID: userID,
+		Scores: scores, Decision: decision, CreatedAt: s.now(),
+	}); err != nil {
 		return ChatOutput{}, err
 	}
 
@@ -317,16 +342,22 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		decided = "clarify"
 	}
 
-	decisions.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.decision", decided), attribute.Bool("mneme.uncertain", decision.Uncertain), attribute.String("mneme.tone", string(scores.Tone))))
+	decisions.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.decision", decided),
+		attribute.Bool("mneme.uncertain", decision.Uncertain), attribute.String("mneme.tone", string(scores.Tone))))
 
 	seed := userMsg.ID.String()
 
-	v := voice{message: combined, seed: seed, tone: scores.Tone, recent: assistantTexts(recent), hour: localHour(s.now(), in.Timezone)}
+	v := voice{
+		message: combined, seed: seed, tone: scores.Tone, recent: assistantTexts(recent),
+		hour: localHour(s.now(), in.Timezone),
+	}
 	if pending != nil {
 		if answer := domain.ConfirmAnswer(scores, s.settings.Thresholds); answer != domain.AnswerOther {
 			a, err := s.repo.TakePendingAction(ctx, userID, pending.ID)
 			if err == nil {
-				shortcuts.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.shortcut", "confirm_"+string(answer))))
+				shortcuts.Add(ctx, 1,
+					metric.WithAttributes(attribute.String("mneme.shortcut", "confirm_"+string(answer))))
+
 				return s.settle(ctx, conv, a, answer == domain.AnswerApprove)
 			}
 
@@ -356,16 +387,19 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 
 	history := append(turns(recent), Turn{Role: domain.RoleUser, Text: text})
 	ctxInfo := domain.ReportContext{
-		Route: decision.Route, Tone: scores.Tone, Scores: scores.Route, AboutMneme: scores.AboutMneme, HasTarget: scores.HasTarget,
-		Uncertain: decision.Uncertain, Page: in.Page, ClientErrors: in.ClientErrors, UserAgent: in.UserAgent, AppVersion: in.AppVersion,
-		Messages: userTexts(history), Severity: scores.Severity,
+		Route: decision.Route, Tone: scores.Tone, Scores: scores.Route, AboutMneme: scores.AboutMneme,
+		HasTarget: scores.HasTarget,
+		Uncertain: decision.Uncertain, Page: in.Page, ClientErrors: in.ClientErrors, UserAgent: in.UserAgent,
+		AppVersion: in.AppVersion,
+		Messages:   userTexts(history), Severity: scores.Severity,
 	}
 
 	var replyText string
 
 	switch decision.Route {
 	case domain.RouteSmallTalk:
-		shortcuts.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.shortcut", "social_"+string(decision.Social))))
+		shortcuts.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.shortcut",
+			"social_"+string(decision.Social))))
 		replyText = s.say(v, "social."+string(decision.Social), nil)
 		out.Suggestions = s.chips(string(decision.Social))
 	case domain.RouteFeedback:
@@ -443,7 +477,9 @@ func clip(s string, n int) string {
 	return string(r[:n-1]) + "…"
 }
 
-func (s *Service) escalate(ctx context.Context, conv domain.Conversation, kind domain.ReportKind, text string, history []Turn, info domain.ReportContext, w Writeup) (uuid.UUID, error) {
+func (s *Service) escalate(ctx context.Context, conv domain.Conversation, kind domain.ReportKind, text string,
+	history []Turn, info domain.ReportContext, w Writeup,
+) (uuid.UUID, error) {
 	if w.Title == "" && s.actor != nil {
 		described, err := s.actor.Describe(ctx, kind, text, history)
 		if err != nil {
@@ -484,7 +520,9 @@ func (s *Service) escalate(ctx context.Context, conv domain.Conversation, kind d
 	return r.ID, nil
 }
 
-func (s *Service) act(ctx context.Context, conv domain.Conversation, out *ChatOutput, in ActInput, info domain.ReportContext, v voice) (string, error) {
+func (s *Service) act(
+	ctx context.Context, conv domain.Conversation, out *ChatOutput, in ActInput, info domain.ReportContext, v voice,
+) (string, error) {
 	if s.actor == nil {
 		return s.say(v, "agent.off", nil), nil
 	}
@@ -518,7 +556,9 @@ func (s *Service) act(ctx context.Context, conv domain.Conversation, out *ChatOu
 	return s.result(ctx, conv, out, result, info, v)
 }
 
-func (s *Service) result(ctx context.Context, conv domain.Conversation, out *ChatOutput, r ActResult, info domain.ReportContext, v voice) (string, error) {
+func (s *Service) result(
+	ctx context.Context, conv domain.Conversation, out *ChatOutput, r ActResult, info domain.ReportContext, v voice,
+) (string, error) {
 	outcomes.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.result", string(r.Kind))))
 
 	out.Decks = deckLinks(r.Facts)
@@ -552,14 +592,21 @@ func (s *Service) result(ctx context.Context, conv domain.Conversation, out *Cha
 			return "", err
 		}
 
-		out.Pending = &PendingView{ID: a.ID, Kind: a.Kind, Deck: a.DeckName, Cards: len(a.CardIDs), Questions: a.Questions, ExpiresAt: a.ExpiresAt}
-		vars := replies.Vars{"deck": a.DeckName, "cards": replies.Count(len(a.CardIDs)), "cards_acc": replies.CardsAccusative(len(a.CardIDs))}
+		out.Pending = &PendingView{
+			ID: a.ID, Kind: a.Kind, Deck: a.DeckName, Cards: len(a.CardIDs),
+			Questions: a.Questions, ExpiresAt: a.ExpiresAt,
+		}
+		vars := replies.Vars{
+			"deck": a.DeckName, "cards": replies.Count(len(a.CardIDs)),
+			"cards_acc": replies.CardsAccusative(len(a.CardIDs)),
+		}
 
 		return s.say(v, "confirm."+string(a.Kind), vars), nil
 	case ResultEscalate, ResultFailed, ResultNoProgress:
 		info.ToolErrors = r.ToolErrors
 
-		id, err := s.escalate(ctx, conv, domain.ReportFailedTask, strings.Join(info.Messages, "\n"), nil, info, Writeup{Title: r.Title, Summary: r.Summary})
+		id, err := s.escalate(ctx, conv, domain.ReportFailedTask, strings.Join(info.Messages, "\n"), nil, info,
+			Writeup{Title: r.Title, Summary: r.Summary})
 		if err != nil {
 			return "", err
 		}
@@ -580,7 +627,10 @@ func (s *Service) result(ctx context.Context, conv domain.Conversation, out *Cha
 func (s *Service) facts(r ActResult, v voice) string {
 	parts := make([]string, 0, len(r.Facts))
 	for i, f := range r.Facts {
-		vars := replies.Vars{"deck": f.Deck, "cards": replies.Count(f.Cards), "cards_acc": replies.CardsAccusative(f.Cards)}
+		vars := replies.Vars{
+			"deck": f.Deck, "cards": replies.Count(f.Cards),
+			"cards_acc": replies.CardsAccusative(f.Cards),
+		}
 		parts = append(parts, s.say(v.reseed(fmt.Sprintf("%s-%d", v.seed, i)), "done."+string(f.Kind), vars))
 	}
 
@@ -612,13 +662,18 @@ func (s *Service) Confirm(ctx context.Context, userID, actionID uuid.UUID, appro
 	return s.settle(ctx, conv, a, approve)
 }
 
-func (s *Service) settle(ctx context.Context, conv domain.Conversation, a domain.PendingAction, approve bool) (ChatOutput, error) {
+func (s *Service) settle(
+	ctx context.Context, conv domain.Conversation, a domain.PendingAction, approve bool,
+) (ChatOutput, error) {
 	recent, err := s.repo.RecentMessages(ctx, conv.ID, s.settings.HistoryTurns)
 	if err != nil {
 		return ChatOutput{}, err
 	}
 
-	v := voice{message: fmt.Sprintf("%s %s", a.Kind, a.DeckName), seed: a.ID.String(), tone: domain.ToneNeutral, recent: assistantTexts(recent), hour: -1}
+	v := voice{
+		message: fmt.Sprintf("%s %s", a.Kind, a.DeckName), seed: a.ID.String(), tone: domain.ToneNeutral,
+		recent: assistantTexts(recent), hour: -1,
+	}
 	out := ChatOutput{ConversationID: conv.ID}
 
 	var text string
@@ -639,7 +694,10 @@ func (s *Service) settle(ctx context.Context, conv domain.Conversation, a domain
 			break
 		}
 
-		info := domain.ReportContext{Route: domain.RouteRequest, Messages: []string{fmt.Sprintf("confirmed %s in deck %s", a.Kind, a.DeckID)}}
+		info := domain.ReportContext{
+			Route:    domain.RouteRequest,
+			Messages: []string{fmt.Sprintf("confirmed %s in deck %s", a.Kind, a.DeckID)},
+		}
 
 		text, err = s.result(ctx, conv, &out, r, info, v)
 		if err != nil {

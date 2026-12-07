@@ -21,7 +21,9 @@ type Repository interface {
 	UpdateReportStatus(ctx context.Context, id uuid.UUID, status domain.ReportStatus, at time.Time) error
 	InsertPendingAction(ctx context.Context, a domain.PendingAction) error
 	TakePendingAction(ctx context.Context, userID, id uuid.UUID) (domain.PendingAction, error)
-	LivePendingAction(ctx context.Context, userID, conversationID uuid.UUID, now time.Time) (domain.PendingAction, error)
+	LivePendingAction(
+		ctx context.Context, userID, conversationID uuid.UUID, now time.Time,
+	) (domain.PendingAction, error)
 	OpenReports(ctx context.Context, kind domain.ReportKind, since time.Time, limit int) ([]domain.Report, error)
 	DeleteUserData(ctx context.Context, userID uuid.UUID) (int, error)
 	DeleteConversationsBefore(ctx context.Context, before time.Time) (int, error)

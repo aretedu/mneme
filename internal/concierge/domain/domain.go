@@ -230,7 +230,10 @@ const (
 	IntentMixed       Intent = "mixed"
 )
 
-var Intents = []Intent{IntentListDecks, IntentReadDeck, IntentCreateDeck, IntentAddCards, IntentUpdateCards, IntentDeleteCards, IntentDeleteDeck, IntentMixed}
+var Intents = []Intent{
+	IntentListDecks, IntentReadDeck, IntentCreateDeck, IntentAddCards, IntentUpdateCards,
+	IntentDeleteCards, IntentDeleteDeck, IntentMixed,
+}
 
 type ActionKind string
 

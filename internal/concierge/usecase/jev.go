@@ -15,7 +15,9 @@ import (
 	"github.com/aretedu/mneme-assistant/internal/concierge/replies"
 )
 
-func (s *Service) shortcut(ctx context.Context, userID uuid.UUID, act *ActInput, prev []Turn, v voice) (string, string, bool) {
+func (s *Service) shortcut(
+	ctx context.Context, userID uuid.UUID, act *ActInput, prev []Turn, v voice,
+) (string, string, bool) {
 	t := s.settings.Thresholds
 
 	switch act.Route {
@@ -33,7 +35,10 @@ func (s *Service) shortcut(ctx context.Context, userID uuid.UUID, act *ActInput,
 			return "", "", false
 		}
 
-		intent, err := s.classifier.Intent(ctx, IntentInput{Text: act.Text, Previous: prev, Page: act.Page, Decks: decks})
+		intent, err := s.classifier.Intent(ctx, IntentInput{
+			Text: act.Text, Previous: prev, Page: act.Page,
+			Decks: decks,
+		})
 		if err != nil {
 			slog.WarnContext(ctx, "intent classification failed", "err", err)
 			return "", "", false

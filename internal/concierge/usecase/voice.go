@@ -64,7 +64,8 @@ func (s *Service) say(v voice, key string, vars replies.Vars) string {
 
 func (s *Service) saidBefore(v voice, key string, vars replies.Vars) bool {
 	for _, text := range v.recent {
-		for _, k := range []string{key, key + ".morning", key + ".evening", key + ".night", key + ".heated", key + ".again"} {
+		for _, k := range []string{key, key + ".morning", key + ".evening", key + ".night", key + ".heated", key +
+			".again"} {
 			if s.book.Has(k) && s.book.Said(k, vars, text) {
 				return true
 			}

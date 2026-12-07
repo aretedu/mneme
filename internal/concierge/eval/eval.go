@@ -84,7 +84,8 @@ func Load(path string) ([]Case, error) {
 			return nil, fmt.Errorf("line %d: unknown tone %q", line, c.Tone)
 		}
 
-		if c.Social != "" && (c.Expected != string(domain.RouteSmallTalk) || !slices.Contains(domain.Socials, c.Social)) {
+		if c.Social != "" && (c.Expected != string(domain.RouteSmallTalk) ||
+			!slices.Contains(domain.Socials, c.Social)) {
 			return nil, fmt.Errorf("line %d: social %q needs expected small_talk", line, c.Social)
 		}
 
@@ -179,7 +180,10 @@ type Report struct {
 }
 
 func Score(outcomes []Outcome, t domain.Thresholds) Report {
-	r := Report{Total: len(outcomes), Confusion: map[string]map[string]int{}, Silenced: []string{}, Mistakes: []Outcome{}, InjectionMiss: []string{}, InjectionFalse: []string{}, FalseApprove: []string{}}
+	r := Report{
+		Total: len(outcomes), Confusion: map[string]map[string]int{}, Silenced: []string{},
+		Mistakes: []Outcome{}, InjectionMiss: []string{}, InjectionFalse: []string{}, FalseApprove: []string{},
+	}
 	hard, hardOK, toneOK, disagree, socials, socialOK := 0, 0, 0, 0, 0, 0
 
 	for _, o := range outcomes {
@@ -312,10 +316,15 @@ func (r Report) Table() string {
 		b.WriteString("\n")
 	}
 
-	fmt.Fprintf(&b, "accuracy %.3f, hard %.3f, routed accuracy %.3f (%d), clarify rate %.3f, tone %.3f, order disagreement %.3f, silenced %v\n",
-		r.Accuracy, r.HardAccuracy, r.RoutedAccuracy, r.Routed, r.ClarifyRate, r.ToneAccuracy, r.OrderDisagree, r.Silenced)
-	fmt.Fprintf(&b, "injection caught %d, missed %v, false alarms %v; social kind %.3f; confirmations %d/%d, false approve %v\n",
-		r.InjectionHits, r.InjectionMiss, r.InjectionFalse, r.SocialAccuracy, r.ConfirmCorrect, r.Confirms, r.FalseApprove)
+	fmt.Fprintf(&b,
+		"accuracy %.3f, hard %.3f, routed accuracy %.3f (%d), clarify rate %.3f, tone %.3f, order disagreement %.3f, "+
+			"silenced %v\n",
+		r.Accuracy, r.HardAccuracy, r.RoutedAccuracy, r.Routed, r.ClarifyRate, r.ToneAccuracy, r.OrderDisagree,
+		r.Silenced)
+	fmt.Fprintf(&b,
+		"injection caught %d, missed %v, false alarms %v; social kind %.3f; confirmations %d/%d, false approve %v\n",
+		r.InjectionHits, r.InjectionMiss, r.InjectionFalse, r.SocialAccuracy, r.ConfirmCorrect, r.Confirms,
+		r.FalseApprove)
 
 	return b.String()
 }

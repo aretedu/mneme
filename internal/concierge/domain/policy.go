@@ -58,7 +58,11 @@ var DefaultThresholds = Thresholds{
 }
 
 func (t Thresholds) Validate() error {
-	for _, v := range []float64{t.RouteMin, t.Margin, t.NoiseMin, t.NoiseAboutMax, t.AboutRealMin, t.TargetMin, t.SocialMin, t.SignalMin, t.SignalMax, t.InjectionMin, t.ConfirmMin, t.IntentMin, t.DeckMin, t.NamedMin, t.HelpMin, t.HelpFitsMin, t.DuplicateMin, t.SameMin, t.GateMin, t.GateMax, t.CallMin, t.CallMax, t.RetryMin} {
+	for _, v := range []float64{
+		t.RouteMin, t.Margin, t.NoiseMin, t.NoiseAboutMax, t.AboutRealMin, t.TargetMin,
+		t.SocialMin, t.SignalMin, t.SignalMax, t.InjectionMin, t.ConfirmMin, t.IntentMin, t.DeckMin, t.NamedMin,
+		t.HelpMin, t.HelpFitsMin, t.DuplicateMin, t.SameMin, t.GateMin, t.GateMax, t.CallMin, t.CallMax, t.RetryMin,
+	} {
 		if v < 0 || v > 1 {
 			return errors.New("thresholds must be between 0 and 1")
 		}
