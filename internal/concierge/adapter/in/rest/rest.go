@@ -45,10 +45,12 @@ func (h *Handler) status(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	st, err := h.service.Status(r.Context(), userID)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, st)
 }
 
@@ -73,14 +75,17 @@ func (h *Handler) history(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	hist, err := h.service.History(r.Context(), userID)
 	if err != nil {
 		return err
 	}
+
 	out := historyResponse{ConversationID: hist.ConversationID, Messages: make([]messageJSON, 0, len(hist.Messages))}
 	for _, m := range hist.Messages {
 		out.Messages = append(out.Messages, message(m))
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, out)
 }
 
@@ -114,23 +119,28 @@ func (h *Handler) chat(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	body, err := httpx.DecodeJSON[chatRequest](w, r, h.maxBody)
 	if err != nil {
 		return err
 	}
+
 	in := usecase.ChatInput{
 		ConversationID: body.ConversationID, New: body.New, Text: body.Text, Page: body.Page,
 		ClientErrors: body.ClientErrors, AppVersion: body.AppVersion, UserAgent: r.UserAgent(), Timezone: r.Header.Get("X-Timezone"), Ask: body.Ask,
 	}
 	rc := http.NewResponseController(w)
+
 	_ = rc.SetWriteDeadline(time.Now().Add(chatDeadline))
 	if strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
 		return h.stream(w, r, rc, userID, in)
 	}
+
 	out, err := h.service.Chat(r.Context(), userID, in)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, response(out))
 }
 
@@ -149,23 +159,29 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request, rc *http.Respon
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
+
 	var mu sync.Mutex
 	send := func(event string, v any) {
 		raw, err := json.Marshal(v)
 		if err != nil {
 			return
 		}
+
 		mu.Lock()
 		defer mu.Unlock()
+
 		if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, raw); err == nil {
 			_ = rc.Flush()
 		}
 	}
+
 	done := make(chan struct{})
 	defer close(done)
+
 	go func() {
 		t := time.NewTicker(heartbeat)
 		defer t.Stop()
+
 		for {
 			select {
 			case <-done:
@@ -177,24 +193,31 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request, rc *http.Respon
 				if _, err := io.WriteString(w, ": ping\n\n"); err == nil {
 					_ = rc.Flush()
 				}
+
 				mu.Unlock()
 			}
 		}
 	}()
 	ctx := usecase.WithProgress(r.Context(), func(s usecase.Step) { send("progress", s) })
+
 	out, err := h.service.Chat(ctx, userID, in)
 	if err != nil {
 		if r.Context().Err() != nil {
 			return nil
 		}
+
 		e := mapError(err)
 		if e == nil {
 			e = httpx.NewError(http.StatusInternalServerError, "internal error")
 		}
+
 		send("error", streamError{Status: e.Status, Message: e.Message})
+
 		return nil
 	}
+
 	send("reply", response(out))
+
 	return nil
 }
 
@@ -207,18 +230,22 @@ func (h *Handler) confirm(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return domain.ErrNotFound
 	}
+
 	body, err := httpx.DecodeJSON[confirmRequest](w, r, 1024)
 	if err != nil {
 		return err
 	}
+
 	out, err := h.service.Confirm(r.Context(), userID, id, body.Approve)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, response(out))
 }
 
@@ -239,14 +266,17 @@ func (h *Handler) reports(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	list, err := h.service.Reports(r.Context(), userID, domain.ReportStatus(r.URL.Query().Get("status")))
 	if err != nil {
 		return err
 	}
+
 	out := make([]reportJSON, 0, len(list))
 	for _, rep := range list {
 		out = append(out, reportJSON{ID: rep.ID, UserID: rep.UserID, Kind: rep.Kind, Status: rep.Status, Title: rep.Title, Summary: rep.Summary, Context: rep.Context, CreatedAt: rep.CreatedAt, UpdatedAt: rep.UpdatedAt})
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"reports": out})
 }
 
@@ -259,18 +289,23 @@ func (h *Handler) setStatus(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return domain.ErrNotFound
 	}
+
 	body, err := httpx.DecodeJSON[statusRequest](w, r, 1024)
 	if err != nil {
 		return err
 	}
+
 	if err := h.service.SetReportStatus(r.Context(), userID, id, body.Status); err != nil {
 		return err
 	}
+
 	httpx.NoContent(w)
+
 	return nil
 }
 
@@ -278,6 +313,7 @@ func mapError(err error) *httpx.Error {
 	if validation, ok := errors.AsType[*domain.ValidationError](err); ok {
 		return httpx.NewError(http.StatusUnprocessableEntity, validation.Message)
 	}
+
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		return httpx.NewError(http.StatusNotFound, "not found")
@@ -290,6 +326,8 @@ func mapError(err error) *httpx.Error {
 	case errors.Is(err, domain.ErrBusy):
 		return httpx.NewError(http.StatusServiceUnavailable, "the assistant is busy right now; try again in a minute")
 	}
+
 	slog.Error("concierge failed", "err", err)
+
 	return nil
 }

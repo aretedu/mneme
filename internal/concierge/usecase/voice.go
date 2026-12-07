@@ -24,10 +24,12 @@ func localHour(now time.Time, zone string) int {
 	if zone == "" || len(zone) > 64 {
 		return -1
 	}
+
 	loc, err := time.LoadLocation(zone)
 	if err != nil {
 		return -1
 	}
+
 	return now.In(loc).Hour()
 }
 
@@ -42,6 +44,7 @@ func period(hour int) string {
 	case hour >= 23 || hour < 5:
 		return "night"
 	}
+
 	return ""
 }
 
@@ -55,6 +58,7 @@ func (s *Service) say(v voice, key string, vars replies.Vars) string {
 	case period(v.hour) != "" && s.book.Has(key+"."+period(v.hour)):
 		chosen = key + "." + period(v.hour)
 	}
+
 	return s.book.Pick(chosen, v.seed, vars, v.recent)
 }
 
@@ -66,15 +70,18 @@ func (s *Service) saidBefore(v voice, key string, vars replies.Vars) bool {
 			}
 		}
 	}
+
 	return false
 }
 
 func assistantTexts(ms []domain.Message) []string {
 	out := []string{}
+
 	for _, m := range ms {
 		if m.Role == domain.RoleAssistant {
 			out = append(out, m.Text)
 		}
 	}
+
 	return out
 }

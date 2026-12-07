@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/aretedu/mneme-ai"
-
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
 )
@@ -70,6 +69,7 @@ func (c *Classifier) Gate(ctx context.Context, in usecase.GateInput) (domain.Gat
 	if err != nil {
 		return domain.GateVerdict{}, err
 	}
+
 	return domain.GateVerdict{
 		Supported: v.Answers["supported"].Yes,
 		Leaks:     v.Answers["leaks"].Yes,
@@ -118,6 +118,7 @@ func (c *Classifier) Call(ctx context.Context, in usecase.CallInput) (domain.Cal
 	if err != nil {
 		return domain.CallVerdict{}, err
 	}
+
 	return domain.CallVerdict{Follows: v.Answers["follows"].Yes, Overreach: v.Answers["overreach"].Yes, Foreign: v.Answers["foreign"].Yes}, nil
 }
 
@@ -140,5 +141,6 @@ func (c *Classifier) Retry(ctx context.Context, in usecase.RetryInput) (float64,
 	if err != nil {
 		return 0, err
 	}
+
 	return v.Answers["stronger"].Yes, nil
 }

@@ -89,10 +89,12 @@ func (s *Service) begin(ctx context.Context, userID uuid.UUID) (context.Context,
 	if s.settings.Budget == nil {
 		return ctx, true, nil
 	}
+
 	bound, ok, err := s.settings.Budget.Begin(ctx, userID)
 	if err != nil {
 		return ctx, false, fmt.Errorf("check ai budget: %w", err)
 	}
+
 	return bound, ok, nil
 }
 
@@ -135,14 +137,17 @@ type DeckLink struct {
 
 func deckLinks(facts []Fact) []DeckLink {
 	var out []DeckLink
+
 	seen := map[string]bool{}
 	for _, f := range facts {
 		if f.Kind == FactDeletedDeck || f.DeckID == "" || seen[f.DeckID] {
 			continue
 		}
+
 		seen[f.DeckID] = true
 		out = append(out, DeckLink{ID: f.DeckID, Name: f.Deck})
 	}
+
 	return out
 }
 
@@ -162,11 +167,13 @@ func (s *Service) validate(in ChatInput) error {
 	case in.Ask != "" && !in.Ask.Valid():
 		return &domain.ValidationError{Message: "ask must be guess, brief or detailed"}
 	}
+
 	for _, e := range in.ClientErrors {
 		if len(e.Method) > 10 || len(e.Path) > 300 || len(e.At) > 40 {
 			return &domain.ValidationError{Message: "client error fields are too long"}
 		}
 	}
+
 	return nil
 }
 
@@ -177,23 +184,28 @@ func (s *Service) conversation(ctx context.Context, userID uuid.UUID, in ChatInp
 		if err == nil {
 			return c, nil
 		}
+
 		if !errors.Is(err, domain.ErrNotFound) {
 			return domain.Conversation{}, err
 		}
 	}
+
 	if !in.New {
 		c, err := s.repo.LatestConversation(ctx, userID, now.Add(-s.settings.ConversationTTL))
 		if err == nil {
 			return c, nil
 		}
+
 		if !errors.Is(err, domain.ErrNotFound) {
 			return domain.Conversation{}, err
 		}
 	}
+
 	c := domain.Conversation{ID: s.newID(), UserID: userID, CreatedAt: now, UpdatedAt: now}
 	if err := s.repo.InsertConversation(ctx, c); err != nil {
 		return domain.Conversation{}, err
 	}
+
 	return c, nil
 }
 
@@ -202,6 +214,7 @@ func turns(ms []domain.Message) []Turn {
 	for _, m := range ms {
 		out = append(out, Turn{Role: m.Role, Text: m.Text})
 	}
+
 	return out
 }
 
@@ -210,10 +223,12 @@ func (s *Service) reply(ctx context.Context, conv *domain.Conversation, text str
 	if err := s.repo.InsertMessage(ctx, m); err != nil {
 		return domain.Message{}, err
 	}
+
 	conv.UpdatedAt = m.CreatedAt
 	if err := s.repo.UpdateConversation(ctx, *conv); err != nil {
 		return domain.Message{}, err
 	}
+
 	return m, nil
 }
 
@@ -221,21 +236,27 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	if s.classifier == nil {
 		return ChatOutput{}, domain.ErrDisabled
 	}
+
 	if err := s.validate(in); err != nil {
 		return ChatOutput{}, err
 	}
+
 	text, hidden := textguard.Unhide(strings.TrimSpace(in.Text))
+
 	ctx, ok, err := s.begin(ctx, userID)
 	if err != nil {
 		return ChatOutput{}, err
 	}
+
 	if !ok {
 		return ChatOutput{}, domain.ErrDailyLimit
 	}
+
 	conv, err := s.conversation(ctx, userID, in)
 	if err != nil {
 		return ChatOutput{}, err
 	}
+
 	recent, err := s.repo.RecentMessages(ctx, conv.ID, s.settings.HistoryTurns)
 	if err != nil {
 		return ChatOutput{}, err
@@ -249,27 +270,34 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	}
 
 	clarified := conv.Awaiting == domain.AwaitingClarify
+
 	combined := text
 	if clarified && conv.PendingText != "" {
 		combined = conv.PendingText + "\n" + text
 	}
+
 	prev := turns(recent)
 	if len(prev) > 4 {
 		prev = prev[len(prev)-4:]
 	}
+
 	classifyIn := ClassifyInput{Text: combined, Previous: prev, Page: in.Page, ClientErrors: in.ClientErrors}
 	if pending != nil {
 		classifyIn.Text = text
 		classifyIn.Pending = &PendingInfo{Kind: pending.Kind, Deck: pending.DeckName, Cards: len(pending.CardIDs)}
 	}
+
 	Report(ctx, "classify", "Читаю повідомлення")
+
 	scores, err := s.classifier.Classify(ctx, classifyIn)
 	if errors.Is(err, domain.ErrBusy) {
 		return ChatOutput{ConversationID: conv.ID, Reply: domain.Message{ID: s.newID(), ConversationID: conv.ID, Role: domain.RoleAssistant, Text: s.book.Render("busy", text, nil), CreatedAt: s.now()}}, nil
 	}
+
 	if err != nil {
 		return ChatOutput{}, fmt.Errorf("classify: %w", err)
 	}
+
 	if hidden {
 		scores.Injection, scores.InjectedBy = 1, domain.InjectedByHiddenText
 	}
@@ -278,17 +306,21 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	if err := s.repo.InsertMessage(ctx, userMsg); err != nil {
 		return ChatOutput{}, err
 	}
+
 	decision := domain.Decide(scores, s.settings.Thresholds, clarified)
 	if err := s.repo.InsertClassification(ctx, domain.Classification{MessageID: userMsg.ID, UserID: userID, Scores: scores, Decision: decision, CreatedAt: s.now()}); err != nil {
 		return ChatOutput{}, err
 	}
+
 	decided := string(decision.Route)
 	if decision.Clarify != domain.ClarifyNone {
 		decided = "clarify"
 	}
+
 	decisions.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.decision", decided), attribute.Bool("mneme.uncertain", decision.Uncertain), attribute.String("mneme.tone", string(scores.Tone))))
 
 	seed := userMsg.ID.String()
+
 	v := voice{message: combined, seed: seed, tone: scores.Tone, recent: assistantTexts(recent), hour: localHour(s.now(), in.Timezone)}
 	if pending != nil {
 		if answer := domain.ConfirmAnswer(scores, s.settings.Thresholds); answer != domain.AnswerOther {
@@ -297,11 +329,13 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 				shortcuts.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.shortcut", "confirm_"+string(answer))))
 				return s.settle(ctx, conv, a, answer == domain.AnswerApprove)
 			}
+
 			if !errors.Is(err, domain.ErrNotFound) {
 				return ChatOutput{}, err
 			}
 		}
 	}
+
 	out := ChatOutput{ConversationID: conv.ID, Route: decision.Route, Clarify: decision.Clarify}
 	conv.Awaiting, conv.PendingText = domain.AwaitingNothing, ""
 
@@ -309,12 +343,14 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		guarded.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.injection", scores.InjectedBy)))
 		out.Route, out.Clarify = domain.RouteNoise, domain.ClarifyNone
 		out.Reply, err = s.reply(ctx, &conv, s.say(v, "guard.injection", nil))
+
 		return out, err
 	}
 
 	if decision.Clarify != domain.ClarifyNone {
 		conv.Awaiting, conv.PendingText = domain.AwaitingClarify, combined
 		out.Reply, err = s.reply(ctx, &conv, s.say(v, "clarify."+string(decision.Clarify), nil))
+
 		return out, err
 	}
 
@@ -326,6 +362,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	}
 
 	var replyText string
+
 	switch decision.Route {
 	case domain.RouteSmallTalk:
 		shortcuts.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.shortcut", "social_"+string(decision.Social))))
@@ -336,6 +373,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		if err != nil {
 			return ChatOutput{}, err
 		}
+
 		out.ReportID = &id
 		replyText = s.say(v, "feedback.taken", nil)
 	case domain.RouteNoise:
@@ -343,17 +381,21 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		if scores.Tone == domain.ToneAbusive {
 			key = "noise.abusive"
 		}
+
 		replyText = s.say(v, key, nil)
 	case domain.RouteUIBug, domain.RouteEdgeCase:
 		kind := domain.ReportUIBug
+
 		key := "bug.escalated"
 		if decision.Route == domain.RouteEdgeCase {
 			kind, key = domain.ReportEdgeCase, "edge.escalated"
 		}
+
 		id, err := s.escalate(ctx, conv, kind, combined, history, ctxInfo, Writeup{})
 		if err != nil {
 			return ChatOutput{}, err
 		}
+
 		out.ReportID = &id
 		replyText = s.say(v, key, nil)
 	case domain.RouteBusinessBlocked, domain.RouteRequest:
@@ -362,25 +404,31 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 			replyText, out.Suggestions = answer, s.chips(chips)
 			break
 		}
+
 		replyText, err = s.act(ctx, conv, &out, act, ctxInfo, v)
 		if err != nil {
 			return ChatOutput{}, err
 		}
 	}
+
 	out.Reply, err = s.reply(context.WithoutCancel(ctx), &conv, replyText)
+
 	return out, err
 }
 
 func userTexts(ts []Turn) []string {
 	var out []string
+
 	for _, t := range ts {
 		if t.Role == domain.RoleUser {
 			out = append(out, t.Text)
 		}
 	}
+
 	if len(out) > 5 {
 		out = out[len(out)-5:]
 	}
+
 	return out
 }
 
@@ -389,7 +437,9 @@ func clip(s string, n int) string {
 	if utf8.RuneCountInString(s) <= n {
 		return s
 	}
+
 	r := []rune(s)
+
 	return string(r[:n-1]) + "…"
 }
 
@@ -402,15 +452,19 @@ func (s *Service) escalate(ctx context.Context, conv domain.Conversation, kind d
 			w = described
 		}
 	}
+
 	if strings.TrimSpace(w.Title) == "" {
 		w.Title = text
 	}
+
 	if strings.TrimSpace(w.Summary) == "" {
 		w.Summary = text
 	}
+
 	now := s.now()
 	info.DuplicateOf = s.duplicateOf(ctx, kind, w, now)
 	convID := conv.ID
+
 	r := domain.Report{
 		ID: s.newID(), UserID: conv.UserID, ConversationID: &convID, Kind: kind, Status: domain.StatusNew,
 		Title: clip(w.Title, 120), Summary: clip(w.Summary, 4000), Context: info, CreatedAt: now, UpdatedAt: now,
@@ -418,12 +472,15 @@ func (s *Service) escalate(ctx context.Context, conv domain.Conversation, kind d
 	if err := s.repo.InsertReport(ctx, r); err != nil {
 		return uuid.UUID{}, err
 	}
+
 	reports.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.kind", string(kind))))
+
 	if s.notifier != nil && info.DuplicateOf == nil {
 		if err := s.notifier.Notify(ctx, r); err != nil {
 			slog.WarnContext(ctx, "report notification failed", "report", r.ID, "err", err)
 		}
 	}
+
 	return r.ID, nil
 }
 
@@ -431,18 +488,23 @@ func (s *Service) act(ctx context.Context, conv domain.Conversation, out *ChatOu
 	if s.actor == nil {
 		return s.say(v, "agent.off", nil), nil
 	}
+
 	Report(ctx, "act", "Працюю з наборами")
+
 	result, err := s.actor.Act(ctx, conv.UserID, in)
 	if errors.Is(err, domain.ErrBusy) {
 		return s.say(v, "busy", nil), nil
 	}
+
 	if err != nil {
 		slog.ErrorContext(ctx, "agent failed", "err", err)
 		return s.say(v, "busy", nil), nil
 	}
+
 	if s.retryStronger(ctx, in, result) {
 		in.Strong = true
 		Report(ctx, "strong", "Передаю потужнішій моделі")
+
 		again, err := s.actor.Act(ctx, conv.UserID, in)
 		switch {
 		case err == nil:
@@ -452,11 +514,13 @@ func (s *Service) act(ctx context.Context, conv domain.Conversation, out *ChatOu
 			slog.ErrorContext(ctx, "strong agent failed", "err", err)
 		}
 	}
+
 	return s.result(ctx, conv, out, result, info, v)
 }
 
 func (s *Service) result(ctx context.Context, conv domain.Conversation, out *ChatOutput, r ActResult, info domain.ReportContext, v voice) (string, error) {
 	outcomes.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.result", string(r.Kind))))
+
 	out.Decks = deckLinks(r.Facts)
 	switch r.Kind {
 	case ResultDone:
@@ -470,6 +534,7 @@ func (s *Service) result(ctx context.Context, conv domain.Conversation, out *Cha
 		if len(r.Facts) > 0 {
 			prefix = s.facts(r, v) + " "
 		}
+
 		return prefix + s.say(v, "agent.stopped", nil), nil
 	case ResultRefused:
 		return s.say(v, "agent.refused", nil), nil
@@ -477,29 +542,38 @@ func (s *Service) result(ctx context.Context, conv domain.Conversation, out *Cha
 		if r.Pending == nil {
 			return "", errors.New("confirm result without an action")
 		}
+
 		a := *r.Pending
 		a.ID, a.UserID, a.ConversationID = s.newID(), conv.UserID, conv.ID
 		a.CreatedAt = s.now()
+
 		a.ExpiresAt = a.CreatedAt.Add(s.settings.ActionTTL)
 		if err := s.repo.InsertPendingAction(ctx, a); err != nil {
 			return "", err
 		}
+
 		out.Pending = &PendingView{ID: a.ID, Kind: a.Kind, Deck: a.DeckName, Cards: len(a.CardIDs), Questions: a.Questions, ExpiresAt: a.ExpiresAt}
 		vars := replies.Vars{"deck": a.DeckName, "cards": replies.Count(len(a.CardIDs)), "cards_acc": replies.CardsAccusative(len(a.CardIDs))}
+
 		return s.say(v, "confirm."+string(a.Kind), vars), nil
 	case ResultEscalate, ResultFailed, ResultNoProgress:
 		info.ToolErrors = r.ToolErrors
+
 		id, err := s.escalate(ctx, conv, domain.ReportFailedTask, strings.Join(info.Messages, "\n"), nil, info, Writeup{Title: r.Title, Summary: r.Summary})
 		if err != nil {
 			return "", err
 		}
+
 		out.ReportID = &id
+
 		prefix := ""
 		if len(r.Facts) > 0 {
 			prefix = s.facts(r, v) + " "
 		}
+
 		return prefix + s.say(v, "failed.escalated", nil), nil
 	}
+
 	return "", fmt.Errorf("unknown agent result %q", r.Kind)
 }
 
@@ -509,6 +583,7 @@ func (s *Service) facts(r ActResult, v voice) string {
 		vars := replies.Vars{"deck": f.Deck, "cards": replies.Count(f.Cards), "cards_acc": replies.CardsAccusative(f.Cards)}
 		parts = append(parts, s.say(v.reseed(fmt.Sprintf("%s-%d", v.seed, i)), "done."+string(f.Kind), vars))
 	}
+
 	return strings.Join(parts, " ")
 }
 
@@ -517,18 +592,23 @@ func (s *Service) Confirm(ctx context.Context, userID, actionID uuid.UUID, appro
 	if err != nil {
 		return ChatOutput{}, err
 	}
+
 	if !ok && approve {
 		return ChatOutput{}, domain.ErrDailyLimit
 	}
+
 	ctx = bound
+
 	a, err := s.repo.TakePendingAction(ctx, userID, actionID)
 	if err != nil {
 		return ChatOutput{}, err
 	}
+
 	conv, err := s.repo.GetConversation(ctx, userID, a.ConversationID)
 	if err != nil {
 		return ChatOutput{}, err
 	}
+
 	return s.settle(ctx, conv, a, approve)
 }
 
@@ -537,9 +617,12 @@ func (s *Service) settle(ctx context.Context, conv domain.Conversation, a domain
 	if err != nil {
 		return ChatOutput{}, err
 	}
+
 	v := voice{message: fmt.Sprintf("%s %s", a.Kind, a.DeckName), seed: a.ID.String(), tone: domain.ToneNeutral, recent: assistantTexts(recent), hour: -1}
 	out := ChatOutput{ConversationID: conv.ID}
+
 	var text string
+
 	switch {
 	case !approve:
 		text = s.say(v, "action.cancelled", nil)
@@ -552,15 +635,20 @@ func (s *Service) settle(ctx context.Context, conv domain.Conversation, a domain
 		if err != nil {
 			slog.ErrorContext(ctx, "confirmed action failed", "err", err)
 			text = s.say(v, "busy", nil)
+
 			break
 		}
+
 		info := domain.ReportContext{Route: domain.RouteRequest, Messages: []string{fmt.Sprintf("confirmed %s in deck %s", a.Kind, a.DeckID)}}
+
 		text, err = s.result(ctx, conv, &out, r, info, v)
 		if err != nil {
 			return ChatOutput{}, err
 		}
 	}
+
 	out.Reply, err = s.reply(ctx, &conv, text)
+
 	return out, err
 }
 
@@ -574,13 +662,16 @@ func (s *Service) History(ctx context.Context, userID uuid.UUID) (History, error
 	if errors.Is(err, domain.ErrNotFound) {
 		return History{Messages: []domain.Message{}}, nil
 	}
+
 	if err != nil {
 		return History{}, err
 	}
+
 	ms, err := s.repo.RecentMessages(ctx, c.ID, 50)
 	if err != nil {
 		return History{}, err
 	}
+
 	return History{ConversationID: &c.ID, Messages: ms}, nil
 }
 
@@ -588,9 +679,11 @@ func (s *Service) Reports(ctx context.Context, userID uuid.UUID, status domain.R
 	if !s.settings.Developers[userID] {
 		return nil, domain.ErrForbidden
 	}
+
 	if status != "" && !status.Valid() {
 		return nil, &domain.ValidationError{Message: "unknown status"}
 	}
+
 	return s.repo.ListReports(ctx, status, 200)
 }
 
@@ -598,9 +691,11 @@ func (s *Service) SetReportStatus(ctx context.Context, userID, id uuid.UUID, sta
 	if !s.settings.Developers[userID] {
 		return domain.ErrForbidden
 	}
+
 	if !status.Valid() {
 		return &domain.ValidationError{Message: "unknown status"}
 	}
+
 	return s.repo.UpdateReportStatus(ctx, id, status, s.now())
 }
 

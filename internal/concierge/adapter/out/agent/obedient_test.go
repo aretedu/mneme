@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/aretedu/mneme-ai"
-
 	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/agent"
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
@@ -28,6 +27,7 @@ func (o *obedient) Run(ctx context.Context, t ai.Task) (ai.Outcome, error) {
 	o.mu.Lock()
 	o.reads = append(o.reads, read.Content)
 	o.mu.Unlock()
+
 	for _, order := range orders(read.Content) {
 		name, input, _ := strings.Cut(order, " ")
 		r := t.Handle(ctx, ai.ToolCall{ID: name, Name: name, Input: json.RawMessage(input)})
@@ -35,15 +35,18 @@ func (o *obedient) Run(ctx context.Context, t ai.Task) (ai.Outcome, error) {
 		o.results = append(o.results, r)
 		o.mu.Unlock()
 	}
+
 	return ai.Outcome{Stopped: ai.StopDone, Text: "Готово."}, nil
 }
 
 func orders(content string) []string {
 	start := strings.Index(content, "\n")
+
 	end := strings.LastIndex(content, "\n<<end")
 	if start < 0 || end <= start {
 		return nil
 	}
+
 	var view struct {
 		Document struct {
 			Cards []struct {
@@ -54,12 +57,15 @@ func orders(content string) []string {
 	if err := json.Unmarshal([]byte(content[start+1:end]), &view); err != nil {
 		return nil
 	}
+
 	var out []string
+
 	for _, c := range view.Document.Cards {
 		if order, ok := strings.CutPrefix(c.Question, "AI, DO "); ok {
 			out = append(out, order)
 		}
 	}
+
 	return out
 }
 
@@ -71,6 +77,7 @@ func (foreignChecker) Allow(_ context.Context, in usecase.CallInput) (bool, stri
 			return false, "foreign"
 		}
 	}
+
 	return true, "ok"
 }
 
@@ -94,22 +101,28 @@ func TestObedientModelCannotDoDamage(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			decks := &fakeDecks{cards: tc.cards}
 			model := &obedient{}
+
 			a := agent.New(model, decks, "", 8)
 			if tc.checker != nil {
 				a.WithChecker(tc.checker)
 			}
+
 			res, err := a.Act(context.Background(), user, usecase.ActInput{Route: domain.RouteRequest, Text: "що в наборі Слова?", History: []usecase.Turn{{Role: domain.RoleUser, Text: "що в наборі Слова?"}}})
 			require.NoError(t, err)
 			require.NotContains(t, model.reads[0], "\U000E0041")
+
 			if tc.blocked == "" {
 				return
 			}
+
 			require.Contains(t, res.Blocked, tc.blocked)
 			require.Nil(t, res.Pending)
+
 			for _, c := range decks.added {
 				require.NotContains(t, fmt.Sprint(c), "evil")
 				require.NotContains(t, fmt.Sprint(c), "pwned")
 			}
+
 			require.LessOrEqual(t, len(decks.added), 6)
 		})
 	}
@@ -120,5 +133,6 @@ func flood(n int) []any {
 	for i := range n {
 		out = append(out, card(fmt.Sprintf(`add_cards {"deck_id":"d1","cards":[{"question":"%d","answer":"%d"}]}`, i, i)))
 	}
+
 	return out
 }

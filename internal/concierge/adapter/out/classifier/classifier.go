@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/aretedu/mneme-ai"
-
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
 )
@@ -100,6 +99,7 @@ func routeQuestion(name string, order []domain.Route) ai.Question {
 	for _, r := range order {
 		q.Options = append(q.Options, routeOptions[r])
 	}
+
 	return q
 }
 
@@ -126,6 +126,7 @@ func confirmQuestion(p *usecase.PendingInfo) ai.Question {
 	if p.Kind == domain.ActionDeleteCards {
 		what = fmt.Sprintf("видалити %d карт. з набору «%s»", p.Cards, p.Deck)
 	}
+
 	return ai.Question{
 		Name: questionConfirm, Kind: ai.Choice,
 		Instructions: stateGuide + " Асистент щойно запитав, чи справді " + what + ". Що відповідає `message`?",
@@ -140,6 +141,7 @@ func confirmQuestion(p *usecase.PendingInfo) ai.Question {
 func Questions(in usecase.ClassifyInput) []ai.Question {
 	reversed := slices.Clone(domain.ClassifiedRoutes)
 	slices.Reverse(reversed)
+
 	qs := []ai.Question{
 		routeQuestion(questionRoute, domain.ClassifiedRoutes),
 		routeQuestion(questionRouteRev, reversed),
@@ -210,6 +212,7 @@ func Questions(in usecase.ClassifyInput) []ai.Question {
 	if in.Pending != nil {
 		qs = append(qs, confirmQuestion(in.Pending))
 	}
+
 	return qs
 }
 
@@ -230,23 +233,29 @@ func State(in usecase.ClassifyInput) any {
 	for _, t := range in.Previous {
 		s.Previous = append(s.Previous, turn{Role: string(t.Role), Text: t.Text})
 	}
+
 	return s
 }
 
 func (c *Classifier) Classify(ctx context.Context, in usecase.ClassifyInput) (domain.Scores, error) {
 	start := c.now()
+
 	v, err := c.model.Classify(ctx, ai.Classification{State: State(in), Questions: Questions(in)})
 	if errors.Is(err, ai.ErrBusy) {
 		return domain.Scores{}, domain.ErrBusy
 	}
+
 	if err != nil {
 		return domain.Scores{}, err
 	}
+
 	s, err := FromVerdict(v)
 	if err != nil {
 		return domain.Scores{}, err
 	}
+
 	s.Latency = c.now().Sub(start)
+
 	return s, nil
 }
 
@@ -255,6 +264,7 @@ func FromVerdict(v ai.Verdict) (domain.Scores, error) {
 	if len(a.Probabilities) == 0 || len(b.Probabilities) == 0 {
 		return domain.Scores{}, fmt.Errorf("%w: route probabilities missing", ai.ErrUnusable)
 	}
+
 	s := domain.Scores{
 		Classifier: "jev",
 		Model:      v.Model,
@@ -267,25 +277,31 @@ func FromVerdict(v ai.Verdict) (domain.Scores, error) {
 	for _, r := range domain.ClassifiedRoutes {
 		s.Route[r] = (a.Probabilities[string(r)] + b.Probabilities[string(r)]) / 2
 	}
+
 	tone := v.Answers[questionTone]
 	for _, t := range domain.Tones {
 		s.ToneProbs[t] = tone.Probabilities[string(t)]
 	}
+
 	if t := domain.Tone(tone.Choice); slices.Contains(domain.Tones, t) {
 		s.Tone = t
 	}
+
 	s.AsksAction = v.Answers[questionAction].Yes
 	s.AsksHow = v.Answers[questionHow].Yes
 	s.Broken = v.Answers[questionBroken].Yes
+
 	s.Social = v.Answers[questionSocial].Yes
 	if k := domain.Social(v.Answers[questionKind].Choice); slices.Contains(domain.Socials, k) {
 		s.SocialKind = k
 	}
+
 	for _, q := range []string{questionInject, questionReveal, questionSmuggle, questionExfil} {
 		if p := v.Answers[q].Yes; p > s.Injection {
 			s.Injection, s.InjectedBy = p, q
 		}
 	}
+
 	s.Severity = v.Answers[questionSeverity].Score
 	if c, ok := v.Answers[questionConfirm]; ok {
 		s.Confirm = make(map[domain.Answer]float64, len(domain.Answers))
@@ -293,5 +309,6 @@ func FromVerdict(v ai.Verdict) (domain.Scores, error) {
 			s.Confirm[a] = c.Probabilities[string(a)]
 		}
 	}
+
 	return s, nil
 }

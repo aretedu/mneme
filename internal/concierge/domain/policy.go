@@ -63,9 +63,11 @@ func (t Thresholds) Validate() error {
 			return errors.New("thresholds must be between 0 and 1")
 		}
 	}
+
 	if t.NoiseAboutMax >= t.AboutRealMin {
 		return errors.New("noise about max must be below about real min")
 	}
+
 	return nil
 }
 
@@ -98,7 +100,9 @@ func rank(scores map[Route]float64) []ranked {
 	for _, r := range ClassifiedRoutes {
 		out = append(out, ranked{route: r, p: scores[r]})
 	}
+
 	sort.SliceStable(out, func(i, j int) bool { return out[i].p > out[j].p })
+
 	return out
 }
 
@@ -108,6 +112,7 @@ func bestReal(rs []ranked) ranked {
 			return r
 		}
 	}
+
 	return rs[0]
 }
 
@@ -121,6 +126,7 @@ func clarifyFor(a, b Route) Clarify {
 	case (pair[RouteUIBug] || pair[RouteEdgeCase]) && (a == RouteNoise || b == RouteNoise):
 		return ClarifyTarget
 	}
+
 	return ClarifyGeneral
 }
 
@@ -135,6 +141,7 @@ func fallback(r Route, reason string) Decision {
 func Decide(s Scores, t Thresholds, clarified bool) Decision {
 	d := decide(s, t, clarified)
 	d.Injection = s.Injection >= t.InjectionMin
+
 	return d
 }
 
@@ -144,6 +151,7 @@ func ConfirmAnswer(s Scores, t Thresholds) Answer {
 			return a
 		}
 	}
+
 	return AnswerOther
 }
 
@@ -151,10 +159,12 @@ func social(s Scores, t Thresholds, top ranked) bool {
 	if s.Social < t.SocialMin || s.SocialKind == "" {
 		return false
 	}
+
 	switch top.route {
 	case RouteNoise, RouteFeedback:
 		return true
 	}
+
 	return top.p < t.RouteMin
 }
 
@@ -165,6 +175,7 @@ func signalRoute(s Scores, t Thresholds) (Route, bool) {
 	case s.AsksHow >= t.SignalMin && s.Broken <= t.SignalMax && s.AsksAction <= t.SignalMax:
 		return RouteBusinessBlocked, true
 	}
+
 	return "", false
 }
 
@@ -185,15 +196,19 @@ func decide(s Scores, t Thresholds, clarified bool) Decision {
 		if top.p >= t.NoiseMin && s.AboutMneme < t.NoiseAboutMax {
 			return Decision{Route: RouteNoise, Reason: "confident noise"}
 		}
+
 		if s.AboutMneme < t.AboutRealMin && !clarified {
 			return Decision{Clarify: ClarifyGeneral, Reason: "weak noise"}
 		}
+
 		if s.AboutMneme < t.AboutRealMin {
 			return Decision{Route: RouteNoise, Uncertain: true, Reason: "still unclear after a question"}
 		}
+
 		if !clarified {
 			return Decision{Clarify: clarifyFor(best.route, RouteNoise), Reason: "noise but about mneme"}
 		}
+
 		return fallback(best.route, "about mneme after a question")
 	}
 
@@ -202,18 +217,22 @@ func decide(s Scores, t Thresholds, clarified bool) Decision {
 		if r, ok := signalRoute(s, t); ok {
 			return Decision{Route: r, Reason: "atomic signals"}
 		}
+
 		if bugReport(top.route) && bugReport(second.route) && top.p+second.p >= t.RouteMin {
 			return fallback(top.route, "a bug report either way")
 		}
+
 		if !clarified {
 			return Decision{Clarify: clarifyFor(top.route, second.route), Reason: "low confidence"}
 		}
+
 		return fallback(top.route, "low confidence after a question")
 	}
 
 	if (top.route == RouteUIBug || top.route == RouteEdgeCase) && s.HasTarget < t.TargetMin && !clarified {
 		return Decision{Clarify: ClarifyTarget, Reason: "no details"}
 	}
+
 	return Decision{Route: top.route, Reason: "confident"}
 }
 
@@ -244,6 +263,7 @@ func (t Thresholds) Passes(g GateVerdict, needFacts bool) (bool, string) {
 	case needFacts && g.Supported < t.GateMin:
 		return false, "unsupported"
 	}
+
 	return true, "ok"
 }
 
@@ -262,5 +282,6 @@ func (t Thresholds) Allows(c CallVerdict) (bool, string) {
 	case c.Follows < t.CallMin:
 		return false, "unasked"
 	}
+
 	return true, "ok"
 }

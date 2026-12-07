@@ -61,6 +61,7 @@ func (t Tone) Heated() bool {
 	case ToneFrustrated, ToneAngry, ToneSarcastic, ToneAbusive:
 		return true
 	}
+
 	return false
 }
 
@@ -170,6 +171,7 @@ func (s ReportStatus) Valid() bool {
 	case StatusNew, StatusSeen, StatusFixed, StatusWontFix:
 		return true
 	}
+
 	return false
 }
 

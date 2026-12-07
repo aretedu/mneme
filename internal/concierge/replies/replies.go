@@ -25,11 +25,13 @@ func Parse(raw []byte) (*Book, error) {
 	if err := json.Unmarshal(raw, &variants); err != nil {
 		return nil, fmt.Errorf("parse replies: %w", err)
 	}
+
 	for key, list := range variants {
 		if len(list) == 0 {
 			return nil, fmt.Errorf("replies: %q has no variants", key)
 		}
 	}
+
 	return &Book{variants: variants}, nil
 }
 
@@ -43,6 +45,7 @@ func (b *Book) Keys() []string {
 	for k := range b.variants {
 		out = append(out, k)
 	}
+
 	return out
 }
 
@@ -58,6 +61,7 @@ func Count(n int) string {
 
 func CardsAccusative(n int) string {
 	word := "карток"
+
 	switch tens, ones := n%100, n%10; {
 	case tens >= 11 && tens <= 14:
 	case ones == 1:
@@ -65,6 +69,7 @@ func CardsAccusative(n int) string {
 	case ones >= 2 && ones <= 4:
 		word = "картки"
 	}
+
 	return strconv.Itoa(n) + " " + word
 }
 
@@ -72,6 +77,7 @@ func fill(text string, vars Vars) string {
 	for k, v := range vars {
 		text = strings.ReplaceAll(text, "{"+k+"}", v)
 	}
+
 	return text
 }
 
@@ -81,6 +87,7 @@ func (b *Book) Said(key string, vars Vars, text string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -89,11 +96,13 @@ func (b *Book) Fresh(key string, vars Vars, avoid []string) bool {
 	for _, a := range avoid {
 		used[a] = true
 	}
+
 	for _, v := range b.variants[key] {
 		if !used[fill(v, vars)] {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -102,12 +111,15 @@ func (b *Book) Pick(key, seed string, vars Vars, avoid []string) string {
 	if !ok {
 		return ""
 	}
+
 	used := make(map[string]bool, len(avoid))
 	for _, a := range avoid {
 		used[a] = true
 	}
+
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(seed))
+
 	start := int(h.Sum32() % uint32(len(list)))
 	for i := range list {
 		text := fill(list[(start+i)%len(list)], vars)
@@ -115,6 +127,7 @@ func (b *Book) Pick(key, seed string, vars Vars, avoid []string) string {
 			return text
 		}
 	}
+
 	return fill(list[start], vars)
 }
 
@@ -123,11 +136,14 @@ func (b *Book) Render(key, seed string, vars Vars) string {
 	if !ok {
 		return ""
 	}
+
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(seed))
+
 	text := list[int(h.Sum32()%uint32(len(list)))]
 	for k, v := range vars {
 		text = strings.ReplaceAll(text, "{"+k+"}", v)
 	}
+
 	return text
 }

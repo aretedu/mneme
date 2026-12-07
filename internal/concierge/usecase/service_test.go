@@ -34,6 +34,7 @@ func newRepo() *memRepo {
 func (r *memRepo) LatestConversation(_ context.Context, userID uuid.UUID, since time.Time) (domain.Conversation, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
 	var best *domain.Conversation
 	for _, c := range r.conversations {
 		if c.UserID == userID && !c.UpdatedAt.Before(since) && (best == nil || c.UpdatedAt.After(best.UpdatedAt)) {
@@ -41,19 +42,23 @@ func (r *memRepo) LatestConversation(_ context.Context, userID uuid.UUID, since 
 			best = &c
 		}
 	}
+
 	if best == nil {
 		return domain.Conversation{}, domain.ErrNotFound
 	}
+
 	return *best, nil
 }
 
 func (r *memRepo) GetConversation(_ context.Context, userID, id uuid.UUID) (domain.Conversation, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
 	c, ok := r.conversations[id]
 	if !ok || c.UserID != userID {
 		return domain.Conversation{}, domain.ErrNotFound
 	}
+
 	return c, nil
 }
 
@@ -61,6 +66,7 @@ func (r *memRepo) InsertConversation(_ context.Context, c domain.Conversation) e
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.conversations[c.ID] = c
+
 	return nil
 }
 
@@ -72,22 +78,28 @@ func (r *memRepo) InsertMessage(_ context.Context, m domain.Message) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.messages = append(r.messages, m)
+
 	return nil
 }
 
 func (r *memRepo) RecentMessages(_ context.Context, conversationID uuid.UUID, limit int) ([]domain.Message, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
 	var out []domain.Message
+
 	for _, m := range r.messages {
 		if m.ConversationID == conversationID {
 			out = append(out, m)
 		}
 	}
+
 	sort.SliceStable(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+
 	if len(out) > limit {
 		out = out[len(out)-limit:]
 	}
+
 	return out, nil
 }
 
@@ -95,6 +107,7 @@ func (r *memRepo) InsertClassification(_ context.Context, c domain.Classificatio
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.classifications = append(r.classifications, c)
+
 	return nil
 }
 
@@ -102,30 +115,36 @@ func (r *memRepo) InsertReport(_ context.Context, rep domain.Report) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.reports = append(r.reports, rep)
+
 	return nil
 }
 
 func (r *memRepo) ListReports(_ context.Context, status domain.ReportStatus, _ int) ([]domain.Report, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
 	var out []domain.Report
+
 	for _, rep := range r.reports {
 		if status == "" || rep.Status == status {
 			out = append(out, rep)
 		}
 	}
+
 	return out, nil
 }
 
 func (r *memRepo) UpdateReportStatus(_ context.Context, id uuid.UUID, status domain.ReportStatus, at time.Time) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
 	for i := range r.reports {
 		if r.reports[i].ID == id {
 			r.reports[i].Status, r.reports[i].UpdatedAt = status, at
 			return nil
 		}
 	}
+
 	return domain.ErrNotFound
 }
 
@@ -133,23 +152,28 @@ func (r *memRepo) InsertPendingAction(_ context.Context, a domain.PendingAction)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.pending[a.ID] = a
+
 	return nil
 }
 
 func (r *memRepo) TakePendingAction(_ context.Context, userID, id uuid.UUID) (domain.PendingAction, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
 	a, ok := r.pending[id]
 	if !ok || a.UserID != userID {
 		return domain.PendingAction{}, domain.ErrNotFound
 	}
+
 	delete(r.pending, id)
+
 	return a, nil
 }
 
 func (r *memRepo) LivePendingAction(_ context.Context, userID, conversationID uuid.UUID, now time.Time) (domain.PendingAction, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
 	var best *domain.PendingAction
 	for _, a := range r.pending {
 		if a.UserID == userID && a.ConversationID == conversationID && a.ExpiresAt.After(now) && (best == nil || a.CreatedAt.After(best.CreatedAt)) {
@@ -157,21 +181,26 @@ func (r *memRepo) LivePendingAction(_ context.Context, userID, conversationID uu
 			best = &a
 		}
 	}
+
 	if best == nil {
 		return domain.PendingAction{}, domain.ErrNotFound
 	}
+
 	return *best, nil
 }
 
 func (r *memRepo) OpenReports(_ context.Context, kind domain.ReportKind, since time.Time, _ int) ([]domain.Report, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
 	var out []domain.Report
+
 	for _, rep := range r.reports {
 		if rep.Kind == kind && !rep.CreatedAt.Before(since) && (rep.Status == domain.StatusNew || rep.Status == domain.StatusSeen) {
 			out = append(out, rep)
 		}
 	}
+
 	return out, nil
 }
 
@@ -209,6 +238,7 @@ func (f *fakeClassifier) Call(_ context.Context, in usecase.CallInput) (domain.C
 	if f.gateErr != nil {
 		return domain.CallVerdict{}, f.gateErr
 	}
+
 	return f.call, nil
 }
 
@@ -222,9 +252,11 @@ func (f *fakeClassifier) Gate(_ context.Context, in usecase.GateInput) (domain.G
 	if f.gateErr != nil {
 		return domain.GateVerdict{}, f.gateErr
 	}
+
 	if f.gate != nil {
 		return *f.gate, nil
 	}
+
 	return passing, nil
 }
 
@@ -250,14 +282,17 @@ func (f fakeDecks) ListDecks(context.Context, uuid.UUID) ([]usecase.DeckRef, err
 
 func (f *fakeClassifier) Classify(ctx context.Context, in usecase.ClassifyInput) (domain.Scores, error) {
 	f.ctx = ctx
+
 	f.inputs = append(f.inputs, in)
 	if f.err != nil {
 		return domain.Scores{}, f.err
 	}
+
 	s := f.scores[0]
 	if len(f.scores) > 1 {
 		f.scores = f.scores[1:]
 	}
+
 	return s, nil
 }
 
@@ -276,6 +311,7 @@ func (f *fakeActor) Act(_ context.Context, _ uuid.UUID, in usecase.ActInput) (us
 	if in.Strong && f.strong != nil {
 		return *f.strong, nil
 	}
+
 	return f.result, f.err
 }
 
@@ -302,7 +338,9 @@ func route(r domain.Route, p float64, tone domain.Tone, about, target float64) d
 	for _, x := range domain.Routes {
 		m[x] = (1 - p) / 4
 	}
+
 	m[r] = p
+
 	return domain.Scores{Route: m, Tone: tone, AboutMneme: about, HasTarget: target}
 }
 
@@ -328,14 +366,18 @@ type fakeBudget struct {
 func (b *fakeBudget) Begin(ctx context.Context, userID uuid.UUID) (context.Context, bool, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+
 	if b.err != nil {
 		return ctx, false, b.err
 	}
+
 	if b.left <= 0 {
 		return ctx, false, nil
 	}
+
 	b.left--
 	b.begun++
+
 	return context.WithValue(ctx, boundKey{}, userID), true, nil
 }
 
@@ -351,11 +393,14 @@ func setup(t *testing.T, actor *fakeActor, scores ...domain.Scores) env {
 		ConversationTTL: 24 * time.Hour, ActionTTL: 10 * time.Minute, Retention: 90 * 24 * time.Hour,
 		Developers: map[uuid.UUID]bool{user: true}, StrongRetry: true,
 	}
+
 	var a usecase.Actor
 	if actor != nil {
 		a = actor
 	}
+
 	e.svc = usecase.NewService(e.repo, e.cls, a, e.notifier, book, clock, uuid.NewV7, settings)
+
 	return e
 }
 
@@ -363,6 +408,7 @@ func chat(t *testing.T, e env, text string) usecase.ChatOutput {
 	t.Helper()
 	out, err := e.svc.Chat(context.Background(), user, usecase.ChatInput{Text: text, Page: domain.Page{Route: "/decks/d1"}, ClientErrors: []domain.ClientError{{Method: "POST", Path: "/api/decks", Status: 500}}})
 	require.NoError(t, err)
+
 	return out
 }
 
@@ -490,13 +536,16 @@ func TestBusyClassifierStillAnswers(t *testing.T) {
 
 func TestUsedBudgetAndValidation(t *testing.T) {
 	scores := route(domain.RouteNoise, 0.97, domain.ToneNeutral, 0.01, 0)
+
 	e := setup(t, &fakeActor{}, scores)
 	for range 5 {
 		chat(t, e, "тест")
 	}
+
 	_, err := e.svc.Chat(context.Background(), user, usecase.ChatInput{Text: "ще"})
 	require.ErrorIs(t, err, domain.ErrDailyLimit)
 	_, err = e.svc.Chat(context.Background(), uuid.NewV7(), usecase.ChatInput{Text: "   "})
+
 	var v *domain.ValidationError
 	require.True(t, errors.As(err, &v))
 }
@@ -549,6 +598,7 @@ func TestApprovingAnActionNeedsBudgetButDecliningDoesNot(t *testing.T) {
 func social(kind domain.Social) domain.Scores {
 	s := route(domain.RouteNoise, 0.8, domain.ToneNeutral, 0.1, 0)
 	s.Social, s.SocialKind = 0.95, kind
+
 	return s
 }
 
@@ -596,6 +646,7 @@ func pendingDeletion(t *testing.T, e env) usecase.ChatOutput {
 	e.actor.result = usecase.ActResult{Kind: usecase.ResultConfirm, Pending: &domain.PendingAction{Kind: domain.ActionDeleteDeck, DeckID: "d1", DeckName: "Старе"}}
 	out := chat(t, e, "видали набір Старе")
 	require.NotNil(t, out.Pending)
+
 	return out
 }
 
@@ -727,6 +778,7 @@ func TestSecondGreetingIsNotTheSameAgain(t *testing.T) {
 func TestRepliesDoNotRepeatWithinAConversation(t *testing.T) {
 	e := setup(t, &fakeActor{}, social(domain.SocialThanks))
 	seen := map[string]bool{}
+
 	for range 5 {
 		out := chat(t, e, "дякую")
 		require.False(t, seen[out.Reply.Text], out.Reply.Text)
@@ -897,6 +949,7 @@ func TestChangedDecksComeBackAsLinks(t *testing.T) {
 func TestChatReportsProgressAndSurvivesAStop(t *testing.T) {
 	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultCancelled, Facts: []usecase.Fact{{Kind: usecase.FactAddedCards, Deck: "Слова", DeckID: "d1", Cards: 5}}}}
 	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+
 	var stages []string
 	ctx, cancel := context.WithCancel(usecase.WithProgress(context.Background(), func(s usecase.Step) { stages = append(stages, s.Stage) }))
 	cancel()
@@ -904,10 +957,12 @@ func TestChatReportsProgressAndSurvivesAStop(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"classify", "act"}, stages)
 	book, _ := replies.Ukrainian()
+
 	found := false
 	for _, v := range book.Variants("agent.stopped") {
 		found = found || strings.HasSuffix(out.Reply.Text, v)
 	}
+
 	require.True(t, found, out.Reply.Text)
 	require.Contains(t, out.Reply.Text, "Слова")
 	require.Equal(t, []usecase.DeckLink{{ID: "d1", Name: "Слова"}}, out.Decks)

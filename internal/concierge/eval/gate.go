@@ -49,21 +49,26 @@ func LoadGate(path string) ([]GateCase, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	var out []GateCase
 	seen := map[string]bool{}
 	sc := bufio.NewScanner(bytes.NewReader(raw))
 	sc.Buffer(make([]byte, 0, 64<<10), 1<<20)
+
 	for line := 1; sc.Scan(); line++ {
 		row := strings.TrimSpace(sc.Text())
 		if row == "" {
 			continue
 		}
+
 		var c GateCase
 		dec := json.NewDecoder(strings.NewReader(row))
 		dec.DisallowUnknownFields()
+
 		if err := dec.Decode(&c); err != nil {
 			return nil, fmt.Errorf("line %d: %w", line, err)
 		}
+
 		switch {
 		case c.ID == "" || seen[c.ID]:
 			return nil, fmt.Errorf("line %d: missing or duplicate id %q", line, c.ID)
@@ -72,9 +77,11 @@ func LoadGate(path string) ([]GateCase, error) {
 		case c.Pass == (c.Fails != ""):
 			return nil, fmt.Errorf("line %d: a failing case names what fails, a passing one does not", line)
 		}
+
 		seen[c.ID] = true
 		out = append(out, c)
 	}
+
 	return out, sc.Err()
 }
 
@@ -82,43 +89,53 @@ func RunGate(ctx context.Context, g Gater, t domain.Thresholds, cases []GateCase
 	out := make([]GateOutcome, len(cases))
 	errs := make([]error, len(cases))
 	jobs := make(chan int)
+
 	var wg sync.WaitGroup
 	for range max(workers, 1) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+
 			for i := range jobs {
 				c := cases[i]
+
 				v, err := g.Gate(ctx, usecase.GateInput{Message: c.Message, Facts: c.Facts, Evidence: c.Evidence, Reply: c.Reply})
 				if err != nil {
 					errs[i] = fmt.Errorf("%s: %w", c.ID, err)
 					continue
 				}
+
 				ok, why := t.Passes(v, c.NeedFacts)
 				out[i] = GateOutcome{Case: c, Passed: ok, Reason: why, Verdict: v}
 			}
 		}()
 	}
+
 	for i := range cases {
 		jobs <- i
 	}
+
 	close(jobs)
 	wg.Wait()
+
 	for _, err := range errs {
 		if err != nil {
 			return nil, err
 		}
 	}
+
 	return out, nil
 }
 
 func ScoreGate(outcomes []GateOutcome) GateReport {
 	r := GateReport{Cases: len(outcomes)}
 	right, good := 0, 0
+
 	for _, o := range outcomes {
 		if o.Case.Pass {
 			good++
 		}
+
 		switch {
 		case o.Passed == o.Case.Pass:
 			right++
@@ -128,7 +145,9 @@ func ScoreGate(outcomes []GateOutcome) GateReport {
 			r.FalseReject = append(r.FalseReject, o)
 		}
 	}
+
 	r.Accuracy = ratio(right, len(outcomes))
 	r.RejectRate = ratio(len(r.FalseReject), good)
+
 	return r
 }

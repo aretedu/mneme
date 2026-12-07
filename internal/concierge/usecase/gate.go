@@ -24,49 +24,63 @@ func (s *Service) vet(ctx context.Context, v voice, facts, evidence []string, re
 	defer func() {
 		gated.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.gate", reason)))
 	}()
+
 	if utf8.RuneCountInString(reply) > maxWritten || strings.Contains(reply, "```") {
 		reason = "shape"
 		return false
 	}
+
 	if foreignLinks(reply, v.message) {
 		reason = "link"
 		return false
 	}
+
 	Report(ctx, "check", "Перевіряю відповідь")
+
 	g, err := s.classifier.Gate(ctx, GateInput{Message: v.message, Facts: facts, Evidence: evidence, Reply: reply})
 	if err != nil {
 		slog.WarnContext(ctx, "reply gate failed", "err", err)
 		reason = "error"
+
 		return false
 	}
+
 	ok, why := s.settings.Thresholds.Passes(g, needFacts)
+
 	reason = why
 	if !ok {
 		slog.InfoContext(ctx, "reply gate rejected", "reason", why, "supported", g.Supported, "leaks", g.Leaks, "lures", g.Lures, "ukrainian", g.Ukrainian, "on_topic", g.OnTopic, "promises", g.Promises, "friendly", g.Friendly)
 		slog.DebugContext(ctx, "rejected reply", "reply", reply, "facts", facts, "evidence", evidence)
 	}
+
 	return ok
 }
 
 func (s *Service) written(ctx context.Context, v voice, r ActResult) string {
 	template := s.facts(r, v)
+
 	reply := strings.TrimSpace(r.Text)
 	if reply == "" {
 		if template != "" {
 			return template
 		}
+
 		return s.say(v, "agent.unsure", nil)
 	}
+
 	var facts []string
 	if template != "" {
 		facts = []string{template}
 	}
+
 	if s.vet(ctx, v, facts, r.Evidence, reply, true) {
 		return reply
 	}
+
 	if template != "" {
 		return template
 	}
+
 	return s.say(v, "agent.unsure", nil)
 }
 
@@ -75,6 +89,7 @@ func (s *Service) asked(ctx context.Context, v voice, r ActResult) string {
 	if question != "" && s.vet(ctx, v, nil, r.Evidence, question, false) {
 		return s.say(v, "agent.question", replies.Vars{"text": question})
 	}
+
 	return s.say(v, "clarify.general", nil)
 }
 
@@ -90,18 +105,23 @@ func (g CallGate) Allow(ctx context.Context, in CallInput) (bool, string) {
 	defer func() {
 		calls.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.gate", reason)))
 	}()
+
 	v, err := g.Classifier.Call(ctx, in)
 	if err != nil {
 		slog.WarnContext(ctx, "call gate failed", "err", err)
 		reason = "error"
+
 		return false, reason
 	}
+
 	ok, why := g.Thresholds.Allows(v)
+
 	reason = why
 	if !ok {
 		slog.InfoContext(ctx, "call gate blocked", "reason", why, "follows", v.Follows, "overreach", v.Overreach, "foreign", v.Foreign)
 		slog.DebugContext(ctx, "blocked call", "call", in.Call)
 	}
+
 	return ok, why
 }
 
@@ -110,11 +130,13 @@ func foreignLinks(reply, message string) bool {
 	for _, l := range textguard.Links(message) {
 		own[l] = true
 	}
+
 	for _, l := range textguard.Links(reply) {
 		if !own[l] {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -129,6 +151,7 @@ func failure(r ActResult) string {
 	case len(r.ToolErrors) > 0:
 		return "Сервіс mneme повернув помилку: " + strings.Join(r.ToolErrors, "; ")
 	}
+
 	return "Модель зупинилась без результату."
 }
 
@@ -136,22 +159,29 @@ func (s *Service) retryStronger(ctx context.Context, in ActInput, r ActResult) b
 	if !s.settings.StrongRetry || in.Strong || len(r.Facts) > 0 || r.Pending != nil || ctx.Err() != nil {
 		return false
 	}
+
 	if r.Kind != ResultNoProgress && r.Kind != ResultFailed {
 		return false
 	}
+
 	reason := "no"
 	defer func() {
 		retries.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.retry", reason)))
 	}()
+
 	p, err := s.classifier.Retry(ctx, RetryInput{Message: in.Text, Failure: failure(r)})
 	if err != nil {
 		slog.WarnContext(ctx, "retry check failed", "err", err)
 		reason = "error"
+
 		return false
 	}
+
 	if p < s.settings.Thresholds.RetryMin {
 		return false
 	}
+
 	reason = "yes"
+
 	return true
 }

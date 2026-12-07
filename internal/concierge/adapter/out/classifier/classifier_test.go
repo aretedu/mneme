@@ -10,7 +10,6 @@ import (
 
 	"github.com/aretedu/mneme-ai"
 	"github.com/aretedu/mneme-ai/aitest"
-
 	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/classifier"
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
@@ -22,16 +21,20 @@ func TestQuestionsCoverEveryRouteInBothOrders(t *testing.T) {
 	first, reversed := qs[0], qs[1]
 	require.Len(t, first.Options, len(domain.ClassifiedRoutes))
 	require.Equal(t, first.Options[0].Name, reversed.Options[len(reversed.Options)-1].Name)
+
 	for _, o := range first.Options {
 		require.NotEmpty(t, o.What, o.Name)
 		require.NotEmpty(t, o.NotFor, o.Name)
 		require.GreaterOrEqual(t, len(o.Examples), 3, o.Name)
 	}
+
 	require.Equal(t, ai.YesNo, qs[3].Kind)
+
 	names := map[string]ai.QuestionKind{}
 	for _, q := range qs {
 		names[q.Name] = q.Kind
 	}
+
 	require.Equal(t, ai.YesNo, names["injection"])
 	require.Equal(t, ai.Score, names["severity"])
 	require.NotContains(t, names, "confirm")

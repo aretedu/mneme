@@ -11,7 +11,6 @@ import (
 
 	"github.com/aretedu/mneme-ai"
 	"github.com/aretedu/mneme-ai/aitest"
-
 	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/agent"
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
@@ -37,16 +36,19 @@ func (f *fakeDecks) GetDeck(_ context.Context, _ uuid.UUID, deckID string) (deck
 	if deckID != "d1" {
 		return deckops.View{}, &deckops.Refusal{Message: "deck not found"}
 	}
+
 	cards := f.cards
 	if cards == nil {
 		cards = []any{map[string]any{"id": "c1", "question": "cat"}, map[string]any{"id": "c2", "question": "dog"}}
 	}
+
 	return deckops.View{DeckID: "d1", Locked: f.locked, Document: map[string]any{"deck": map[string]any{"name": "Слова"}, "cards": cards}}, nil
 }
 
 func (f *fakeDecks) CreateDeck(_ context.Context, _ uuid.UUID, doc map[string]any, _ string) (deckops.Created, error) {
 	f.created = append(f.created, doc)
 	cards, _ := doc["cards"].([]any)
+
 	return deckops.Created{DeckID: "d2", Cards: len(cards)}, nil
 }
 
@@ -54,10 +56,13 @@ func (f *fakeDecks) AddCards(_ context.Context, _ uuid.UUID, _ string, cards []m
 	if f.failAdd != nil {
 		return deckops.Created{}, f.failAdd
 	}
+
 	if f.locked {
 		return deckops.Created{}, &deckops.Refusal{Message: "locked", Locked: true}
 	}
+
 	f.added = append(f.added, cards...)
+
 	return deckops.Created{DeckID: "d1", Cards: len(cards)}, nil
 }
 
@@ -67,10 +72,12 @@ func (f *fakeDecks) UpdateCards(context.Context, uuid.UUID, string, []deckops.Ca
 
 func (f *fakeDecks) DeleteCards(_ context.Context, _ uuid.UUID, _ string, ids []string) (deckops.Applied, error) {
 	f.deleted = append(f.deleted, ids...)
+
 	plan := deckops.Plan{}
 	for _, id := range ids {
 		plan.Deleted = append(plan.Deleted, deckops.DeletedCard{ID: id})
 	}
+
 	return deckops.Applied{Plan: plan}, nil
 }
 
@@ -89,6 +96,7 @@ func act(t *testing.T, decks *fakeDecks, steps ...aitest.Step) (usecase.ActResul
 	a := agent.New(model, decks, "GUIDE", 8)
 	res, err := a.Act(context.Background(), user, usecase.ActInput{Route: domain.RouteRequest, Text: "x", History: []usecase.Turn{{Role: domain.RoleUser, Text: "x"}}, Page: domain.Page{DeckID: "d1"}})
 	require.NoError(t, err)
+
 	return res, model
 }
 
@@ -201,6 +209,7 @@ func TestToolsFollowTheIntent(t *testing.T) {
 		for _, x := range ts {
 			out = append(out, x.Name)
 		}
+
 		return out
 	}
 	require.Len(t, agent.ToolsFor(nil), 9)
@@ -222,6 +231,7 @@ func (f *fakeChecker) Allow(_ context.Context, in usecase.CallInput) (bool, stri
 	if f.allow {
 		return true, "ok"
 	}
+
 	return false, "foreign"
 }
 
@@ -283,6 +293,7 @@ func TestAStoppedRunKeepsWhatWasDone(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	decks := &fakeDecks{}
 	model := &aitest.Agent{Steps: []aitest.Step{{Calls: []ai.ToolCall{call("add_cards", `{"deck_id":"d1","cards":[{"question":"q","answer":"a"}]}`)}}, {Err: context.Canceled}}}
+
 	var steps []usecase.Step
 	ctx = usecase.WithProgress(ctx, func(s usecase.Step) {
 		steps = append(steps, s)

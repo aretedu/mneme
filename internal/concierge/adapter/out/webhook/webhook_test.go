@@ -17,6 +17,7 @@ import (
 
 func TestNotifySendsNoUserText(t *testing.T) {
 	var got []string
+
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		got = append(got, r.Header.Get("Content-Type")+"|"+string(body))
@@ -31,6 +32,7 @@ func TestNotifySendsNoUserText(t *testing.T) {
 	require.Contains(t, got[0], "https://mneme.example/reports?id="+r.ID.String())
 	require.Contains(t, got[0], "невпевнена")
 	require.Contains(t, got[1], "application/json")
+
 	for _, g := range got {
 		require.NotContains(t, g, "секретний")
 		require.NotContains(t, g, "особисте")

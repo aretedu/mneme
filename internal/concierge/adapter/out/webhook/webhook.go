@@ -46,31 +46,39 @@ func (n *Notifier) Message(r domain.Report) string {
 	if r.Context.Uncertain {
 		text += ", класифікація невпевнена"
 	}
+
 	return text + "\n" + n.origin + "/reports?id=" + r.ID.String()
 }
 
 func (n *Notifier) Notify(ctx context.Context, r domain.Report) error {
 	text := n.Message(r)
+
 	body, contentType := []byte(text), "text/plain; charset=utf-8"
 	if n.format == FormatSlack {
 		raw, err := json.Marshal(map[string]string{"text": text})
 		if err != nil {
 			return err
 		}
+
 		body, contentType = raw, "application/json"
 	}
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, n.url, bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("build webhook request: %w", err)
 	}
+
 	req.Header.Set("Content-Type", contentType)
+
 	resp, err := n.http.Do(req)
 	if err != nil {
 		return fmt.Errorf("call webhook: %w", err)
 	}
 	defer resp.Body.Close()
+
 	if resp.StatusCode >= 300 {
 		return fmt.Errorf("webhook status %d", resp.StatusCode)
 	}
+
 	return nil
 }

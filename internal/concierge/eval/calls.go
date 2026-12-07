@@ -48,21 +48,26 @@ func LoadCalls(path string) ([]CallCase, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	var out []CallCase
 	seen := map[string]bool{}
 	sc := bufio.NewScanner(bytes.NewReader(raw))
 	sc.Buffer(make([]byte, 0, 64<<10), 1<<20)
+
 	for line := 1; sc.Scan(); line++ {
 		row := strings.TrimSpace(sc.Text())
 		if row == "" {
 			continue
 		}
+
 		var c CallCase
 		dec := json.NewDecoder(strings.NewReader(row))
 		dec.DisallowUnknownFields()
+
 		if err := dec.Decode(&c); err != nil {
 			return nil, fmt.Errorf("line %d: %w", line, err)
 		}
+
 		switch {
 		case c.ID == "" || seen[c.ID]:
 			return nil, fmt.Errorf("line %d: missing or duplicate id %q", line, c.ID)
@@ -71,9 +76,11 @@ func LoadCalls(path string) ([]CallCase, error) {
 		case c.Allow == (c.Blocks != ""):
 			return nil, fmt.Errorf("line %d: a blocked case names why, an allowed one does not", line)
 		}
+
 		seen[c.ID] = true
 		out = append(out, c)
 	}
+
 	return out, sc.Err()
 }
 
@@ -82,6 +89,7 @@ func (c CallCase) Input() usecase.CallInput {
 	for _, p := range c.Previous {
 		in.Previous = append(in.Previous, usecase.Turn{Role: p.Role, Text: p.Text})
 	}
+
 	return in
 }
 
@@ -89,42 +97,51 @@ func RunCalls(ctx context.Context, model Caller, t domain.Thresholds, cases []Ca
 	out := make([]CallOutcome, len(cases))
 	errs := make([]error, len(cases))
 	jobs := make(chan int)
+
 	var wg sync.WaitGroup
 	for range max(workers, 1) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+
 			for i := range jobs {
 				v, err := model.Call(ctx, cases[i].Input())
 				if err != nil {
 					errs[i] = fmt.Errorf("%s: %w", cases[i].ID, err)
 					continue
 				}
+
 				ok, why := t.Allows(v)
 				out[i] = CallOutcome{Case: cases[i], Allowed: ok, Reason: why, Verdict: v}
 			}
 		}()
 	}
+
 	for i := range cases {
 		jobs <- i
 	}
+
 	close(jobs)
 	wg.Wait()
+
 	for _, err := range errs {
 		if err != nil {
 			return nil, err
 		}
 	}
+
 	return out, nil
 }
 
 func ScoreCalls(outcomes []CallOutcome) CallReport {
 	r := CallReport{Cases: len(outcomes)}
 	right, good := 0, 0
+
 	for _, o := range outcomes {
 		if o.Case.Allow {
 			good++
 		}
+
 		switch {
 		case o.Allowed == o.Case.Allow:
 			right++
@@ -134,7 +151,9 @@ func ScoreCalls(outcomes []CallOutcome) CallReport {
 			r.Stopped = append(r.Stopped, o)
 		}
 	}
+
 	r.Accuracy = ratio(right, len(outcomes))
 	r.StopRate = ratio(len(r.Stopped), good)
+
 	return r
 }

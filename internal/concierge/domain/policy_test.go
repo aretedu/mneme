@@ -14,6 +14,7 @@ func scores(route map[domain.Route]float64, tone domain.Tone, about, target floa
 
 func TestDecide(t *testing.T) {
 	th := domain.DefaultThresholds
+
 	cases := []struct {
 		name      string
 		s         domain.Scores

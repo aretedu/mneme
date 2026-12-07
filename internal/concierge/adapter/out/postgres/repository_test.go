@@ -32,11 +32,13 @@ func TestConciergeRepository(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrNotFound)
 
 	var ids []uuid.UUID
+
 	for i, text := range []string{"перше", "друге", "третє"} {
 		m := domain.Message{ID: uuid.NewV7(), ConversationID: conv.ID, UserID: user, Role: domain.RoleUser, Text: text, CreatedAt: now.Add(time.Duration(i) * time.Second)}
 		require.NoError(t, repo.InsertMessage(ctx, m))
 		ids = append(ids, m.ID)
 	}
+
 	recent, err := repo.RecentMessages(ctx, conv.ID, 2)
 	require.NoError(t, err)
 	require.Equal(t, []string{"друге", "третє"}, []string{recent[0].Text, recent[1].Text})

@@ -25,32 +25,41 @@ var robotic = []string{
 	"чудове питання", "звичайно!", "радий допомогти", "не соромтеся", "ваш запит", "ваше звернення", "!!",
 }
 
-var slot = regexp.MustCompile(`\{([a-z_]+)\}`)
-var allowedSlots = map[string]bool{"deck": true, "cards": true, "cards_acc": true, "text": true, "answer": true, "count": true, "decks": true}
+var (
+	slot         = regexp.MustCompile(`\{([a-z_]+)\}`)
+	allowedSlots = map[string]bool{"deck": true, "cards": true, "cards_acc": true, "text": true, "answer": true, "count": true, "decks": true}
+)
 
 func TestEveryRouteAndOutcomeHasHumanVariants(t *testing.T) {
 	book, err := replies.Ukrainian()
 	require.NoError(t, err)
+
 	for _, key := range required {
 		require.True(t, book.Has(key), key)
 	}
+
 	for _, key := range book.Keys() {
 		variants := book.Variants(key)
 		openings := map[string]bool{}
+
 		for _, v := range variants {
 			lower := strings.ToLower(v)
 			for _, phrase := range robotic {
 				require.NotContains(t, lower, phrase, "%s: %q", key, v)
 			}
+
 			require.LessOrEqual(t, len([]rune(v)), 160, "%s: %q is too long", key, v)
 			require.LessOrEqual(t, strings.Count(v, "!"), 1, "%s: %q", key, v)
+
 			for _, m := range slot.FindAllStringSubmatch(v, -1) {
 				require.True(t, allowedSlots[m[1]], "%s: unknown slot %s", key, m[1])
 			}
+
 			first := strings.Fields(v)[0]
 			if len(variants) > 1 {
 				require.False(t, openings[first], "%s: two variants open with %q", key, first)
 			}
+
 			openings[first] = true
 		}
 	}
@@ -64,10 +73,12 @@ func TestRenderIsStableAndFillsSlots(t *testing.T) {
 	require.Equal(t, a, book.Render("done.added_cards", "msg-1", vars))
 	require.Contains(t, a, "Дієслова")
 	require.NotContains(t, a, "{")
+
 	seen := map[string]bool{}
 	for _, seed := range []string{"a", "b", "c", "d", "e", "f", "g", "h"} {
 		seen[book.Render("bug.escalated", seed, nil)] = true
 	}
+
 	require.Greater(t, len(seen), 1)
 	require.Empty(t, book.Render("missing", "x", nil))
 }

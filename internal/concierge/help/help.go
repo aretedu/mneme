@@ -32,6 +32,7 @@ func Parse(raw []byte) (*Book, error) {
 	if err := json.Unmarshal(raw, &list); err != nil {
 		return nil, fmt.Errorf("parse help: %w", err)
 	}
+
 	b := &Book{list: list, byID: make(map[string]Article, len(list))}
 	for _, a := range list {
 		switch {
@@ -44,8 +45,10 @@ func Parse(raw []byte) (*Book, error) {
 		case len(a.Examples) < 2:
 			return nil, fmt.Errorf("help: %q needs at least two examples", a.ID)
 		}
+
 		b.byID[a.ID] = a
 	}
+
 	return b, nil
 }
 

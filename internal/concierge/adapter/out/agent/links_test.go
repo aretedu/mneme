@@ -9,7 +9,6 @@ import (
 
 	"github.com/aretedu/mneme-ai"
 	"github.com/aretedu/mneme-ai/aitest"
-
 	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/agent"
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
@@ -34,10 +33,12 @@ func TestOnlyLinksTheUserWroteReachWrites(t *testing.T) {
 
 func TestDeckDataIsMarkedAndRunsAreCapped(t *testing.T) {
 	decks := &fakeDecks{}
+
 	steps := []aitest.Step{{Calls: []ai.ToolCall{call("get_deck", `{"deck_id":"d1"}`)}}}
 	for range 7 {
 		steps = append(steps, aitest.Step{Calls: []ai.ToolCall{call("add_cards", `{"deck_id":"d1","cards":[{"question":"q","answer":"a"}]}`)}})
 	}
+
 	model := &aitest.Agent{Steps: append(steps, aitest.Step{})}
 	res, err := agent.New(model, decks, "", 12).Act(context.Background(), user, usecase.ActInput{Text: "додай q", History: []usecase.Turn{{Role: domain.RoleUser, Text: "додай q"}}})
 	require.NoError(t, err)

@@ -75,17 +75,21 @@ func (c Config) Thresholds() domain.Thresholds {
 
 func (c Config) Developers() (map[uuid.UUID]bool, error) {
 	out := map[uuid.UUID]bool{}
+
 	for _, raw := range c.DeveloperIDs {
 		raw = strings.TrimSpace(raw)
 		if raw == "" {
 			continue
 		}
+
 		id, err := uuid.Parse(raw)
 		if err != nil {
 			return nil, fmt.Errorf("developer id %q is not a uuid", raw)
 		}
+
 		out[id] = true
 	}
+
 	return out, nil
 }
 
@@ -99,35 +103,46 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.DatabaseURL) == "" {
 		errs = append(errs, errors.New("database url is required"))
 	}
+
 	if err := c.Thresholds().Validate(); err != nil {
 		errs = append(errs, err)
 	}
+
 	if !validURL(c.JevEndpoint) {
 		errs = append(errs, errors.New("jev endpoint must be an http(s) url"))
 	}
+
 	if strings.TrimSpace(c.JevModel) == "" || strings.TrimSpace(c.ClaudeModel) == "" {
 		errs = append(errs, errors.New("model names are required"))
 	}
+
 	if !slices.Contains(efforts, c.ClaudeEffort) {
 		errs = append(errs, errors.New("claude effort must be low, medium, high, xhigh or max"))
 	}
+
 	if c.JevTimeout <= 0 || c.ClaudeTimeout <= 0 || c.ConversationTTL <= 0 || c.ActionTTL <= 0 || c.Retention <= 0 || c.CleanupEvery <= 0 || c.WebhookTimeout <= 0 {
 		errs = append(errs, errors.New("durations must be positive"))
 	}
+
 	if c.ClaudeMaxSteps <= 0 || c.ClaudeMaxTokens <= 0 || c.MaxText <= 0 || c.MaxBodyBytes <= 0 || c.HistoryTurns <= 0 {
 		errs = append(errs, errors.New("limits must be positive"))
 	}
+
 	if _, err := c.Developers(); err != nil {
 		errs = append(errs, err)
 	}
+
 	if c.WebhookURL != "" && !validURL(c.WebhookURL) {
 		errs = append(errs, errors.New("webhook url must be an http(s) url"))
 	}
+
 	if c.WebhookFormat != "text" && c.WebhookFormat != "slack" {
 		errs = append(errs, errors.New("webhook format must be text or slack"))
 	}
+
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("concierge config: %w", err)
 	}
+
 	return nil
 }

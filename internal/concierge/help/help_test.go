@@ -12,6 +12,7 @@ func TestCatalogIsComplete(t *testing.T) {
 	b, err := help.Ukrainian()
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(b.All()), 15)
+
 	for _, a := range b.All() {
 		require.LessOrEqual(t, len([]rune(a.Answer)), 420, a.ID)
 		require.NotContains(t, a.Answer, "!", a.ID)

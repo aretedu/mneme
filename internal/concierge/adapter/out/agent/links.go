@@ -16,11 +16,13 @@ func userLinks(message string, history []usecase.Turn) map[string]bool {
 		}
 	}
 	add(message)
+
 	for _, t := range history {
 		if t.Role == domain.RoleUser {
 			add(t.Text)
 		}
 	}
+
 	return allowed
 }
 
@@ -29,8 +31,11 @@ func strangers(input json.RawMessage, allowed map[string]bool) []string {
 	if err := json.Unmarshal(input, &v); err != nil {
 		return nil
 	}
-	var out []string
-	var walk func(any)
+
+	var (
+		out  []string
+		walk func(any)
+	)
 	walk = func(x any) {
 		switch t := x.(type) {
 		case string:
@@ -50,5 +55,6 @@ func strangers(input json.RawMessage, allowed map[string]bool) []string {
 		}
 	}
 	walk(v)
+
 	return out
 }
