@@ -21,6 +21,7 @@ var defaults = map[string]string{"MNEME_HTTP_WRITE_TIMEOUT": "60s"}
 
 type Config struct {
 	service.Base
+
 	GRPC    grpcx.ServerConfig `envPrefix:"GRPC_"`
 	Storage objectstore.Config `envPrefix:"STORAGE_"`
 	Owners  OwnersConfig       `envPrefix:"OWNERS_"`

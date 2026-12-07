@@ -45,7 +45,7 @@ func TestUploadStoresAndReserves(t *testing.T) {
 	svc, d := newService(t)
 	owner := uuid.NewV7()
 	d.repo.EXPECT().Usage(mock.Anything, owner, int64(quota)).Return(domain.Usage{UsedBytes: 10, QuotaBytes: quota}, nil)
-	d.store.EXPECT().Put(mock.Anything, mock.MatchedBy(func(k string) bool { return strings.HasPrefix(k, owner.String()+"/") }), mock.Anything, int64(5), "image/png").Run(func(ctx context.Context, key string, r io.Reader, size int64, ct string) {
+	d.store.EXPECT().Put(mock.Anything, mock.MatchedBy(func(k string) bool { return strings.HasPrefix(k, owner.String()+"/") }), mock.Anything, int64(5), "image/png").Run(func(_ context.Context, _ string, r io.Reader, _ int64, _ string) {
 		got, err := io.ReadAll(r)
 		require.NoError(t, err)
 		require.Equal(t, "hello", string(got))
@@ -75,7 +75,7 @@ func TestUploadDiscardsObjectWhenReservationFails(t *testing.T) {
 	svc, d := newService(t)
 	owner := uuid.NewV7()
 	d.repo.EXPECT().Usage(mock.Anything, owner, int64(quota)).Return(domain.Usage{QuotaBytes: quota}, nil)
-	d.store.EXPECT().Put(mock.Anything, mock.Anything, mock.Anything, int64(5), "image/png").Run(func(ctx context.Context, key string, r io.Reader, size int64, ct string) {
+	d.store.EXPECT().Put(mock.Anything, mock.Anything, mock.Anything, int64(5), "image/png").Run(func(_ context.Context, _ string, r io.Reader, _ int64, _ string) {
 		_, _ = io.ReadAll(r)
 	}).Return(nil)
 	d.repo.EXPECT().Insert(mock.Anything, mock.Anything, int64(quota)).Return(&domain.QuotaError{Used: 999, Quota: quota, Need: 5})
@@ -92,7 +92,7 @@ func TestUploadRejectsContentOfWrongSize(t *testing.T) {
 			svc, d := newService(t)
 			owner := uuid.NewV7()
 			d.repo.EXPECT().Usage(mock.Anything, owner, int64(quota)).Return(domain.Usage{QuotaBytes: quota}, nil)
-			d.store.EXPECT().Put(mock.Anything, mock.Anything, mock.Anything, int64(5), "image/png").RunAndReturn(func(ctx context.Context, key string, r io.Reader, size int64, ct string) error {
+			d.store.EXPECT().Put(mock.Anything, mock.Anything, mock.Anything, int64(5), "image/png").RunAndReturn(func(_ context.Context, _ string, r io.Reader, size int64, _ string) error {
 				buf := make([]byte, size)
 				_, err := io.ReadFull(r, buf)
 

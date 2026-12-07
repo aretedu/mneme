@@ -23,6 +23,7 @@ import (
 
 type fakeDrive struct {
 	drivev1.UnimplementedFileServiceServer
+
 	header   *drivev1.FileHeader
 	received []byte
 	chunks   int

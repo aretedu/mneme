@@ -20,6 +20,7 @@ const chunkSize = 256 << 10
 
 type Server struct {
 	drivev1.UnimplementedFileServiceServer
+
 	files usecase.Files
 }
 
@@ -138,6 +139,7 @@ func (s *Server) DeleteFiles(ctx context.Context, req *drivev1.DeleteFilesReques
 
 type UserData struct {
 	drivev1.UnimplementedUserDataServiceServer
+
 	files usecase.Files
 }
 

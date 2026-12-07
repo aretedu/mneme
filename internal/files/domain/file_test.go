@@ -55,9 +55,9 @@ func TestNewFileRejects(t *testing.T) {
 }
 
 func TestCleanName(t *testing.T) {
-	require.Equal(t, "file", domain.CleanName(" \t​"))
+	require.Equal(t, "file", domain.CleanName(" \t\u200b"))
 	require.Equal(t, "ab", domain.CleanName("a\x00b"))
-	require.Equal(t, "a b", domain.CleanName("a‮  b"))
+	require.Equal(t, "a b", domain.CleanName("a\u202e  b"))
 	require.Equal(t, domain.MaxNameRunes, len([]rune(domain.CleanName(strings.Repeat("я", 500)))))
 	require.Equal(t, "ok", domain.CleanName("o\xffk"))
 }

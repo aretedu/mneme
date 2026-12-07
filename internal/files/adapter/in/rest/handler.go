@@ -104,7 +104,9 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 
 	out := make([]fileResponse, 0, len(files))
 	for _, f := range files {
-		out = append(out, fileResponse{ID: f.ID, Service: f.Service, Name: f.Name, ContentType: f.ContentType, Size: f.Size, CreatedAt: f.CreatedAt})
+		out = append(out, fileResponse{
+			ID: f.ID, Service: f.Service, Name: f.Name, ContentType: f.ContentType, Size: f.Size, CreatedAt: f.CreatedAt,
+		})
 	}
 
 	return httpx.WriteJSON(w, http.StatusOK, out)
