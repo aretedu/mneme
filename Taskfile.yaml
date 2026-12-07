@@ -16,15 +16,19 @@ tasks:
       - go test -race ./...
 
   fmt:
-    desc: Format code
+    desc: Format code with golangci-lint formatters
     cmds:
-      - gofmt -w .
+      - golangci-lint fmt ./...
 
   lint:
-    desc: Check formatting and run go vet
+    desc: Run golangci-lint
     cmds:
-      - test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
-      - go vet ./...
+      - golangci-lint run ./...
+
+  lint:fix:
+    desc: Apply golangci-lint autofixes
+    cmds:
+      - golangci-lint run --fix ./...
 
   tidy:
     desc: Tidy go.mod
