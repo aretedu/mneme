@@ -57,7 +57,9 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	http.Redirect(w, r, target, http.StatusFound)
+
 	return nil
 }
 
@@ -76,10 +78,12 @@ func (h *Handler) callback(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, domain.ErrLoginRejected):
 		slog.WarnContext(r.Context(), "sign-in rejected", "err", err)
 		h.redirectWithError(w, r, "rejected")
+
 		return
 	case err != nil:
 		slog.ErrorContext(r.Context(), "sign-in failed", "err", err)
 		h.redirectWithError(w, r, "failed")
+
 		return
 	}
 
@@ -91,8 +95,10 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) error {
 	if err := h.sessions.Logout(r.Context(), h.token(r)); err != nil {
 		return err
 	}
+
 	h.clearCookie(w)
 	httpx.NoContent(w)
+
 	return nil
 }
 
@@ -104,17 +110,22 @@ type statusResponse struct {
 
 func (h *Handler) status(w http.ResponseWriter, r *http.Request) error {
 	token := h.token(r)
+
 	userID, expiresAt, err := h.sessions.Authenticate(r.Context(), token)
 	if errors.Is(err, domain.ErrUnauthenticated) {
 		if token != "" {
 			h.clearCookie(w)
 		}
+
 		return httpx.WriteJSON(w, http.StatusOK, statusResponse{})
 	}
+
 	if err != nil {
 		return err
 	}
+
 	h.setCookie(w, token, expiresAt)
+
 	return httpx.WriteJSON(w, http.StatusOK, statusResponse{Authenticated: true, UserID: &userID, ExpiresAt: &expiresAt})
 }
 
@@ -123,6 +134,7 @@ func (h *Handler) session(w http.ResponseWriter, r *http.Request) error {
 	if method == "" {
 		method = r.Method
 	}
+
 	if !safeMethod(method) {
 		if origin := r.Header.Get("Origin"); origin != "" && origin != h.opts.PublicOrigin {
 			return httpx.NewError(http.StatusForbidden, "origin not allowed")
@@ -133,8 +145,10 @@ func (h *Handler) session(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	w.Header().Set(h.opts.UserHeader, userID.String())
 	httpx.NoContent(w)
+
 	return nil
 }
 
@@ -143,6 +157,7 @@ func (h *Handler) token(r *http.Request) string {
 	if err != nil {
 		return ""
 	}
+
 	return cookie.Value
 }
 
@@ -179,6 +194,7 @@ func safeMethod(method string) bool {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 		return true
 	}
+
 	return false
 }
 
@@ -186,5 +202,6 @@ func mapError(err error) *httpx.Error {
 	if errors.Is(err, domain.ErrUnauthenticated) {
 		return httpx.NewError(http.StatusUnauthorized, domain.ErrUnauthenticated.Error())
 	}
+
 	return nil
 }

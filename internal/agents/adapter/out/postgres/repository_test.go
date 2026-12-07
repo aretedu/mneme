@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/aretedu/mneme-kit/pgtest"
-
 	"github.com/aretedu/mneme-users/internal/agents/adapter/out/postgres"
 	"github.com/aretedu/mneme-users/internal/agents/domain"
 )

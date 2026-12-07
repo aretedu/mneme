@@ -27,6 +27,7 @@ func environment(overrides map[string]string) map[string]string {
 	for k, v := range overrides {
 		env[k] = v
 	}
+
 	return env
 }
 

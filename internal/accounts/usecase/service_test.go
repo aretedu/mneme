@@ -24,6 +24,7 @@ var (
 func newService(t *testing.T) (*usecase.Service, *mocks.MockRepository) {
 	t.Helper()
 	repo := mocks.NewMockRepository(t)
+
 	return usecase.NewService(repo, func() time.Time { return testTime }), repo
 }
 
@@ -50,8 +51,11 @@ func TestSignInExistingIdentityTouchesIt(t *testing.T) {
 
 func TestSignInNewIdentityCreatesUser(t *testing.T) {
 	svc, repo := newService(t)
-	var created domain.User
-	var linked domain.Identity
+
+	var (
+		created domain.User
+		linked  domain.Identity
+	)
 	repo.EXPECT().FindByIdentity(mock.Anything, "google", "sub-1").Return(domain.User{}, false, nil).Once()
 	repo.EXPECT().Create(mock.Anything, mock.Anything, mock.Anything).
 		Run(func(_ context.Context, u domain.User, i domain.Identity) { created, linked = u, i }).
@@ -170,10 +174,12 @@ func TestRenameInvalidIsNotStored(t *testing.T) {
 func TestDeleteRunsHooksFirst(t *testing.T) {
 	svc, repo := newService(t)
 	user := existingUser()
+
 	var calls []string
 	svc.OnDelete(func(_ context.Context, id uuid.UUID) error {
 		require.Equal(t, user.ID, id)
 		calls = append(calls, "hook")
+
 		return nil
 	})
 	repo.EXPECT().Get(mock.Anything, user.ID).Return(user, nil).Once()

@@ -58,11 +58,14 @@ func (h *Handler) pending(w http.ResponseWriter, r *http.Request) error {
 	if _, err := auth.RequireUserID(r.Context()); err != nil {
 		return err
 	}
+
 	p, err := h.access.Pending(r.Context(), r.PathValue("id"))
 	if err != nil {
 		return err
 	}
+
 	w.Header().Set("Cache-Control", "no-store")
+
 	return httpx.WriteJSON(w, http.StatusOK, pendingResponse{ID: p.ID, ClientName: p.ClientName, RedirectHost: p.RedirectHost, Scope: string(p.Scope), ExpiresAt: p.ExpiresAt})
 }
 
@@ -80,21 +83,26 @@ func (h *Handler) decide(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	req, err := httpx.DecodeJSON[decideRequest](w, r, h.maxBody)
 	if err != nil {
 		return err
 	}
+
 	scope := domain.ScopeRead
 	if req.Approve {
 		if scope, err = domain.ParseScope(req.Scope); err != nil {
 			return err
 		}
 	}
+
 	redirect, err := h.access.Decide(r.Context(), userID, r.PathValue("id"), req.Approve, scope)
 	if err != nil {
 		return err
 	}
+
 	w.Header().Set("Cache-Control", "no-store")
+
 	return httpx.WriteJSON(w, http.StatusOK, decideResponse{Redirect: redirect})
 }
 
@@ -114,6 +122,7 @@ func toItem(t domain.Token) tokenItem {
 	if t.Kind == domain.OAuth {
 		item.ExpiresAt = t.RefreshExpiresAt
 	}
+
 	return item
 }
 
@@ -126,14 +135,17 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	tokens, err := h.access.List(r.Context(), userID)
 	if err != nil {
 		return err
 	}
+
 	out := make([]tokenItem, 0, len(tokens))
 	for _, t := range tokens {
 		out = append(out, toItem(t))
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, listResponse{Tokens: out})
 }
 
@@ -152,19 +164,24 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	req, err := httpx.DecodeJSON[createRequest](w, r, h.maxBody)
 	if err != nil {
 		return err
 	}
+
 	scope, err := domain.ParseScope(req.Scope)
 	if err != nil {
 		return err
 	}
+
 	created, err := h.access.CreatePersonal(r.Context(), userID, req.Name, scope)
 	if err != nil {
 		return err
 	}
+
 	w.Header().Set("Cache-Control", "no-store")
+
 	return httpx.WriteJSON(w, http.StatusCreated, createResponse{Secret: created.Secret, Token: toItem(created.Token)})
 }
 
@@ -173,14 +190,18 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return domain.ErrNotFound
 	}
+
 	if err := h.access.Delete(r.Context(), userID, id); err != nil {
 		return err
 	}
+
 	httpx.NoContent(w)
+
 	return nil
 }
 
@@ -188,11 +209,13 @@ func mapError(err error) *httpx.Error {
 	if validation, ok := errors.AsType[*domain.ValidationError](err); ok {
 		return httpx.NewError(http.StatusUnprocessableEntity, validation.Message)
 	}
+
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		return httpx.NewError(http.StatusNotFound, "not found or expired")
 	case errors.Is(err, domain.ErrTooMany):
 		return httpx.NewError(http.StatusConflict, domain.ErrTooMany.Error())
 	}
+
 	return nil
 }

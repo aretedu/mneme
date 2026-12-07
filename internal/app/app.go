@@ -32,6 +32,7 @@ func load() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &cfg, nil
 }
 
@@ -54,10 +55,12 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err != nil {
 		return service.App{}, err
 	}
+
 	identityPool, err := rt.Postgres(ctx, "identity", cfg.Identity.DatabaseURL)
 	if err != nil {
 		return service.App{}, err
 	}
+
 	agentsPool, err := rt.Postgres(ctx, "agents", cfg.Agents.DatabaseURL)
 	if err != nil {
 		return service.App{}, err
@@ -97,20 +100,24 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err != nil {
 		return service.App{}, fmt.Errorf("init accounts module: %w", err)
 	}
+
 	identityModule, err := identity.New(cfg.Identity, identityPool, identityAccounts{accounts: accountsModule}, cfg.Auth.UserIDHeader)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init identity module: %w", err)
 	}
+
 	accountsModule.OnDelete(billingData{client: billingv1.NewUserDataServiceClient(billingConn), timeout: cfg.Billing.Timeout}.Delete)
 	accountsModule.OnDelete(cardsData{client: cardsv1.NewUserDataServiceClient(cardsConn), timeout: cfg.Cards.Timeout}.Delete)
 	accountsModule.OnDelete(audioData{client: audiov1.NewUserDataServiceClient(audioConn), timeout: cfg.Audio.Timeout}.Delete)
 	accountsModule.OnDelete(poetryData{client: poetryv1.NewUserDataServiceClient(poetryConn), timeout: cfg.Poetry.Timeout}.Delete)
 	accountsModule.OnDelete(assistantData{client: assistantv1.NewUserDataServiceClient(assistantConn), timeout: cfg.Assistant.Timeout}.Delete)
 	accountsModule.OnDelete(driveData{client: drivev1.NewUserDataServiceClient(driveConn), timeout: cfg.Drive.Timeout}.Delete)
+
 	agentsModule, err := agents.New(cfg.Agents, agentsPool, cfg.Identity.PublicOrigin, cfg.Auth.UserIDHeader)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init agents module: %w", err)
 	}
+
 	accountsModule.OnDelete(identityModule.Forget)
 	accountsModule.OnDelete(agentsModule.Forget)
 	slog.InfoContext(ctx, "modules ready", "modules", []string{"accounts", "identity", "agents"})
@@ -125,5 +132,6 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	srv := grpcx.NewServer()
 	accountsModule.RegisterGRPC(srv)
 	healthpb.RegisterHealthServer(srv, health.NewServer())
+
 	return service.App{HTTP: service.Handler(mux), GRPC: srv, GRPCConfig: cfg.GRPC}, nil
 }

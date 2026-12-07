@@ -38,6 +38,7 @@ func ParseScope(raw string) (Scope, error) {
 	case ScopeRead, ScopeWrite:
 		return Scope(raw), nil
 	}
+
 	return "", &ValidationError{Message: "scope must be read or write"}
 }
 
@@ -46,9 +47,11 @@ func ScopeFromOAuth(raw string) Scope {
 	if slices.Contains(fields, OAuthWrite) {
 		return ScopeWrite
 	}
+
 	if slices.Contains(fields, OAuthRead) {
 		return ScopeRead
 	}
+
 	return ScopeWrite
 }
 
@@ -56,6 +59,7 @@ func (s Scope) OAuth() string {
 	if s == ScopeWrite {
 		return OAuthRead + " " + OAuthWrite
 	}
+
 	return OAuthRead
 }
 
@@ -151,11 +155,13 @@ func CleanName(raw string) (string, error) {
 	case utf8.RuneCountInString(name) > MaxNameRunes:
 		return "", &ValidationError{Message: "name is too long"}
 	}
+
 	for _, r := range name {
 		if unicode.IsControl(r) {
 			return "", &ValidationError{Message: "name contains control characters"}
 		}
 	}
+
 	return name, nil
 }
 
@@ -167,10 +173,12 @@ func ValidateRedirectURI(raw string) error {
 	if raw == "" || len(raw) > maxURILength {
 		return &ValidationError{Message: "redirect uri is empty or too long"}
 	}
+
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme == "" || u.Fragment != "" || strings.Contains(raw, "#") {
 		return &ValidationError{Message: "redirect uri must be an absolute uri without a fragment"}
 	}
+
 	scheme := strings.ToLower(u.Scheme)
 	switch {
 	case scheme == "https":
@@ -184,6 +192,7 @@ func ValidateRedirectURI(raw string) error {
 	case slices.Contains(blockedSchemes, scheme) || !schemePattern.MatchString(scheme):
 		return &ValidationError{Message: "redirect uri scheme is not allowed"}
 	}
+
 	return nil
 }
 
@@ -195,19 +204,23 @@ func RedirectMatches(registered []string, requested string) bool {
 	if slices.Contains(registered, requested) {
 		return true
 	}
+
 	req, err := url.Parse(requested)
 	if err != nil || req.Scheme != "http" || !loopback(req.Hostname()) {
 		return false
 	}
+
 	for _, raw := range registered {
 		reg, err := url.Parse(raw)
 		if err != nil || reg.Scheme != "http" || !loopback(reg.Hostname()) {
 			continue
 		}
+
 		if reg.Hostname() == req.Hostname() && reg.Path == req.Path && reg.RawQuery == req.RawQuery {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -223,7 +236,9 @@ func VerifyPKCE(verifier, challenge string) bool {
 	if !verifierPattern.MatchString(verifier) {
 		return false
 	}
+
 	sum := sha256.Sum256([]byte(verifier))
 	computed := base64.RawURLEncoding.EncodeToString(sum[:])
+
 	return subtle.ConstantTimeCompare([]byte(computed), []byte(challenge)) == 1
 }

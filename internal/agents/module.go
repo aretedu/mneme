@@ -26,6 +26,7 @@ func New(cfg config.Config, db postgres.Querier, publicOrigin, userHeader string
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
+
 	return NewWith(cfg, postgres.NewRepository(db), publicOrigin, userHeader, time.Now, rand.Text), nil
 }
 
@@ -50,6 +51,7 @@ func NewWith(cfg config.Config, repo usecase.Repository, publicOrigin, userHeade
 		TokenHeader: cfg.TokenHeader,
 		MaxBody:     maxBodyBytes,
 	}, rest.NewLimiter(cfg.RateLimit, cfg.RateWindow, clock))
+
 	return &Module{service: service, oauth: oauth, rest: rest.NewHandler(service, maxBodyBytes)}
 }
 

@@ -26,6 +26,7 @@ func NewLimiter(limit int, window time.Duration, now func() time.Time) *Limiter 
 func (l *Limiter) Allow(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+
 	now := l.now()
 	if now.Sub(l.swept) > l.window {
 		for k, b := range l.buckets {
@@ -33,16 +34,21 @@ func (l *Limiter) Allow(key string) bool {
 				delete(l.buckets, k)
 			}
 		}
+
 		l.swept = now
 	}
+
 	b, ok := l.buckets[key]
 	if !ok || now.Sub(b.start) >= l.window {
 		l.buckets[key] = &bucket{start: now, count: 1}
 		return true
 	}
+
 	if b.count >= l.limit {
 		return false
 	}
+
 	b.count++
+
 	return true
 }

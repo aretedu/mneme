@@ -34,6 +34,7 @@ func (a identityAccounts) SignIn(ctx context.Context, provider string, profile i
 	if err != nil {
 		return uuid.UUID{}, err
 	}
+
 	return user.ID, nil
 }
 
@@ -45,9 +46,11 @@ type cardsData struct {
 func (c cardsData) Delete(ctx context.Context, userID uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
+
 	if _, err := c.client.DeleteUserData(ctx, &cardsv1.DeleteUserDataRequest{UserId: userID.String()}); err != nil {
 		return fmt.Errorf("delete cards data: %w", err)
 	}
+
 	return nil
 }
 
@@ -59,9 +62,11 @@ type driveData struct {
 func (d driveData) Delete(ctx context.Context, userID uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(ctx, d.timeout)
 	defer cancel()
+
 	if _, err := d.client.DeleteUserData(ctx, &drivev1.DeleteUserDataRequest{UserId: userID.String()}); err != nil {
 		return fmt.Errorf("delete drive data: %w", err)
 	}
+
 	return nil
 }
 
@@ -73,9 +78,11 @@ type audioData struct {
 func (a audioData) Delete(ctx context.Context, userID uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(ctx, a.timeout)
 	defer cancel()
+
 	if _, err := a.client.DeleteUserData(ctx, &audiov1.DeleteUserDataRequest{UserId: userID.String()}); err != nil {
 		return fmt.Errorf("delete audio data: %w", err)
 	}
+
 	return nil
 }
 
@@ -87,9 +94,11 @@ type poetryData struct {
 func (p poetryData) Delete(ctx context.Context, userID uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(ctx, p.timeout)
 	defer cancel()
+
 	if _, err := p.client.DeleteUserData(ctx, &poetryv1.DeleteUserDataRequest{UserId: userID.String()}); err != nil {
 		return fmt.Errorf("delete poetry data: %w", err)
 	}
+
 	return nil
 }
 
@@ -101,9 +110,11 @@ type assistantData struct {
 func (a assistantData) Delete(ctx context.Context, userID uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(ctx, a.timeout)
 	defer cancel()
+
 	if _, err := a.client.DeleteUserData(ctx, &assistantv1.DeleteUserDataRequest{UserId: userID.String()}); err != nil {
 		return fmt.Errorf("delete assistant data: %w", err)
 	}
+
 	return nil
 }
 
@@ -115,8 +126,10 @@ type billingData struct {
 func (b billingData) Delete(ctx context.Context, userID uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(ctx, b.timeout)
 	defer cancel()
+
 	if _, err := b.client.DeleteUserData(ctx, &billingv1.DeleteUserDataRequest{UserId: userID.String()}); err != nil {
 		return fmt.Errorf("delete billing data: %w", err)
 	}
+
 	return nil
 }

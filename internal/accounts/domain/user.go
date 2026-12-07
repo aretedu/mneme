@@ -43,7 +43,9 @@ func NewUser(id uuid.UUID, profile ExternalProfile, now time.Time) (User, Identi
 	if id == uuid.Nil() {
 		return User{}, Identity{}, &ValidationError{Message: "id is required"}
 	}
+
 	provider := strings.TrimSpace(profile.Provider)
+
 	subject := strings.TrimSpace(profile.Subject)
 	if provider == "" || subject == "" {
 		return User{}, Identity{}, &ValidationError{Message: "provider and subject are required"}
@@ -64,6 +66,7 @@ func NewUser(id uuid.UUID, profile ExternalProfile, now time.Time) (User, Identi
 		CreatedAt:    now,
 		LastSignInAt: now,
 	}
+
 	return user, identity, nil
 }
 
@@ -72,8 +75,10 @@ func (u *User) Rename(name string, now time.Time) error {
 	if err != nil {
 		return err
 	}
+
 	u.DisplayName = clean
 	u.UpdatedAt = now
+
 	return nil
 }
 
@@ -85,6 +90,7 @@ func normalizeName(name string) (string, error) {
 	case utf8.RuneCountInString(name) > MaxDisplayNameRunes:
 		return "", &ValidationError{Message: "display name is too long"}
 	}
+
 	return name, nil
 }
 
@@ -92,11 +98,13 @@ func initialName(profile ExternalProfile) string {
 	if name, err := normalizeName(profile.Name); err == nil {
 		return name
 	}
+
 	if local, _, ok := strings.Cut(strings.TrimSpace(profile.Email), "@"); ok {
 		if name, err := normalizeName(local); err == nil {
 			return name
 		}
 	}
+
 	return fallbackDisplayName
 }
 
@@ -105,9 +113,11 @@ func safeAvatar(raw string) string {
 	if raw == "" || len(raw) > MaxAvatarURLLength {
 		return ""
 	}
+
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host == "" {
 		return ""
 	}
+
 	return raw
 }

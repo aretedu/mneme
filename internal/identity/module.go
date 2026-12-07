@@ -25,6 +25,7 @@ func New(cfg config.Config, db postgres.Querier, accounts usecase.Accounts, user
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
+
 	provider := oidc.New(oidc.Config{
 		Name:         providerName,
 		Issuer:       cfg.GoogleIssuer,
@@ -32,6 +33,7 @@ func New(cfg config.Config, db postgres.Querier, accounts usecase.Accounts, user
 		ClientSecret: cfg.GoogleClientSecret,
 		RedirectURL:  cfg.RedirectURL(),
 	})
+
 	return NewWith(cfg, postgres.NewRepository(db), provider, accounts, userHeader, time.Now, rand.Text), nil
 }
 
@@ -48,6 +50,7 @@ func NewWith(cfg config.Config, repo usecase.Repository, provider usecase.Provid
 		CookieSecure: cfg.CookieSecure,
 		UserHeader:   userHeader,
 	})
+
 	return &Module{service: service, rest: handler}
 }
 

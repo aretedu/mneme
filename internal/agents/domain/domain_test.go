@@ -34,6 +34,7 @@ func TestValidateRedirectURI(t *testing.T) {
 	} {
 		require.NoError(t, domain.ValidateRedirectURI(ok), ok)
 	}
+
 	for _, bad := range []string{
 		"",
 		"/relative",
@@ -74,6 +75,7 @@ func TestCleanName(t *testing.T) {
 	name, err := domain.CleanName("  Claude Code ")
 	require.NoError(t, err)
 	require.Equal(t, "Claude Code", name)
+
 	for _, bad := range []string{" ", strings.Repeat("я", 101), "bad\x00name"} {
 		_, err := domain.CleanName(bad)
 		require.Error(t, err)

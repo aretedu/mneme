@@ -43,11 +43,13 @@ func newFixture(t *testing.T) fixture {
 		return fmt.Sprintf("secret%02d", n)
 	}
 	svc := usecase.NewService(repo, provider, accounts, func() time.Time { return now }, secret, settings)
+
 	return fixture{svc: svc, repo: repo, provider: provider, accounts: accounts, now: &now}
 }
 
 func TestBeginStoresAttemptAndBuildsURL(t *testing.T) {
 	f := newFixture(t)
+
 	var saved domain.LoginAttempt
 	f.repo.EXPECT().SaveAttempt(mock.Anything, mock.Anything).
 		Run(func(_ context.Context, a domain.LoginAttempt) { saved = a }).
@@ -91,6 +93,7 @@ func TestCompleteCreatesSession(t *testing.T) {
 	f := newFixture(t)
 	userID := uuid.New()
 	profile := usecase.Profile{Subject: "sub", Email: "ada@example.com", Name: "Ada"}
+
 	var stored domain.Session
 	f.repo.EXPECT().DeleteExpired(mock.Anything, testTime).Return(nil).Once()
 	f.repo.EXPECT().TakeAttempt(mock.Anything, "state").Return(attempt(), nil).Once()

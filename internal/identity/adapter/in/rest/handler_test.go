@@ -45,9 +45,11 @@ func (f *fakeSessions) Authenticate(_ context.Context, token string) (uuid.UUID,
 	if f.authErr != nil {
 		return uuid.UUID{}, time.Time{}, f.authErr
 	}
+
 	if token == "" {
 		return uuid.UUID{}, time.Time{}, domain.ErrUnauthenticated
 	}
+
 	return testUser, testExpires, nil
 }
 
@@ -68,6 +70,7 @@ func serve(t *testing.T, f *fakeSessions, req *http.Request) *httptest.ResponseR
 	}).Routes(mux)
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
+
 	return rec
 }
 
@@ -176,9 +179,11 @@ func TestSessionForwardAuth(t *testing.T) {
 	forwarded := func(method, origin string) *http.Request {
 		req := withCookie(httptest.NewRequest(http.MethodGet, "/auth/session", nil), "tok")
 		req.Header.Set("X-Forwarded-Method", method)
+
 		if origin != "" {
 			req.Header.Set("Origin", origin)
 		}
+
 		return req
 	}
 

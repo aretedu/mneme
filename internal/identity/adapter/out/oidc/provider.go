@@ -52,6 +52,7 @@ func (p *Provider) AuthCodeURL(ctx context.Context, state, nonce, verifier strin
 	if err != nil {
 		return "", err
 	}
+
 	return cfg.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), nil
 }
 
@@ -60,20 +61,24 @@ func (p *Provider) Exchange(ctx context.Context, code, verifier, nonce string) (
 	if err != nil {
 		return usecase.Profile{}, err
 	}
+
 	ctx = oidc.ClientContext(ctx, p.client)
 
 	token, err := cfg.Exchange(ctx, code, oauth2.VerifierOption(verifier))
 	if err != nil {
 		return usecase.Profile{}, fmt.Errorf("exchange code: %w", err)
 	}
+
 	rawID, ok := token.Extra("id_token").(string)
 	if !ok || rawID == "" {
 		return usecase.Profile{}, errors.New("token response has no id_token")
 	}
+
 	idToken, err := idVerifier.Verify(ctx, rawID)
 	if err != nil {
 		return usecase.Profile{}, fmt.Errorf("verify id token: %w", err)
 	}
+
 	if idToken.Nonce != nonce {
 		return usecase.Profile{}, errors.New("id token nonce mismatch")
 	}
@@ -86,12 +91,14 @@ func (p *Provider) Exchange(ctx context.Context, code, verifier, nonce string) (
 	if err := idToken.Claims(&claims); err != nil {
 		return usecase.Profile{}, fmt.Errorf("read id token claims: %w", err)
 	}
+
 	return usecase.Profile{Subject: idToken.Subject, Email: claims.Email, Name: claims.Name, Picture: claims.Picture}, nil
 }
 
 func (p *Provider) discover(ctx context.Context) (*oauth2.Config, *oidc.IDTokenVerifier, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+
 	if p.oauth != nil {
 		return p.oauth, p.verifier, nil
 	}
@@ -100,6 +107,7 @@ func (p *Provider) discover(ctx context.Context) (*oauth2.Config, *oidc.IDTokenV
 	if err != nil {
 		return nil, nil, fmt.Errorf("discover %s: %w", p.cfg.Issuer, err)
 	}
+
 	p.oauth = &oauth2.Config{
 		ClientID:     p.cfg.ClientID,
 		ClientSecret: p.cfg.ClientSecret,
@@ -108,5 +116,6 @@ func (p *Provider) discover(ctx context.Context) (*oauth2.Config, *oidc.IDTokenV
 		Scopes:       []string{oidc.ScopeOpenID, "email", "profile"},
 	}
 	p.verifier = provider.Verifier(&oidc.Config{ClientID: p.cfg.ClientID})
+
 	return p.oauth, p.verifier, nil
 }

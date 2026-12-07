@@ -77,8 +77,10 @@ func (h *OAuthHandler) limited(next http.Handler) http.Handler {
 		if !h.limiter.Allow(clientIP(r)) {
 			w.Header().Set("Retry-After", "60")
 			writeOAuthError(w, http.StatusTooManyRequests, &usecase.OAuthError{Code: "slow_down", Description: "too many requests, try again in a minute"})
+
 			return
 		}
+
 		next.ServeHTTP(w, r)
 	})
 }
@@ -88,10 +90,12 @@ func clientIP(r *http.Request) string {
 		first, _, _ := strings.Cut(forwarded, ",")
 		return strings.TrimSpace(first)
 	}
+
 	host := r.RemoteAddr
 	if i := strings.LastIndex(host, ":"); i > 0 {
 		host = host[:i]
 	}
+
 	return host
 }
 
@@ -181,22 +185,27 @@ func (h *OAuthHandler) register(w http.ResponseWriter, r *http.Request) {
 		writeOAuthError(w, http.StatusBadRequest, &usecase.OAuthError{Code: "invalid_client_metadata", Description: "the body must be a JSON client registration"})
 		return
 	}
+
 	for _, grant := range req.GrantTypes {
 		if grant != "authorization_code" && grant != "refresh_token" {
 			writeOAuthError(w, http.StatusBadRequest, &usecase.OAuthError{Code: "invalid_client_metadata", Description: "only authorization_code and refresh_token grants are supported"})
 			return
 		}
 	}
+
 	client, err := h.oauth.Register(r.Context(), req.ClientName, req.RedirectURIs)
 	if oauthErr, ok := errors.AsType[*usecase.OAuthError](err); ok {
 		writeOAuthError(w, http.StatusBadRequest, oauthErr)
 		return
 	}
+
 	if err != nil {
 		slog.ErrorContext(r.Context(), "client registration failed", "err", err)
 		writeOAuthError(w, http.StatusInternalServerError, &usecase.OAuthError{Code: "server_error", Description: "registration failed"})
+
 		return
 	}
+
 	w.Header().Set("Cache-Control", "no-store")
 	_ = httpx.WriteJSON(w, http.StatusCreated, registerResponse{
 		ClientID:                client.ID,
@@ -212,6 +221,7 @@ func (h *OAuthHandler) register(w http.ResponseWriter, r *http.Request) {
 
 func (h *OAuthHandler) authorize(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+
 	id, err := h.oauth.Authorize(r.Context(), usecase.AuthorizeParams{
 		ResponseType:        q.Get("response_type"),
 		ClientID:            q.Get("client_id"),
@@ -226,15 +236,19 @@ func (h *OAuthHandler) authorize(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, redirect.Location(h.opts.Issuer), http.StatusFound)
 		return
 	}
+
 	if oauthErr, ok := errors.AsType[*usecase.OAuthError](err); ok {
 		http.Redirect(w, r, h.opts.Issuer+"/connect?"+url.Values{"error": {oauthErr.Code}, "error_description": {oauthErr.Description}}.Encode(), http.StatusFound)
 		return
 	}
+
 	if err != nil {
 		slog.ErrorContext(r.Context(), "authorization request failed", "err", err)
 		http.Redirect(w, r, h.opts.Issuer+"/connect?error=server_error", http.StatusFound)
+
 		return
 	}
+
 	http.Redirect(w, r, h.opts.Issuer+"/connect/"+url.PathEscape(id), http.StatusFound)
 }
 
@@ -249,12 +263,15 @@ type tokenResponse struct {
 func (h *OAuthHandler) token(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
+
 	r.Body = http.MaxBytesReader(w, r.Body, h.opts.MaxBody)
 	if err := r.ParseForm(); err != nil {
 		writeOAuthError(w, http.StatusBadRequest, &usecase.OAuthError{Code: "invalid_request", Description: "the body must be application/x-www-form-urlencoded"})
 		return
 	}
+
 	form := r.PostForm
+
 	issued, err := h.oauth.Exchange(r.Context(), usecase.TokenRequest{
 		GrantType:    form.Get("grant_type"),
 		Code:         form.Get("code"),
@@ -268,11 +285,14 @@ func (h *OAuthHandler) token(w http.ResponseWriter, r *http.Request) {
 		writeOAuthError(w, http.StatusBadRequest, oauthErr)
 		return
 	}
+
 	if err != nil {
 		slog.ErrorContext(r.Context(), "token exchange failed", "err", err)
 		writeOAuthError(w, http.StatusInternalServerError, &usecase.OAuthError{Code: "server_error", Description: "token exchange failed"})
+
 		return
 	}
+
 	_ = httpx.WriteJSON(w, http.StatusOK, tokenResponse{
 		AccessToken:  issued.AccessToken,
 		TokenType:    "Bearer",
@@ -288,34 +308,44 @@ func (h *OAuthHandler) revoke(w http.ResponseWriter, r *http.Request) {
 		writeOAuthError(w, http.StatusBadRequest, &usecase.OAuthError{Code: "invalid_request", Description: "the body must be application/x-www-form-urlencoded"})
 		return
 	}
+
 	if err := h.oauth.Revoke(r.Context(), r.PostForm.Get("token")); err != nil {
 		slog.ErrorContext(r.Context(), "token revocation failed", "err", err)
 		writeOAuthError(w, http.StatusInternalServerError, &usecase.OAuthError{Code: "server_error", Description: "revocation failed"})
+
 		return
 	}
+
 	w.WriteHeader(http.StatusOK)
 }
 
 func (h *OAuthHandler) verify(w http.ResponseWriter, r *http.Request) {
 	bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	bearer = strings.TrimSpace(bearer)
+
 	challenge := `Bearer resource_metadata="` + h.opts.Issuer + `/.well-known/oauth-protected-resource"`
 	if !ok || bearer == "" {
 		w.Header().Set("WWW-Authenticate", challenge)
 		writeOAuthError(w, http.StatusUnauthorized, &usecase.OAuthError{Code: "invalid_token", Description: "an access token is required"})
+
 		return
 	}
+
 	principal, err := h.oauth.Verify(r.Context(), bearer)
 	if errors.Is(err, domain.ErrUnauthorized) {
 		w.Header().Set("WWW-Authenticate", challenge+`, error="invalid_token"`)
 		writeOAuthError(w, http.StatusUnauthorized, &usecase.OAuthError{Code: "invalid_token", Description: domain.ErrUnauthorized.Error()})
+
 		return
 	}
+
 	if err != nil {
 		slog.ErrorContext(r.Context(), "agent token check failed", "err", err)
 		writeOAuthError(w, http.StatusInternalServerError, &usecase.OAuthError{Code: "server_error", Description: "token check failed"})
+
 		return
 	}
+
 	w.Header().Set(h.opts.UserHeader, principal.UserID.String())
 	w.Header().Set(h.opts.ScopeHeader, string(principal.Scope))
 	w.Header().Set(h.opts.TokenHeader, principal.TokenID.String())
@@ -331,6 +361,7 @@ func writeOAuthError(w http.ResponseWriter, status int, err *usecase.OAuthError)
 	if err.Code == "invalid_client" && status == http.StatusBadRequest {
 		status = http.StatusUnauthorized
 	}
+
 	w.Header().Set("Cache-Control", "no-store")
 	_ = httpx.WriteJSON(w, status, oauthErrorBody{Error: err.Code, ErrorDescription: err.Description})
 }

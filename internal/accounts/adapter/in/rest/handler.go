@@ -56,10 +56,12 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	user, err := h.accounts.Get(r.Context(), userID)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, toResponse(user))
 }
 
@@ -68,14 +70,17 @@ func (h *Handler) rename(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	req, err := httpx.DecodeJSON[renameRequest](w, r, h.maxBodyBytes)
 	if err != nil {
 		return err
 	}
+
 	user, err := h.accounts.Rename(r.Context(), userID, req.DisplayName)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, toResponse(user))
 }
 
@@ -84,10 +89,13 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	if err := h.accounts.Delete(r.Context(), userID); err != nil {
 		return err
 	}
+
 	httpx.NoContent(w)
+
 	return nil
 }
 
@@ -95,8 +103,10 @@ func mapError(err error) *httpx.Error {
 	if errors.Is(err, domain.ErrNotFound) {
 		return httpx.NewError(http.StatusNotFound, domain.ErrNotFound.Error())
 	}
+
 	if validation, ok := errors.AsType[*domain.ValidationError](err); ok {
 		return httpx.NewError(http.StatusUnprocessableEntity, validation.Message)
 	}
+
 	return nil
 }

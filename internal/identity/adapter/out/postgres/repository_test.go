@@ -10,16 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/aretedu/mneme-kit/pgtest"
-
 	"github.com/aretedu/mneme-users/internal/identity/adapter/out/postgres"
 	"github.com/aretedu/mneme-users/internal/identity/domain"
 )
 
 const testDatabaseURLEnv = "MNEME_IDENTITY_TEST_DATABASE_URL"
 
-var (
-	base = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
-)
+var base = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 
 func newDatabase(t *testing.T) *pgxpool.Pool {
 	t.Helper()

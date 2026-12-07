@@ -47,23 +47,28 @@ func setup(t *testing.T, rateLimit int) http.Handler {
 	mux := http.NewServeMux()
 	module.PublicRoutes(mux)
 	module.Routes(protected{mux: mux})
+
 	return mux
 }
 
-func send(h http.Handler, method, target string, body string, headers map[string]string) *httptest.ResponseRecorder {
+func send(h http.Handler, method, target, body string, headers map[string]string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
+
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
+
 	return rec
 }
 
 func decode[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
 	t.Helper()
+
 	var v T
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &v), rec.Body.String())
+
 	return v
 }
 
@@ -207,6 +212,7 @@ func TestTokenEndpointIsRateLimited(t *testing.T) {
 		rec := send(h, http.MethodPost, "/oauth/token", "grant_type=password", headers)
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 	}
+
 	rec := send(h, http.MethodPost, "/oauth/token", "grant_type=password", headers)
 	require.Equal(t, http.StatusTooManyRequests, rec.Code)
 	headers["X-Forwarded-For"] = "203.0.113.10"

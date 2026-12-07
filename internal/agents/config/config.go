@@ -27,6 +27,7 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.DatabaseURL) == "" {
 		errs = append(errs, errors.New("database url is required"))
 	}
+
 	for name, d := range map[string]time.Duration{
 		"request ttl": c.RequestTTL, "code ttl": c.CodeTTL, "access ttl": c.AccessTTL, "refresh ttl": c.RefreshTTL,
 		"touch every": c.TouchEvery, "stale clients ttl": c.StaleClientsTTL, "rate window": c.RateWindow,
@@ -35,17 +36,22 @@ func (c Config) Validate() error {
 			errs = append(errs, fmt.Errorf("%s must be positive", name))
 		}
 	}
+
 	if c.AccessTTL >= c.RefreshTTL {
 		errs = append(errs, errors.New("access ttl must be shorter than refresh ttl"))
 	}
+
 	if c.MaxPersonal <= 0 || c.RateLimit <= 0 {
 		errs = append(errs, errors.New("max personal tokens and rate limit must be positive"))
 	}
+
 	if strings.TrimSpace(c.ScopeHeader) == "" || strings.TrimSpace(c.TokenHeader) == "" {
 		errs = append(errs, errors.New("agent headers are required"))
 	}
+
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("agents config: %w", err)
 	}
+
 	return nil
 }

@@ -10,16 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/aretedu/mneme-kit/pgtest"
-
 	"github.com/aretedu/mneme-users/internal/accounts/adapter/out/postgres"
 	"github.com/aretedu/mneme-users/internal/accounts/domain"
 )
 
 const testDatabaseURLEnv = "MNEME_ACCOUNTS_TEST_DATABASE_URL"
 
-var (
-	base = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
-)
+var base = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 
 func newDatabase(t *testing.T) *pgxpool.Pool {
 	t.Helper()
@@ -35,6 +32,7 @@ func newUser(t *testing.T, subject string) (domain.User, domain.Identity) {
 	t.Helper()
 	user, identity, err := domain.NewUser(uuid.NewV7(), domain.ExternalProfile{Provider: "google", Subject: subject, Email: subject + "@example.com", Name: "User " + subject}, base)
 	require.NoError(t, err)
+
 	return user, identity
 }
 

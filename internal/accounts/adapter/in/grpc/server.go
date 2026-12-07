@@ -28,10 +28,12 @@ func (s *Server) GetUser(ctx context.Context, req *usersv1.GetUserRequest) (*use
 	if err != nil {
 		return nil, err
 	}
+
 	user, err := s.accounts.Get(ctx, id)
 	if err != nil {
 		return nil, toStatus(err)
 	}
+
 	return &usersv1.GetUserResponse{User: toProto(user)}, nil
 }
 
@@ -42,16 +44,20 @@ func (s *Server) BatchGetUsers(ctx context.Context, req *usersv1.BatchGetUsersRe
 		if err != nil {
 			return nil, err
 		}
+
 		ids = append(ids, id)
 	}
+
 	users, err := s.accounts.BatchGet(ctx, ids)
 	if err != nil {
 		return nil, toStatus(err)
 	}
+
 	out := make([]*usersv1.User, 0, len(users))
 	for _, user := range users {
 		out = append(out, toProto(user))
 	}
+
 	return &usersv1.BatchGetUsersResponse{Users: out}, nil
 }
 
@@ -60,6 +66,7 @@ func parseID(raw string) (uuid.UUID, error) {
 	if err != nil || id == uuid.Nil() {
 		return uuid.UUID{}, status.Errorf(codes.InvalidArgument, "invalid user id %q", raw)
 	}
+
 	return id, nil
 }
 

@@ -30,6 +30,7 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockAccounts) {
 	accounts := mocks.NewMockAccounts(t)
 	mux := http.NewServeMux()
 	rest.NewHandler(accounts, config.Config{MaxBodyBytes: 1024, DatabaseURL: "postgres://unused"}).Routes(mux)
+
 	return mux, accounts
 }
 
@@ -41,11 +42,14 @@ func do(mux http.Handler, method, body string, user bool) *httptest.ResponseReco
 		req = httptest.NewRequest(method, "/api/users/me", strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 	}
+
 	if user {
 		req = req.WithContext(auth.WithUserID(req.Context(), testUser))
 	}
+
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
+
 	return rec
 }
 

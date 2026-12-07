@@ -30,7 +30,9 @@ func NewWith(cfg config.Config, repo usecase.Repository, clock usecase.Clock) (*
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
+
 	service := usecase.NewService(repo, clock)
+
 	return &Module{service: service, rest: rest.NewHandler(service, cfg), grpc: grpcadapter.NewServer(service)}, nil
 }
 

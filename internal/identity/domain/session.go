@@ -47,13 +47,16 @@ func SafeReturnTo(raw string) string {
 	if raw == "" || len(raw) > maxReturnToLength || !strings.HasPrefix(raw, "/") {
 		return "/"
 	}
+
 	if strings.HasPrefix(raw, "//") || strings.HasPrefix(raw, "/\\") {
 		return "/"
 	}
+
 	for _, r := range raw {
 		if unicode.IsControl(r) || r == '\\' {
 			return "/"
 		}
 	}
+
 	return raw
 }

@@ -55,6 +55,7 @@ func newFixture(t *testing.T) *fixture {
 		StaleClientsTTL: 7 * 24 * time.Hour,
 		MaxPersonal:     2,
 	})
+
 	return f
 }
 
@@ -62,6 +63,7 @@ func (f *fixture) client(t *testing.T) domain.Client {
 	t.Helper()
 	client, err := f.svc.Register(context.Background(), "Claude", []string{"https://claude.ai/cb", "http://localhost:3000/callback"})
 	require.NoError(t, err)
+
 	return client
 }
 
@@ -72,6 +74,7 @@ func (f *fixture) authorize(t *testing.T, client domain.Client, scope string) st
 		CodeChallenge: challenge(verifier), CodeChallengeMethod: "S256", Scope: scope, Resource: issuer + "/mcp",
 	})
 	require.NoError(t, err)
+
 	return id
 }
 
@@ -81,6 +84,7 @@ func codeFrom(t *testing.T, location string) string {
 	require.NoError(t, err)
 	require.Equal(t, "xyz", u.Query().Get("state"))
 	require.Equal(t, issuer, u.Query().Get("iss"))
+
 	return u.Query().Get("code")
 }
 
@@ -197,6 +201,7 @@ func TestAuthorizeRejections(t *testing.T) {
 
 func TestExchangeChecksCodeBinding(t *testing.T) {
 	ctx := context.Background()
+
 	for name, tc := range map[string]struct {
 		req   func(code, client string) usecase.TokenRequest
 		after time.Duration

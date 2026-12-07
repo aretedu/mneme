@@ -35,9 +35,11 @@ func (r *Repository) FindByIdentity(ctx context.Context, provider, subject strin
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.User{}, false, nil
 	}
+
 	if err != nil {
 		return domain.User{}, false, fmt.Errorf("select user by identity: %w", err)
 	}
+
 	return toDomain(row), true, nil
 }
 
@@ -46,6 +48,7 @@ func (r *Repository) Create(ctx context.Context, user domain.User, identity doma
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := r.queries.WithTx(tx)
 
@@ -58,6 +61,7 @@ func (r *Repository) Create(ctx context.Context, user domain.User, identity doma
 	}); err != nil {
 		return fmt.Errorf("insert user: %w", err)
 	}
+
 	err = q.InsertIdentity(ctx, dbgen.InsertIdentityParams{
 		Provider:     identity.Provider,
 		Subject:      identity.Subject,
@@ -69,12 +73,15 @@ func (r *Repository) Create(ctx context.Context, user domain.User, identity doma
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == uniqueViolation {
 		return domain.ErrConflict
 	}
+
 	if err != nil {
 		return fmt.Errorf("insert identity: %w", err)
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit transaction: %w", err)
 	}
+
 	return nil
 }
 
@@ -83,9 +90,11 @@ func (r *Repository) TouchIdentity(ctx context.Context, provider, subject, email
 	if err != nil {
 		return fmt.Errorf("update identity: %w", err)
 	}
+
 	if affected == 0 {
 		return domain.ErrNotFound
 	}
+
 	return nil
 }
 
@@ -94,9 +103,11 @@ func (r *Repository) Get(ctx context.Context, id uuid.UUID) (domain.User, error)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.User{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.User{}, fmt.Errorf("select user: %w", err)
 	}
+
 	return toDomain(row), nil
 }
 
@@ -105,10 +116,12 @@ func (r *Repository) List(ctx context.Context, ids []uuid.UUID) ([]domain.User, 
 	if err != nil {
 		return nil, fmt.Errorf("select users: %w", err)
 	}
+
 	users := make([]domain.User, 0, len(rows))
 	for _, row := range rows {
 		users = append(users, toDomain(row))
 	}
+
 	return users, nil
 }
 
@@ -122,9 +135,11 @@ func (r *Repository) Update(ctx context.Context, user domain.User) error {
 	if err != nil {
 		return fmt.Errorf("update user: %w", err)
 	}
+
 	if affected == 0 {
 		return domain.ErrNotFound
 	}
+
 	return nil
 }
 
@@ -133,9 +148,11 @@ func (r *Repository) Delete(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return fmt.Errorf("delete user: %w", err)
 	}
+
 	if affected == 0 {
 		return domain.ErrNotFound
 	}
+
 	return nil
 }
 
