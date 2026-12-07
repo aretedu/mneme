@@ -91,23 +91,29 @@ func (p Params) Validate() error {
 	if math.IsNaN(p.Speed) || p.Speed < MinSpeed || p.Speed > MaxSpeed {
 		problems = append(problems, fmt.Sprintf("speed must be between %.1f and %.1f", MinSpeed, MaxSpeed))
 	}
+
 	if math.IsNaN(p.Pitch) || p.Pitch < MinPitch || p.Pitch > MaxPitch {
 		problems = append(problems, fmt.Sprintf("pitch must be between %.0f and %.0f semitones", MinPitch, MaxPitch))
 	}
+
 	if math.IsNaN(p.Pause) || p.Pause < 0 || p.Pause > MaxSentencePause {
 		problems = append(problems, fmt.Sprintf("pause must be between 0 and %.0f seconds", MaxSentencePause))
 	}
+
 	if math.IsNaN(p.Expressiveness) || p.Expressiveness < 0 || p.Expressiveness > 1 {
 		problems = append(problems, "expressiveness must be between 0 and 1")
 	}
+
 	if len(problems) > 0 {
 		return &ValidationError{Message: strings.Join(problems, "; ")}
 	}
+
 	return nil
 }
 
 func (p Params) Normalized() Params {
 	snap := func(v, step float64) float64 { return math.Round(math.Round(v/step)*step*1000) / 1000 }
+
 	return Params{
 		Speed:          snap(p.Speed, 0.05),
 		Pitch:          snap(p.Pitch, 0.5),
@@ -123,6 +129,7 @@ func (p Params) NoiseScale() float32 {
 	case e > 0.75:
 		return 0.95
 	}
+
 	return 0.667
 }
 
@@ -137,15 +144,19 @@ func (p Params) With(patch ParamsPatch) Params {
 	if patch.Speed != nil {
 		p.Speed = *patch.Speed
 	}
+
 	if patch.Pitch != nil {
 		p.Pitch = *patch.Pitch
 	}
+
 	if patch.Pause != nil {
 		p.Pause = *patch.Pause
 	}
+
 	if patch.Expressiveness != nil {
 		p.Expressiveness = *patch.Expressiveness
 	}
+
 	return p
 }
 
@@ -178,6 +189,7 @@ func (c Character) CopyFor(id, owner uuid.UUID, now time.Time) Character {
 	if c.Origin != nil {
 		origin.AuthorID = c.Origin.AuthorID
 	}
+
 	return Character{ID: id, OwnerID: owner, Name: c.Name, VoiceID: c.VoiceID, Params: c.Params, CreatedAt: now, UpdatedAt: now, Origin: origin}
 }
 
@@ -186,6 +198,7 @@ func NewCharacter(id, owner uuid.UUID, name, voiceID string, params Params, now 
 	if err := c.Edit(name, voiceID, params, now); err != nil {
 		return Character{}, err
 	}
+
 	return c, nil
 }
 
@@ -201,10 +214,13 @@ func (c *Character) Edit(name, voiceID string, params Params, now time.Time) err
 	case strings.TrimSpace(voiceID) == "":
 		return invalid("voice is required")
 	}
+
 	if err := params.Validate(); err != nil {
 		return err
 	}
+
 	c.Name, c.VoiceID, c.Params, c.UpdatedAt = name, voiceID, params, now
+
 	return nil
 }
 
@@ -223,10 +239,12 @@ func ParseVoiceRef(raw string) (VoiceRef, error) {
 		if err != nil || id == uuid.Nil() {
 			return VoiceRef{}, invalid("character %q is not valid", raw)
 		}
+
 		return VoiceRef{CharacterID: &id}, nil
 	case strings.HasPrefix(raw, "voice:"):
 		return VoiceRef{VoiceID: strings.TrimPrefix(raw, "voice:")}, nil
 	}
+
 	return VoiceRef{VoiceID: raw}, nil
 }
 
@@ -238,8 +256,10 @@ func (r VoiceRef) String() string {
 	if r.CharacterID != nil {
 		return "character:" + r.CharacterID.String()
 	}
+
 	if r.VoiceID != "" {
 		return "voice:" + r.VoiceID
 	}
+
 	return ""
 }

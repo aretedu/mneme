@@ -15,18 +15,22 @@ import (
 
 func tone(seconds float64) usecase.Audio {
 	rate := 22050
+
 	samples := make([]float32, int(seconds*float64(rate)))
 	for i := range samples {
 		samples[i] = float32(0.3 * math.Sin(2*math.Pi*220*float64(i)/float64(rate)))
 	}
+
 	return usecase.Audio{Samples: samples, Rate: rate}
 }
 
 func codec(t *testing.T) ffmpeg.Codec {
 	t.Helper()
+
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg is not installed")
 	}
+
 	return ffmpeg.New("ffmpeg", "24k")
 }
 
@@ -52,6 +56,7 @@ func TestShiftKeepsDuration(t *testing.T) {
 func TestStream(t *testing.T) {
 	s, err := codec(t).Stream(context.Background(), 22050)
 	require.NoError(t, err)
+
 	for range 3 {
 		require.NoError(t, s.Write(tone(0.5).Samples))
 	}

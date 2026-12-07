@@ -17,17 +17,21 @@ import (
 
 func voices(t *testing.T) (string, map[string]domain.Voice) {
 	t.Helper()
+
 	dir := os.Getenv("MNEME_AUDIO_TEST_MODELS")
 	if dir == "" {
 		t.Skip("MNEME_AUDIO_TEST_MODELS is not set")
 	}
+
 	all, err := catalog.Voices()
 	require.NoError(t, err)
 	installed, _ := catalog.Installed(all, dir)
+
 	byID := map[string]domain.Voice{}
 	for _, v := range installed {
 		byID[v.ID] = v
 	}
+
 	return dir, byID
 }
 
@@ -41,6 +45,7 @@ func TestGenerateUkrainianSpeakers(t *testing.T) {
 		if !ok {
 			t.Skipf("%s is not installed", id)
 		}
+
 		allowed, err := engine.Tokens(voice)
 		require.NoError(t, err)
 		require.True(t, allowed('ї'))
@@ -58,14 +63,17 @@ func TestGenerateUkrainianSpeakers(t *testing.T) {
 
 func TestGenerateEnglishWithEspeak(t *testing.T) {
 	dir, byID := voices(t)
+
 	voice, ok := byID["en-kristin"]
 	if !ok {
 		t.Skip("en-kristin is not installed")
 	}
+
 	ph, err := espeak.New("espeak-ng").Phonemize(context.Background(), voice.EspeakVoice, "Hello world")
 	if err != nil {
 		t.Skipf("espeak-ng: %v", err)
 	}
+
 	engine := sherpa.New(sherpa.Config{ModelsDir: dir, Threads: 2, MaxLoaded: 1})
 	t.Cleanup(engine.Close)
 
@@ -77,10 +85,12 @@ func TestGenerateEnglishWithEspeak(t *testing.T) {
 
 func TestSpeedAndEvictionUnderConcurrency(t *testing.T) {
 	dir, byID := voices(t)
+
 	voice, ok := byID["uk-lada"]
 	if !ok {
 		t.Skip("uk-lada is not installed")
 	}
+
 	engine := sherpa.New(sherpa.Config{ModelsDir: dir, Threads: 1, MaxLoaded: 1})
 	t.Cleanup(engine.Close)
 	phonemes := []rune("це довге речення для перевірки швидкості мовлення.")
@@ -93,14 +103,17 @@ func TestSpeedAndEvictionUnderConcurrency(t *testing.T) {
 
 	var wg sync.WaitGroup
 	errs := make(chan error, 6)
+
 	for i := range 6 {
 		wg.Go(func() {
 			_, err := engine.Generate(context.Background(), voice, phonemes, domain.Params{Speed: 1, Expressiveness: float64(i%3) / 2})
 			errs <- err
 		})
 	}
+
 	wg.Wait()
 	close(errs)
+
 	for err := range errs {
 		require.NoError(t, err)
 	}
@@ -108,10 +121,12 @@ func TestSpeedAndEvictionUnderConcurrency(t *testing.T) {
 
 func TestUnloadIdleFreesModelsAndReloadsOnDemand(t *testing.T) {
 	dir, byID := voices(t)
+
 	voice, ok := byID["uk-lada"]
 	if !ok {
 		t.Skip("uk-lada is not installed")
 	}
+
 	engine := sherpa.New(sherpa.Config{ModelsDir: dir, Threads: 2, MaxLoaded: 2, IdleUnload: time.Minute})
 	t.Cleanup(engine.Close)
 	phonemes := []rune("приві́т.")

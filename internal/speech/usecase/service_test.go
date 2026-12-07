@@ -51,6 +51,7 @@ func newFixtureWith(t *testing.T, configure func(*config.Config)) fixture {
 	cfg := config.Config{DatabaseURL: "x", ModelsDir: "m", Threads: 1, LoadedModels: 1, Concurrency: 1, QueueWait: 50 * time.Millisecond, MaxTextRunes: 100, MaxPreviewRunes: 20, MaxCharacters: 2, MaxBodyBytes: 1, EspeakPath: "e", FFmpegPath: "f", OpusBitrate: "24k", CacheTTL: time.Hour}
 	configure(&cfg)
 	f.svc = usecase.NewService(cfg, []domain.Voice{lada, joe, kristin}, f.engine, f.phonemizer, f.encoder, f.repo, func() time.Time { return now })
+
 	return f
 }
 
@@ -67,16 +68,19 @@ func tone(seconds, amplitude float64) usecase.Audio {
 	for i := range samples {
 		samples[i] = float32(amplitude * math.Sin(2*math.Pi*220*float64(i)/22050))
 	}
+
 	return usecase.Audio{Samples: samples, Rate: 22050}
 }
 
 func TestRenderSplitsSentencesAndPauses(t *testing.T) {
 	f := newFixture(t)
 	f.engine.EXPECT().Tokens(lada).Return(ukrainianTokens, nil)
+
 	var said []string
 	f.engine.EXPECT().Generate(mock.Anything, lada, mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, _ domain.Voice, ph []rune, p domain.Params) (usecase.Audio, error) {
 		said = append(said, string(ph))
 		require.Equal(t, 1.0, p.Speed)
+
 		return audio(1), nil
 	}).Twice()
 
@@ -136,9 +140,11 @@ func TestBusyWhenAllSlotsAreTaken(t *testing.T) {
 	f.engine.EXPECT().Generate(mock.Anything, lada, mock.Anything, mock.Anything).RunAndReturn(func(context.Context, domain.Voice, []rune, domain.Params) (usecase.Audio, error) {
 		close(started)
 		<-release
+
 		return audio(0.5), nil
 	}).Once()
 	f.encoder.EXPECT().Encode(mock.Anything, mock.Anything).Return([]byte("ogg"), nil).Once()
+
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -216,6 +222,7 @@ func TestRenderGivesEachLanguageItsOwnVoice(t *testing.T) {
 	f := newFixture(t)
 	f.engine.EXPECT().Tokens(lada).Return(ukrainianTokens, nil)
 	f.phonemizer.EXPECT().Phonemize(mock.Anything, "en", "apple").Return("ˈæpəl", nil).Once()
+
 	var said []string
 	f.engine.EXPECT().Generate(mock.Anything, mock.Anything, mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, v domain.Voice, ph []rune, _ domain.Params) (usecase.Audio, error) {
 		said = append(said, v.ID+":"+string(ph))
@@ -236,6 +243,7 @@ func TestRenderFallsBackToAVoiceOfTheSameGender(t *testing.T) {
 	svc := usecase.NewService(cfg, []domain.Voice{lada, kristin, joe, male}, f.engine, f.phonemizer, f.encoder, f.repo, func() time.Time { return now })
 	f.engine.EXPECT().Tokens(male).Return(ukrainianTokens, nil)
 	f.phonemizer.EXPECT().Phonemize(mock.Anything, "en-us", "cat").Return("kˈæt", nil).Once()
+
 	var voices []string
 	f.engine.EXPECT().Generate(mock.Anything, mock.Anything, mock.Anything, mock.Anything).RunAndReturn(func(_ context.Context, v domain.Voice, _ []rune, _ domain.Params) (usecase.Audio, error) {
 		voices = append(voices, v.ID)
@@ -268,6 +276,7 @@ func TestRenderReusesCachedChunksWithoutTheModel(t *testing.T) {
 	f.repo.EXPECT().GetChunk(mock.Anything, owner, key, now).Return(usecase.Audio{}, false, nil).Once()
 	f.engine.EXPECT().Tokens(lada).Return(ukrainianTokens, nil).Once()
 	f.engine.EXPECT().Generate(mock.Anything, lada, []rune("привіт."), mock.Anything).Return(audio(1), nil).Once()
+
 	var stored usecase.Audio
 	f.repo.EXPECT().PutChunk(mock.Anything, owner, key, mock.Anything, now, int64(1<<20)).RunAndReturn(func(_ context.Context, _ uuid.UUID, _ string, a usecase.Audio, _ time.Time, _ int64) error {
 		stored = a

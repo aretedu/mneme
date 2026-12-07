@@ -111,6 +111,7 @@ func NewLessonCard(id uuid.UUID, front string) LessonCard {
 	if runes := []rune(front); len(runes) > MaxCardLabel {
 		front = string(runes[:MaxCardLabel-1]) + "…"
 	}
+
 	return LessonCard{ID: id, Front: front}
 }
 
@@ -126,6 +127,7 @@ func (s Script) Normalize(maxCards int) (Script, error) {
 	if !utf8.ValidString(s.Title) || utf8.RuneCountInString(s.Title) > MaxTitleRunes {
 		add("title must be valid text up to %d characters", MaxTitleRunes)
 	}
+
 	switch s.Order {
 	case "":
 		s.Order = OrderDeck
@@ -133,48 +135,61 @@ func (s Script) Normalize(maxCards int) (Script, error) {
 	default:
 		add("order must be deck, shuffle or reverse")
 	}
+
 	switch {
 	case s.Limit == 0 || s.Limit > maxCards:
 		s.Limit = maxCards
 	case s.Limit < 0:
 		add("limit must not be negative")
 	}
+
 	switch {
 	case s.Repeat == 0:
 		s.Repeat = 1
 	case s.Repeat < 0 || s.Repeat > MaxRepeat:
 		add("repeat must be between 1 and %d", MaxRepeat)
 	}
+
 	if bad(s.Gap, MaxGap) {
 		add("gap must be between 0 and %.0f seconds", MaxGap)
 	}
+
 	if len(s.Cards) > maxCards {
 		add("at most %d cards", maxCards)
 	}
+
 	seen := make(map[uuid.UUID]bool, len(s.Cards))
 	for _, id := range s.Cards {
 		if id == uuid.Nil() || seen[id] {
 			add("cards must be distinct card ids")
 			break
 		}
+
 		seen[id] = true
 	}
+
 	if err := voiceRef(s.Front); err != "" {
 		add("front voice %s", err)
 	}
+
 	if err := voiceRef(s.Back); err != "" {
 		add("back voice %s", err)
 	}
+
 	if len(s.Steps) == 0 {
 		s.Steps = DefaultSteps()
 	}
+
 	if len(s.Steps) > MaxSteps {
 		add("at most %d steps", MaxSteps)
 	}
+
 	says := 0
+
 	for i := range s.Steps {
 		step := &s.Steps[i]
 		n := i + 1
+
 		switch {
 		case step.Say != "" && step.Pause != 0:
 			add("step %d: either say or pause", n)
@@ -185,22 +200,27 @@ func (s Script) Normalize(maxCards int) (Script, error) {
 		case bad(step.Pause, MaxPause) || step.Pause == 0:
 			add("step %d: pause must be between 0 and %.0f seconds", n, MaxPause)
 		}
+
 		switch {
 		case step.Repeat == 0:
 			step.Repeat = 1
 		case step.Repeat < 0 || step.Repeat > MaxStepRepeat:
 			add("step %d: repeat must be between 1 and %d", n, MaxStepRepeat)
 		}
+
 		if err := voiceRef(step.Voice); err != "" {
 			add("step %d: voice %s", n, err)
 		}
 	}
+
 	if says == 0 && len(s.Steps) <= MaxSteps {
 		add("the steps must say at least one side")
 	}
+
 	if len(problems) > 0 {
 		return Script{}, &ValidationError{Message: strings.Join(problems, "; ")}
 	}
+
 	return s, nil
 }
 
@@ -235,5 +255,6 @@ func voiceRef(ref string) string {
 	if len(ref) > MaxVoiceRef {
 		return "is too long"
 	}
+
 	return ""
 }

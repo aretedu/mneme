@@ -23,14 +23,18 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.DatabaseURL) == "" {
 		errs = append(errs, errors.New("database url is required"))
 	}
+
 	if c.Workers <= 0 || c.MaxCards <= 0 || c.MaxActive <= 0 || c.MaxBodyBytes <= 0 || c.CacheSamples < 0 {
 		errs = append(errs, errors.New("workers, max cards, max active and max body bytes must be positive"))
 	}
+
 	if c.PollInterval <= 0 || c.MaxDuration <= 0 {
 		errs = append(errs, errors.New("poll interval and max duration must be positive"))
 	}
+
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("lessons config: %w", err)
 	}
+
 	return nil
 }

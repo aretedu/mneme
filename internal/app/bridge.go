@@ -31,10 +31,12 @@ func (l lessonSpeech) Render(ctx context.Context, ownerID uuid.UUID, text, voice
 	if err != nil {
 		return lessonsusecase.Audio{}, mapSpeechError(err)
 	}
+
 	audio, err := l.speech.Render(ctx, ownerID, speechusecase.SpeechRequest{Text: text, Voice: ref})
 	if err != nil {
 		return lessonsusecase.Audio{}, mapSpeechError(err)
 	}
+
 	return lessonsusecase.Audio{Samples: audio.Samples, Rate: audio.Rate}, nil
 }
 
@@ -53,6 +55,7 @@ func mapSpeechError(err error) error {
 	case errors.Is(err, speechdomain.ErrInvalid), errors.Is(err, speechdomain.ErrVoiceMissing), errors.Is(err, speechdomain.ErrTooLong):
 		return &lessonsdomain.ValidationError{Message: err.Error()}
 	}
+
 	return err
 }
 
@@ -74,21 +77,26 @@ func (f fileOwner) ReleaseFiles(ctx context.Context, req *drivev1.ReleaseFilesRe
 	if err != nil {
 		return nil, err
 	}
+
 	if len(req.GetFileIds()) > 1000 {
 		return nil, status.Error(codes.InvalidArgument, "at most 1000 file ids per call")
 	}
+
 	ids := make([]uuid.UUID, 0, len(req.GetFileIds()))
 	for _, raw := range req.GetFileIds() {
 		id, err := parseID(raw)
 		if err != nil {
 			return nil, err
 		}
+
 		ids = append(ids, id)
 	}
+
 	jobs, err := f.lessons.ReleaseFiles(ctx, owner, ids)
 	if err != nil {
 		return nil, err
 	}
+
 	return &drivev1.ReleaseFilesResponse{Released: int64(jobs)}, nil
 }
 
@@ -103,15 +111,19 @@ func (u userData) DeleteUserData(ctx context.Context, req *audiov1.DeleteUserDat
 	if err != nil {
 		return nil, err
 	}
+
 	jobs, err := u.lessons.DeleteUserData(ctx, owner)
 	if err != nil {
 		return nil, err
 	}
+
 	characters, err := u.speech.DeleteUserData(ctx, owner)
 	if err != nil {
 		return nil, err
 	}
+
 	slog.InfoContext(ctx, "user audio data deleted", "user_id", owner.String(), "characters", characters, "jobs", jobs)
+
 	return &audiov1.DeleteUserDataResponse{Characters: int64(characters), Jobs: int64(jobs)}, nil
 }
 
@@ -120,5 +132,6 @@ func parseID(raw string) (uuid.UUID, error) {
 	if err != nil || id == uuid.Nil() {
 		return uuid.UUID{}, status.Errorf(codes.InvalidArgument, "invalid id %q", raw)
 	}
+
 	return id, nil
 }

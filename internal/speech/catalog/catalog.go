@@ -20,8 +20,11 @@ func Voices() ([]domain.Voice, error) {
 	if err := json.Unmarshal(voicesJSON, &voices); err != nil {
 		return nil, fmt.Errorf("parse voice catalog: %w", err)
 	}
+
 	seen := map[string]bool{}
+
 	var errs []error
+
 	for _, v := range voices {
 		switch {
 		case v.ID == "" || seen[v.ID]:
@@ -33,12 +36,15 @@ func Voices() ([]domain.Voice, error) {
 		case v.Model == "" || v.ModelFile == "" || v.Archive == "" || len(v.SHA256) != 64 || v.License == "":
 			errs = append(errs, fmt.Errorf("voice %q: model, archive, sha256 and license are required", v.ID))
 		}
+
 		seen[v.ID] = true
 	}
+
 	byID := map[string]domain.Voice{}
 	for _, v := range voices {
 		byID[v.ID] = v
 	}
+
 	for _, v := range voices {
 		for language, id := range v.Partners {
 			if partner, ok := byID[id]; !ok || partner.Language != language || language == v.Language {
@@ -46,9 +52,11 @@ func Voices() ([]domain.Voice, error) {
 			}
 		}
 	}
+
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
+
 	return voices, nil
 }
 
@@ -59,8 +67,10 @@ func Installed(voices []domain.Voice, modelsDir string) (installed []domain.Voic
 			installed = append(installed, v)
 			continue
 		}
+
 		missing = append(missing, v.ID)
 	}
+
 	return installed, missing
 }
 
@@ -71,6 +81,7 @@ func Archives(voices []domain.Voice) []domain.Voice {
 			out = append(out, v)
 		}
 	}
+
 	return out
 }
 

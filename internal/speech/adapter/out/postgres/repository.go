@@ -36,10 +36,12 @@ func (r *Repository) ListCharacters(ctx context.Context, ownerID uuid.UUID) ([]d
 	if err != nil {
 		return nil, fmt.Errorf("select characters: %w", err)
 	}
+
 	out := make([]domain.Character, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, toCharacter(row))
 	}
+
 	return out, nil
 }
 
@@ -48,9 +50,11 @@ func (r *Repository) GetCharacter(ctx context.Context, ownerID, id uuid.UUID) (d
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Character{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.Character{}, fmt.Errorf("select character: %w", err)
 	}
+
 	return toCharacter(row), nil
 }
 
@@ -59,6 +63,7 @@ func (r *Repository) CountCharacters(ctx context.Context, ownerID uuid.UUID) (in
 	if err != nil {
 		return 0, fmt.Errorf("count characters: %w", err)
 	}
+
 	return int(n), nil
 }
 
@@ -84,6 +89,7 @@ func (r *Repository) InsertCharacter(ctx context.Context, c domain.Character) er
 	}); err != nil {
 		return fmt.Errorf("insert character: %w", err)
 	}
+
 	return nil
 }
 
@@ -102,9 +108,11 @@ func (r *Repository) UpdateCharacter(ctx context.Context, c domain.Character) er
 	if err != nil {
 		return fmt.Errorf("update character: %w", err)
 	}
+
 	if n == 0 {
 		return domain.ErrNotFound
 	}
+
 	return nil
 }
 
@@ -113,9 +121,11 @@ func (r *Repository) DeleteCharacter(ctx context.Context, ownerID, id uuid.UUID)
 	if err != nil {
 		return fmt.Errorf("delete character: %w", err)
 	}
+
 	if n == 0 {
 		return domain.ErrNotFound
 	}
+
 	return nil
 }
 
@@ -123,10 +133,12 @@ func (r *Repository) DeleteOwner(ctx context.Context, ownerID uuid.UUID) (int, e
 	if _, err := r.queries.DeleteOwnerChunks(ctx, ownerID); err != nil {
 		return 0, fmt.Errorf("delete chunks: %w", err)
 	}
+
 	n, err := r.queries.DeleteOwnerCharacters(ctx, ownerID)
 	if err != nil {
 		return 0, fmt.Errorf("delete characters: %w", err)
 	}
+
 	return int(n), nil
 }
 
@@ -150,14 +162,17 @@ func toCharacter(row dbgen.Character) domain.Character {
 		at := row.ConsentAt.UTC()
 		c.ConsentAt = &at
 	}
+
 	if row.PublishedAt != nil {
 		at := row.PublishedAt.UTC()
 		c.PublishedAt = &at
 	}
+
 	c.Copies = int(row.Copies)
 	if row.OriginCharacterID != nil && row.OriginAuthorID != nil {
 		c.Origin = &domain.CharacterOrigin{CharacterID: *row.OriginCharacterID, AuthorID: *row.OriginAuthorID}
 	}
+
 	return c
 }
 
@@ -165,6 +180,7 @@ func originCharacter(c domain.Character) *uuid.UUID {
 	if c.Origin == nil {
 		return nil
 	}
+
 	return &c.Origin.CharacterID
 }
 
@@ -172,6 +188,7 @@ func originAuthor(c domain.Character) *uuid.UUID {
 	if c.Origin == nil {
 		return nil
 	}
+
 	return &c.Origin.AuthorID
 }
 
@@ -180,9 +197,11 @@ func (r *Repository) SetPublic(ctx context.Context, ownerID, id uuid.UUID, publi
 	if err != nil {
 		return fmt.Errorf("publish character: %w", err)
 	}
+
 	if n == 0 {
 		return domain.ErrNotFound
 	}
+
 	return nil
 }
 
@@ -191,9 +210,11 @@ func (r *Repository) GetPublic(ctx context.Context, id uuid.UUID) (domain.Charac
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Character{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.Character{}, fmt.Errorf("select public character: %w", err)
 	}
+
 	return toCharacter(row), nil
 }
 
@@ -202,10 +223,12 @@ func (r *Repository) ListPublic(ctx context.Context, query string, limit, offset
 	if err != nil {
 		return nil, fmt.Errorf("select public characters: %w", err)
 	}
+
 	out := make([]domain.Character, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, toCharacter(row))
 	}
+
 	return out, nil
 }
 
@@ -213,6 +236,7 @@ func (r *Repository) IncrementCopies(ctx context.Context, id uuid.UUID) error {
 	if err := r.queries.IncrementCharacterCopies(ctx, id); err != nil {
 		return fmt.Errorf("count character copy: %w", err)
 	}
+
 	return nil
 }
 

@@ -45,6 +45,7 @@ func TestSegmentsSplitByScript(t *testing.T) {
 	for input, want := range tests {
 		require.Equal(t, want, text.Segments(input), input)
 	}
+
 	require.Empty(t, text.Segments(" — "))
 }
 

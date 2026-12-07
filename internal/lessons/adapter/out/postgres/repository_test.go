@@ -94,11 +94,14 @@ func TestClaimHandsEachJobToOneWorker(t *testing.T) {
 	ctx := context.Background()
 	script, err := domain.Script{Title: "Урок"}.Normalize(100)
 	require.NoError(t, err)
+
 	for i := range 10 {
 		require.NoError(t, repo.Insert(ctx, domain.NewLesson(uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), script, base.Add(time.Duration(i)*time.Second))))
 	}
+
 	var mu sync.Mutex
 	seen := map[uuid.UUID]int{}
+
 	var wg sync.WaitGroup
 	for range 5 {
 		wg.Go(func() {
@@ -107,14 +110,17 @@ func TestClaimHandsEachJobToOneWorker(t *testing.T) {
 				if err != nil || !ok {
 					return
 				}
+
 				mu.Lock()
 				seen[job.ID]++
 				mu.Unlock()
 			}
 		})
 	}
+
 	wg.Wait()
 	require.Len(t, seen, 10)
+
 	for _, n := range seen {
 		require.Equal(t, 1, n)
 	}

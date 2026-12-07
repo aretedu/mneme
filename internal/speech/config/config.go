@@ -31,29 +31,38 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.DatabaseURL) == "" {
 		errs = append(errs, errors.New("database url is required"))
 	}
+
 	if strings.TrimSpace(c.ModelsDir) == "" {
 		errs = append(errs, errors.New("models dir is required"))
 	}
+
 	if c.Threads <= 0 || c.LoadedModels <= 0 || c.Concurrency <= 0 {
 		errs = append(errs, errors.New("threads, loaded models and concurrency must be positive"))
 	}
+
 	if c.QueueWait <= 0 {
 		errs = append(errs, errors.New("queue wait must be positive"))
 	}
+
 	if c.IdleUnload < 0 {
 		errs = append(errs, errors.New("idle unload must not be negative"))
 	}
+
 	if c.MaxTextRunes <= 0 || c.MaxPreviewRunes <= 0 || c.MaxCharacters <= 0 || c.MaxBodyBytes <= 0 {
 		errs = append(errs, errors.New("limits must be positive"))
 	}
+
 	if c.CacheBytes < 0 || c.CacheTTL <= 0 {
 		errs = append(errs, errors.New("cache bytes must not be negative and cache ttl must be positive"))
 	}
+
 	if c.EspeakPath == "" || c.FFmpegPath == "" || c.OpusBitrate == "" {
 		errs = append(errs, errors.New("espeak path, ffmpeg path and opus bitrate are required"))
 	}
+
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("speech config: %w", err)
 	}
+
 	return nil
 }

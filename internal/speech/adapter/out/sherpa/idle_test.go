@@ -10,6 +10,7 @@ import (
 func TestIdle(t *testing.T) {
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	ttl := 5 * time.Minute
+
 	cases := []struct {
 		name     string
 		lastUsed time.Time

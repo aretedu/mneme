@@ -42,6 +42,7 @@ func newFixture(t *testing.T, cfg config.Config) fixture {
 		files:   mocks.NewMockFiles(t),
 	}
 	f.svc = usecase.NewService(cfg, f.repo, f.decks, f.speech, f.encoder, f.files, func() time.Time { return now })
+
 	return f
 }
 
@@ -63,6 +64,7 @@ func twoCards() usecase.Deck {
 func run(t *testing.T, f fixture, job domain.Job) domain.Job {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
+
 	var finished domain.Job
 	f.repo.EXPECT().Requeue(mock.Anything, now).Return(0, nil).Once()
 	f.repo.EXPECT().Claim(mock.Anything, now).Return(job, true, nil).Once()
@@ -72,14 +74,17 @@ func run(t *testing.T, f fixture, job domain.Job) domain.Job {
 		finished = j
 		cancel()
 	}).Return(nil).Once()
+
 	done := make(chan error)
 	go func() { done <- f.svc.Run(ctx) }()
+
 	select {
 	case err := <-done:
 		require.NoError(t, err)
 	case <-time.After(5 * time.Second):
 		t.Fatal("job did not finish")
 	}
+
 	return finished
 }
 
@@ -120,6 +125,7 @@ func TestLessonSaysOnlyTheListedCardsInTheirOrder(t *testing.T) {
 	job := domain.NewLesson(uuid.NewV7(), owner, deck, script, now)
 	f.decks.EXPECT().Cards(mock.Anything, owner, deck, 0).Return(cards, nil).Once()
 	f.encoder.EXPECT().Stream(mock.Anything, usecase.Rate).Return(f.stream, nil).Once()
+
 	var said []string
 	f.speech.EXPECT().Render(mock.Anything, owner, mock.Anything, "").RunAndReturn(func(_ context.Context, _ uuid.UUID, text, _ string) (usecase.Audio, error) {
 		said = append(said, text)
@@ -147,6 +153,7 @@ func TestRebuildDropsCardsAndKeepsTheRest(t *testing.T) {
 	f.repo.EXPECT().Get(mock.Anything, owner, old.ID).Return(old, nil).Once()
 	f.repo.EXPECT().CountActive(mock.Anything, owner).Return(0, nil).Once()
 	f.decks.EXPECT().Cards(mock.Anything, owner, deck, 1).Return(twoCards(), nil).Once()
+
 	var inserted domain.Job
 	f.repo.EXPECT().Insert(mock.Anything, mock.Anything).Run(func(_ context.Context, j domain.Job) { inserted = j }).Return(nil).Once()
 

@@ -15,6 +15,7 @@ func sine(rate int, seconds, freq, amplitude float64) []float32 {
 	for i := range out {
 		out[i] = float32(amplitude * math.Sin(2*math.Pi*freq*float64(i)/float64(rate)))
 	}
+
 	return out
 }
 
@@ -43,6 +44,7 @@ func TestNormalizeBringsVoicesToOneLevel(t *testing.T) {
 		for i := range out {
 			out[i] = float32(amplitude * (r.Float64()*2 - 1) * 0.3)
 		}
+
 		return out
 	}
 	quiet, loud := noise(0.1), noise(0.8)
@@ -66,10 +68,12 @@ func TestNormalizeKeepsPeaksUnderCeiling(t *testing.T) {
 
 func TestTrimKeepsPadsAroundSpeech(t *testing.T) {
 	rate := 1000
+
 	samples := make([]float32, 1000)
 	for i := 300; i < 600; i++ {
 		samples[i] = 0.5
 	}
+
 	samples[10] = 0.0001
 	trimmed := sound.Trim(samples, rate, -40, 0.05, 0.1)
 	require.Len(t, trimmed, 50+300+100)

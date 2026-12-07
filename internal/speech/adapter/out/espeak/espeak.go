@@ -30,15 +30,19 @@ func (p Phonemizer) Phonemize(ctx context.Context, voice, text string) (string, 
 	if !voiceName.MatchString(voice) {
 		return "", fmt.Errorf("invalid espeak voice %q", voice)
 	}
+
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, p.path, "-q", "--ipa", "-b", "1", "-v", voice, "--stdin")
 	cmd.Stdin = strings.NewReader(text)
+
 	var stdout, stderr bytes.Buffer
+
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
 		return "", fmt.Errorf("espeak-ng: %w: %s", err, strings.TrimSpace(stderr.String()))
 	}
+
 	return strings.Join(strings.Fields(stdout.String()), " "), nil
 }
 

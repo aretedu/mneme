@@ -19,6 +19,7 @@ func TestScriptDefaults(t *testing.T) {
 	require.Equal(t, 300, s.Limit)
 	require.Equal(t, 1, s.Repeat)
 	require.Equal(t, domain.DefaultSteps()[0].Say, s.Steps[0].Say)
+
 	for _, step := range s.Steps {
 		require.Equal(t, 1, step.Repeat)
 	}

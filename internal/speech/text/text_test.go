@@ -14,6 +14,7 @@ var tokens = func() func(rune) bool {
 	for _, r := range " !',-.:;?абвгґдеєжзиіїйклмнопрстуфхцчшщьюя́—" {
 		set[r] = true
 	}
+
 	return func(r rune) bool { return set[r] }
 }()
 

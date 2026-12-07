@@ -35,6 +35,7 @@ func (r *Repository) Insert(ctx context.Context, job domain.Job) error {
 	if err != nil {
 		return err
 	}
+
 	if err := r.queries.InsertJob(ctx, dbgen.InsertJobParams{
 		ID:        job.ID,
 		OwnerID:   job.OwnerID,
@@ -47,6 +48,7 @@ func (r *Repository) Insert(ctx context.Context, job domain.Job) error {
 	}); err != nil {
 		return fmt.Errorf("insert job: %w", err)
 	}
+
 	return nil
 }
 
@@ -55,6 +57,7 @@ func (r *Repository) CountActive(ctx context.Context, ownerID uuid.UUID) (int, e
 	if err != nil {
 		return 0, fmt.Errorf("count jobs: %w", err)
 	}
+
 	return int(n), nil
 }
 
@@ -63,9 +66,11 @@ func (r *Repository) Get(ctx context.Context, ownerID, id uuid.UUID) (domain.Job
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Job{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.Job{}, fmt.Errorf("select job: %w", err)
 	}
+
 	return toDomain(row)
 }
 
@@ -74,14 +79,17 @@ func (r *Repository) List(ctx context.Context, ownerID uuid.UUID, limit int) ([]
 	if err != nil {
 		return nil, fmt.Errorf("select jobs: %w", err)
 	}
+
 	out := make([]domain.Job, 0, len(rows))
 	for _, row := range rows {
 		job, err := toDomain(row)
 		if err != nil {
 			return nil, err
 		}
+
 		out = append(out, job)
 	}
+
 	return out, nil
 }
 
@@ -90,10 +98,13 @@ func (r *Repository) Claim(ctx context.Context, now time.Time) (domain.Job, bool
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Job{}, false, nil
 	}
+
 	if err != nil {
 		return domain.Job{}, false, fmt.Errorf("claim job: %w", err)
 	}
+
 	job, err := toDomain(row)
+
 	return job, err == nil, err
 }
 
@@ -102,6 +113,7 @@ func (r *Repository) Requeue(ctx context.Context, now time.Time) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("requeue jobs: %w", err)
 	}
+
 	return int(n), nil
 }
 
@@ -109,6 +121,7 @@ func (r *Repository) Progress(ctx context.Context, id uuid.UUID, progress int, n
 	if err := r.queries.SetProgress(ctx, dbgen.SetProgressParams{ID: id, Progress: int32(progress), UpdatedAt: now}); err != nil {
 		return fmt.Errorf("update progress: %w", err)
 	}
+
 	return nil
 }
 
@@ -117,10 +130,12 @@ func (r *Repository) Finish(ctx context.Context, job domain.Job, now time.Time) 
 	if cards == nil {
 		cards = []domain.LessonCard{}
 	}
+
 	encoded, err := json.Marshal(cards)
 	if err != nil {
 		return fmt.Errorf("encode job cards: %w", err)
 	}
+
 	if _, err := r.queries.FinishJob(ctx, dbgen.FinishJobParams{
 		Status:     string(job.Status),
 		Progress:   int32(job.Progress),
@@ -134,6 +149,7 @@ func (r *Repository) Finish(ctx context.Context, job domain.Job, now time.Time) 
 	}); err != nil {
 		return fmt.Errorf("finish job: %w", err)
 	}
+
 	return nil
 }
 
@@ -142,6 +158,7 @@ func (r *Repository) Cancel(ctx context.Context, ownerID, id uuid.UUID, now time
 	if err != nil {
 		return false, fmt.Errorf("cancel job: %w", err)
 	}
+
 	return n > 0, nil
 }
 
@@ -150,6 +167,7 @@ func (r *Repository) Delete(ctx context.Context, ownerID, id uuid.UUID) (bool, e
 	if err != nil {
 		return false, fmt.Errorf("delete job: %w", err)
 	}
+
 	return n > 0, nil
 }
 
@@ -158,6 +176,7 @@ func (r *Repository) ReleaseFiles(ctx context.Context, ownerID uuid.UUID, fileID
 	if err != nil {
 		return 0, fmt.Errorf("release job files: %w", err)
 	}
+
 	return int(n), nil
 }
 
@@ -166,21 +185,25 @@ func (r *Repository) DeleteOwner(ctx context.Context, ownerID uuid.UUID) (int, e
 	if err != nil {
 		return 0, fmt.Errorf("delete jobs: %w", err)
 	}
+
 	return int(n), nil
 }
 
 func encodeConfig(job domain.Job) ([]byte, error) {
 	var v any
+
 	switch job.Kind {
 	case domain.KindLesson:
 		v = job.Script
 	default:
 		return nil, fmt.Errorf("unknown job kind %q", job.Kind)
 	}
+
 	data, err := json.Marshal(v)
 	if err != nil {
 		return nil, fmt.Errorf("encode job config: %w", err)
 	}
+
 	return data, nil
 }
 
@@ -204,14 +227,17 @@ func toDomain(row dbgen.Job) (domain.Job, error) {
 	if err := json.Unmarshal(row.Cards, &job.Cards); err != nil {
 		return domain.Job{}, fmt.Errorf("decode job cards: %w", err)
 	}
+
 	switch job.Kind {
 	case domain.KindLesson:
 		var script domain.Script
 		if err := json.Unmarshal(row.Config, &script); err != nil {
 			return domain.Job{}, fmt.Errorf("decode lesson script: %w", err)
 		}
+
 		job.Script = &script
 	}
+
 	return job, nil
 }
 
@@ -219,6 +245,8 @@ func utc(t *time.Time) *time.Time {
 	if t == nil {
 		return nil
 	}
+
 	v := t.UTC()
+
 	return &v
 }

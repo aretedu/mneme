@@ -15,10 +15,12 @@ func TestCatalogIsValid(t *testing.T) {
 
 	require.NoError(t, err)
 	require.NotEmpty(t, voices)
+
 	languages := map[string]int{}
 	for _, v := range voices {
 		languages[v.Language]++
 	}
+
 	for _, v := range voices {
 		for language := range languages {
 			if language != v.Language {
@@ -26,6 +28,7 @@ func TestCatalogIsValid(t *testing.T) {
 			}
 		}
 	}
+
 	require.Positive(t, languages["uk"])
 	require.Positive(t, languages["en"])
 	require.Less(t, len(catalog.Archives(voices)), len(voices))
@@ -45,6 +48,7 @@ func TestInstalledChecksModelFiles(t *testing.T) {
 	for _, v := range installed {
 		require.Equal(t, voices[0].Model, v.Model)
 	}
+
 	require.NotEmpty(t, installed)
 	require.Len(t, missing, len(voices)-len(installed))
 }

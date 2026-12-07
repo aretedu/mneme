@@ -17,6 +17,7 @@ func (a Audio) Duration() time.Duration {
 	if a.Rate == 0 {
 		return 0
 	}
+
 	return time.Duration(float64(len(a.Samples)) / float64(a.Rate) * float64(time.Second))
 }
 

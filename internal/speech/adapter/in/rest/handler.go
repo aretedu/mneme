@@ -89,6 +89,7 @@ func (h *Handler) voices(w http.ResponseWriter, r *http.Request) error {
 	if _, err := auth.RequireUserID(r.Context()); err != nil {
 		return err
 	}
+
 	out := voicesResponse{Defaults: map[string]string{}}
 	for _, v := range h.speech.Voices() {
 		out.Voices = append(out.Voices, voiceResponse{ID: v.ID, Name: v.Name, Language: v.Language, Gender: v.Gender, License: v.License, Attribution: v.Attribution, Source: v.Source})
@@ -96,9 +97,11 @@ func (h *Handler) voices(w http.ResponseWriter, r *http.Request) error {
 			out.Defaults[v.Language] = h.defaults(v.Language)
 		}
 	}
+
 	if out.Voices == nil {
 		out.Voices = []voiceResponse{}
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, out)
 }
 
@@ -107,14 +110,17 @@ func (h *Handler) listCharacters(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	list, err := h.speech.ListCharacters(r.Context(), userID)
 	if err != nil {
 		return err
 	}
+
 	out := make([]characterResponse, 0, len(list))
 	for _, c := range list {
 		out = append(out, toCharacter(c))
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"characters": out})
 }
 
@@ -123,14 +129,17 @@ func (h *Handler) createCharacter(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
+
 	req, err := httpx.DecodeJSON[characterRequest](w, r, h.maxBodyBytes)
 	if err != nil {
 		return err
 	}
+
 	c, err := h.speech.CreateCharacter(r.Context(), userID, usecase.CharacterInput{Name: req.Name, VoiceID: req.Voice, Params: domain.DefaultParams().With(req.Params)})
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusCreated, toCharacter(c))
 }
 
@@ -139,18 +148,22 @@ func (h *Handler) updateCharacter(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return domain.ErrNotFound
 	}
+
 	req, err := httpx.DecodeJSON[characterRequest](w, r, h.maxBodyBytes)
 	if err != nil {
 		return err
 	}
+
 	c, err := h.speech.UpdateCharacter(r.Context(), userID, id, usecase.CharacterInput{Name: req.Name, VoiceID: req.Voice, Params: domain.DefaultParams().With(req.Params)})
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, toCharacter(c))
 }
 
@@ -159,14 +172,18 @@ func (h *Handler) deleteCharacter(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return domain.ErrNotFound
 	}
+
 	if err := h.speech.DeleteCharacter(r.Context(), userID, id); err != nil {
 		return err
 	}
+
 	httpx.NoContent(w)
+
 	return nil
 }
 
@@ -175,10 +192,12 @@ func (h *Handler) preview(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	data, err := h.speech.Preview(r.Context(), userID, req)
 	if err != nil {
 		return err
 	}
+
 	header := w.Header()
 	header.Set("Content-Type", "audio/ogg")
 	header.Set("Content-Length", strconv.Itoa(len(data)))
@@ -187,6 +206,7 @@ func (h *Handler) preview(w http.ResponseWriter, r *http.Request) error {
 	header.Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
 	_, err = w.Write(data)
+
 	return err
 }
 
@@ -195,14 +215,17 @@ func (h *Handler) speechRequest(w http.ResponseWriter, r *http.Request) (uuid.UU
 	if err != nil {
 		return uuid.UUID{}, usecase.SpeechRequest{}, err
 	}
+
 	body, err := httpx.DecodeJSON[speechRequest](w, r, h.maxBodyBytes)
 	if err != nil {
 		return uuid.UUID{}, usecase.SpeechRequest{}, err
 	}
+
 	ref, err := domain.ParseVoiceRef(body.Voice)
 	if err != nil {
 		return uuid.UUID{}, usecase.SpeechRequest{}, err
 	}
+
 	return userID, usecase.SpeechRequest{Text: body.Text, Voice: ref, Params: body.Params}, nil
 }
 
@@ -211,6 +234,7 @@ func toCharacter(c domain.Character) characterResponse {
 	if c.Origin != nil {
 		out.Origin = &originResponse{CharacterID: c.Origin.CharacterID, AuthorID: c.Origin.AuthorID}
 	}
+
 	return out
 }
 
@@ -219,20 +243,24 @@ func (h *Handler) publishCharacter(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return domain.ErrNotFound
 	}
+
 	req, err := httpx.DecodeJSON[struct {
 		Public bool `json:"public"`
 	}](w, r, h.maxBodyBytes)
 	if err != nil {
 		return err
 	}
+
 	c, err := h.speech.PublishCharacter(r.Context(), userID, id, req.Public)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, toCharacter(c))
 }
 
@@ -240,16 +268,20 @@ func (h *Handler) browseCharacters(w http.ResponseWriter, r *http.Request) error
 	if _, err := auth.RequireUserID(r.Context()); err != nil {
 		return err
 	}
+
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	offset, _ := strconv.Atoi(q.Get("offset"))
+
 	if limit == 0 {
 		limit = 20
 	}
+
 	list, err := h.speech.BrowseCharacters(r.Context(), q.Get("q"), limit, offset)
 	if err != nil {
 		return err
 	}
+
 	out := make([]characterResponse, 0, len(list))
 	for _, c := range list {
 		item := toCharacter(c)
@@ -257,6 +289,7 @@ func (h *Handler) browseCharacters(w http.ResponseWriter, r *http.Request) error
 		item.AuthorID = &owner
 		out = append(out, item)
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"characters": out})
 }
 
@@ -265,14 +298,17 @@ func (h *Handler) copyCharacter(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return domain.ErrNotFound
 	}
+
 	c, err := h.speech.CopyCharacter(r.Context(), userID, id)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusCreated, toCharacter(c))
 }
 
@@ -291,8 +327,10 @@ func mapError(err error) *httpx.Error {
 	case errors.Is(err, domain.ErrVoiceMissing):
 		return httpx.NewError(http.StatusUnprocessableEntity, err.Error())
 	}
+
 	if v, ok := errors.AsType[*domain.ValidationError](err); ok {
 		return httpx.NewError(http.StatusUnprocessableEntity, v.Message)
 	}
+
 	return nil
 }

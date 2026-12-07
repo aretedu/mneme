@@ -21,6 +21,7 @@ func speech(n int, freq float64) usecase.Audio {
 	for i := range samples {
 		samples[i] = float32(0.5 * math.Sin(2*math.Pi*freq*float64(i)/22050))
 	}
+
 	return usecase.Audio{Samples: samples, Rate: 22050}
 }
 
@@ -45,6 +46,7 @@ func TestChunksRoundTripAndTouch(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, in.Rate, got.Rate)
 	require.Len(t, got.Samples, len(in.Samples))
+
 	for i := range in.Samples {
 		require.InDelta(t, in.Samples[i], got.Samples[i], 1.0/math.MaxInt16)
 	}
@@ -81,16 +83,19 @@ func TestChunksEvictLeastRecentlyUsedOverBudget(t *testing.T) {
 	_, ok, err = repo.GetChunk(ctx, owner, key("a"), base.Add(8*time.Minute))
 	require.NoError(t, err)
 	require.True(t, ok)
+
 	var budget int64
 	require.NoError(t, pool.QueryRow(ctx, "SELECT sum(size_bytes) FROM chunks WHERE owner_id = $1", owner).Scan(&budget))
 	require.NoError(t, repo.PutChunk(ctx, owner, key("d"), speech(22050, 330), base.Add(9*time.Minute), budget))
 
 	kept := map[string]bool{}
+
 	for _, k := range []string{key("a"), key("b"), key("c"), key("d")} {
 		_, ok, err := repo.GetChunk(ctx, owner, k, base.Add(10*time.Minute))
 		require.NoError(t, err)
 		kept[k] = ok
 	}
+
 	require.Equal(t, map[string]bool{key("a"): true, key("b"): false, key("c"): true, key("d"): true}, kept)
 
 	_, ok, err = repo.GetChunk(ctx, other, key("o"), base.Add(time.Hour))
