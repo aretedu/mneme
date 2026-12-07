@@ -1,6 +1,7 @@
 package rest_test
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -23,7 +24,7 @@ func serve(t *testing.T, files *mocks.MockFiles, user uuid.UUID, method, target 
 	t.Helper()
 	mux := http.NewServeMux()
 	rest.NewHandler(files).Routes(mux)
-	req := httptest.NewRequest(method, target, nil)
+	req := httptest.NewRequestWithContext(context.Background(), method, target, http.NoBody)
 	req = req.WithContext(auth.WithUserID(req.Context(), user))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
@@ -86,7 +87,7 @@ func TestRequiresUser(t *testing.T) {
 	rest.NewHandler(mocks.NewMockFiles(t)).Routes(mux)
 	rec := httptest.NewRecorder()
 
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/drive/usage", nil))
+	mux.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/drive/usage", http.NoBody))
 
 	require.Equal(t, http.StatusUnauthorized, rec.Code)
 }

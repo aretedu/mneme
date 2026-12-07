@@ -190,7 +190,7 @@ func mapError(err error) error {
 		return fmt.Errorf("%w: %w", ErrQuota, err)
 	case codes.InvalidArgument:
 		return &RejectedError{Message: status.Convert(err).Message()}
+	default:
+		return err
 	}
-
-	return err
 }
