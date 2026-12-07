@@ -134,7 +134,13 @@ func (r *Repository) StalePayments(ctx context.Context, before time.Time, limit 
 func (r *Repository) DeleteUser(ctx context.Context, userID uuid.UUID) (int64, error) {
 	var total int64
 	err := r.InTx(ctx, func(t usecase.Tx) error {
-		q := t.(*tx).q
+		dbTx, ok := t.(*tx)
+		if !ok {
+			return fmt.Errorf("unexpected transaction type %T", t)
+		}
+
+		q := dbTx.q
+
 		for _, del := range []func(context.Context, uuid.UUID) (int64, error){
 			q.DeleteUserSubscription, q.DeleteUserMethod, q.DeleteUserCheckouts, q.DeleteUserPayments,
 		} {

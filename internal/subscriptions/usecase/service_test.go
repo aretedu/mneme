@@ -64,11 +64,11 @@ func (m *memory) Subscription(_ context.Context, id uuid.UUID) (*domain.Subscrip
 	return memTx{m}.sub(id), nil
 }
 
-func (m *memory) Method(_ context.Context, id uuid.UUID) (*domain.Method, error) {
+func (m *memory) Method(ctx context.Context, id uuid.UUID) (*domain.Method, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	return memTx{m}.Method(context.Background(), id)
+	return memTx{m}.Method(ctx, id)
 }
 
 func (m *memory) Checkout(_ context.Context, userID, id uuid.UUID) (domain.Checkout, error) {

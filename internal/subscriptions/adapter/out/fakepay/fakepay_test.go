@@ -33,7 +33,7 @@ func (b *billing) Checkout(_ context.Context, userID, id uuid.UUID) (domain.Chec
 	return b.checkout, nil
 }
 
-func (b *billing) HandleWebhook(_ context.Context, provider string, header http.Header, body []byte) error {
+func (b *billing) HandleWebhook(_ context.Context, _ string, header http.Header, body []byte) error {
 	event, err := b.provider.ParseWebhook(header, body)
 	if err != nil {
 		return err
@@ -67,7 +67,7 @@ func setup(t *testing.T) (*billing, http.Handler) {
 }
 
 func do(h http.Handler, user uuid.UUID, method, path, body string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req := httptest.NewRequestWithContext(context.Background(), method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req = req.WithContext(auth.WithUserID(req.Context(), user))
 	rec := httptest.NewRecorder()
