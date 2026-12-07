@@ -87,15 +87,19 @@ tasks:
       - go install github.com/vektra/mockery/v3@v3.8.0
 
   fmt:
-    desc: Format code
+    desc: Format code with golangci-lint formatters
     cmds:
-      - gofmt -w cmd internal
+      - golangci-lint fmt ./...
 
   lint:
-    desc: Check formatting and run go vet
+    desc: Run golangci-lint
     cmds:
-      - test -z "$(gofmt -l cmd internal)" || (gofmt -l cmd internal && exit 1)
-      - go vet ./...
+      - golangci-lint run ./...
+
+  lint:fix:
+    desc: Apply golangci-lint autofixes
+    cmds:
+      - golangci-lint run --fix ./...
 
   migrate:create:
     desc: 'Create a migration, e.g. task migrate:create -- add_plans'
