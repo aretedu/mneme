@@ -307,25 +307,10 @@ export type AgentToken = {
   expiresAt: string | null;
 };
 
-export type AssistantStatus = {
-  enabled: boolean;
-  provider?: "claude" | "gemini";
-};
-
 export type AiUsage = {
   percent: number;
   exhausted: boolean;
   resetsAt: string;
-};
-
-export type AssistantMessage = {
-  role: "user" | "model";
-  text: string;
-};
-
-export type AssistantAnswer = {
-  reply: string;
-  document: string | null;
 };
 
 export type ChatStatus = {
@@ -901,10 +886,7 @@ export function createApi(
       remove: (tokenId: string) => request<void>("DELETE", `/users/agent-tokens/${id(tokenId)}`),
     },
     assistant: {
-      status: () => request<AssistantStatus>("GET", "/assistant/status"),
       usage: () => request<AiUsage>("GET", "/assistant/usage"),
-      ask: (mode: "edit" | "import", document: string, messages: AssistantMessage[]) =>
-        request<AssistantAnswer>("POST", "/assistant/editor", { mode, document, messages }),
     },
     chat: {
       status: () => request<ChatStatus>("GET", "/assistant/chat/status"),

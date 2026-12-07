@@ -1123,13 +1123,6 @@ main.bare { background: none; border: 0; box-shadow: none; padding: 0; }
 .token-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .token-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--rule); }
 .token-row .meta { margin: 4px 0 0; }
-.assistant { border: 1px solid var(--rule-strong); border-radius: 18px; background: var(--paper); overflow: hidden; }
-.assistant-toggle { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 16px; font-weight: 600; text-align: left; }
-.assistant-toggle .muted { margin-left: auto; font-weight: 400; }
-.assistant-spark { color: var(--accent); }
-.assistant-body { display: flex; flex-direction: column; gap: 10px; padding: 0 16px 16px; }
-.assistant-privacy { margin: 0; }
-.assistant-log { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow: auto; padding: 4px 0; }
 .bubble { max-width: 85%; padding: 8px 12px; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble p { margin: 0; }
 .bubble.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
@@ -1138,18 +1131,6 @@ main.bare { background: none; border: 0; box-shadow: none; padding: 0; }
 .bubble-note { font-size: 12px; opacity: 0.75; margin-top: 4px !important; }
 .assistant-input { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .assistant-input textarea { resize: vertical; min-height: 44px; }
-.proposal { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--rule-strong); border-radius: 14px; padding: 10px; }
-.proposal-head { display: flex; align-items: center; gap: 8px; }
-.diff-stat { font: 600 12px var(--mono); }
-.diff-stat.add { color: #1f9d55; }
-.diff-stat.del { color: var(--signal); }
-.diff { font: 12px/1.5 var(--mono); max-height: 320px; overflow: auto; border-radius: 10px; background: color-mix(in srgb, var(--graphite) 4%, var(--paper)); }
-.diff-line { display: grid; grid-template-columns: 3.2em 3.2em 1.2em minmax(0, 1fr); white-space: pre-wrap; overflow-wrap: anywhere; }
-.diff-line.add { background: color-mix(in srgb, #1f9d55 14%, transparent); }
-.diff-line.del { background: color-mix(in srgb, var(--signal) 14%, transparent); }
-.diff-num { color: var(--edge); text-align: right; padding-right: 6px; user-select: none; }
-.diff-mark { color: var(--pencil); user-select: none; }
-.diff-gap { color: var(--pencil); padding: 2px 8px; font-style: italic; }
 @media (max-width: 620px) {
   .token-form { grid-template-columns: 1fr; }
   .token-row { flex-direction: column; align-items: stretch; }

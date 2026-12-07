@@ -2,7 +2,6 @@ import { lazy, Suspense, useRef, useState } from "react";
 import type { Api, Imported } from "../lib/api";
 import { jsonProblem } from "../lib/document";
 import { documentFileProblem } from "../lib/files";
-import { AssistantPanel } from "./AssistantPanel";
 import { Modal } from "./Modal";
 
 const CodeEditor = lazy(() => import("./CodeEditor"));
@@ -102,7 +101,6 @@ export function ImportDialog({ api, target, onClose, onImported }: Props) {
             />
           </Suspense>
         </div>
-        <AssistantPanel api={api} mode="import" document={text} onApply={(next) => (setText(next), setFileName(null))} />
         <p className="muted small">
           Або згенеруйте JSON у своєму чаті з ШІ: дайте йому <a href="/skill/SKILL.md" target="_blank" rel="noopener">SKILL.md</a> чи <a href="/skill/mneme-decks-skill.zip" download>навичку mneme</a>.
         </p>

@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ApiError, type Api, type Deck, type DeckDocument, type DocumentPlan } from "../lib/api";
 import { formatJson } from "../lib/deckSchema";
-import { AssistantPanel } from "./AssistantPanel";
 import { isEmptyPlan, jsonProblem, planLines } from "../lib/document";
 
 const CodeEditor = lazy(() => import("./CodeEditor"));
@@ -174,19 +173,6 @@ export function DocumentEditor({ api, deck, embedded, onApplied, onClose }: Prop
             </>
           )}
         </div>
-      )}
-
-      {phase === "edit" && (
-        <AssistantPanel
-          api={api}
-          mode="edit"
-          document={text}
-          onApply={(next) => {
-            latest.current = next;
-            setText(next);
-            setSaved(false);
-          }}
-        />
       )}
 
       {phase === "review" || phase === "saving" ? (
