@@ -34,6 +34,7 @@ func (r *Repository) ListPoem(ctx context.Context, userID, poemID uuid.UUID) ([]
 	if err != nil {
 		return nil, fmt.Errorf("select poem progress: %w", err)
 	}
+
 	return toDomainList(rows), nil
 }
 
@@ -42,6 +43,7 @@ func (r *Repository) ListUser(ctx context.Context, userID uuid.UUID) ([]domain.P
 	if err != nil {
 		return nil, fmt.Errorf("select user progress: %w", err)
 	}
+
 	return toDomainList(rows), nil
 }
 
@@ -51,11 +53,14 @@ func (r *Repository) Answer(ctx context.Context, userID, poemID uuid.UUID, key s
 		return domain.Progress{}, fmt.Errorf("begin answer: %w", err)
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
+
 	q := r.queries.WithTx(tx)
 	if err := q.LockPoem(ctx, poemID); err != nil {
 		return domain.Progress{}, fmt.Errorf("lock poem progress: %w", err)
 	}
+
 	progress := domain.NewProgress(userID, poemID, key)
+
 	row, err := q.LockProgress(ctx, dbgen.LockProgressParams{UserID: userID, PoemID: poemID, StanzaKey: key})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -64,10 +69,12 @@ func (r *Repository) Answer(ctx context.Context, userID, poemID uuid.UUID, key s
 	default:
 		progress = toDomain(row)
 	}
+
 	answer, err := apply(&progress)
 	if err != nil {
 		return domain.Progress{}, err
 	}
+
 	err = q.UpsertProgress(ctx, dbgen.UpsertProgressParams{
 		UserID:       progress.UserID,
 		PoemID:       progress.PoemID,
@@ -84,6 +91,7 @@ func (r *Repository) Answer(ctx context.Context, userID, poemID uuid.UUID, key s
 	if err != nil {
 		return domain.Progress{}, fmt.Errorf("save progress: %w", err)
 	}
+
 	err = q.InsertLog(ctx, dbgen.InsertLogParams{
 		ID:         uuid.NewV7(),
 		UserID:     userID,
@@ -96,9 +104,11 @@ func (r *Repository) Answer(ctx context.Context, userID, poemID uuid.UUID, key s
 	if err != nil {
 		return domain.Progress{}, fmt.Errorf("insert learning log: %w", err)
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return domain.Progress{}, fmt.Errorf("commit answer: %w", err)
 	}
+
 	return progress, nil
 }
 
@@ -106,10 +116,12 @@ func (r *Repository) DeleteStale(ctx context.Context, userID, poemID uuid.UUID, 
 	if keep == nil {
 		keep = []string{}
 	}
+
 	n, err := r.queries.DeleteStaleProgress(ctx, dbgen.DeleteStaleProgressParams{UserID: userID, PoemID: poemID, Keep: keep})
 	if err != nil {
 		return 0, fmt.Errorf("delete stale progress: %w", err)
 	}
+
 	return int(n), nil
 }
 
@@ -118,9 +130,11 @@ func (r *Repository) DeletePoem(ctx context.Context, userID, poemID uuid.UUID) (
 	if err != nil {
 		return 0, fmt.Errorf("delete poem progress: %w", err)
 	}
+
 	if err := r.queries.DeletePoemLog(ctx, dbgen.DeletePoemLogParams{UserID: userID, PoemID: poemID}); err != nil {
 		return 0, fmt.Errorf("delete poem log: %w", err)
 	}
+
 	return int(n), nil
 }
 
@@ -129,9 +143,11 @@ func (r *Repository) DeleteUser(ctx context.Context, userID uuid.UUID) (int, err
 	if err != nil {
 		return 0, fmt.Errorf("delete user progress: %w", err)
 	}
+
 	if err := r.queries.DeleteUserLog(ctx, userID); err != nil {
 		return 0, fmt.Errorf("delete user log: %w", err)
 	}
+
 	return int(n), nil
 }
 
@@ -140,6 +156,7 @@ func toDomainList(rows []dbgen.StanzaProgress) []domain.Progress {
 	for _, row := range rows {
 		out = append(out, toDomain(row))
 	}
+
 	return out
 }
 
@@ -148,6 +165,7 @@ func toDomain(row dbgen.StanzaProgress) domain.Progress {
 	if !ok {
 		stage = domain.StageRead
 	}
+
 	return domain.Progress{
 		UserID:       row.UserID,
 		PoemID:       row.PoemID,

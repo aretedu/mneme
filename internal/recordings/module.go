@@ -25,7 +25,9 @@ func NewWith(cfg config.Config, repo usecase.Repository, poems usecase.Poems, fi
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
+
 	service := usecase.NewService(repo, poems, files, clock)
+
 	return &Module{service: service, rest: rest.NewHandler(service, cfg.MaxBytes)}, nil
 }
 

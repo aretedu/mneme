@@ -42,14 +42,19 @@ func TestLessonStartsWithFirstStanza(t *testing.T) {
 func TestAnswerAdvancesAndLogs(t *testing.T) {
 	svc, repo, poems := newService(t)
 	poems.EXPECT().Stanzas(mock.Anything, owner, poem).Return(stanzas, nil)
-	var saved domain.Progress
-	var answer usecase.Answer
+
+	var (
+		saved  domain.Progress
+		answer usecase.Answer
+	)
 	repo.EXPECT().Answer(mock.Anything, owner, poem, "a", mock.Anything).RunAndReturn(
 		func(_ context.Context, userID, poemID uuid.UUID, key string, apply func(*domain.Progress) (usecase.Answer, error)) (domain.Progress, error) {
 			p := domain.NewProgress(userID, poemID, key)
+
 			var err error
 			answer, err = apply(&p)
 			saved = p
+
 			return p, err
 		})
 	repo.EXPECT().ListPoem(mock.Anything, owner, poem).RunAndReturn(func(context.Context, uuid.UUID, uuid.UUID) ([]domain.Progress, error) {
@@ -70,6 +75,7 @@ func TestAnswerRejectsStaleModeAndUnknownStanza(t *testing.T) {
 		func(_ context.Context, userID, poemID uuid.UUID, key string, apply func(*domain.Progress) (usecase.Answer, error)) (domain.Progress, error) {
 			p := domain.NewProgress(userID, poemID, key)
 			_, err := apply(&p)
+
 			return p, err
 		})
 	_, err := svc.Answer(context.Background(), owner, poem, "a", "letters", domain.GradeGood)

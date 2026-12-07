@@ -42,9 +42,11 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
+
 	if !ok {
 		return Status{}, nil
 	}
+
 	return Status{Ready: dict.Words > 0, Words: dict.Words, LoadedAt: dict.LoadedAt}, nil
 }
 
@@ -52,16 +54,19 @@ func (s *Service) Lookup(ctx context.Context, words []string) (map[string][][]in
 	out := make(map[string][][]int, len(words))
 	for start := 0; start < len(words); start += lookupChunk {
 		chunk := words[start:min(start+lookupChunk, len(words))]
+
 		found, err := s.repo.Lookup(ctx, chunk)
 		if err != nil {
 			return nil, err
 		}
+
 		for word, raw := range found {
 			if variants := domain.DecodeVariants(raw); len(variants) > 0 {
 				out[word] = variants
 			}
 		}
 	}
+
 	return out, nil
 }
 
@@ -69,10 +74,12 @@ func (s *Service) Analyze(ctx context.Context, language, text string) (domain.An
 	if language != "uk" {
 		return domain.Analysis{Text: text}, nil
 	}
+
 	variants, err := s.Lookup(ctx, domain.WordsToLookup(text))
 	if err != nil {
 		return domain.Analysis{}, err
 	}
+
 	return domain.Analyze(text, variants), nil
 }
 
@@ -81,6 +88,7 @@ func (s *Service) Apply(ctx context.Context, language, text string) (string, err
 	if err != nil {
 		return "", err
 	}
+
 	return analysis.Text, nil
 }
 
@@ -89,20 +97,25 @@ func (s *Service) Load(ctx context.Context, path string) error {
 		slog.WarnContext(ctx, "stress dictionary path is not set, automatic stress is limited to marks typed by users")
 		return nil
 	}
+
 	digest, err := fileDigest(path)
 	if err != nil {
 		return err
 	}
+
 	current, ok, err := s.repo.Dictionary(ctx)
 	if err != nil {
 		return err
 	}
+
 	if ok && current.Digest == digest {
 		slog.InfoContext(ctx, "stress dictionary is up to date", "words", current.Words)
 		return nil
 	}
+
 	started := s.now()
 	slog.InfoContext(ctx, "loading stress dictionary", "path", path, "digest", digest)
+
 	file, reader, err := open(path)
 	if err != nil {
 		return err
@@ -117,20 +130,26 @@ func (s *Service) Load(ctx context.Context, path string) error {
 				batch = append(batch, entry)
 			}
 		}
+
 		if err := scanner.Err(); err != nil {
 			return nil, fmt.Errorf("read stress dictionary: %w", err)
 		}
+
 		return batch, nil
 	}
+
 	words, err := s.repo.Replace(ctx, digest, s.now(), next)
 	if errors.Is(err, domain.ErrLoading) {
 		slog.InfoContext(ctx, "another instance is loading the stress dictionary")
 		return nil
 	}
+
 	if err != nil {
 		return err
 	}
+
 	slog.InfoContext(ctx, "stress dictionary loaded", "words", words, "took", s.now().Sub(started).String())
+
 	return nil
 }
 
@@ -140,10 +159,12 @@ func fileDigest(path string) (string, error) {
 		return "", fmt.Errorf("open stress dictionary: %w", err)
 	}
 	defer f.Close()
+
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
 		return "", fmt.Errorf("hash stress dictionary: %w", err)
 	}
+
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
@@ -152,13 +173,16 @@ func open(path string) (io.Closer, io.Reader, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("open stress dictionary: %w", err)
 	}
+
 	if !strings.HasSuffix(path, ".gz") {
 		return f, f, nil
 	}
+
 	gz, err := gzip.NewReader(f)
 	if err != nil {
 		f.Close()
 		return nil, nil, fmt.Errorf("open gzip stress dictionary: %w", err)
 	}
+
 	return f, gz, nil
 }

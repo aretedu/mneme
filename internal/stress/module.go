@@ -22,7 +22,9 @@ func New(cfg config.Config, db postgres.DB) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
+
 	service := usecase.NewService(postgres.NewRepository(db), time.Now)
+
 	return &Module{cfg: cfg, service: service, rest: rest.NewHandler(service, cfg.MaxBodyBytes)}, nil
 }
 
@@ -38,6 +40,8 @@ func (m *Module) Run(ctx context.Context) error {
 	if err := m.service.Load(ctx, m.cfg.DictionaryPath); err != nil && ctx.Err() == nil {
 		slog.ErrorContext(ctx, "stress dictionary was not loaded", "err", err)
 	}
+
 	<-ctx.Done()
+
 	return nil
 }

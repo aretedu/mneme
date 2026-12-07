@@ -71,14 +71,17 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	list, err := h.recordings.List(r.Context(), userID, poemID)
 	if err != nil {
 		return err
 	}
+
 	out := make([]recordingResponse, 0, len(list))
 	for _, rec := range list {
 		out = append(out, toResponse(rec))
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"recordings": out})
 }
 
@@ -87,28 +90,37 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	q := r.URL.Query()
+
 	duration, err := strconv.Atoi(q.Get("durationMs"))
 	if err != nil {
 		return &domain.ValidationError{Message: "durationMs is required"}
 	}
+
 	var stanzaKey *string
+
 	if key := q.Get("stanzaKey"); key != "" {
 		if len(key) > 64 {
 			return &domain.ValidationError{Message: "stanzaKey is not valid"}
 		}
+
 		stanzaKey = &key
 	}
+
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, h.maxBytes))
 	if maxErr, ok := errors.AsType[*http.MaxBytesError](err); ok {
 		return httpx.NewError(http.StatusRequestEntityTooLarge, "the recording is too large: at most "+strconv.FormatInt(maxErr.Limit>>20, 10)+" MiB")
 	}
+
 	if err != nil {
 		return err
 	}
+
 	if len(data) == 0 {
 		return &domain.ValidationError{Message: "the recording is empty"}
 	}
+
 	rec, err := h.recordings.Create(r.Context(), userID, poemID, usecase.Upload{
 		StanzaKey:   stanzaKey,
 		ContentType: r.Header.Get("Content-Type"),
@@ -118,6 +130,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusCreated, toResponse(rec))
 }
 
@@ -126,10 +139,13 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	if err := h.recordings.Delete(r.Context(), userID, id); err != nil {
 		return err
 	}
+
 	httpx.NoContent(w)
+
 	return nil
 }
 
@@ -138,10 +154,12 @@ func target(r *http.Request, missing error) (uuid.UUID, uuid.UUID, error) {
 	if err != nil {
 		return uuid.UUID{}, uuid.UUID{}, err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return uuid.UUID{}, uuid.UUID{}, missing
 	}
+
 	return userID, id, nil
 }
 
@@ -154,8 +172,10 @@ func mapError(err error) *httpx.Error {
 	case errors.Is(err, domain.ErrStorageFull):
 		return httpx.NewError(http.StatusInsufficientStorage, domain.ErrStorageFull.Error())
 	}
+
 	if validation, ok := errors.AsType[*domain.ValidationError](err); ok {
 		return httpx.NewError(http.StatusUnprocessableEntity, validation.Message)
 	}
+
 	return nil
 }

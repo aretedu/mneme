@@ -34,8 +34,10 @@ func mapError(err error) error {
 	if rejected, ok := errors.AsType[*client.RejectedError](err); ok {
 		return &domain.ValidationError{Message: rejected.Message}
 	}
+
 	if errors.Is(err, client.ErrQuota) {
 		return fmt.Errorf("%w: %w", domain.ErrStorageFull, err)
 	}
+
 	return err
 }

@@ -44,6 +44,7 @@ func TestEditValidation(t *testing.T) {
 		_, err := New(uuid.NewV7(), uuid.NewV7(), nil, in, now)
 		require.ErrorIs(t, err, ErrInvalid, name)
 	}
+
 	_, err := New(uuid.NewV7(), uuid.NewV7(), nil, Input{Text: "x", Voice: "character:" + uuid.NewV7().String(), Authorship: "own"}, now)
 	require.NoError(t, err)
 	_, err = New(uuid.NewV7(), uuid.NewV7(), nil, Input{Text: "x", Voice: "voice:uk-lada"}, now)

@@ -50,6 +50,7 @@ func ContentType(header string, data []byte) (string, string, error) {
 	if err != nil {
 		return "", "", &ValidationError{Message: "the recording must be audio/webm or audio/ogg"}
 	}
+
 	media = strings.ToLower(media)
 	switch {
 	case media == "audio/webm" && bytes.HasPrefix(data, []byte{0x1a, 0x45, 0xdf, 0xa3}):
@@ -57,6 +58,7 @@ func ContentType(header string, data []byte) (string, string, error) {
 	case media == "audio/ogg" && bytes.HasPrefix(data, []byte("OggS")):
 		return media, "ogg", nil
 	}
+
 	return "", "", &ValidationError{Message: "the recording must be audio/webm or audio/ogg"}
 }
 
@@ -64,5 +66,6 @@ func ValidDuration(ms int) error {
 	if ms < 0 || ms > MaxDurationMs {
 		return &ValidationError{Message: "a recording can be at most 30 minutes long"}
 	}
+
 	return nil
 }

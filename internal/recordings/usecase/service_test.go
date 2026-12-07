@@ -32,6 +32,7 @@ type fixture struct {
 func newFixture(t *testing.T) fixture {
 	f := fixture{repo: mocks.NewMockRepository(t), poems: mocks.NewMockPoems(t), files: mocks.NewMockFiles(t)}
 	f.svc = usecase.NewService(f.repo, f.poems, f.files, func() time.Time { return now })
+
 	return f
 }
 

@@ -47,14 +47,17 @@ func (h *Handler) status(w http.ResponseWriter, r *http.Request) error {
 	if _, err := auth.RequireUserID(r.Context()); err != nil {
 		return err
 	}
+
 	st, err := h.stress.Status(r.Context())
 	if err != nil {
 		return err
 	}
+
 	out := statusResponse{Ready: st.Ready, Words: st.Words}
 	if !st.LoadedAt.IsZero() {
 		out.LoadedAt = &st.LoadedAt
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, out)
 }
 
@@ -81,28 +84,35 @@ func (h *Handler) analyze(w http.ResponseWriter, r *http.Request) error {
 	if _, err := auth.RequireUserID(r.Context()); err != nil {
 		return err
 	}
+
 	req, err := httpx.DecodeJSON[analyzeRequest](w, r, h.maxBodyBytes)
 	if err != nil {
 		return err
 	}
+
 	if req.Language != "uk" && req.Language != "en" {
 		return &domain.ValidationError{Message: "language must be uk or en"}
 	}
+
 	if len([]rune(req.Text)) > 20000 {
 		return &domain.ValidationError{Message: "the text is too long"}
 	}
+
 	analysis, err := h.stress.Analyze(r.Context(), req.Language, req.Text)
 	if err != nil {
 		return err
 	}
+
 	out := analyzeResponse{Text: analysis.Text, Findings: make([]findingResponse, 0, len(analysis.Findings))}
 	for _, f := range analysis.Findings {
 		options := f.Options
 		if options == nil {
 			options = []string{}
 		}
+
 		out.Findings = append(out.Findings, findingResponse{Line: f.Line, Start: f.Start, End: f.End, Word: f.Word, Options: options, Status: string(f.Status)})
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, out)
 }
 
@@ -114,27 +124,33 @@ func (h *Handler) lookup(w http.ResponseWriter, r *http.Request) error {
 	if _, err := auth.RequireUserID(r.Context()); err != nil {
 		return err
 	}
+
 	req, err := httpx.DecodeJSON[lookupRequest](w, r, h.maxBodyBytes)
 	if err != nil {
 		return err
 	}
+
 	if len(req.Words) > domain.MaxLookupWords {
 		return &domain.ValidationError{Message: "too many words: at most 500"}
 	}
+
 	keys := make([]string, 0, len(req.Words))
 	for _, word := range req.Words {
 		if key := domain.LookupKey(word); key != "" {
 			keys = append(keys, key)
 		}
 	}
+
 	found, err := h.stress.Lookup(r.Context(), keys)
 	if err != nil {
 		return err
 	}
+
 	out := make(map[string][][]int, len(found))
 	for word, variants := range found {
 		out[word] = variants
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"words": out})
 }
 
@@ -142,5 +158,6 @@ func mapError(err error) *httpx.Error {
 	if validation, ok := errors.AsType[*domain.ValidationError](err); ok {
 		return httpx.NewError(http.StatusUnprocessableEntity, validation.Message)
 	}
+
 	return nil
 }

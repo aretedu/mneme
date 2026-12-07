@@ -29,6 +29,7 @@ func writeGzip(t *testing.T) string {
 	require.NoError(t, err)
 	require.NoError(t, gz.Close())
 	require.NoError(t, f.Close())
+
 	return path
 }
 
@@ -36,16 +37,20 @@ func TestLoadImportsEntriesInBatches(t *testing.T) {
 	repo := mocks.NewMockRepository(t)
 	svc := usecase.NewService(repo, func() time.Time { return now })
 	repo.EXPECT().Dictionary(mock.Anything).Return(domain.Dictionary{Digest: "old"}, true, nil)
+
 	var got []domain.Entry
 	repo.EXPECT().Replace(mock.Anything, mock.AnythingOfType("string"), now, mock.Anything).RunAndReturn(
 		func(_ context.Context, digest string, _ time.Time, next func() ([]domain.Entry, error)) (int, error) {
 			require.Len(t, digest, 64)
+
 			for {
 				batch, err := next()
 				require.NoError(t, err)
+
 				if len(batch) == 0 {
 					return len(got), nil
 				}
+
 				got = append(got, batch...)
 			}
 		})
@@ -57,6 +62,7 @@ func TestLoadSkipsUpToDateDictionary(t *testing.T) {
 	repo := mocks.NewMockRepository(t)
 	svc := usecase.NewService(repo, func() time.Time { return now })
 	path := writeGzip(t)
+
 	var digest string
 	repo.EXPECT().Dictionary(mock.Anything).Return(domain.Dictionary{}, false, nil).Once()
 	repo.EXPECT().Replace(mock.Anything, mock.Anything, now, mock.Anything).RunAndReturn(

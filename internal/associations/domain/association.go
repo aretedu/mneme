@@ -61,6 +61,7 @@ func (d *Drawing) Validate() error {
 	if d.Background == "" {
 		d.Background = DefaultBackground
 	}
+
 	switch {
 	case d.Width < MinSide || d.Width > MaxSide || d.Height < MinSide || d.Height > MaxSide:
 		return &ValidationError{Message: fmt.Sprintf("the canvas must be between %d and %d pixels on each side", MinSide, MaxSide)}
@@ -69,12 +70,16 @@ func (d *Drawing) Validate() error {
 	case len(d.Strokes) > MaxStrokes:
 		return &ValidationError{Message: fmt.Sprintf("the drawing has too many strokes: at most %d", MaxStrokes)}
 	}
+
 	if d.Strokes == nil {
 		d.Strokes = []Stroke{}
 	}
+
 	total := 0
+
 	for i := range d.Strokes {
 		s := &d.Strokes[i]
+
 		s.Color = strings.ToLower(strings.TrimSpace(s.Color))
 		switch {
 		case !colorPattern.MatchString(s.Color):
@@ -84,17 +89,21 @@ func (d *Drawing) Validate() error {
 		case len(s.Points) < 2 || len(s.Points)%2 != 0:
 			return &ValidationError{Message: "a stroke needs x,y point pairs"}
 		}
+
 		for j := 0; j < len(s.Points); j += 2 {
 			x, y := s.Points[j], s.Points[j+1]
 			if x < 0 || y < 0 || x > d.Width || y > d.Height {
 				return &ValidationError{Message: "a stroke point is outside the canvas"}
 			}
 		}
+
 		total += len(s.Points) / 2
 	}
+
 	if total > MaxPoints {
 		return &ValidationError{Message: fmt.Sprintf("the drawing is too detailed: at most %d points", MaxPoints)}
 	}
+
 	return nil
 }
 
@@ -120,9 +129,11 @@ func New(id, userID, poemID uuid.UUID, lines []verse.Line, start, end int, drawi
 	if err := a.Place(lines, start, end, now); err != nil {
 		return Association{}, err
 	}
+
 	if err := a.Draw(drawing, now); err != nil {
 		return Association{}, err
 	}
+
 	return a, nil
 }
 
@@ -133,10 +144,12 @@ func (a *Association) Place(lines []verse.Line, start, end int, now time.Time) e
 	case end-start+1 > MaxRangeLines:
 		return &ValidationError{Message: fmt.Sprintf("an association can cover at most %d lines", MaxRangeLines)}
 	}
+
 	a.LineStart, a.LineEnd = start, end
 	a.Anchor = Anchor(lines, start, end)
 	a.Detached = false
 	a.UpdatedAt = now
+
 	return nil
 }
 
@@ -144,11 +157,14 @@ func (a *Association) Draw(d Drawing, now time.Time) error {
 	if err := d.Validate(); err != nil {
 		return err
 	}
+
 	if d.Empty() {
 		return &ValidationError{Message: "draw something first"}
 	}
+
 	a.Drawing = d
 	a.UpdatedAt = now
+
 	return nil
 }
 
@@ -157,20 +173,24 @@ func Anchor(lines []verse.Line, start, end int) string {
 	for i := start; i <= end; i++ {
 		keys = append(keys, verse.Key(lines[i].Text))
 	}
+
 	return strings.Join(keys, "\n")
 }
 
 func (a *Association) Reanchor(lines []verse.Line, now time.Time) bool {
 	size := a.LineEnd - a.LineStart + 1
 	best := -1
+
 	for i := 0; i+size <= len(lines); i++ {
 		if Anchor(lines, i, i+size-1) != a.Anchor {
 			continue
 		}
+
 		if best < 0 || abs(i-a.LineStart) < abs(best-a.LineStart) {
 			best = i
 		}
 	}
+
 	before := *a
 	if best >= 0 {
 		a.LineStart, a.LineEnd, a.Detached = best, best+size-1, false
@@ -181,10 +201,12 @@ func (a *Association) Reanchor(lines []verse.Line, now time.Time) bool {
 			a.LineEnd = min(max(a.LineEnd, a.LineStart), len(lines)-1)
 		}
 	}
+
 	changed := before.LineStart != a.LineStart || before.LineEnd != a.LineEnd || before.Detached != a.Detached
 	if changed {
 		a.UpdatedAt = now
 	}
+
 	return changed
 }
 
@@ -192,5 +214,6 @@ func abs(n int) int {
 	if n < 0 {
 		return -n
 	}
+
 	return n
 }

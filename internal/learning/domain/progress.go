@@ -48,6 +48,7 @@ func ParseStage(raw string) (Stage, bool) {
 			return s, true
 		}
 	}
+
 	return "", false
 }
 
@@ -71,6 +72,7 @@ func ParseGrade(raw string) (Grade, error) {
 	case "easy":
 		return GradeEasy, nil
 	}
+
 	return 0, &ValidationError{Message: "grade must be one of again, hard, good, easy"}
 }
 
@@ -122,6 +124,7 @@ func (p Progress) Mode() string {
 	if p.Learned() {
 		return ModeReview
 	}
+
 	return string(p.Stage)
 }
 
@@ -132,33 +135,40 @@ func applies(stage Stage, s Stanza) bool {
 	case StageChain:
 		return s.Index > 0
 	}
+
 	return true
 }
 
 func move(from Stage, steps int, s Stanza) Stage {
 	at := 0
+
 	for i, st := range pipeline {
 		if st == from {
 			at = i
 		}
 	}
+
 	dir := 1
 	if steps < 0 {
 		dir, steps = -1, -steps
 	}
+
 	for steps > 0 {
 		next := at + dir
 		if next < 0 || next >= len(pipeline) {
 			break
 		}
+
 		at = next
 		if applies(pipeline[at], s) {
 			steps--
 		}
 	}
+
 	for !applies(pipeline[at], s) && at+1 < len(pipeline) {
 		at++
 	}
+
 	return pipeline[at]
 }
 
@@ -172,11 +182,13 @@ func (p *Progress) Answer(grade Grade, s Stanza, now time.Time) error {
 	if grade < GradeAgain || grade > GradeEasy {
 		return &ValidationError{Message: "grade must be one of again, hard, good, easy"}
 	}
+
 	p.UpdatedAt = now
 	if p.Learned() {
 		p.review(grade, now)
 		return nil
 	}
+
 	switch grade {
 	case GradeAgain:
 		p.Stage = move(p.Stage, -1, s)
@@ -186,6 +198,7 @@ func (p *Progress) Answer(grade Grade, s Stanza, now time.Time) error {
 	case GradeEasy:
 		p.Stage = move(p.Stage, 2, s)
 	}
+
 	if p.Learned() {
 		p.Repetitions = 1
 		p.IntervalDays = 1
@@ -193,6 +206,7 @@ func (p *Progress) Answer(grade Grade, s Stanza, now time.Time) error {
 		p.DueAt = &due
 		p.ReviewedAt = &now
 	}
+
 	return nil
 }
 
@@ -205,9 +219,12 @@ func (p *Progress) review(grade Grade, now time.Time) {
 		p.IntervalDays = 0
 		p.DueAt = nil
 		p.Stage = StageLetters
+
 		return
 	}
+
 	var interval int
+
 	switch grade {
 	case GradeHard:
 		p.Ease = math.Max(MinEase, p.Ease-hardEasePenalty)
@@ -218,6 +235,7 @@ func (p *Progress) review(grade Grade, now time.Time) {
 		p.Ease += easyEaseBonus
 		interval = max(p.goodInterval()+1, scale(p.goodInterval(), easyMultiplier))
 	}
+
 	p.Repetitions++
 	p.IntervalDays = min(interval, MaxIntervalDays)
 	due := now.AddDate(0, 0, p.IntervalDays)
@@ -228,6 +246,7 @@ func (p Progress) goodInterval() int {
 	if p.Repetitions <= 1 {
 		return 6
 	}
+
 	return max(p.IntervalDays+1, scale(p.IntervalDays, p.Ease))
 }
 
@@ -247,26 +266,33 @@ func Next(stanzas []Stanza, progress map[string]Progress, now time.Time) (*Step,
 		if seen[s.Key] {
 			continue
 		}
+
 		seen[s.Key] = true
 		if p, ok := progress[s.Key]; ok && p.Due(now) {
 			return &Step{Stanza: s, Mode: ModeReview, Stanzas: []int{s.Index}}, nil
 		}
 	}
+
 	for _, s := range stanzas {
 		p, ok := progress[s.Key]
 		if !ok {
 			p = NewProgress(uuid.UUID{}, uuid.UUID{}, s.Key)
 		}
+
 		if p.Learned() {
 			continue
 		}
+
 		p.Normalize(s)
+
 		shown := []int{s.Index}
 		if p.Stage == StageChain {
 			shown = []int{s.Index - 1, s.Index}
 		}
+
 		return &Step{Stanza: s, Mode: string(p.Stage), Stanzas: shown}, nil
 	}
+
 	var next *time.Time
 	for _, p := range progress {
 		if p.DueAt != nil && (next == nil || p.DueAt.Before(*next)) {
@@ -274,5 +300,6 @@ func Next(stanzas []Stanza, progress map[string]Progress, now time.Time) (*Step,
 			next = &due
 		}
 	}
+
 	return nil, next
 }

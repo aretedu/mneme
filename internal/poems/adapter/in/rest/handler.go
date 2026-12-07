@@ -55,14 +55,17 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	poems, err := h.poems.List(r.Context(), userID)
 	if err != nil {
 		return err
 	}
+
 	out := make([]summaryResponse, 0, len(poems))
 	for _, p := range poems {
 		out = append(out, toSummary(p))
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"poems": out})
 }
 
@@ -71,15 +74,19 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	req, err := httpx.DecodeJSON[poemRequest](w, r, h.maxBodyBytes)
 	if err != nil {
 		return err
 	}
+
 	poem, err := h.poems.Create(r.Context(), userID, req.FolderID, req.input(), req.AutoStress)
 	if err != nil {
 		return err
 	}
+
 	w.Header().Set("Location", "/api/poetry/poems/"+poem.ID.String())
+
 	return httpx.WriteJSON(w, http.StatusCreated, toPoem(poem))
 }
 
@@ -88,10 +95,12 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	poem, err := h.poems.Get(r.Context(), userID, id)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, toPoem(poem))
 }
 
@@ -100,14 +109,17 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	req, err := httpx.DecodeJSON[poemRequest](w, r, h.maxBodyBytes)
 	if err != nil {
 		return err
 	}
+
 	poem, err := h.poems.Update(r.Context(), userID, id, req.input(), req.Version, req.AutoStress)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, toPoem(poem))
 }
 
@@ -116,10 +128,13 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	if err := h.poems.Delete(r.Context(), userID, id); err != nil {
 		return err
 	}
+
 	httpx.NoContent(w)
+
 	return nil
 }
 
@@ -128,14 +143,17 @@ func (h *Handler) move(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	req, err := httpx.DecodeJSON[moveRequest](w, r, h.maxBodyBytes)
 	if err != nil {
 		return err
 	}
+
 	poem, err := h.poems.Move(r.Context(), userID, id, req.FolderID)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, toSummary(poem))
 }
 
@@ -144,14 +162,17 @@ func (h *Handler) listFolders(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	folders, err := h.poems.ListFolders(r.Context(), userID)
 	if err != nil {
 		return err
 	}
+
 	out := make([]folderResponse, 0, len(folders))
 	for _, f := range folders {
 		out = append(out, toFolder(f))
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"folders": out})
 }
 
@@ -160,14 +181,17 @@ func (h *Handler) createFolder(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	req, err := httpx.DecodeJSON[folderRequest](w, r, h.maxBodyBytes)
 	if err != nil {
 		return err
 	}
+
 	folder, err := h.poems.CreateFolder(r.Context(), userID, req.Name, req.ParentID)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusCreated, toFolder(folder))
 }
 
@@ -176,14 +200,17 @@ func (h *Handler) updateFolder(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	req, err := httpx.DecodeJSON[folderRequest](w, r, h.maxBodyBytes)
 	if err != nil {
 		return err
 	}
+
 	folder, err := h.poems.UpdateFolder(r.Context(), userID, id, req.Name, req.ParentID)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, toFolder(folder))
 }
 
@@ -192,10 +219,13 @@ func (h *Handler) deleteFolder(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	if err := h.poems.DeleteFolder(r.Context(), userID, id); err != nil {
 		return err
 	}
+
 	httpx.NoContent(w)
+
 	return nil
 }
 
@@ -204,10 +234,12 @@ func target(r *http.Request, missing error) (uuid.UUID, uuid.UUID, error) {
 	if err != nil {
 		return uuid.UUID{}, uuid.UUID{}, err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return uuid.UUID{}, uuid.UUID{}, missing
 	}
+
 	return userID, id, nil
 }
 
@@ -222,11 +254,14 @@ func mapError(err error) *httpx.Error {
 	case errors.Is(err, domain.ErrConflict):
 		return httpx.NewError(http.StatusConflict, domain.ErrConflict.Error())
 	}
+
 	if validation, ok := errors.AsType[*domain.ValidationError](err); ok {
 		return httpx.NewError(http.StatusUnprocessableEntity, validation.Message)
 	}
+
 	if errors.Is(err, domain.ErrInvalid) {
 		return httpx.NewError(http.StatusUnprocessableEntity, domain.ErrInvalid.Error())
 	}
+
 	return nil
 }

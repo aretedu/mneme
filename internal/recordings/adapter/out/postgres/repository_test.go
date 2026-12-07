@@ -19,6 +19,7 @@ func TestRecordingsRepository(t *testing.T) {
 	owner, poem := uuid.NewV7(), uuid.NewV7()
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	key := "k1"
+
 	recs := []domain.Recording{
 		{ID: uuid.NewV7(), UserID: owner, PoemID: poem, StanzaKey: &key, FileID: uuid.NewV7(), ContentType: "audio/webm", Size: 10, DurationMs: 1000, CreatedAt: now},
 		{ID: uuid.NewV7(), UserID: owner, PoemID: poem, FileID: uuid.NewV7(), ContentType: "audio/ogg", Size: 20, DurationMs: 2000, CreatedAt: now.Add(time.Second)},
@@ -27,6 +28,7 @@ func TestRecordingsRepository(t *testing.T) {
 	for _, r := range recs {
 		require.NoError(t, repo.Insert(ctx, r))
 	}
+
 	list, err := repo.List(ctx, owner, poem)
 	require.NoError(t, err)
 	require.Len(t, list, 3)

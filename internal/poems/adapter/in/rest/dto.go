@@ -85,10 +85,12 @@ func toSummary(p domain.Poem) summaryResponse {
 
 func toPoem(p domain.Poem) poemResponse {
 	parsed := p.Verse()
+
 	keys := make([]string, 0, len(parsed.Stanzas))
 	for _, s := range parsed.Stanzas {
 		keys = append(keys, s.Key)
 	}
+
 	return poemResponse{summaryResponse: toSummary(p), Text: p.Text, StanzaKeys: keys}
 }
 

@@ -14,11 +14,14 @@ import (
 
 func batches(all ...[]domain.Entry) func() ([]domain.Entry, error) {
 	i := 0
+
 	return func() ([]domain.Entry, error) {
 		if i >= len(all) {
 			return nil, nil
 		}
+
 		i++
+
 		return all[i-1], nil
 	}
 }

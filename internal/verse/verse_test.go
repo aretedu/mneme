@@ -44,10 +44,12 @@ func TestStanzaKeyIgnoresPunctuationCaseAndStress(t *testing.T) {
 
 func TestWords(t *testing.T) {
 	words := Words("П’ять замо\u0301к-бли\u0301скавка — 12, yes!")
+
 	texts := make([]string, 0, len(words))
 	for _, w := range words {
 		texts = append(texts, w.Text)
 	}
+
 	require.Equal(t, []string{"П’ять", "замо\u0301к-бли\u0301скавка", "12", "yes"}, texts)
 	require.Equal(t, 0, words[0].Start)
 	require.Equal(t, 5, words[0].End)

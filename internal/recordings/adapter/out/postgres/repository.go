@@ -40,6 +40,7 @@ func (r *Repository) Insert(ctx context.Context, rec domain.Recording) error {
 	if err != nil {
 		return fmt.Errorf("insert recording: %w", err)
 	}
+
 	return nil
 }
 
@@ -48,9 +49,11 @@ func (r *Repository) Get(ctx context.Context, userID, id uuid.UUID) (domain.Reco
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Recording{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.Recording{}, fmt.Errorf("select recording: %w", err)
 	}
+
 	return toDomain(row), nil
 }
 
@@ -59,10 +62,12 @@ func (r *Repository) List(ctx context.Context, userID, poemID uuid.UUID) ([]doma
 	if err != nil {
 		return nil, fmt.Errorf("select recordings: %w", err)
 	}
+
 	out := make([]domain.Recording, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, toDomain(row))
 	}
+
 	return out, nil
 }
 
@@ -71,6 +76,7 @@ func (r *Repository) Count(ctx context.Context, userID, poemID uuid.UUID) (int, 
 	if err != nil {
 		return 0, fmt.Errorf("count recordings: %w", err)
 	}
+
 	return int(n), nil
 }
 
@@ -79,9 +85,11 @@ func (r *Repository) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	if err != nil {
 		return fmt.Errorf("delete recording: %w", err)
 	}
+
 	if n == 0 {
 		return domain.ErrNotFound
 	}
+
 	return nil
 }
 
@@ -90,6 +98,7 @@ func (r *Repository) DeletePoem(ctx context.Context, userID, poemID uuid.UUID) (
 	if err != nil {
 		return nil, fmt.Errorf("delete poem recordings: %w", err)
 	}
+
 	return files, nil
 }
 
@@ -98,6 +107,7 @@ func (r *Repository) DeleteByFiles(ctx context.Context, userID uuid.UUID, fileID
 	if err != nil {
 		return 0, fmt.Errorf("delete recordings by files: %w", err)
 	}
+
 	return int(n), nil
 }
 
@@ -106,6 +116,7 @@ func (r *Repository) DeleteUser(ctx context.Context, userID uuid.UUID) (int, err
 	if err != nil {
 		return 0, fmt.Errorf("delete user recordings: %w", err)
 	}
+
 	return int(n), nil
 }
 

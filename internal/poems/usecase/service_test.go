@@ -30,12 +30,14 @@ type fixture struct {
 func newFixture(t *testing.T) fixture {
 	f := fixture{repo: mocks.NewMockRepository(t), stresser: mocks.NewMockStresser(t)}
 	f.svc = usecase.NewService(f.repo, f.stresser, func() time.Time { return now })
+
 	return f
 }
 
 func existing(t *testing.T, text string) domain.Poem {
 	p, err := domain.New(uuid.NewV7(), owner, nil, domain.Input{Title: "Вірш", Text: text}, now.Add(-time.Hour))
 	require.NoError(t, err)
+
 	return p
 }
 
@@ -90,6 +92,7 @@ func TestUpdateChecksVersionAndRunsChangeHooks(t *testing.T) {
 		require.Equal(t, owner, userID)
 		require.Equal(t, poem.ID, poemID)
 		before, after = b, a
+
 		return nil
 	})
 	f.repo.EXPECT().Update(mock.Anything, mock.MatchedBy(func(p domain.Poem) bool { return p.Text == "раз\n\nтри" }), 1).Return(nil)
@@ -104,6 +107,7 @@ func TestUpdateChecksVersionAndRunsChangeHooks(t *testing.T) {
 func TestDeleteRunsHooksBeforeRemoving(t *testing.T) {
 	f := newFixture(t)
 	poem := existing(t, "раз")
+
 	var calls []string
 	f.svc.OnDelete(func(context.Context, uuid.UUID, uuid.UUID) error { calls = append(calls, "hook"); return nil })
 	f.repo.EXPECT().Get(mock.Anything, owner, poem.ID).Return(poem, nil)

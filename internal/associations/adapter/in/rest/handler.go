@@ -66,14 +66,17 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	list, err := h.associations.List(r.Context(), userID, poemID)
 	if err != nil {
 		return err
 	}
+
 	out := make([]associationResponse, 0, len(list))
 	for _, a := range list {
 		out = append(out, toResponse(a))
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"associations": out})
 }
 
@@ -82,21 +85,26 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	req, err := httpx.DecodeJSON[associationRequest](w, r, h.maxBodyBytes)
 	if err != nil {
 		return err
 	}
+
 	if req.LineStart == nil || req.Drawing == nil {
 		return &domain.ValidationError{Message: "lineStart and drawing are required"}
 	}
+
 	end := *req.LineStart
 	if req.LineEnd != nil {
 		end = *req.LineEnd
 	}
+
 	a, err := h.associations.Create(r.Context(), userID, poemID, *req.LineStart, end, *req.Drawing)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusCreated, toResponse(a))
 }
 
@@ -105,14 +113,17 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	req, err := httpx.DecodeJSON[associationRequest](w, r, h.maxBodyBytes)
 	if err != nil {
 		return err
 	}
+
 	a, err := h.associations.Update(r.Context(), userID, id, usecase.Patch{LineStart: req.LineStart, LineEnd: req.LineEnd, Drawing: req.Drawing})
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, toResponse(a))
 }
 
@@ -121,10 +132,13 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	if err := h.associations.Delete(r.Context(), userID, id); err != nil {
 		return err
 	}
+
 	httpx.NoContent(w)
+
 	return nil
 }
 
@@ -133,10 +147,12 @@ func target(r *http.Request, missing error) (uuid.UUID, uuid.UUID, error) {
 	if err != nil {
 		return uuid.UUID{}, uuid.UUID{}, err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return uuid.UUID{}, uuid.UUID{}, missing
 	}
+
 	return userID, id, nil
 }
 
@@ -147,8 +163,10 @@ func mapError(err error) *httpx.Error {
 	case errors.Is(err, domain.ErrNotFound):
 		return httpx.NewError(http.StatusNotFound, domain.ErrNotFound.Error())
 	}
+
 	if validation, ok := errors.AsType[*domain.ValidationError](err); ok {
 		return httpx.NewError(http.StatusUnprocessableEntity, validation.Message)
 	}
+
 	return nil
 }

@@ -32,6 +32,7 @@ func load() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &cfg, nil
 }
 
@@ -48,44 +49,54 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err != nil {
 		return service.App{}, err
 	}
+
 	stressPool, err := rt.Postgres(ctx, "stress", cfg.Stress.DatabaseURL)
 	if err != nil {
 		return service.App{}, err
 	}
+
 	learningPool, err := rt.Postgres(ctx, "learning", cfg.Learning.DatabaseURL)
 	if err != nil {
 		return service.App{}, err
 	}
+
 	associationsPool, err := rt.Postgres(ctx, "associations", cfg.Associations.DatabaseURL)
 	if err != nil {
 		return service.App{}, err
 	}
+
 	recordingsPool, err := rt.Postgres(ctx, "recordings", cfg.Recordings.DatabaseURL)
 	if err != nil {
 		return service.App{}, err
 	}
+
 	driveConn, err := rt.Dial("drive", cfg.Drive.GRPCTarget)
 	if err != nil {
 		return service.App{}, err
 	}
+
 	files := drive.NewFiles(driveclient.New(drivev1.NewFileServiceClient(driveConn), "poetry", cfg.Drive.Timeout))
 
 	stressModule, err := stress.New(cfg.Stress, stressPool)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init stress module: %w", err)
 	}
+
 	poemsModule, err := poems.New(cfg.Poems, poemsPool, stressModule)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init poems module: %w", err)
 	}
+
 	associationsModule, err := associations.New(cfg.Associations, associationsPool, associationPoems{poems: poemsModule})
 	if err != nil {
 		return service.App{}, fmt.Errorf("init associations module: %w", err)
 	}
+
 	learningModule, err := learning.New(cfg.Learning, learningPool, learningPoems{poems: poemsModule, associations: associationsModule})
 	if err != nil {
 		return service.App{}, fmt.Errorf("init learning module: %w", err)
 	}
+
 	recordingsModule, err := recordings.New(cfg.Recordings, recordingsPool, recordingPoems{poems: poemsModule}, files)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init recordings module: %w", err)
@@ -114,6 +125,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		recordings:   recordingsModule,
 	})
 	healthpb.RegisterHealthServer(srv, health.NewServer())
+
 	return service.App{
 		HTTP:       Handler(*cfg, mux),
 		GRPC:       srv,

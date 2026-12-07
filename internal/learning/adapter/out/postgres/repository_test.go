@@ -27,8 +27,10 @@ func TestLearningRepository(t *testing.T) {
 			if err := p.Answer(domain.GradeGood, stanza, now); err != nil {
 				return usecase.Answer{}, err
 			}
+
 			return usecase.Answer{Grade: domain.GradeGood, Stage: stage, AnsweredAt: now}, nil
 		})
+
 		return err
 	}
 	require.NoError(t, answer("a"))
@@ -38,10 +40,12 @@ func TestLearningRepository(t *testing.T) {
 	rows, err := repo.ListPoem(ctx, owner, poem)
 	require.NoError(t, err)
 	require.Len(t, rows, 2)
+
 	stages := map[string]domain.Stage{}
 	for _, r := range rows {
 		stages[r.StanzaKey] = r.Stage
 	}
+
 	require.Equal(t, domain.StageFade2, stages["a"])
 	require.Equal(t, domain.StageFade1, stages["b"])
 

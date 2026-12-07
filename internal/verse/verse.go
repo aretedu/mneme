@@ -40,27 +40,34 @@ var precomposed = map[rune]string{
 func Normalize(text string) string {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
+
 	var out []string
 	blank := false
+
 	for _, raw := range strings.Split(text, "\n") {
 		line := normalizeLine(raw)
 		if line == "" {
 			blank = len(out) > 0
 			continue
 		}
+
 		if blank {
 			out = append(out, "")
 			blank = false
 		}
+
 		out = append(out, line)
 	}
+
 	return strings.Join(out, "\n")
 }
 
 func normalizeLine(raw string) string {
 	runes := []rune(raw)
+
 	var b strings.Builder
 	space := false
+
 	for i := 0; i < len(runes); i++ {
 		r := runes[i]
 		switch {
@@ -68,24 +75,29 @@ func normalizeLine(raw string) string {
 			if space && b.Len() > 0 {
 				b.WriteByte(' ')
 			}
+
 			space = false
 			b.WriteRune(runes[i+1])
 			b.WriteRune(Acute)
+
 			i++
 			if i+1 < len(runes) && runes[i+1] == Acute {
 				i++
 			}
+
 			continue
 		case r == Acute:
 			if last, _ := utf8.DecodeLastRuneInString(b.String()); IsVowel(last) {
 				b.WriteRune(Acute)
 			}
+
 			continue
 		case r == '\u0306' || r == '\u0308':
 			if fixed, ok := combine(b.String(), r); ok {
 				b.Reset()
 				b.WriteString(fixed)
 			}
+
 			continue
 		case unicode.IsSpace(r) || r == '\u00a0':
 			space = true
@@ -93,21 +105,27 @@ func normalizeLine(raw string) string {
 		case unicode.IsControl(r) || r == '\ufeff' || r == '\u200b':
 			continue
 		}
+
 		if space && b.Len() > 0 {
 			b.WriteByte(' ')
 		}
+
 		space = false
+
 		if s, ok := precomposed[r]; ok {
 			b.WriteString(s)
 			continue
 		}
+
 		b.WriteRune(r)
 	}
+
 	return b.String()
 }
 
 func combine(s string, mark rune) (string, bool) {
 	last, size := utf8.DecodeLastRuneInString(s)
+
 	pairs := map[[2]rune]rune{
 		{'и', '\u0306'}: 'й', {'И', '\u0306'}: 'Й',
 		{'і', '\u0308'}: 'ї', {'І', '\u0308'}: 'Ї',
@@ -116,29 +134,37 @@ func combine(s string, mark rune) (string, bool) {
 	if r, ok := pairs[[2]rune{last, mark}]; ok {
 		return s[:len(s)-size] + string(r), true
 	}
+
 	return s, false
 }
 
 func Parse(text string) Poem {
-	var poem Poem
-	var current []Line
+	var (
+		poem    Poem
+		current []Line
+	)
 	flush := func() {
 		if len(current) == 0 {
 			return
 		}
+
 		poem.Stanzas = append(poem.Stanzas, Stanza{Index: len(poem.Stanzas), Lines: current, Key: StanzaKey(current)})
 		current = nil
 	}
+
 	for _, raw := range strings.Split(Normalize(text), "\n") {
 		if raw == "" {
 			flush()
 			continue
 		}
+
 		line := Line{Index: len(poem.Lines), Text: raw}
 		poem.Lines = append(poem.Lines, line)
 		current = append(current, line)
 	}
+
 	flush()
+
 	return poem
 }
 
@@ -156,12 +182,15 @@ func isWordRune(r rune) bool {
 
 func Words(line string) []Word {
 	runes := []rune(line)
+
 	var words []Word
+
 	for i := 0; i < len(runes); {
 		if !isWordRune(runes[i]) || runes[i] == Acute {
 			i++
 			continue
 		}
+
 		start := i
 		for i < len(runes) {
 			r := runes[i]
@@ -169,14 +198,18 @@ func Words(line string) []Word {
 				i++
 				continue
 			}
+
 			if (isApostrophe(r) || r == '-') && i+1 < len(runes) && isWordRune(runes[i+1]) && runes[i+1] != Acute {
 				i++
 				continue
 			}
+
 			break
 		}
+
 		words = append(words, Word{Text: string(runes[start:i]), Start: start, End: i})
 	}
+
 	return words
 }
 
@@ -185,9 +218,11 @@ func Plain(word string) string {
 		if r == Acute {
 			return -1
 		}
+
 		if isApostrophe(r) {
 			return '\''
 		}
+
 		return r
 	}, word)
 }
@@ -198,10 +233,12 @@ func Fold(word string) string {
 
 func Key(line string) string {
 	words := Words(line)
+
 	parts := make([]string, 0, len(words))
 	for _, w := range words {
 		parts = append(parts, Fold(w.Text))
 	}
+
 	return strings.Join(parts, " ")
 }
 
@@ -210,30 +247,37 @@ func StanzaKey(lines []Line) string {
 	for _, l := range lines {
 		keys = append(keys, Key(l.Text))
 	}
+
 	sum := sha256.Sum256([]byte(strings.Join(keys, "\n")))
+
 	return hex.EncodeToString(sum[:16])
 }
 
 func Vowels(word string) []int {
 	var out []int
+
 	for i, r := range []rune(Plain(word)) {
 		if IsVowel(r) {
 			out = append(out, i)
 		}
 	}
+
 	return out
 }
 
 func Stresses(word string) []int {
 	var out []int
 	n := 0
+
 	for _, r := range word {
 		if r == Acute {
 			out = append(out, n-1)
 			continue
 		}
+
 		n++
 	}
+
 	return out
 }
 
@@ -242,13 +286,16 @@ func WithStresses(plain string, positions []int) string {
 	for _, p := range positions {
 		marks[p] = true
 	}
+
 	var b strings.Builder
 	for i, r := range []rune(plain) {
 		b.WriteRune(r)
+
 		if marks[i] && IsVowel(r) {
 			b.WriteRune(Acute)
 		}
 	}
+
 	return b.String()
 }
 

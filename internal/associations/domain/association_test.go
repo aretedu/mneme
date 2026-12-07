@@ -51,6 +51,7 @@ func TestDrawingValidation(t *testing.T) {
 		mutate(&d)
 		require.ErrorIs(t, d.Validate(), ErrInvalid, name)
 	}
+
 	d := drawing()
 	d.Strokes[0].Color = " #AABBCC "
 	require.NoError(t, d.Validate())

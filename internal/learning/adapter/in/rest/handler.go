@@ -80,9 +80,11 @@ func toLesson(l usecase.Lesson) lessonResponse {
 			Interval:    s.Progress.IntervalDays,
 		})
 	}
+
 	if l.Next != nil {
 		out.Next = &stepResponse{Stanza: l.Next.Stanza.Index, StanzaKey: l.Next.Stanza.Key, Mode: l.Next.Mode, Stanzas: l.Next.Stanzas}
 	}
+
 	return out
 }
 
@@ -91,10 +93,12 @@ func (h *Handler) lesson(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	lesson, err := h.learning.Lesson(r.Context(), userID, poemID)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, toLesson(lesson))
 }
 
@@ -109,21 +113,26 @@ func (h *Handler) answer(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	req, err := httpx.DecodeJSON[answerRequest](w, r, h.maxBodyBytes)
 	if err != nil {
 		return err
 	}
+
 	grade, err := domain.ParseGrade(req.Grade)
 	if err != nil {
 		return err
 	}
+
 	if req.StanzaKey == "" || len(req.StanzaKey) > 64 {
 		return &domain.ValidationError{Message: "stanza key is required"}
 	}
+
 	lesson, err := h.learning.Answer(r.Context(), userID, poemID, req.StanzaKey, req.Mode, grade)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, toLesson(lesson))
 }
 
@@ -132,10 +141,13 @@ func (h *Handler) reset(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	if err := h.learning.Reset(r.Context(), userID, poemID); err != nil {
 		return err
 	}
+
 	httpx.NoContent(w)
+
 	return nil
 }
 
@@ -152,14 +164,17 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	items, err := h.learning.Overview(r.Context(), userID)
 	if err != nil {
 		return err
 	}
+
 	out := make([]overviewResponse, 0, len(items))
 	for _, o := range items {
 		out = append(out, overviewResponse{PoemID: o.PoemID, Started: o.Started, Learned: o.Learned, Due: o.Due, NextDueAt: o.NextDueAt})
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"poems": out})
 }
 
@@ -168,10 +183,12 @@ func target(r *http.Request) (uuid.UUID, uuid.UUID, error) {
 	if err != nil {
 		return uuid.UUID{}, uuid.UUID{}, err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return uuid.UUID{}, uuid.UUID{}, domain.ErrNotFound
 	}
+
 	return userID, id, nil
 }
 
@@ -182,8 +199,10 @@ func mapError(err error) *httpx.Error {
 	case errors.Is(err, domain.ErrStale):
 		return httpx.NewError(http.StatusConflict, domain.ErrStale.Error())
 	}
+
 	if validation, ok := errors.AsType[*domain.ValidationError](err); ok {
 		return httpx.NewError(http.StatusUnprocessableEntity, validation.Message)
 	}
+
 	return nil
 }

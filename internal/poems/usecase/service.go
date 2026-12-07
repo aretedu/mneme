@@ -45,25 +45,32 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, folderID *uuid.U
 	if err != nil {
 		return domain.Poem{}, err
 	}
+
 	if count >= domain.MaxPoems {
 		return domain.Poem{}, &domain.ValidationError{Message: "too many poems: at most 2000"}
 	}
+
 	if err := s.checkFolder(ctx, userID, folderID); err != nil {
 		return domain.Poem{}, err
 	}
+
 	poem, err := domain.New(uuid.NewV7(), userID, folderID, in, s.now())
 	if err != nil {
 		return domain.Poem{}, err
 	}
+
 	if autoStress {
 		if err := s.stress(ctx, &poem, in); err != nil {
 			return domain.Poem{}, err
 		}
 	}
+
 	if err := s.repo.Insert(ctx, poem); err != nil {
 		return domain.Poem{}, err
 	}
+
 	slog.InfoContext(ctx, "poem created", "poem_id", poem.ID.String(), "lines", poem.Lines, "language", poem.Language)
+
 	return poem, nil
 }
 
@@ -72,29 +79,37 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, in domain.In
 	if err != nil {
 		return domain.Poem{}, err
 	}
+
 	if version != nil && *version != poem.Version {
 		return domain.Poem{}, domain.ErrConflict
 	}
+
 	before := poem.Verse()
+
 	current := poem.Version
 	if err := poem.Edit(in, s.now()); err != nil {
 		return domain.Poem{}, err
 	}
+
 	if autoStress {
 		if err := s.stress(ctx, &poem, in); err != nil {
 			return domain.Poem{}, err
 		}
 	}
+
 	if err := s.repo.Update(ctx, poem, current); err != nil {
 		return domain.Poem{}, err
 	}
+
 	poem.Version = current + 1
+
 	after := poem.Verse()
 	for _, hook := range s.onChange {
 		if err := hook(ctx, userID, id, before, after); err != nil {
 			return domain.Poem{}, fmt.Errorf("poem change hook: %w", err)
 		}
 	}
+
 	return poem, nil
 }
 
@@ -102,12 +117,15 @@ func (s *Service) stress(ctx context.Context, poem *domain.Poem, in domain.Input
 	if s.stresser == nil {
 		return nil
 	}
+
 	text, err := s.stresser.Apply(ctx, poem.Language, poem.Text)
 	if err != nil {
 		slog.WarnContext(ctx, "automatic stress failed, keeping the text as is", "err", err)
 		return nil
 	}
+
 	in.Text, in.Title, in.Language = text, poem.Title, poem.Language
+
 	return poem.Edit(in, poem.UpdatedAt)
 }
 
@@ -115,9 +133,11 @@ func (s *Service) Move(ctx context.Context, userID, id uuid.UUID, folderID *uuid
 	if err := s.checkFolder(ctx, userID, folderID); err != nil {
 		return domain.Poem{}, err
 	}
+
 	if err := s.repo.Move(ctx, userID, id, folderID, s.now()); err != nil {
 		return domain.Poem{}, err
 	}
+
 	return s.repo.Get(ctx, userID, id)
 }
 
@@ -125,15 +145,19 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	if _, err := s.repo.Get(ctx, userID, id); err != nil {
 		return err
 	}
+
 	for _, hook := range s.onDelete {
 		if err := hook(ctx, userID, id); err != nil {
 			return fmt.Errorf("poem delete hook: %w", err)
 		}
 	}
+
 	if err := s.repo.Delete(ctx, userID, id); err != nil {
 		return err
 	}
+
 	slog.InfoContext(ctx, "poem deleted", "poem_id", id.String())
+
 	return nil
 }
 
@@ -142,10 +166,12 @@ func (s *Service) DeleteUserData(ctx context.Context, userID uuid.UUID) (int, in
 	if err != nil {
 		return 0, 0, err
 	}
+
 	folders, err := s.repo.DeleteUserFolders(ctx, userID)
 	if err != nil {
 		return poems, 0, err
 	}
+
 	return poems, folders, nil
 }
 
@@ -153,13 +179,16 @@ func (s *Service) checkFolder(ctx context.Context, userID uuid.UUID, folderID *u
 	if folderID == nil {
 		return nil
 	}
+
 	folders, err := s.repo.ListFolders(ctx, userID)
 	if err != nil {
 		return err
 	}
+
 	if !slices.ContainsFunc(folders, func(f domain.Folder) bool { return f.ID == *folderID }) {
 		return domain.ErrFolderNotFound
 	}
+
 	return nil
 }
 
@@ -172,19 +201,24 @@ func (s *Service) CreateFolder(ctx context.Context, userID uuid.UUID, name strin
 	if err != nil {
 		return domain.Folder{}, err
 	}
+
 	if len(folders) >= maxFolders {
 		return domain.Folder{}, &domain.ValidationError{Message: "too many folders"}
 	}
+
 	folder, err := domain.NewFolder(uuid.NewV7(), userID, name, parentID, s.now())
 	if err != nil {
 		return domain.Folder{}, err
 	}
+
 	if err := domain.CheckPlacement(folders, folder.ID, parentID); err != nil {
 		return domain.Folder{}, err
 	}
+
 	if err := s.repo.InsertFolder(ctx, folder); err != nil {
 		return domain.Folder{}, err
 	}
+
 	return folder, nil
 }
 
@@ -193,20 +227,25 @@ func (s *Service) UpdateFolder(ctx context.Context, userID, id uuid.UUID, name s
 	if err != nil {
 		return domain.Folder{}, err
 	}
+
 	i := slices.IndexFunc(folders, func(f domain.Folder) bool { return f.ID == id })
 	if i < 0 {
 		return domain.Folder{}, domain.ErrFolderNotFound
 	}
+
 	folder := folders[i]
 	if err := folder.Edit(name, parentID, s.now()); err != nil {
 		return domain.Folder{}, err
 	}
+
 	if err := domain.CheckPlacement(folders, id, parentID); err != nil {
 		return domain.Folder{}, err
 	}
+
 	if err := s.repo.UpdateFolder(ctx, folder); err != nil {
 		return domain.Folder{}, err
 	}
+
 	return folder, nil
 }
 

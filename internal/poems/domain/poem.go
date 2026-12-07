@@ -65,11 +65,13 @@ func New(id, userID uuid.UUID, folderID *uuid.UUID, in Input, now time.Time) (Po
 	if err := p.Edit(in, now); err != nil {
 		return Poem{}, err
 	}
+
 	return p, nil
 }
 
 func (p *Poem) Edit(in Input, now time.Time) error {
 	text := verse.Normalize(in.Text)
+
 	parsed := verse.Parse(text)
 	switch {
 	case !utf8.ValidString(in.Text) || !utf8.ValidString(in.Title) || !utf8.ValidString(in.Author) || !utf8.ValidString(in.Source):
@@ -83,6 +85,7 @@ func (p *Poem) Edit(in Input, now time.Time) error {
 	case len(parsed.Stanzas) > MaxStanzas:
 		return &ValidationError{Message: "the poem has too many stanzas: at most 300"}
 	}
+
 	for _, l := range parsed.Lines {
 		if utf8.RuneCountInString(l.Text) > MaxLineRunes {
 			return &ValidationError{Message: "a line is too long: at most 300 characters"}
@@ -96,7 +99,9 @@ func (p *Poem) Edit(in Input, now time.Time) error {
 			title = "***"
 		}
 	}
+
 	author := clean(in.Author)
+
 	source := clean(in.Source)
 	switch {
 	case utf8.RuneCountInString(title) > MaxTitleRunes:
@@ -111,6 +116,7 @@ func (p *Poem) Edit(in Input, now time.Time) error {
 	if authorship == "" {
 		authorship = AuthorshipOther
 	}
+
 	if authorship != AuthorshipOwn && authorship != AuthorshipOther {
 		return &ValidationError{Message: "authorship must be own or other"}
 	}
@@ -119,6 +125,7 @@ func (p *Poem) Edit(in Input, now time.Time) error {
 	if language == "" {
 		language = DetectLanguage(text)
 	}
+
 	if language != "uk" && language != "en" {
 		return &ValidationError{Message: "language must be uk or en"}
 	}
@@ -133,6 +140,7 @@ func (p *Poem) Edit(in Input, now time.Time) error {
 	p.FirstLine = truncate(parsed.Lines[0].Text, MaxLineRunes)
 	p.Stanzas, p.Lines = len(parsed.Stanzas), len(parsed.Lines)
 	p.UpdatedAt = now
+
 	return nil
 }
 
@@ -142,6 +150,7 @@ func (p Poem) Verse() verse.Poem {
 
 func DetectLanguage(text string) string {
 	cyrillic, latin := 0, 0
+
 	for _, r := range text {
 		switch {
 		case unicode.Is(unicode.Cyrillic, r):
@@ -150,9 +159,11 @@ func DetectLanguage(text string) string {
 			latin++
 		}
 	}
+
 	if latin > cyrillic {
 		return "en"
 	}
+
 	return "uk"
 }
 
@@ -164,5 +175,6 @@ func truncate(s string, n int) string {
 	if utf8.RuneCountInString(s) <= n {
 		return s
 	}
+
 	return string([]rune(s)[:n])
 }

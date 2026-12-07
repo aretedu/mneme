@@ -13,11 +13,13 @@ var now = time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC)
 func TestPipelineSkipsImagesWithoutAssociationsAndChainForFirstStanza(t *testing.T) {
 	first := Stanza{Index: 0, Key: "a"}
 	p := NewProgress(uuid.NewV7(), uuid.NewV7(), "a")
+
 	var stages []Stage
 	for !p.Learned() {
 		stages = append(stages, p.Stage)
 		require.NoError(t, p.Answer(GradeGood, first, now))
 	}
+
 	require.Equal(t, []Stage{StageRead, StageFade1, StageFade2, StageLetters, StageRecall}, stages)
 	require.Equal(t, 1, p.IntervalDays)
 	require.Equal(t, now.AddDate(0, 0, 1), *p.DueAt)
@@ -26,11 +28,13 @@ func TestPipelineSkipsImagesWithoutAssociationsAndChainForFirstStanza(t *testing
 func TestPipelineIncludesImagesAndChainWhenTheyApply(t *testing.T) {
 	s := Stanza{Index: 2, Key: "b", HasImages: true}
 	p := NewProgress(uuid.NewV7(), uuid.NewV7(), "b")
+
 	var stages []Stage
 	for !p.Learned() {
 		stages = append(stages, p.Stage)
 		require.NoError(t, p.Answer(GradeGood, s, now))
 	}
+
 	require.Equal(t, []Stage{StageRead, StageFade1, StageFade2, StageLetters, StageImages, StageRecall, StageChain}, stages)
 }
 
