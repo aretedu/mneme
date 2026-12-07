@@ -22,10 +22,14 @@ import (
 const instrumentation = "github.com/aretedu/mneme-drive/internal/files"
 
 var (
-	tracer        = telemetry.Tracer(instrumentation)
-	storedBytes   = telemetry.Counter(instrumentation, "mneme.drive.stored_bytes", "By", "Bytes stored, by service and source")
+	tracer      = telemetry.Tracer(instrumentation)
+	storedBytes = telemetry.Counter(
+		instrumentation, "mneme.drive.stored_bytes", "By", "Bytes stored, by service and source",
+	)
 	freedBytes    = telemetry.Counter(instrumentation, "mneme.drive.freed_bytes", "By", "Bytes freed, by reason")
-	quotaRejected = telemetry.Counter(instrumentation, "mneme.drive.quota_rejected", "{file}", "Files rejected because the quota was full")
+	quotaRejected = telemetry.Counter(
+		instrumentation, "mneme.drive.quota_rejected", "{file}", "Files rejected because the quota was full",
+	)
 )
 
 type Service struct {
@@ -40,7 +44,9 @@ type Service struct {
 
 var _ Files = (*Service)(nil)
 
-func NewService(cfg config.Config, services []string, repo Repository, store Store, owners Owners, plans Plans, clock Clock) *Service {
+func NewService(
+	cfg config.Config, services []string, repo Repository, store Store, owners Owners, plans Plans, clock Clock,
+) *Service {
 	allowed := make(map[string]bool, len(services))
 	for _, s := range services {
 		allowed[s] = true
@@ -90,13 +96,17 @@ func (s *Service) Upload(ctx context.Context, header domain.Header, content io.R
 		return domain.File{}, s.discard(ctx, file, err)
 	}
 
-	storedBytes.Add(ctx, file.Size, metric.WithAttributes(attribute.String("mneme.service", file.Service), attribute.String("mneme.source", "upload")))
+	storedBytes.Add(ctx, file.Size, metric.WithAttributes(
+		attribute.String("mneme.service", file.Service), attribute.String("mneme.source", "upload"),
+	))
 	slog.InfoContext(ctx, "file stored", "file_id", file.ID.String(), "service", file.Service, "bytes", file.Size)
 
 	return file, nil
 }
 
-func (s *Service) Copy(ctx context.Context, ownerID, fileID, newOwnerID uuid.UUID, name string) (_ domain.File, err error) {
+func (s *Service) Copy(
+	ctx context.Context, ownerID, fileID, newOwnerID uuid.UUID, name string,
+) (_ domain.File, err error) {
 	ctx, span := tracer.Start(ctx, "files.Copy")
 	defer func() { telemetry.End(span, err) }()
 
@@ -124,7 +134,9 @@ func (s *Service) Copy(ctx context.Context, ownerID, fileID, newOwnerID uuid.UUI
 		return domain.File{}, s.discard(ctx, file, err)
 	}
 
-	storedBytes.Add(ctx, file.Size, metric.WithAttributes(attribute.String("mneme.service", file.Service), attribute.String("mneme.source", "copy")))
+	storedBytes.Add(ctx, file.Size, metric.WithAttributes(
+		attribute.String("mneme.service", file.Service), attribute.String("mneme.source", "copy"),
+	))
 
 	return file, nil
 }
@@ -184,7 +196,8 @@ func (s *Service) DeleteUserData(ctx context.Context, ownerID uuid.UUID) (Delete
 	}
 
 	deleted := s.drop(ctx, files, "account")
-	slog.InfoContext(ctx, "user files deleted", "user_id", ownerID.String(), "files", deleted.Files, "bytes", deleted.FreedBytes)
+	slog.InfoContext(ctx, "user files deleted",
+		"user_id", ownerID.String(), "files", deleted.Files, "bytes", deleted.FreedBytes)
 
 	return deleted, nil
 }

@@ -32,7 +32,8 @@ func NewRepository(db Querier) *Repository {
 
 func (r *Repository) Insert(ctx context.Context, file domain.File, planQuota int64) error {
 	return r.inTx(ctx, func(q *dbgen.Queries) error {
-		if err := q.EnsureQuota(ctx, dbgen.EnsureQuotaParams{OwnerID: file.OwnerID, UpdatedAt: file.CreatedAt}); err != nil {
+		quota := dbgen.EnsureQuotaParams{OwnerID: file.OwnerID, UpdatedAt: file.CreatedAt}
+		if err := q.EnsureQuota(ctx, quota); err != nil {
 			return fmt.Errorf("ensure quota: %w", err)
 		}
 
@@ -93,9 +94,13 @@ func (r *Repository) List(ctx context.Context, ownerID uuid.UUID, q usecase.List
 
 	limit, offset := int32(q.Limit), int32(q.Offset)
 	if q.Sort == usecase.SortSize {
-		rows, err = r.queries.ListFilesBySize(ctx, dbgen.ListFilesBySizeParams{OwnerID: ownerID, Limit: limit, Offset: offset})
+		rows, err = r.queries.ListFilesBySize(ctx, dbgen.ListFilesBySizeParams{
+			OwnerID: ownerID, Limit: limit, Offset: offset,
+		})
 	} else {
-		rows, err = r.queries.ListFilesRecent(ctx, dbgen.ListFilesRecentParams{OwnerID: ownerID, Limit: limit, Offset: offset})
+		rows, err = r.queries.ListFilesRecent(ctx, dbgen.ListFilesRecentParams{
+			OwnerID: ownerID, Limit: limit, Offset: offset,
+		})
 	}
 
 	if err != nil {
@@ -118,7 +123,9 @@ func (r *Repository) Usage(ctx context.Context, ownerID uuid.UUID, planQuota int
 	return domain.Usage{UsedBytes: row.UsedBytes, QuotaBytes: row.QuotaBytes, Files: row.FileCount}, nil
 }
 
-func (r *Repository) Delete(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID, at time.Time) ([]domain.File, error) {
+func (r *Repository) Delete(
+	ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID, at time.Time,
+) ([]domain.File, error) {
 	var deleted []domain.File
 	err := r.inTx(ctx, func(q *dbgen.Queries) error {
 		rows, err := q.DeleteFiles(ctx, dbgen.DeleteFilesParams{OwnerID: ownerID, Ids: fileIDs})
@@ -136,7 +143,10 @@ func (r *Repository) Delete(ctx context.Context, ownerID uuid.UUID, fileIDs []uu
 			size += f.Size
 		}
 
-		if err := q.ReleaseSpace(ctx, dbgen.ReleaseSpaceParams{Size: size, Files: int64(len(deleted)), UpdatedAt: at, OwnerID: ownerID}); err != nil {
+		release := dbgen.ReleaseSpaceParams{
+			Size: size, Files: int64(len(deleted)), UpdatedAt: at, OwnerID: ownerID,
+		}
+		if err := q.ReleaseSpace(ctx, release); err != nil {
 			return fmt.Errorf("release space: %w", err)
 		}
 

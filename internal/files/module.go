@@ -21,11 +21,17 @@ type Module struct {
 	rest    *rest.Handler
 }
 
-func New(cfg config.Config, services []string, db postgres.Querier, store usecase.Store, owners usecase.Owners, plans usecase.Plans) (*Module, error) {
+func New(
+	cfg config.Config, services []string, db postgres.Querier, store usecase.Store, owners usecase.Owners,
+	plans usecase.Plans,
+) (*Module, error) {
 	return NewWith(cfg, services, postgres.NewRepository(db), store, owners, plans, time.Now)
 }
 
-func NewWith(cfg config.Config, services []string, repo usecase.Repository, store usecase.Store, owners usecase.Owners, plans usecase.Plans, clock usecase.Clock) (*Module, error) {
+func NewWith(
+	cfg config.Config, services []string, repo usecase.Repository, store usecase.Store, owners usecase.Owners,
+	plans usecase.Plans, clock usecase.Clock,
+) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}

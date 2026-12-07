@@ -28,7 +28,9 @@ func NewServer(files usecase.Files) *Server {
 	return &Server{files: files}
 }
 
-func (s *Server) UploadFile(stream grpc.ClientStreamingServer[drivev1.UploadFileRequest, drivev1.UploadFileResponse]) error {
+func (s *Server) UploadFile(
+	stream grpc.ClientStreamingServer[drivev1.UploadFileRequest, drivev1.UploadFileResponse],
+) error {
 	first, err := stream.Recv()
 	if err != nil {
 		return status.Error(codes.InvalidArgument, "upload must start with a header")
@@ -44,7 +46,10 @@ func (s *Server) UploadFile(stream grpc.ClientStreamingServer[drivev1.UploadFile
 		return err
 	}
 
-	header := domain.Header{OwnerID: ownerID, Service: h.GetService(), Name: h.GetName(), ContentType: h.GetContentType(), Size: h.GetSize()}
+	header := domain.Header{
+		OwnerID: ownerID, Service: h.GetService(), Name: h.GetName(),
+		ContentType: h.GetContentType(), Size: h.GetSize(),
+	}
 
 	file, err := s.files.Upload(stream.Context(), header, &chunks{stream: stream})
 	if err != nil {
@@ -54,7 +59,9 @@ func (s *Server) UploadFile(stream grpc.ClientStreamingServer[drivev1.UploadFile
 	return stream.SendAndClose(&drivev1.UploadFileResponse{File: toProto(file)})
 }
 
-func (s *Server) DownloadFile(req *drivev1.DownloadFileRequest, stream grpc.ServerStreamingServer[drivev1.DownloadFileResponse]) error {
+func (s *Server) DownloadFile(
+	req *drivev1.DownloadFileRequest, stream grpc.ServerStreamingServer[drivev1.DownloadFileResponse],
+) error {
 	ownerID, err := parseID("owner id", req.GetOwnerId())
 	if err != nil {
 		return err
@@ -71,7 +78,8 @@ func (s *Server) DownloadFile(req *drivev1.DownloadFileRequest, stream grpc.Serv
 	}
 	defer body.Close()
 
-	if err := stream.Send(&drivev1.DownloadFileResponse{Payload: &drivev1.DownloadFileResponse_File{File: toProto(file)}}); err != nil {
+	head := &drivev1.DownloadFileResponse{Payload: &drivev1.DownloadFileResponse_File{File: toProto(file)}}
+	if err := stream.Send(head); err != nil {
 		return err
 	}
 
@@ -79,7 +87,8 @@ func (s *Server) DownloadFile(req *drivev1.DownloadFileRequest, stream grpc.Serv
 	for {
 		n, err := body.Read(buf)
 		if n > 0 {
-			if sendErr := stream.Send(&drivev1.DownloadFileResponse{Payload: &drivev1.DownloadFileResponse_Chunk{Chunk: buf[:n]}}); sendErr != nil {
+			chunk := &drivev1.DownloadFileResponse{Payload: &drivev1.DownloadFileResponse_Chunk{Chunk: buf[:n]}}
+			if sendErr := stream.Send(chunk); sendErr != nil {
 				return sendErr
 			}
 		}
@@ -118,7 +127,9 @@ func (s *Server) CopyFile(ctx context.Context, req *drivev1.CopyFileRequest) (*d
 	return &drivev1.CopyFileResponse{File: toProto(file)}, nil
 }
 
-func (s *Server) DeleteFiles(ctx context.Context, req *drivev1.DeleteFilesRequest) (*drivev1.DeleteFilesResponse, error) {
+func (s *Server) DeleteFiles(
+	ctx context.Context, req *drivev1.DeleteFilesRequest,
+) (*drivev1.DeleteFilesResponse, error) {
 	ownerID, err := parseID("owner id", req.GetOwnerId())
 	if err != nil {
 		return nil, err
@@ -147,7 +158,9 @@ func NewUserData(files usecase.Files) *UserData {
 	return &UserData{files: files}
 }
 
-func (u *UserData) DeleteUserData(ctx context.Context, req *drivev1.DeleteUserDataRequest) (*drivev1.DeleteUserDataResponse, error) {
+func (u *UserData) DeleteUserData(
+	ctx context.Context, req *drivev1.DeleteUserDataRequest,
+) (*drivev1.DeleteUserDataResponse, error) {
 	userID, err := parseID("user id", req.GetUserId())
 	if err != nil {
 		return nil, err

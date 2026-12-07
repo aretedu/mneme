@@ -39,7 +39,9 @@ func New(files drivev1.FileServiceClient, service string, timeout time.Duration)
 	return &Client{files: files, service: service, timeout: timeout}
 }
 
-func (c *Client) Store(ctx context.Context, ownerID uuid.UUID, name, contentType string, data []byte) (uuid.UUID, error) {
+func (c *Client) Store(
+	ctx context.Context, ownerID uuid.UUID, name, contentType string, data []byte,
+) (uuid.UUID, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
@@ -62,14 +64,18 @@ func (c *Client) Store(ctx context.Context, ownerID uuid.UUID, name, contentType
 		return nil
 	}
 
-	header := &drivev1.FileHeader{OwnerId: ownerID.String(), Service: c.service, Name: name, ContentType: contentType, Size: int64(len(data))}
+	header := &drivev1.FileHeader{
+		OwnerId: ownerID.String(), Service: c.service, Name: name, ContentType: contentType, Size: int64(len(data)),
+	}
 	if err := send(&drivev1.UploadFileRequest{Payload: &drivev1.UploadFileRequest_Header{Header: header}}); err != nil {
 		return uuid.UUID{}, err
 	}
 
 	for rest := data; len(rest) > 0; {
 		n := min(chunkSize, len(rest))
-		if err := send(&drivev1.UploadFileRequest{Payload: &drivev1.UploadFileRequest_Chunk{Chunk: rest[:n]}}); err != nil {
+
+		chunk := &drivev1.UploadFileRequest{Payload: &drivev1.UploadFileRequest_Chunk{Chunk: rest[:n]}}
+		if err := send(chunk); err != nil {
 			return uuid.UUID{}, err
 		}
 
@@ -87,7 +93,9 @@ func (c *Client) Store(ctx context.Context, ownerID uuid.UUID, name, contentType
 func (c *Client) Open(ctx context.Context, ownerID, fileID uuid.UUID) (io.ReadCloser, error) {
 	ctx, cancel := context.WithCancel(ctx)
 
-	stream, err := c.files.DownloadFile(ctx, &drivev1.DownloadFileRequest{OwnerId: ownerID.String(), FileId: fileID.String()})
+	stream, err := c.files.DownloadFile(ctx, &drivev1.DownloadFileRequest{
+		OwnerId: ownerID.String(), FileId: fileID.String(),
+	})
 	if err != nil {
 		cancel()
 		return nil, fmt.Errorf("download: %w", mapError(err))
@@ -111,7 +119,9 @@ func (c *Client) Copy(ctx context.Context, ownerID, fileID, newOwnerID uuid.UUID
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	resp, err := c.files.CopyFile(ctx, &drivev1.CopyFileRequest{OwnerId: ownerID.String(), FileId: fileID.String(), NewOwnerId: newOwnerID.String(), Name: name})
+	resp, err := c.files.CopyFile(ctx, &drivev1.CopyFileRequest{
+		OwnerId: ownerID.String(), FileId: fileID.String(), NewOwnerId: newOwnerID.String(), Name: name,
+	})
 	if err != nil {
 		return uuid.UUID{}, fmt.Errorf("copy: %w", mapError(err))
 	}
@@ -128,7 +138,8 @@ func (c *Client) Delete(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.U
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	if _, err := c.files.DeleteFiles(ctx, &drivev1.DeleteFilesRequest{OwnerId: ownerID.String(), FileIds: ids}); err != nil {
+	request := &drivev1.DeleteFilesRequest{OwnerId: ownerID.String(), FileIds: ids}
+	if _, err := c.files.DeleteFiles(ctx, request); err != nil {
 		return fmt.Errorf("delete: %w", mapError(err))
 	}
 

@@ -105,7 +105,8 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 	out := make([]fileResponse, 0, len(files))
 	for _, f := range files {
 		out = append(out, fileResponse{
-			ID: f.ID, Service: f.Service, Name: f.Name, ContentType: f.ContentType, Size: f.Size, CreatedAt: f.CreatedAt,
+			ID: f.ID, Service: f.Service, Name: f.Name, ContentType: f.ContentType,
+			Size: f.Size, CreatedAt: f.CreatedAt,
 		})
 	}
 
@@ -166,7 +167,9 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return httpx.WriteJSON(w, http.StatusOK, deletedResponse{Files: deleted.Files, FreedBytes: deleted.FreedBytes, Usage: toUsage(usage)})
+	return httpx.WriteJSON(w, http.StatusOK, deletedResponse{
+		Files: deleted.Files, FreedBytes: deleted.FreedBytes, Usage: toUsage(usage),
+	})
 }
 
 func toUsage(u domain.Usage) usageResponse {

@@ -84,7 +84,10 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 
 	plans := billing.NewPlans(billingv1.NewEntitlementServiceClient(billingConn), cfg.Billing.Timeout)
 
-	filesModule, err := files.New(cfg.Files, cfg.Owners.Services(), filesPool, objectstore.NewFiles(store), owners.NewClients(clients, cfg.Owners.Timeout), plans)
+	filesModule, err := files.New(
+		cfg.Files, cfg.Owners.Services(), filesPool, objectstore.NewFiles(store),
+		owners.NewClients(clients, cfg.Owners.Timeout), plans,
+	)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init files module: %w", err)
 	}

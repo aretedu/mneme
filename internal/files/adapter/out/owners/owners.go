@@ -35,7 +35,8 @@ func (c Clients) Release(ctx context.Context, service string, ownerID uuid.UUID,
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	if _, err := client.ReleaseFiles(ctx, &drivev1.ReleaseFilesRequest{OwnerId: ownerID.String(), FileIds: ids}); err != nil {
+	request := &drivev1.ReleaseFilesRequest{OwnerId: ownerID.String(), FileIds: ids}
+	if _, err := client.ReleaseFiles(ctx, request); err != nil {
 		return fmt.Errorf("release files: %w", err)
 	}
 
