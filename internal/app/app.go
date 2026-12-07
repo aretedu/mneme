@@ -61,5 +61,8 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	module.RegisterGRPC(srv)
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 
-	return service.App{HTTP: service.Handler(mux), GRPC: srv, GRPCConfig: cfg.GRPC, Workers: []func(context.Context) error{module.Run}}, nil
+	return service.App{
+		HTTP: service.Handler(mux), GRPC: srv, GRPCConfig: cfg.GRPC,
+		Workers: []func(context.Context) error{module.Run},
+	}, nil
 }

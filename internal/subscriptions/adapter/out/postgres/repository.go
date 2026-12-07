@@ -321,7 +321,9 @@ func method(row dbgen.PaymentMethod, err error) (*domain.Method, error) {
 		return nil, fmt.Errorf("select payment method: %w", err)
 	}
 
-	return &domain.Method{UserID: row.UserID, Provider: row.Provider, Token: row.Token, Label: row.Label, CreatedAt: row.CreatedAt}, nil
+	return &domain.Method{
+		UserID: row.UserID, Provider: row.Provider, Token: row.Token, Label: row.Label, CreatedAt: row.CreatedAt,
+	}, nil
 }
 
 func toSubscription(row dbgen.Subscription) domain.Subscription {

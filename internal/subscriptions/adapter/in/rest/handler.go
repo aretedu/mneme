@@ -141,7 +141,10 @@ func (h *Handler) subscription(w http.ResponseWriter, r *http.Request) error {
 			paid = *p.SettledAt
 		}
 
-		out.LastPayment = &lastPaymentResponse{Plan: string(p.Plan), Period: string(p.Period), Amount: p.Amount.Amount, Currency: p.Amount.Currency, PaidAt: paid}
+		out.LastPayment = &lastPaymentResponse{
+			Plan: string(p.Plan), Period: string(p.Period),
+			Amount: p.Amount.Amount, Currency: p.Amount.Currency, PaidAt: paid,
+		}
 	}
 
 	if s := o.Subscription; s != nil {
@@ -207,7 +210,9 @@ func (h *Handler) quote(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return httpx.WriteJSON(w, http.StatusOK, quoteResponse{Price: q.Price.Amount, Credit: q.Credit, Amount: q.Amount.Amount, Currency: q.Amount.Currency})
+	return httpx.WriteJSON(w, http.StatusOK, quoteResponse{
+		Price: q.Price.Amount, Credit: q.Credit, Amount: q.Amount.Amount, Currency: q.Amount.Currency,
+	})
 }
 
 type checkoutResponse struct {
@@ -391,8 +396,9 @@ func mapError(err error) *httpx.Error {
 		return httpx.NewError(http.StatusNotFound, "not found")
 	case errors.Is(err, domain.ErrInvalid):
 		return httpx.NewError(http.StatusBadRequest, err.Error())
-	case errors.Is(err, domain.ErrSamePlan), errors.Is(err, domain.ErrScheduleOnly), errors.Is(err, domain.ErrNeedsCheckout),
-		errors.Is(err, domain.ErrNoSubscription), errors.Is(err, domain.ErrNotCancelled):
+	case errors.Is(err, domain.ErrSamePlan), errors.Is(err, domain.ErrScheduleOnly),
+		errors.Is(err, domain.ErrNeedsCheckout), errors.Is(err, domain.ErrNoSubscription),
+		errors.Is(err, domain.ErrNotCancelled):
 		return httpx.NewError(http.StatusConflict, err.Error())
 	}
 

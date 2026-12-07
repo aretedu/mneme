@@ -27,7 +27,9 @@ func NewEntitlements(billing Billing) *Entitlements {
 	return &Entitlements{billing: billing}
 }
 
-func (s *Entitlements) GetEntitlements(ctx context.Context, req *billingv1.GetEntitlementsRequest) (*billingv1.GetEntitlementsResponse, error) {
+func (s *Entitlements) GetEntitlements(
+	ctx context.Context, req *billingv1.GetEntitlementsRequest,
+) (*billingv1.GetEntitlementsResponse, error) {
 	userID, err := parseUser(req.GetUserId())
 	if err != nil {
 		return nil, err
@@ -56,7 +58,9 @@ func NewUserData(billing Billing) *UserData {
 	return &UserData{billing: billing}
 }
 
-func (s *UserData) DeleteUserData(ctx context.Context, req *billingv1.DeleteUserDataRequest) (*billingv1.DeleteUserDataResponse, error) {
+func (s *UserData) DeleteUserData(
+	ctx context.Context, req *billingv1.DeleteUserDataRequest,
+) (*billingv1.DeleteUserDataResponse, error) {
 	userID, err := parseUser(req.GetUserId())
 	if err != nil {
 		return nil, err

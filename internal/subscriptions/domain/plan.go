@@ -120,7 +120,8 @@ func NewCatalog(currency string, plans []Plan) (Catalog, error) {
 
 		if i > 0 {
 			prev := plans[i-1]
-			if plan.Limits.StorageBytes < prev.Limits.StorageBytes || plan.Limits.AIDailyMicros < prev.Limits.AIDailyMicros {
+			if plan.Limits.StorageBytes < prev.Limits.StorageBytes ||
+				plan.Limits.AIDailyMicros < prev.Limits.AIDailyMicros {
 				errs = append(errs, fmt.Errorf("plan %q must not give less than %q", plan.ID, prev.ID))
 			}
 		}

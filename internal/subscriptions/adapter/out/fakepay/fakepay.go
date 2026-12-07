@@ -34,7 +34,10 @@ type Card struct {
 var Cards = []Card{
 	{Number: "4242424242424242", Note: "pays and renews"},
 	{Number: "4000000000000341", Renewal: "card_declined", Note: "pays now, every renewal is declined"},
-	{Number: "4000000000009995", Checkout: "insufficient_funds", Renewal: "insufficient_funds", Note: "declined: insufficient funds"},
+	{
+		Number: "4000000000009995", Checkout: "insufficient_funds", Renewal: "insufficient_funds",
+		Note: "declined: insufficient funds",
+	},
 	{Number: "4000000000000002", Checkout: "card_declined", Renewal: "card_declined", Note: "declined"},
 }
 
@@ -79,7 +82,9 @@ func (p *Provider) Name() string {
 }
 
 func (p *Provider) CreateCheckout(_ context.Context, req usecase.CheckoutRequest) (usecase.CheckoutSession, error) {
-	return usecase.CheckoutSession{Ref: "fake_cs_" + req.ID.String(), URL: "/billing/fake-checkout/" + req.ID.String()}, nil
+	return usecase.CheckoutSession{
+		Ref: "fake_cs_" + req.ID.String(), URL: "/billing/fake-checkout/" + req.ID.String(),
+	}, nil
 }
 
 func (p *Provider) Charge(_ context.Context, req usecase.ChargeRequest) (usecase.ChargeResult, error) {
@@ -137,7 +142,10 @@ func (p *Provider) ParseWebhook(header http.Header, body []byte) (usecase.Event,
 		return usecase.Event{}, fmt.Errorf("decode webhook: %w", err)
 	}
 
-	event := usecase.Event{Kind: usecase.EventKind(in.Type), CheckoutID: in.CheckoutID, PaymentID: in.PaymentID, Ref: in.Ref, Failure: in.Failure}
+	event := usecase.Event{
+		Kind: usecase.EventKind(in.Type), CheckoutID: in.CheckoutID, PaymentID: in.PaymentID,
+		Ref: in.Ref, Failure: in.Failure,
+	}
 	if in.Method != nil {
 		event.MethodToken, event.MethodLabel = in.Method.Token, in.Method.Label
 	}
@@ -159,7 +167,10 @@ func (p *Provider) sign(body []byte) []byte {
 func (p *Provider) pay(checkoutID uuid.UUID, number string) payload {
 	card, known := cardFor(number)
 	if known && card.Checkout != "" {
-		return payload{Type: string(usecase.EventCheckoutFailed), CheckoutID: checkoutID, Ref: "fake_cs_" + checkoutID.String(), Failure: card.Checkout}
+		return payload{
+			Type: string(usecase.EventCheckoutFailed), CheckoutID: checkoutID,
+			Ref: "fake_cs_" + checkoutID.String(), Failure: card.Checkout,
+		}
 	}
 
 	last4 := number[len(number)-4:]

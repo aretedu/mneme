@@ -45,7 +45,9 @@ func New(cfg config.Config, db postgres.Querier) (*Module, error) {
 	return m, nil
 }
 
-func NewWith(cfg config.Config, repo usecase.Repository, provider usecase.Provider, clock usecase.Clock) (*Module, error) {
+func NewWith(
+	cfg config.Config, repo usecase.Repository, provider usecase.Provider, clock usecase.Clock,
+) (*Module, error) {
 	catalog, err := cfg.Catalog()
 	if err != nil {
 		return nil, fmt.Errorf("subscriptions config: %w", err)

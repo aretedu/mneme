@@ -44,7 +44,9 @@ func (c Config) Catalog() (domain.Catalog, error) {
 		return out
 	}
 
-	return domain.NewCatalog(c.Currency, []domain.Plan{plan(domain.Free, c.Free), plan(domain.Plus, c.Plus), plan(domain.Pro, c.Pro)})
+	return domain.NewCatalog(c.Currency, []domain.Plan{
+		plan(domain.Free, c.Free), plan(domain.Plus, c.Plus), plan(domain.Pro, c.Pro),
+	})
 }
 
 func (c Config) Validate() error {

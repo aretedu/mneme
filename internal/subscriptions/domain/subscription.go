@@ -89,7 +89,9 @@ func NewQuote(c Catalog, s *Subscription, plan PlanID, period Period, now time.T
 
 	credit := unused(current.Amount, s.PeriodStart, s.PeriodEnd, now)
 
-	return Quote{Price: price, Credit: credit, Amount: Money{Amount: price.Amount - credit, Currency: price.Currency}}, nil
+	return Quote{
+		Price: price, Credit: credit, Amount: Money{Amount: price.Amount - credit, Currency: price.Currency},
+	}, nil
 }
 
 func unused(amount int64, start, end, now time.Time) int64 {
@@ -107,7 +109,9 @@ func unused(amount int64, start, end, now time.Time) int64 {
 	return int64(float64(amount) * float64(left) / float64(total))
 }
 
-func Activate(prev *Subscription, userID uuid.UUID, plan PlanID, period Period, cal Calendar, now time.Time) Subscription {
+func Activate(
+	prev *Subscription, userID uuid.UUID, plan PlanID, period Period, cal Calendar, now time.Time,
+) Subscription {
 	created := now
 	if prev != nil {
 		created = prev.CreatedAt
