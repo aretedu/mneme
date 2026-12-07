@@ -16,7 +16,7 @@ Responsibility: talk to AI providers behind `ai.Classifier`, `ai.Agent`, `ai.Gen
 Module `github.com/aretedu/mneme-ai`, repo `ai`, wired through `go.work` like kit.
 
 ## Depends on / used by
-- Used by assistant: `concierge` (Jev, Claude) and `editor` (Claude `Generate`, or Gemini as fallback, via `editor.FromGenerator`).
+- Used by assistant: `concierge` (Jev, Claude agent). `claude.Generate` and `gemini` have no user since the editor assistant was removed on 2026-12-07.
 - Depends on the Anthropic Go SDK v2 and otelhttp only; never on kit or contracts.
 
 ## Invariants

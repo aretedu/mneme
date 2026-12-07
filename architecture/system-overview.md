@@ -28,7 +28,7 @@ UI language is Ukrainian; code, commits and docs are English.
 | `audio` | service | CPU speech synthesis, characters, audio lesson jobs |
 | `poetry` | service | poems, stress dictionary, staged learning, drawings, recordings (hidden in UI since 2026-11-29) |
 | `billing` | service | plans, subscriptions, test payments (fake provider), renewals, entitlements |
-| `assistant` | service | MCP server, public SKILL.md, Gemini assistant of the JSON editor, assistant chat (triage, deck work, reports) |
+| `assistant` | service | MCP server, public SKILL.md, assistant chat (triage, deck work, reports) |
 | `ai` | Go library | model clients behind interfaces: Jev, Claude, Gemini, test fakes |
 | `web` | React + Vite | the whole UI, built into the gateway image |
 | `infra` | compose | Postgres, Caddy gateway, mock OIDC, RustFS, Victoria stack, Grafana, seed, CI templates |

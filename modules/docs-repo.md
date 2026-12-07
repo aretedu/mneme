@@ -14,7 +14,7 @@ last_verified: 2026-11-30@ffb024c
 
 Responsibility: explain a feature end to end so it can be changed without reverse engineering.
 Features: auth, decks-and-folders, cards-and-plugins, review, deck-document, registry, library,
-audio, poetry, ai-agents, editor-assistant.
+audio, poetry, ai-agents.
 
 ## Rules (from `docs/README.md`)
 - English only; describe what exists, mark plans as plans; paths relative to the workspace root.

@@ -2,22 +2,21 @@
 id: assistant-service
 type: module
 title: assistant service
-summary: MCP server for agents over cards AgentService, public SKILL.md, the Claude Haiku assistant of the JSON editor behind a Jev gate and the assistant chat (Jev triage, Claude deck work, reports).
-tags: [module, assistant, mcp, gemini, jev, claude]
-related: [adr-0012-mcp-agents-and-ai-lock, adr-0013-editor-assistant-proposes-only, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, ai-library, deck-format-four-places, account-deletion-flow]
-sources: [assistant/README.md, assistant/internal/tools, assistant/internal/skill/files/SKILL.md, assistant/internal/editor, assistant/internal/concierge, assistant/internal/deckops/deckops.go, assistant/internal/usage]
+summary: MCP server for agents over cards AgentService, public SKILL.md and the assistant chat (Jev triage, Claude deck work, reports).
+tags: [module, assistant, mcp, jev, claude]
+related: [adr-0012-mcp-agents-and-ai-lock, adr-0024-remove-editor-assistant, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, ai-library, deck-format-four-places, account-deletion-flow]
+sources: [assistant/README.md, assistant/internal/tools, assistant/internal/skill/files/SKILL.md, assistant/internal/concierge, assistant/internal/deckops/deckops.go, assistant/internal/usage]
 status: active
 confidence: verified
 last_verified: 2026-12-06@02209ee
 ---
 # assistant service
 
-Responsibility: AI around decks. Modules `skill` (embedded static files), `tools` (MCP), `editor`
-(Claude Haiku behind a Jev gate, Gemini fallback), `concierge` (assistant chat, database `assistant`), `usage` (daily AI budget in model cost,
+Responsibility: AI around decks. Modules `skill` (embedded static files), `tools` (MCP), `concierge` (assistant chat, database `assistant`), `usage` (daily AI budget in model cost,
 table `ai_usage`); shared package `deckops` for deck
 operations used by `tools` and `concierge`. Model clients come from [ai-library](ai-library.md).
-Tools, routes, limits, config: `assistant/README.md`; docs `ai-agents`, `editor-assistant`,
-`assistant-chat`.
+Tools, routes, limits, config: `assistant/README.md`; docs `ai-agents`, `assistant-chat`. The editor assistant was removed on 2026-12-07
+([ADR-0024](../decisions/ADR-0024-remove-editor-assistant.md)).
 
 ## Invariants
 - Read-only connections get a server without write tools; scope comes from `X-Agent-Scope` set by the gateway.
@@ -25,13 +24,12 @@ Tools, routes, limits, config: `assistant/README.md`; docs `ai-agents`, `editor-
 - `update_cards`/`delete_cards` read, patch and apply with the version, retrying once on a concurrent change.
 - Errors the agent can fix (not found, locked, per-card format problems, stale version) are tool errors with a reason; others are logged and generic.
 - `SKILL.md`, `schema.json` and examples are embedded: they must change with the deck format or plugins.
-- Editor: whole document in, whole document out; web shows a diff, the person applies.
 - Chat: tone never sets the route; a real complaint must not end as noise (policy tests in
   `concierge/domain/policy_test.go`, eval `task eval`).
 - Chat deletions are pending actions confirmed by the user; the agent tool never deletes directly
   (`concierge/adapter/out/agent/agent_test.go`).
 - Chat data and AI usage rows are deleted by `mneme.assistant.v1.UserDataService/DeleteUserData` on account deletion.
-- Every Jev, Claude and Gemini client is wrapped by the `usage` meter, and editor and chat call
+- Every Jev and Claude client is wrapped by the `usage` meter, and the chat calls
   `Begin` before work; a model client added without the meter is free for people
   ([ADR-0023](../decisions/ADR-0023-ai-budget-in-model-cost.md), `usage/usecase/service_test.go`).
 - `FailedPrecondition` from cards means the AI lock (`deckops/cards/client.go`).
@@ -47,7 +45,7 @@ Tools, routes, limits, config: `assistant/README.md`; docs `ai-agents`, `editor-
   (`agent/links.go`, `agent/agent.go`, `testdata/calls.jsonl`, `agent/obedient_test.go`).
 
 ## Status
-MCP via go-sdk, stateless (no sampling). The per-minute editor limit is in memory per instance; the daily AI budget is in Postgres. Voice removed from the skill on 2026-11-29.
+MCP via go-sdk, stateless (no sampling). The daily AI budget is in Postgres. Voice removed from the skill on 2026-11-29.
 Chat built 2026-12-01 ([ADR-0020](../decisions/ADR-0020-assistant-chat-triage.md)); off without
 `MNEME_JEV_API_KEY`. Jev-first round 2026-12-06: small talk, feedback, injection gate, severity,
 text confirmations, intent/deck resolution, help catalog (`concierge/help`), duplicates; checked
@@ -60,4 +58,5 @@ ask modes, deck links, SSE progress with stop. Phase 4 the same day: editor on C
 through `claude.Generate` (Gemini fallback), Jev gate on every editor message and a leak check
 on the reply, invisible-character guard and new-link notes; `internal/textguard` shared with the
 chat. Haiku needs `document` in the schema's required list, else it sometimes drops it. First full live eval passed after rewording
-the gates; `task eval` reads the Jev key from `infra/.env`.
+the gates; `task eval` reads the Jev key from `infra/.env`. Editor assistant removed on 2026-12-07:
+the chat does the same deck work without JSON.
