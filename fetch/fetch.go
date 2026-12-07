@@ -100,7 +100,7 @@ func (c *Client) Get(ctx context.Context, raw string, allowed func(contentType s
 		return File{}, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), http.NoBody)
 	if err != nil {
 		return File{}, ErrURL
 	}

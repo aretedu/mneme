@@ -66,7 +66,7 @@ func TestStoreAgainstS3(t *testing.T) {
 	require.Equal(t, objectstore.Object{Size: 5, ContentType: "text/plain"}, info)
 
 	require.NoError(t, store.Put(ctx, "stream.txt", io.MultiReader(strings.NewReader("stre"), strings.NewReader("am")), 6, "text/plain"))
-	r, info, err = store.Get(ctx, "stream.txt")
+	r, _, err = store.Get(ctx, "stream.txt")
 	require.NoError(t, err)
 	body, err = io.ReadAll(r)
 	require.NoError(t, err)

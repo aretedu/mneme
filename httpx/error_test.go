@@ -25,7 +25,8 @@ func mapDomain(err error) *httpx.Error {
 
 func serve(fn httpx.HandlerFunc, mapErr httpx.ErrorMapper) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	httpx.Handle(fn, mapErr).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", http.NoBody)
+	httpx.Handle(fn, mapErr).ServeHTTP(rec, req)
 
 	return rec
 }
@@ -87,7 +88,7 @@ func TestHandleCanceledRequestIsNotAnError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/", http.NoBody)
 
 	httpx.Handle(func(http.ResponseWriter, *http.Request) error {
 		return fmt.Errorf("select cards: %w", context.Canceled)

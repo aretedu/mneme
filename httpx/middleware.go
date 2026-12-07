@@ -1,6 +1,8 @@
 package httpx
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"runtime/debug"
@@ -76,10 +78,11 @@ func SecureHeaders(next http.Handler) http.Handler {
 func AccessLog(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
-		r = r.WithContext(logging.WithScope(r.Context()))
+		ctx := logging.WithScope(r.Context())
+		r = r.WithContext(ctx)
 		rec := &recorder{ResponseWriter: w}
 		next.ServeHTTP(rec, r)
-		slog.InfoContext(r.Context(), "http request",
+		slog.InfoContext(ctx, "http request",
 			"method", r.Method,
 			"path", r.URL.Path,
 			"status", rec.statusCode(),
@@ -125,17 +128,17 @@ func Recover(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec := &recorder{ResponseWriter: w}
 
-		defer func() {
+		defer func(ctx context.Context) {
 			v := recover()
 			if v == nil {
 				return
 			}
 
-			if v == http.ErrAbortHandler {
+			if err, ok := v.(error); ok && errors.Is(err, http.ErrAbortHandler) {
 				panic(v)
 			}
 
-			slog.ErrorContext(r.Context(), "panic recovered",
+			slog.ErrorContext(ctx, "panic recovered",
 				"method", r.Method,
 				"path", r.URL.Path,
 				"panic", v,
@@ -145,7 +148,7 @@ func Recover(next http.Handler) http.Handler {
 			if !rec.wroteHeader {
 				writeErrorBody(rec, http.StatusInternalServerError, internalErrorMessage)
 			}
-		}()
+		}(r.Context())
 		next.ServeHTTP(rec, r)
 	})
 }

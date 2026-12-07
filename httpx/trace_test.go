@@ -34,12 +34,12 @@ func TestTraceNamesSpanAndLabelsMetricsByRoute(t *testing.T) {
 	})
 	copyRequest := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), struct{}{}, 1)))
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), copyKey{}, 1)))
 		})
 	}
 	h := httpx.Chain(httpx.Routes(mux), httpx.Trace, copyRequest)
 
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/items/42", nil))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/items/42", http.NoBody))
 
 	ended := spans.Ended()
 	require.Len(t, ended, 1)
@@ -77,7 +77,7 @@ func TestTraceKeepsMethodNameForUnknownRoutes(t *testing.T) {
 	t.Cleanup(func() { otel.SetTracerProvider(tracenoop.NewTracerProvider()) })
 	h := httpx.Chain(httpx.Routes(http.NewServeMux()), httpx.Trace)
 
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/nope", nil))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/nope", http.NoBody))
 
 	require.Equal(t, "POST", spans.Ended()[0].Name())
 }

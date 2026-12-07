@@ -1,6 +1,7 @@
 package httpx_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"math"
@@ -24,7 +25,7 @@ func jsonRequest(contentType, body string) *http.Request {
 		reader = strings.NewReader(body)
 	}
 
-	req := httptest.NewRequest(http.MethodPost, "/", reader)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/", reader)
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}

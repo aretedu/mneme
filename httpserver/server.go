@@ -14,7 +14,7 @@ func Run(ctx context.Context, cfg Config, handler http.Handler) error {
 		return err
 	}
 
-	listener, err := net.Listen("tcp", cfg.Addr)
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Addr)
 	if err != nil {
 		return fmt.Errorf("listen %s: %w", cfg.Addr, err)
 	}

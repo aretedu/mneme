@@ -50,7 +50,7 @@ func TestChainOrder(t *testing.T) {
 	}
 	h := httpx.Chain(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { order = append(order, "handler") }), mark("a"), mark("b"))
 
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody))
 
 	require.Equal(t, []string{"a", "b", "handler"}, order)
 }
@@ -62,7 +62,7 @@ func TestRequestIDGeneratesAndPropagates(t *testing.T) {
 	}))
 	rec := httptest.NewRecorder()
 
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody))
 
 	id := rec.Header().Get(httpx.RequestIDHeader)
 	require.NotEmpty(t, id)
@@ -71,7 +71,7 @@ func TestRequestIDGeneratesAndPropagates(t *testing.T) {
 
 func TestRequestIDKeepsValidIncomingValue(t *testing.T) {
 	h := httpx.RequestID(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
 	req.Header.Set(httpx.RequestIDHeader, "abc-123_x.y")
 	rec := httptest.NewRecorder()
 
@@ -84,7 +84,7 @@ func TestRequestIDReplacesUnsafeIncomingValue(t *testing.T) {
 	for _, raw := range []string{"bad id", "a\"b", strings.Repeat("a", 65), "<script>"} {
 		t.Run(raw, func(t *testing.T) {
 			h := httpx.RequestID(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
 			req.Header.Set(httpx.RequestIDHeader, raw)
 			rec := httptest.NewRecorder()
 
@@ -101,7 +101,7 @@ func TestSecureHeaders(t *testing.T) {
 	rec := httptest.NewRecorder()
 
 	httpx.SecureHeaders(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).
-		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+		ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody))
 
 	require.Equal(t, "nosniff", rec.Header().Get("X-Content-Type-Options"))
 	require.Equal(t, "DENY", rec.Header().Get("X-Frame-Options"))
@@ -118,12 +118,12 @@ func TestAccessLogRecordsStatusAndRoute(t *testing.T) {
 	})
 	copyRequest := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), struct{}{}, 1)))
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), copyKey{}, 1)))
 		})
 	}
 	h := httpx.Chain(httpx.Routes(mux), httpx.AccessLog, copyRequest)
 
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/items/1", nil))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/items/1", http.NoBody))
 
 	entry := lastLog(t, logs)
 	require.Equal(t, "http request", entry["msg"])
@@ -141,7 +141,7 @@ func TestAccessLogIncludesAnnotationsFromInnerHandlers(t *testing.T) {
 		logging.Annotate(r.Context(), slog.String("user_id", "u1"))
 	})
 
-	httpx.AccessLog(inner).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	httpx.AccessLog(inner).ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody))
 
 	require.Equal(t, "u1", lastLog(t, logs)["user_id"])
 }
@@ -151,7 +151,7 @@ func TestRoutesSkipsUnknownPaths(t *testing.T) {
 	h := httpx.AccessLog(httpx.Routes(http.NewServeMux()))
 	rec := httptest.NewRecorder()
 
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/nope", nil))
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/nope", http.NoBody))
 
 	require.Equal(t, http.StatusNotFound, rec.Code)
 	require.NotContains(t, lastLog(t, logs), "route")
@@ -161,7 +161,7 @@ func TestAccessLogDefaultsToOK(t *testing.T) {
 	logs := captureLogs(t)
 
 	httpx.AccessLog(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).
-		ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+		ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody))
 
 	require.EqualValues(t, http.StatusOK, lastLog(t, logs)["status"])
 }
@@ -171,7 +171,7 @@ func TestRecoverTurnsPanicIntoInternalError(t *testing.T) {
 	rec := httptest.NewRecorder()
 
 	httpx.Recover(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("boom") })).
-		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+		ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody))
 
 	require.Equal(t, http.StatusInternalServerError, rec.Code)
 	require.JSONEq(t, `{"error":"internal server error"}`, rec.Body.String())
@@ -187,7 +187,7 @@ func TestRecoverDoesNotRewriteStartedResponse(t *testing.T) {
 	httpx.Recover(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusAccepted)
 		panic("late")
-	})).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	})).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody))
 
 	require.Equal(t, http.StatusAccepted, rec.Code)
 	require.Empty(t, rec.Body.String())
@@ -197,7 +197,7 @@ func TestRecoverRepanicsOnAbortHandler(t *testing.T) {
 	h := httpx.Recover(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
 
 	require.PanicsWithValue(t, http.ErrAbortHandler, func() {
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody))
 	})
 }
 
@@ -206,7 +206,9 @@ func TestRecorderSupportsResponseController(t *testing.T) {
 
 	httpx.AccessLog(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		require.NoError(t, http.NewResponseController(w).Flush())
-	})).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	})).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody))
 
 	require.True(t, rec.Flushed)
 }
+
+type copyKey struct{}

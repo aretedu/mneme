@@ -87,7 +87,7 @@ func TestHandlerAndRouter(t *testing.T) {
 
 	for path, status := range map[string]int{"/private": http.StatusTeapot, "/public": http.StatusNoContent} {
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody))
 		require.Equal(t, status, rec.Code)
 		require.NotEmpty(t, rec.Header().Get("X-Request-Id"))
 	}

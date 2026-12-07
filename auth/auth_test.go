@@ -57,7 +57,7 @@ func TestTrustedHeader(t *testing.T) {
 				seen, _ = auth.UserID(r.Context())
 			})
 
-			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
 			if tt.value != "" {
 				req.Header.Set(header, tt.value)
 			}

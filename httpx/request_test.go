@@ -22,7 +22,7 @@ func pathUUID(t *testing.T, raw string) (uuid.UUID, bool) {
 	mux.HandleFunc("GET /items/{id}", func(_ http.ResponseWriter, r *http.Request) {
 		id, ok = httpx.PathUUID(r, "id")
 	})
-	mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/items/"+raw, nil))
+	mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/items/"+raw, http.NoBody))
 
 	return id, ok
 }
