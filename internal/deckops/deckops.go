@@ -57,13 +57,13 @@ type Cards interface {
 	DeleteDeck(ctx context.Context, userID uuid.UUID, deckID string) (int, error)
 }
 
-type Refusal struct {
+type RefusalError struct {
 	Message string
 	Stale   bool
 	Locked  bool
 }
 
-func (e *Refusal) Error() string {
+func (e *RefusalError) Error() string {
 	return e.Message
 }
 
@@ -115,7 +115,7 @@ func decode(raw string) (map[string]any, error) {
 func encode(v any) (string, error) {
 	raw, err := json.Marshal(v)
 	if err != nil {
-		return "", &Refusal{Message: "the document is not valid JSON"}
+		return "", &RefusalError{Message: "the document is not valid JSON"}
 	}
 
 	return string(raw), nil
@@ -164,7 +164,7 @@ func (o *Ops) CreateDeck(ctx context.Context, user uuid.UUID, document map[strin
 
 func (o *Ops) AddCards(ctx context.Context, user uuid.UUID, deckID string, cards []map[string]any) (Created, error) {
 	if len(cards) == 0 {
-		return Created{}, &Refusal{Message: "give at least one card"}
+		return Created{}, &RefusalError{Message: "give at least one card"}
 	}
 
 	for _, card := range cards {
@@ -186,7 +186,7 @@ func (o *Ops) AddCards(ctx context.Context, user uuid.UUID, deckID string, cards
 
 func (o *Ops) UpdateCards(ctx context.Context, user uuid.UUID, deckID string, patches []CardPatch) (Applied, error) {
 	if len(patches) == 0 {
-		return Applied{}, &Refusal{Message: "give at least one card to change"}
+		return Applied{}, &RefusalError{Message: "give at least one card to change"}
 	}
 
 	byID := make(map[string]CardPatch, len(patches))
@@ -215,7 +215,7 @@ func (o *Ops) UpdateCards(ctx context.Context, user uuid.UUID, deckID string, pa
 		}
 
 		if found != len(byID) {
-			return nil, &Refusal{Message: fmt.Sprintf("%d of the given card ids are not in this deck; call get_deck for the ids", len(byID)-found)}
+			return nil, &RefusalError{Message: fmt.Sprintf("%d of the given card ids are not in this deck; call get_deck for the ids", len(byID)-found)}
 		}
 
 		return cards, nil
@@ -254,7 +254,7 @@ func apply(card map[string]any, patch CardPatch) {
 
 func (o *Ops) DeleteCards(ctx context.Context, user uuid.UUID, deckID string, cardIDs []string) (Applied, error) {
 	if len(cardIDs) == 0 {
-		return Applied{}, &Refusal{Message: "give at least one card id"}
+		return Applied{}, &RefusalError{Message: "give at least one card id"}
 	}
 
 	remove := make(map[string]bool, len(cardIDs))
@@ -274,7 +274,7 @@ func (o *Ops) DeleteCards(ctx context.Context, user uuid.UUID, deckID string, ca
 		}
 
 		if len(cards)-len(kept) != len(remove) {
-			return nil, &Refusal{Message: "some of the given card ids are not in this deck; call get_deck for the ids"}
+			return nil, &RefusalError{Message: "some of the given card ids are not in this deck; call get_deck for the ids"}
 		}
 
 		return kept, nil
@@ -289,7 +289,7 @@ func (o *Ops) rewrite(ctx context.Context, user uuid.UUID, deckID string, change
 		}
 
 		if doc.Locked {
-			return Applied{}, &Refusal{Message: lockedMessage, Locked: true}
+			return Applied{}, &RefusalError{Message: lockedMessage, Locked: true}
 		}
 
 		body, err := decode(doc.JSON)
@@ -308,7 +308,7 @@ func (o *Ops) rewrite(ctx context.Context, user uuid.UUID, deckID string, change
 		}
 
 		plan, after, err := o.cards.Apply(ctx, user, deckID, raw, doc.Version, false)
-		if refusal, ok := errors.AsType[*Refusal](err); ok && refusal.Stale && attempt == 0 {
+		if refusal, ok := errors.AsType[*RefusalError](err); ok && refusal.Stale && attempt == 0 {
 			continue
 		}
 

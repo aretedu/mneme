@@ -204,7 +204,7 @@ func (r *memRepo) OpenReports(_ context.Context, kind domain.ReportKind, since t
 	return out, nil
 }
 
-func (r *memRepo) DeleteUserData(_ context.Context, userID uuid.UUID) (int, error) {
+func (r *memRepo) DeleteUserData(_ context.Context, _ uuid.UUID) (int, error) {
 	return 0, nil
 }
 

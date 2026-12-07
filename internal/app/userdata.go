@@ -15,6 +15,7 @@ import (
 
 type userData struct {
 	assistantv1.UnimplementedUserDataServiceServer
+
 	concierge *concierge.Module
 	usage     *usage.Module
 }

@@ -69,7 +69,7 @@ func TestFromVerdictReadsSignals(t *testing.T) {
 }
 
 func TestClassifyAveragesBothOrders(t *testing.T) {
-	fake := &aitest.Classifier{Respond: func(c ai.Classification) (ai.Verdict, error) {
+	fake := &aitest.Classifier{Respond: func(_ ai.Classification) (ai.Verdict, error) {
 		return ai.Verdict{Model: "jev-1.14.0", Answers: map[string]ai.Answer{
 			"route":          {Choice: "ui_bug", Probabilities: map[string]float64{"ui_bug": 0.8, "noise": 0.2}},
 			"route_reversed": {Choice: "ui_bug", Probabilities: map[string]float64{"ui_bug": 0.6, "noise": 0.4}},

@@ -18,7 +18,7 @@ import (
 func TestNotifySendsNoUserText(t *testing.T) {
 	var got []string
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		got = append(got, r.Header.Get("Content-Type")+"|"+string(body))
 	}))

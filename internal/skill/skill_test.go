@@ -22,7 +22,7 @@ func serve(t *testing.T, target string, headers map[string]string) *httptest.Res
 	mux := http.NewServeMux()
 	m.Routes(mux)
 
-	req := httptest.NewRequest(http.MethodGet, target, nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, http.NoBody)
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}

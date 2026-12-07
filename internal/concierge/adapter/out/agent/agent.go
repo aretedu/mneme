@@ -227,7 +227,7 @@ func result(v any) ai.ToolResult {
 }
 
 func (r *run) fail(ctx context.Context, tool, deckID string, err error) ai.ToolResult {
-	if refusal, ok := errors.AsType[*deckops.Refusal](err); ok {
+	if refusal, ok := errors.AsType[*deckops.RefusalError](err); ok {
 		if refusal.Locked {
 			r.locked = r.deckName(ctx, deckID)
 			r.stop = true
@@ -539,7 +539,7 @@ func (a *Agent) Execute(ctx context.Context, userID uuid.UUID, p domain.PendingA
 	case domain.ActionDeleteCards:
 		applied, err := a.decks.DeleteCards(ctx, userID, p.DeckID, p.CardIDs)
 		if err != nil {
-			if refusal, ok := errors.AsType[*deckops.Refusal](err); ok && !refusal.Locked {
+			if refusal, ok := errors.AsType[*deckops.RefusalError](err); ok && !refusal.Locked {
 				return usecase.ActResult{Kind: usecase.ResultQuestion, Text: "Набір змінився, поки ви підтверджували. Напишіть ще раз, що видалити."}, nil
 			}
 
@@ -563,6 +563,7 @@ func (a *Agent) Describe(ctx context.Context, kind domain.ReportKind, text strin
 	}
 
 	fmt.Fprintf(&b, "user: %s\n", text)
+
 	var what string
 
 	switch kind {

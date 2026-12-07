@@ -22,6 +22,7 @@ var defaults = map[string]string{
 
 type Config struct {
 	service.Base
+
 	GRPC         grpcx.ServerConfig     `envPrefix:"GRPC_"`
 	Agent        AgentConfig            `envPrefix:"AUTH_"`
 	Concierge    conciergeconfig.Config `envPrefix:"CONCIERGE_"`

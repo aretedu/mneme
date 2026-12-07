@@ -172,7 +172,7 @@ func track[In, Out any](m *Module, name string, h handler[In, Out]) mcp.ToolHand
 		out, err := h(ctx, user, header.Get(m.opts.ScopeHeader) == "write", in)
 
 		outcome := "ok"
-		if refusal, ok := errors.AsType[*Refusal](err); ok {
+		if refusal, ok := errors.AsType[*RefusalError](err); ok {
 			outcome = "refused"
 			err = errors.New(refusal.Message)
 		} else if errors.Is(err, ErrReadOnly) {

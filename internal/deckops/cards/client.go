@@ -32,13 +32,13 @@ func refusal(err error) error {
 
 	switch st.Code() {
 	case codes.NotFound:
-		return &deckops.Refusal{Message: "deck not found; call list_decks to see the user's decks"}
+		return &deckops.RefusalError{Message: "deck not found; call list_decks to see the user's decks"}
 	case codes.FailedPrecondition:
-		return &deckops.Refusal{Message: st.Message(), Locked: true}
+		return &deckops.RefusalError{Message: st.Message(), Locked: true}
 	case codes.InvalidArgument, codes.ResourceExhausted:
-		return &deckops.Refusal{Message: st.Message()}
+		return &deckops.RefusalError{Message: st.Message()}
 	case codes.Aborted:
-		return &deckops.Refusal{Message: "the deck changed since it was read; call get_deck again and redo the edit", Stale: true}
+		return &deckops.RefusalError{Message: "the deck changed since it was read; call get_deck again and redo the edit", Stale: true}
 	default:
 		return fmt.Errorf("cards: %w", err)
 	}

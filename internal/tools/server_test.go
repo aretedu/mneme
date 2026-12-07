@@ -49,7 +49,7 @@ func (f *fakeCards) GetDocument(_ context.Context, u uuid.UUID, deckID string) (
 	defer f.mu.Unlock()
 
 	if u != user || deckID != "d1" {
-		return tools.Document{}, &tools.Refusal{Message: "deck not found"}
+		return tools.Document{}, &tools.RefusalError{Message: "deck not found"}
 	}
 
 	raw, _ := json.Marshal(f.doc)
@@ -65,7 +65,7 @@ func (f *fakeCards) Import(_ context.Context, _ uuid.UUID, raw, deckID, name str
 	return tools.Imported{DeckID: "new", Cards: 1, Created: deckID == ""}, nil
 }
 
-func (f *fakeCards) Apply(_ context.Context, _ uuid.UUID, deckID, raw, version string, dryRun bool) (tools.Plan, tools.Document, error) {
+func (f *fakeCards) Apply(_ context.Context, _ uuid.UUID, deckID, raw, version string, _ bool) (tools.Plan, tools.Document, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -73,11 +73,11 @@ func (f *fakeCards) Apply(_ context.Context, _ uuid.UUID, deckID, raw, version s
 		f.stale--
 		f.version = `"v2"`
 
-		return tools.Plan{}, tools.Document{}, &tools.Refusal{Message: "stale", Stale: true}
+		return tools.Plan{}, tools.Document{}, &tools.RefusalError{Message: "stale", Stale: true}
 	}
 
 	if version != f.version {
-		return tools.Plan{}, tools.Document{}, &tools.Refusal{Message: "stale", Stale: true}
+		return tools.Plan{}, tools.Document{}, &tools.RefusalError{Message: "stale", Stale: true}
 	}
 
 	f.applied = append(f.applied, raw)

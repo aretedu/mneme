@@ -34,7 +34,7 @@ func (f *fakeDecks) ListDecks(context.Context, uuid.UUID) ([]deckops.Deck, error
 
 func (f *fakeDecks) GetDeck(_ context.Context, _ uuid.UUID, deckID string) (deckops.View, error) {
 	if deckID != "d1" {
-		return deckops.View{}, &deckops.Refusal{Message: "deck not found"}
+		return deckops.View{}, &deckops.RefusalError{Message: "deck not found"}
 	}
 
 	cards := f.cards
@@ -58,7 +58,7 @@ func (f *fakeDecks) AddCards(_ context.Context, _ uuid.UUID, _ string, cards []m
 	}
 
 	if f.locked {
-		return deckops.Created{}, &deckops.Refusal{Message: "locked", Locked: true}
+		return deckops.Created{}, &deckops.RefusalError{Message: "locked", Locked: true}
 	}
 
 	f.added = append(f.added, cards...)
