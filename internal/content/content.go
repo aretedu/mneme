@@ -1,6 +1,7 @@
 package content
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -328,7 +329,7 @@ func Equal(a, b Document) bool {
 	ja, errA := json.Marshal(a)
 	jb, errB := json.Marshal(b)
 
-	return errA == nil && errB == nil && string(ja) == string(jb)
+	return errA == nil && errB == nil && bytes.Equal(ja, jb)
 }
 
 func (d Document) MarshalJSON() ([]byte, error) {

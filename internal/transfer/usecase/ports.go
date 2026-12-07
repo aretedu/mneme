@@ -17,11 +17,11 @@ var (
 	ErrStorageFull = errors.New("your library is full: delete files you no longer need to free up space")
 )
 
-type ImageProblem struct {
+type ImageProblemError struct {
 	Message string
 }
 
-func (e *ImageProblem) Error() string {
+func (e *ImageProblemError) Error() string {
 	return e.Message
 }
 

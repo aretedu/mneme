@@ -171,7 +171,7 @@ var _ transfer.Images = transferImages{}
 func (t transferImages) Normalize(r io.Reader) (transfer.Picture, error) {
 	picture, err := t.processor.Normalize(r)
 	if imageErr, ok := errors.AsType[*cardsdomain.ImageError](err); ok {
-		return transfer.Picture{}, &transfer.ImageProblem{Message: imageErr.Message}
+		return transfer.Picture{}, &transfer.ImageProblemError{Message: imageErr.Message}
 	}
 
 	if err != nil {
@@ -184,7 +184,7 @@ func (t transferImages) Normalize(r io.Reader) (transfer.Picture, error) {
 func (t transferImages) OpenLibrary(ctx context.Context, userID, fileID uuid.UUID) (io.ReadCloser, error) {
 	body, err := t.files.Open(ctx, userID, fileID)
 	if errors.Is(err, cardsdomain.ErrImageNotFound) {
-		return nil, &transfer.ImageProblem{Message: "the file is not in your library"}
+		return nil, &transfer.ImageProblemError{Message: "the file is not in your library"}
 	}
 
 	return body, err
@@ -194,7 +194,7 @@ func (t transferImages) Download(ctx context.Context, url string) ([]byte, error
 	file, err := t.fetcher.Get(ctx, url, func(contentType string) bool { return strings.HasPrefix(contentType, "image/") })
 	for _, known := range []error{fetch.ErrURL, fetch.ErrBlocked, fetch.ErrTooLarge, fetch.ErrType, fetch.ErrUnreached} {
 		if errors.Is(err, known) {
-			return nil, &transfer.ImageProblem{Message: err.Error()}
+			return nil, &transfer.ImageProblemError{Message: err.Error()}
 		}
 	}
 

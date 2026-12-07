@@ -43,7 +43,7 @@ func (f FSRS) Next(s State, grade Grade, now time.Time) State {
 		elapsed := now.Sub(s.ReviewedAt).Hours() / 24
 		switch {
 		case elapsed < 1:
-			s.Stability = s.Stability * math.Exp(f.W[17]*(g-3+f.W[18]))
+			s.Stability *= math.Exp(f.W[17] * (g - 3 + f.W[18]))
 		case grade == GradeAgain:
 			s.Stability = f.forgetStability(s.Difficulty, s.Stability, f.Retrievability(elapsed, s.Stability))
 		default:

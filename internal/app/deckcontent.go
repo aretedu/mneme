@@ -19,6 +19,7 @@ const maxDeckContent = 1000
 
 type deckContent struct {
 	cardsv1.UnimplementedDeckContentServiceServer
+
 	decks *decks.Module
 	cards *cards.Module
 }

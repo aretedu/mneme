@@ -75,6 +75,7 @@ type pendingImage struct {
 
 type pendingChanges struct {
 	Changes
+
 	images []pendingImage
 }
 

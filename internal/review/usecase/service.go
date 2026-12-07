@@ -127,7 +127,7 @@ func (s *Service) Queue(ctx context.Context, userID uuid.UUID, query QueueQuery)
 		fresh = fresh[:min(len(fresh), max(0, s.opts.NewPerDay-introduced))]
 	}
 
-	items := append(due, fresh...)
+	items := slices.Concat(due, fresh)
 	span.SetAttributes(
 		attribute.Int("mneme.queue.due", len(due)),
 		attribute.Int("mneme.queue.new", len(fresh)),

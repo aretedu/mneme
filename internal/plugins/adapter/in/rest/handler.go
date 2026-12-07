@@ -14,6 +14,7 @@ import (
 
 type Listed struct {
 	domain.Manifest
+
 	Installed bool `json:"installed"`
 }
 

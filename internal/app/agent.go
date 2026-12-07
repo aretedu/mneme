@@ -27,6 +27,7 @@ type deckCounter interface {
 
 type agentServer struct {
 	cardsv1.UnimplementedAgentServiceServer
+
 	decks    *decks.Module
 	cards    deckCounter
 	transfer *transfer.Module

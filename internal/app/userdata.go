@@ -25,6 +25,7 @@ type pluginForgetter interface {
 
 type userData struct {
 	cardsv1.UnimplementedUserDataServiceServer
+
 	decks   deckRemover
 	cards   cardCounter
 	plugins pluginForgetter

@@ -146,8 +146,8 @@ func TestImportReportsImageProblemsPerCard(t *testing.T) {
 	f := newFixture(t, 1)
 	file := uuid.New()
 	f.images.EXPECT().Download(mock.Anything, "https://example.com/evil.svg").Return([]byte("<svg onload=alert(1)>"), nil).Once()
-	f.images.EXPECT().Normalize(mock.Anything).Return(usecase.Picture{}, &usecase.ImageProblem{Message: "unsupported image format"}).Once()
-	f.images.EXPECT().OpenLibrary(mock.Anything, testUser, file).Return(nil, &usecase.ImageProblem{Message: "the file is not in your library"}).Once()
+	f.images.EXPECT().Normalize(mock.Anything).Return(usecase.Picture{}, &usecase.ImageProblemError{Message: "unsupported image format"}).Once()
+	f.images.EXPECT().OpenLibrary(mock.Anything, testUser, file).Return(nil, &usecase.ImageProblemError{Message: "the file is not in your library"}).Once()
 
 	_, err := f.svc.Import(context.Background(), testUser, deckJSON(`
 		{"question":"1","answer":"a","image":"https://example.com/evil.svg"},

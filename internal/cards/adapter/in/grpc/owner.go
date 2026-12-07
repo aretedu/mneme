@@ -18,6 +18,7 @@ type Releaser interface {
 
 type FileOwner struct {
 	drivev1.UnimplementedFileOwnerServiceServer
+
 	cards Releaser
 }
 

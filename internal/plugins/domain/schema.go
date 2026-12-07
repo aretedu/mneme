@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -115,13 +116,14 @@ func (m Manifest) CheckParams(params content.Params) (content.Params, error) {
 	out := content.Params{}
 
 	known := map[string]bool{}
+
 	for _, f := range m.Fields {
 		known[f.Name] = true
 
 		raw, present := params[f.Name]
 		if !present || raw == nil {
 			if f.Required {
-				problems = append(problems, fmt.Sprintf("%s is required", f.Name))
+				problems = append(problems, f.Name+" is required")
 			} else if f.Default != nil {
 				out[f.Name] = f.Default
 			}
@@ -167,11 +169,11 @@ func (f Field) check(raw any) (any, error) {
 	case TypeString, TypeText:
 		s, ok := raw.(string)
 		if !ok {
-			return nil, fmt.Errorf("must be a string")
+			return nil, errors.New("must be a string")
 		}
 
 		if !utf8.ValidString(s) || strings.ContainsRune(s, 0) {
-			return nil, fmt.Errorf("is not valid text")
+			return nil, errors.New("is not valid text")
 		}
 
 		s = strings.ReplaceAll(s, "\r", "")
@@ -180,11 +182,11 @@ func (f Field) check(raw any) (any, error) {
 		}
 
 		if f.Type == TypeString && strings.Contains(s, "\n") {
-			return nil, fmt.Errorf("must be one line")
+			return nil, errors.New("must be one line")
 		}
 
 		if f.Required && strings.TrimSpace(s) == "" {
-			return nil, fmt.Errorf("is required")
+			return nil, errors.New("is required")
 		}
 
 		if f.MaxLength > 0 && utf8.RuneCountInString(s) > f.MaxLength {
@@ -192,7 +194,7 @@ func (f Field) check(raw any) (any, error) {
 		}
 
 		if f.pattern != nil && s != "" && !f.pattern.MatchString(s) {
-			return nil, fmt.Errorf("has a wrong format")
+			return nil, errors.New("has a wrong format")
 		}
 
 		return s, nil
@@ -205,22 +207,22 @@ func (f Field) check(raw any) (any, error) {
 		}
 
 		if !ok || math.IsNaN(n) || math.IsInf(n, 0) {
-			return nil, fmt.Errorf("must be a number")
+			return nil, errors.New("must be a number")
 		}
 
 		if f.Type == TypeInteger && n != math.Trunc(n) {
-			return nil, fmt.Errorf("must be a whole number")
+			return nil, errors.New("must be a whole number")
 		}
 
 		if f.Min != nil && n < *f.Min || f.Max != nil && n > *f.Max {
-			return nil, fmt.Errorf("is out of range")
+			return nil, errors.New("is out of range")
 		}
 
 		return n, nil
 	case TypeBoolean:
 		b, ok := raw.(bool)
 		if !ok {
-			return nil, fmt.Errorf("must be true or false")
+			return nil, errors.New("must be true or false")
 		}
 
 		return b, nil
@@ -233,7 +235,7 @@ func (f Field) check(raw any) (any, error) {
 		return s, nil
 	}
 
-	return nil, fmt.Errorf("has an unknown type")
+	return nil, errors.New("has an unknown type")
 }
 
 func String(params content.Params, name string) string {

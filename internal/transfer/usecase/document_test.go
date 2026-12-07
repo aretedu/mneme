@@ -17,6 +17,7 @@ import (
 
 type docFixture struct {
 	fixture
+
 	deck  usecase.Deck
 	keep  usecase.Card
 	edit  usecase.Card

@@ -80,6 +80,7 @@ type cardResponse struct {
 
 type detailResponse struct {
 	summaryResponse
+
 	CardList  []cardResponse `json:"cardList"`
 	Truncated bool           `json:"truncated"`
 }

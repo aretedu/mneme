@@ -181,7 +181,7 @@ func (s *Service) resolve(ctx context.Context, userID uuid.UUID, refs []format.I
 		r, ok := done[ref]
 		if !ok {
 			picture, err := s.picture(ctx, userID, ref)
-			if problem, ok := errors.AsType[*ImageProblem](err); ok {
+			if problem, ok := errors.AsType[*ImageProblemError](err); ok {
 				r = result{problem: fmt.Sprintf("image %s: %s", ref.String(), problem.Message)}
 			} else if err != nil {
 				return nil, fmt.Errorf("resolve image: %w", err)
