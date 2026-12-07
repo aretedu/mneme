@@ -51,30 +51,36 @@ func TestSubscriptionRoundTrip(t *testing.T) {
 func TestClaimDueSkipsLockedRows(t *testing.T) {
 	r := repo(t)
 	ctx := context.Background()
+
 	for range 3 {
 		s := domain.Activate(nil, uuid.NewV7(), domain.Pro, domain.Month, domain.Calendar{}, now)
 		s.NextAttemptAt = now.Add(-time.Minute)
 		require.NoError(t, r.InTx(ctx, func(tx usecase.Tx) error { return tx.SaveSubscription(ctx, s) }))
 	}
+
 	later := domain.Activate(nil, uuid.NewV7(), domain.Pro, domain.Month, domain.Calendar{}, now)
 	require.NoError(t, r.InTx(ctx, func(tx usecase.Tx) error { return tx.SaveSubscription(ctx, later) }))
 
 	hold := make(chan struct{})
 	held := make(chan int)
+
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		_ = r.InTx(ctx, func(tx usecase.Tx) error {
 			subs, err := tx.ClaimDue(ctx, now, 2)
 			held <- len(subs)
 			<-hold
+
 			return err
 		})
 	})
 	assert.Equal(t, 2, <-held)
+
 	var second []domain.Subscription
 	require.NoError(t, r.InTx(ctx, func(tx usecase.Tx) error {
 		var err error
 		second, err = tx.ClaimDue(ctx, now, 10)
+
 		return err
 	}))
 	close(hold)
@@ -88,31 +94,41 @@ func TestCheckoutsPaymentsAndDelete(t *testing.T) {
 	user := uuid.NewV7()
 	usd := func(n int64) domain.Money { return domain.Money{Amount: n, Currency: "USD"} }
 
-	c := domain.Checkout{ID: uuid.NewV7(), UserID: user, Plan: domain.Pro, Period: domain.Year, Price: usd(5000), Credit: 40, Amount: usd(4960),
-		Status: domain.CheckoutOpen, Provider: "fake", ProviderRef: "cs", URL: "/billing/fake-checkout/x", CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
+	c := domain.Checkout{
+		ID: uuid.NewV7(), UserID: user, Plan: domain.Pro, Period: domain.Year, Price: usd(5000), Credit: 40, Amount: usd(4960),
+		Status: domain.CheckoutOpen, Provider: "fake", ProviderRef: "cs", URL: "/billing/fake-checkout/x", CreatedAt: now, ExpiresAt: now.Add(time.Hour),
+	}
 	require.NoError(t, r.InsertCheckout(ctx, c))
 	_, err := r.Checkout(ctx, uuid.NewV7(), c.ID)
 	require.ErrorIs(t, err, domain.ErrNotFound)
 
 	checkoutID := c.ID
-	pending := domain.Payment{ID: uuid.NewV7(), UserID: user, Kind: domain.PaymentRenewal, Plan: domain.Pro, Period: domain.Year, Amount: usd(5000),
-		Status: domain.PaymentPending, Provider: "fake", CreatedAt: now.Add(-2 * time.Hour)}
+	pending := domain.Payment{
+		ID: uuid.NewV7(), UserID: user, Kind: domain.PaymentRenewal, Plan: domain.Pro, Period: domain.Year, Amount: usd(5000),
+		Status: domain.PaymentPending, Provider: "fake", CreatedAt: now.Add(-2 * time.Hour),
+	}
 	require.NoError(t, r.InTx(ctx, func(tx usecase.Tx) error {
 		locked, err := tx.LockCheckout(ctx, c.ID)
 		if err != nil {
 			return err
 		}
+
 		locked.Status, locked.CompletedAt = domain.CheckoutPaid, &now
 		if err := tx.SaveCheckout(ctx, locked); err != nil {
 			return err
 		}
-		if err := tx.InsertPayment(ctx, domain.Payment{ID: uuid.NewV7(), UserID: user, Kind: domain.PaymentCheckout, Plan: domain.Pro, Period: domain.Year,
-			Amount: usd(4960), Status: domain.PaymentSucceeded, Provider: "fake", ProviderRef: "ch", CheckoutID: &checkoutID, CreatedAt: now, SettledAt: &now}); err != nil {
+
+		if err := tx.InsertPayment(ctx, domain.Payment{
+			ID: uuid.NewV7(), UserID: user, Kind: domain.PaymentCheckout, Plan: domain.Pro, Period: domain.Year,
+			Amount: usd(4960), Status: domain.PaymentSucceeded, Provider: "fake", ProviderRef: "ch", CheckoutID: &checkoutID, CreatedAt: now, SettledAt: &now,
+		}); err != nil {
 			return err
 		}
+
 		if err := tx.InsertPayment(ctx, pending); err != nil {
 			return err
 		}
+
 		return tx.SaveMethod(ctx, domain.Method{UserID: user, Provider: "fake", Token: "fake_pm_4242_x", Label: "Visa •••• 4242", CreatedAt: now})
 	}))
 

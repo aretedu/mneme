@@ -29,15 +29,19 @@ func New(cfg config.Config, db postgres.Querier) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
+
 	provider, err := fakepay.New(cfg.FakeSecret)
 	if err != nil {
 		return nil, err
 	}
+
 	m, err := NewWith(cfg, postgres.NewRepository(db), provider, time.Now)
 	if err != nil {
 		return nil, err
 	}
+
 	m.simulator = fakepay.NewSimulator(provider, m.service)
+
 	return m, nil
 }
 
@@ -46,6 +50,7 @@ func NewWith(cfg config.Config, repo usecase.Repository, provider usecase.Provid
 	if err != nil {
 		return nil, fmt.Errorf("subscriptions config: %w", err)
 	}
+
 	service := usecase.NewService(usecase.Settings{
 		Catalog:       catalog,
 		Calendar:      domain.Calendar{Month: cfg.MonthLength},
@@ -56,11 +61,13 @@ func NewWith(cfg config.Config, repo usecase.Repository, provider usecase.Provid
 		RenewalBatch:  cfg.RenewalBatch,
 		RenewalPeriod: cfg.RenewalInterval,
 	}, repo, provider, clock)
+
 	return &Module{service: service, rest: rest.NewHandler(service)}, nil
 }
 
 func (m *Module) Routes(signedIn rest.Router) {
 	m.rest.Routes(signedIn)
+
 	if m.simulator != nil {
 		m.simulator.Routes(signedIn)
 	}

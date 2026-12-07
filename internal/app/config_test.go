@@ -48,6 +48,7 @@ func TestInvalid(t *testing.T) {
 			for k, v := range env {
 				e[k] = v
 			}
+
 			_, err := LoadConfig(e)
 			require.Error(t, err)
 		})

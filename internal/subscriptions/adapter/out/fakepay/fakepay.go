@@ -44,6 +44,7 @@ func cardFor(number string) (Card, bool) {
 			return c, true
 		}
 	}
+
 	return Card{}, false
 }
 
@@ -53,6 +54,7 @@ func lookupLast4(last4 string) Card {
 			return c
 		}
 	}
+
 	return Card{}
 }
 
@@ -68,6 +70,7 @@ func New(secret string) (*Provider, error) {
 	if len(secret) < 16 {
 		return nil, errors.New("fake provider secret must have at least 16 characters")
 	}
+
 	return &Provider{secret: []byte(secret), charges: map[uuid.UUID]usecase.ChargeResult{}}, nil
 }
 
@@ -82,18 +85,23 @@ func (p *Provider) CreateCheckout(_ context.Context, req usecase.CheckoutRequest
 func (p *Provider) Charge(_ context.Context, req usecase.ChargeRequest) (usecase.ChargeResult, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+
 	if res, ok := p.charges[req.PaymentID]; ok {
 		return res, nil
 	}
+
 	last4, ok := strings.CutPrefix(req.Token, tokenPrefix)
 	if !ok || len(last4) < 4 {
 		return usecase.ChargeResult{}, fmt.Errorf("unknown fake payment method %q", req.Token)
 	}
+
 	res := usecase.ChargeResult{Ref: "fake_ch_" + random(), Status: usecase.ChargeSucceeded}
 	if failure := lookupLast4(last4[:4]).Renewal; failure != "" {
 		res.Status, res.Failure = usecase.ChargeFailed, failure
 	}
+
 	p.charges[req.PaymentID] = res
+
 	return res, nil
 }
 
@@ -120,16 +128,20 @@ func (p *Provider) ParseWebhook(header http.Header, body []byte) (usecase.Event,
 	if err != nil || !hmac.Equal(got, p.sign(body)) {
 		return usecase.Event{}, errors.New("bad webhook signature")
 	}
+
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
+
 	var in payload
 	if err := dec.Decode(&in); err != nil {
 		return usecase.Event{}, fmt.Errorf("decode webhook: %w", err)
 	}
+
 	event := usecase.Event{Kind: usecase.EventKind(in.Type), CheckoutID: in.CheckoutID, PaymentID: in.PaymentID, Ref: in.Ref, Failure: in.Failure}
 	if in.Method != nil {
 		event.MethodToken, event.MethodLabel = in.Method.Token, in.Method.Label
 	}
+
 	return event, nil
 }
 
@@ -140,6 +152,7 @@ func (p *Provider) Sign(body []byte) string {
 func (p *Provider) sign(body []byte) []byte {
 	mac := hmac.New(sha256.New, p.secret)
 	mac.Write(body)
+
 	return mac.Sum(nil)
 }
 
@@ -148,7 +161,9 @@ func (p *Provider) pay(checkoutID uuid.UUID, number string) payload {
 	if known && card.Checkout != "" {
 		return payload{Type: string(usecase.EventCheckoutFailed), CheckoutID: checkoutID, Ref: "fake_cs_" + checkoutID.String(), Failure: card.Checkout}
 	}
+
 	last4 := number[len(number)-4:]
+
 	return payload{
 		Type:       string(usecase.EventCheckoutPaid),
 		CheckoutID: checkoutID,
@@ -160,6 +175,7 @@ func (p *Provider) pay(checkoutID uuid.UUID, number string) payload {
 func random() string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
+
 	return hex.EncodeToString(b)
 }
 
@@ -167,19 +183,24 @@ func validNumber(number string) bool {
 	if len(number) < 12 || len(number) > 19 {
 		return false
 	}
+
 	sum := 0
+
 	for i := range len(number) {
 		d := int(number[len(number)-1-i] - '0')
 		if d < 0 || d > 9 {
 			return false
 		}
+
 		if i%2 == 1 {
 			d *= 2
 			if d > 9 {
 				d -= 9
 			}
 		}
+
 		sum += d
 	}
+
 	return sum%10 == 0
 }

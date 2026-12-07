@@ -40,8 +40,10 @@ func (c Config) Catalog() (domain.Catalog, error) {
 		if id != domain.Free {
 			out.Prices = map[domain.Period]int64{domain.Month: p.PriceMonth, domain.Year: p.PriceYear}
 		}
+
 		return out
 	}
+
 	return domain.NewCatalog(c.Currency, []domain.Plan{plan(domain.Free, c.Free), plan(domain.Plus, c.Plus), plan(domain.Pro, c.Pro)})
 }
 
@@ -50,6 +52,7 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.DatabaseURL) == "" {
 		errs = append(errs, errors.New("database url is required"))
 	}
+
 	switch c.Provider {
 	case "fake":
 		if len(c.FakeSecret) < 16 {
@@ -58,32 +61,41 @@ func (c Config) Validate() error {
 	default:
 		errs = append(errs, fmt.Errorf("unknown payment provider %q", c.Provider))
 	}
+
 	if u, err := url.Parse(c.ReturnURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		errs = append(errs, errors.New("return url must be an absolute http(s) url"))
 	}
+
 	if c.Free.PriceMonth != 0 || c.Free.PriceYear != 0 {
 		errs = append(errs, errors.New("the free plan has no prices"))
 	}
+
 	if _, err := c.Catalog(); err != nil {
 		errs = append(errs, err)
 	}
+
 	if c.MonthLength < 0 {
 		errs = append(errs, errors.New("month length must not be negative"))
 	}
+
 	for _, d := range c.RetryDelays {
 		if d <= 0 {
 			errs = append(errs, errors.New("retry delays must be positive"))
 			break
 		}
 	}
+
 	if c.CheckoutTTL <= 0 || c.PendingAfter <= 0 || c.RenewalInterval <= 0 {
 		errs = append(errs, errors.New("checkout ttl, pending after and renewal interval must be positive"))
 	}
+
 	if c.RenewalBatch <= 0 {
 		errs = append(errs, errors.New("renewal batch must be positive"))
 	}
+
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("subscriptions config: %w", err)
 	}
+
 	return nil
 }

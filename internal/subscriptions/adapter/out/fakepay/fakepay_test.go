@@ -29,6 +29,7 @@ func (b *billing) Checkout(_ context.Context, userID, id uuid.UUID) (domain.Chec
 	if id != b.checkout.ID || userID != b.checkout.UserID {
 		return domain.Checkout{}, domain.ErrNotFound
 	}
+
 	return b.checkout, nil
 }
 
@@ -37,10 +38,12 @@ func (b *billing) HandleWebhook(_ context.Context, provider string, header http.
 	if err != nil {
 		return err
 	}
+
 	b.events = append(b.events, event)
 	if event.Kind == usecase.EventCheckoutPaid {
 		b.checkout.Status = domain.CheckoutPaid
 	}
+
 	return nil
 }
 
@@ -59,6 +62,7 @@ func setup(t *testing.T) (*billing, http.Handler) {
 	}}
 	mux := http.NewServeMux()
 	fakepay.NewSimulator(p, b).Routes(mux)
+
 	return b, mux
 }
 
@@ -68,6 +72,7 @@ func do(h http.Handler, user uuid.UUID, method, path, body string) *httptest.Res
 	req = req.WithContext(auth.WithUserID(req.Context(), user))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
+
 	return rec
 }
 

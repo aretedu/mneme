@@ -24,6 +24,7 @@ func catalog(t *testing.T) domain.Catalog {
 		{ID: domain.Pro, Limits: domain.Limits{StorageBytes: 10240, AIDailyMicros: 100000}, Prices: map[domain.Period]int64{domain.Month: 500, domain.Year: 5000}},
 	})
 	require.NoError(t, err)
+
 	return c
 }
 
@@ -69,6 +70,7 @@ func TestQuote(t *testing.T) {
 		{name: "past due pays full price for any plan", sub: func() *domain.Subscription {
 			s := active(domain.Pro, domain.Month)
 			s.Status = domain.PastDue
+
 			return s
 		}(), plan: domain.Pro, period: domain.Month, at: t0, amount: 500},
 	}
@@ -79,6 +81,7 @@ func TestQuote(t *testing.T) {
 				require.ErrorIs(t, err, tt.err)
 				return
 			}
+
 			require.NoError(t, err)
 			assert.Equal(t, tt.amount, q.Amount.Amount)
 			assert.Equal(t, tt.credit, q.Credit)

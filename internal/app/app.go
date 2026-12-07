@@ -24,11 +24,13 @@ func load() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &cfg, nil
 }
 
 func summary(cfg *Config) []any {
 	s := cfg.Subscriptions
+
 	return []any{
 		"grpc_addr", cfg.GRPC.Addr,
 		"provider", s.Provider,
@@ -43,10 +45,12 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err != nil {
 		return service.App{}, err
 	}
+
 	module, err := subscriptions.New(cfg.Subscriptions, pool)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init subscriptions module: %w", err)
 	}
+
 	slog.InfoContext(ctx, "modules ready", "modules", []string{"subscriptions"})
 
 	mux := http.NewServeMux()
@@ -56,5 +60,6 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	srv := grpcx.NewServer()
 	module.RegisterGRPC(srv)
 	healthpb.RegisterHealthServer(srv, health.NewServer())
+
 	return service.App{HTTP: service.Handler(mux), GRPC: srv, GRPCConfig: cfg.GRPC, Workers: []func(context.Context) error{module.Run}}, nil
 }

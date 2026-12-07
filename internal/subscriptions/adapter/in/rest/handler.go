@@ -72,14 +72,17 @@ type plansResponse struct {
 
 func (h *Handler) plans(w http.ResponseWriter, _ *http.Request) error {
 	catalog := h.billing.Catalog()
+
 	out := plansResponse{Currency: catalog.Currency(), Provider: h.billing.ProviderName(), Plans: []planResponse{}}
 	for _, p := range catalog.Plans() {
 		prices := map[string]int64{}
 		for period, amount := range p.Prices {
 			prices[string(period)] = amount
 		}
+
 		out.Plans = append(out.Plans, planResponse{ID: string(p.ID), Limits: toLimits(p.Limits), Prices: prices})
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, out)
 }
 
@@ -121,21 +124,26 @@ func (h *Handler) subscription(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	o, err := h.billing.Overview(r.Context(), userID)
 	if err != nil {
 		return err
 	}
+
 	out := overviewResponse{Plan: string(o.Entitlements.Plan), Limits: toLimits(o.Entitlements.Limits)}
 	if o.Method != nil {
 		out.Method = &o.Method.Label
 	}
+
 	if p := o.LastPayment; p != nil {
 		paid := p.CreatedAt
 		if p.SettledAt != nil {
 			paid = *p.SettledAt
 		}
+
 		out.LastPayment = &lastPaymentResponse{Plan: string(p.Plan), Period: string(p.Period), Amount: p.Amount.Amount, Currency: p.Amount.Currency, PaidAt: paid}
 	}
+
 	if s := o.Subscription; s != nil {
 		sub := &subscriptionResponse{
 			Plan:              string(s.Plan),
@@ -149,12 +157,15 @@ func (h *Handler) subscription(w http.ResponseWriter, r *http.Request) error {
 		if s.NextPlan != "" {
 			sub.Next = &nextResponse{Plan: string(s.NextPlan), Period: string(s.NextPeriod)}
 		}
+
 		if s.Status == domain.PastDue {
 			retry := s.NextAttemptAt
 			sub.RetryAt = &retry
 		}
+
 		out.Subscription = sub
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, out)
 }
 
@@ -168,10 +179,13 @@ func (p planRequest) parse() (domain.PlanID, domain.Period, error) {
 	if err != nil {
 		return "", "", err
 	}
+
 	if plan == domain.Free {
 		return plan, domain.Month, nil
 	}
+
 	period, err := domain.ParsePeriod(p.Period)
+
 	return plan, period, err
 }
 
@@ -187,10 +201,12 @@ func (h *Handler) quote(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	q, err := h.billing.Quote(r.Context(), userID, plan, period)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, quoteResponse{Price: q.Price.Amount, Credit: q.Credit, Amount: q.Amount.Amount, Currency: q.Amount.Currency})
 }
 
@@ -212,10 +228,12 @@ func (h *Handler) startCheckout(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	c, err := h.billing.StartCheckout(r.Context(), userID, plan, period)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusCreated, toCheckout(c))
 }
 
@@ -224,14 +242,17 @@ func (h *Handler) checkout(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return domain.ErrNotFound
 	}
+
 	c, err := h.billing.Checkout(r.Context(), userID, id)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, toCheckout(c))
 }
 
@@ -240,9 +261,11 @@ func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	if err := h.billing.Cancel(r.Context(), userID); err != nil {
 		return err
 	}
+
 	return h.subscription(w, r)
 }
 
@@ -251,9 +274,11 @@ func (h *Handler) resume(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	if err := h.billing.Resume(r.Context(), userID); err != nil {
 		return err
 	}
+
 	return h.subscription(w, r)
 }
 
@@ -262,9 +287,11 @@ func (h *Handler) schedule(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	if err := h.billing.Schedule(r.Context(), userID, plan, period); err != nil {
 		return err
 	}
+
 	return h.subscription(w, r)
 }
 
@@ -286,18 +313,23 @@ func (h *Handler) payments(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	limit := defaultPayments
+
 	if raw := r.URL.Query().Get("limit"); raw != "" {
 		n, err := strconv.Atoi(raw)
 		if err != nil || n < 1 || n > maxPayments {
 			return httpx.NewError(http.StatusBadRequest, "limit must be 1-100")
 		}
+
 		limit = n
 	}
+
 	list, err := h.billing.Payments(r.Context(), userID, limit)
 	if err != nil {
 		return err
 	}
+
 	out := make([]paymentResponse, 0, len(list))
 	for _, p := range list {
 		out = append(out, paymentResponse{
@@ -306,6 +338,7 @@ func (h *Handler) payments(w http.ResponseWriter, r *http.Request) error {
 			Failure: p.Failure, CreatedAt: p.CreatedAt, SettledAt: p.SettledAt,
 		})
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"payments": out})
 }
 
@@ -314,10 +347,13 @@ func (h *Handler) webhook(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusRequestEntityTooLarge, "webhook body is too large")
 	}
+
 	if err := h.billing.HandleWebhook(r.Context(), r.PathValue("provider"), r.Header, body); err != nil {
 		return err
 	}
+
 	httpx.NoContent(w)
+
 	return nil
 }
 
@@ -326,11 +362,14 @@ func (h *Handler) planInput(w http.ResponseWriter, r *http.Request) (uuid.UUID, 
 	if err != nil {
 		return uuid.UUID{}, "", "", err
 	}
+
 	req, err := httpx.DecodeJSON[planRequest](w, r, maxBody)
 	if err != nil {
 		return uuid.UUID{}, "", "", err
 	}
+
 	plan, period, err := req.parse()
+
 	return userID, plan, period, err
 }
 
@@ -356,5 +395,6 @@ func mapError(err error) *httpx.Error {
 		errors.Is(err, domain.ErrNoSubscription), errors.Is(err, domain.ErrNotCancelled):
 		return httpx.NewError(http.StatusConflict, err.Error())
 	}
+
 	return nil
 }

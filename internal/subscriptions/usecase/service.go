@@ -62,15 +62,18 @@ func (s *Service) Entitlements(ctx context.Context, userID uuid.UUID) (Entitleme
 	if err != nil {
 		return Entitlements{}, err
 	}
+
 	return s.entitlements(sub), nil
 }
 
 func (s *Service) entitlements(sub *domain.Subscription) Entitlements {
 	id := domain.EffectivePlan(sub)
+
 	plan, ok := s.settings.Catalog.Plan(id)
 	if !ok {
 		plan, _ = s.settings.Catalog.Plan(domain.Free)
 	}
+
 	return Entitlements{Plan: plan.ID, Limits: plan.Limits}
 }
 
@@ -86,17 +89,21 @@ func (s *Service) Overview(ctx context.Context, userID uuid.UUID) (Overview, err
 	if err != nil {
 		return Overview{}, err
 	}
+
 	method, err := s.repo.Method(ctx, userID)
 	if err != nil {
 		return Overview{}, err
 	}
+
 	last, err := s.repo.LastPaid(ctx, userID)
 	if err != nil {
 		return Overview{}, err
 	}
+
 	if !sub.Current() {
 		sub = nil
 	}
+
 	return Overview{Subscription: sub, Method: method, LastPayment: last, Entitlements: s.entitlements(sub)}, nil
 }
 
@@ -105,6 +112,7 @@ func (s *Service) Quote(ctx context.Context, userID uuid.UUID, plan domain.PlanI
 	if err != nil {
 		return domain.Quote{}, err
 	}
+
 	return domain.NewQuote(s.settings.Catalog, sub, plan, period, s.now())
 }
 
@@ -113,6 +121,7 @@ func (s *Service) StartCheckout(ctx context.Context, userID uuid.UUID, plan doma
 	if err != nil {
 		return domain.Checkout{}, err
 	}
+
 	now := s.now()
 	c := domain.Checkout{
 		ID:        uuid.NewV7(),
@@ -127,6 +136,7 @@ func (s *Service) StartCheckout(ctx context.Context, userID uuid.UUID, plan doma
 		CreatedAt: now,
 		ExpiresAt: now.Add(s.settings.CheckoutTTL),
 	}
+
 	session, err := s.provider.CreateCheckout(ctx, CheckoutRequest{
 		ID:          c.ID,
 		UserID:      userID,
@@ -138,11 +148,14 @@ func (s *Service) StartCheckout(ctx context.Context, userID uuid.UUID, plan doma
 	if err != nil {
 		return domain.Checkout{}, fmt.Errorf("create checkout at %s: %w", s.provider.Name(), err)
 	}
+
 	c.ProviderRef, c.URL = session.Ref, session.URL
 	if err := s.repo.InsertCheckout(ctx, c); err != nil {
 		return domain.Checkout{}, err
 	}
+
 	checkouts.Add(ctx, 1, metric.WithAttributes(attribute.String("plan", string(plan)), attribute.String("outcome", "started")))
+
 	return c, nil
 }
 
@@ -151,7 +164,9 @@ func (s *Service) Checkout(ctx context.Context, userID, id uuid.UUID) (domain.Ch
 	if err != nil {
 		return domain.Checkout{}, err
 	}
+
 	c.Status = c.EffectiveStatus(s.now())
+
 	return c, nil
 }
 
@@ -179,12 +194,15 @@ func (s *Service) change(ctx context.Context, userID uuid.UUID, fn func(*domain.
 		if err != nil {
 			return err
 		}
+
 		if !sub.Current() {
 			return domain.ErrNoSubscription
 		}
+
 		if err := fn(sub, s.now()); err != nil {
 			return err
 		}
+
 		return tx.SaveSubscription(ctx, *sub)
 	})
 }
@@ -193,10 +211,12 @@ func (s *Service) HandleWebhook(ctx context.Context, provider string, header htt
 	if provider != s.provider.Name() {
 		return fmt.Errorf("%w: unknown provider %q", domain.ErrInvalid, provider)
 	}
+
 	event, err := s.provider.ParseWebhook(header, body)
 	if err != nil {
 		return fmt.Errorf("%w: %w", domain.ErrInvalid, err)
 	}
+
 	return s.HandleEvent(ctx, event)
 }
 
@@ -211,27 +231,34 @@ func (s *Service) HandleEvent(ctx context.Context, event Event) error {
 	case EventChargeFailed:
 		return s.settle(ctx, event.PaymentID, ChargeResult{Ref: event.Ref, Status: ChargeFailed, Failure: event.Failure})
 	}
+
 	return fmt.Errorf("%w: unknown event %q", domain.ErrInvalid, event.Kind)
 }
 
 func (s *Service) checkoutPaid(ctx context.Context, event Event) error {
 	var plan domain.PlanID
+
 	err := s.repo.InTx(ctx, func(tx Tx) error {
 		c, err := tx.LockCheckout(ctx, event.CheckoutID)
 		if err != nil {
 			return err
 		}
+
 		if c.Status == domain.CheckoutPaid {
 			return nil
 		}
+
 		now := s.now()
+
 		sub, err := tx.LockSubscription(ctx, c.UserID)
 		if err != nil {
 			return err
 		}
+
 		if sub != nil && sub.RenewingPaymentID != nil {
 			slog.WarnContext(ctx, "checkout paid while a renewal is in flight", "user_id", c.UserID, "payment_id", *sub.RenewingPaymentID)
 		}
+
 		checkoutID := c.ID
 		if err := tx.InsertPayment(ctx, domain.Payment{
 			ID:          uuid.NewV7(),
@@ -249,24 +276,30 @@ func (s *Service) checkoutPaid(ctx context.Context, event Event) error {
 		}); err != nil {
 			return err
 		}
+
 		if event.MethodToken != "" {
 			if err := tx.SaveMethod(ctx, domain.Method{UserID: c.UserID, Provider: c.Provider, Token: event.MethodToken, Label: event.MethodLabel, CreatedAt: now}); err != nil {
 				return err
 			}
 		}
+
 		if err := tx.SaveSubscription(ctx, domain.Activate(sub, c.UserID, c.Plan, c.Period, s.settings.Calendar, now)); err != nil {
 			return err
 		}
+
 		c.Status, c.CompletedAt, c.Failure = domain.CheckoutPaid, &now, ""
 		if event.Ref != "" {
 			c.ProviderRef = event.Ref
 		}
+
 		plan = c.Plan
+
 		return tx.SaveCheckout(ctx, c)
 	})
 	if err == nil && plan != "" {
 		checkouts.Add(ctx, 1, metric.WithAttributes(attribute.String("plan", string(plan)), attribute.String("outcome", "paid")))
 	}
+
 	return err
 }
 
@@ -276,12 +309,15 @@ func (s *Service) checkoutFailed(ctx context.Context, event Event) error {
 		if err != nil {
 			return err
 		}
+
 		if c.Status != domain.CheckoutOpen {
 			return nil
 		}
+
 		now := s.now()
 		c.Status, c.CompletedAt, c.Failure = domain.CheckoutFailed, &now, event.Failure
 		checkouts.Add(ctx, 1, metric.WithAttributes(attribute.String("plan", string(c.Plan)), attribute.String("outcome", "failed")))
+
 		return tx.SaveCheckout(ctx, c)
 	})
 }
@@ -293,44 +329,55 @@ type renewal struct {
 
 func (s *Service) RenewDue(ctx context.Context) (int, error) {
 	var due []renewal
+
 	err := s.repo.InTx(ctx, func(tx Tx) error {
 		now := s.now()
+
 		subs, err := tx.ClaimDue(ctx, now, s.settings.RenewalBatch)
 		if err != nil {
 			return err
 		}
+
 		for _, sub := range subs {
 			r, err := s.beginRenewal(ctx, tx, sub, now)
 			if err != nil {
 				return err
 			}
+
 			if r != nil {
 				due = append(due, *r)
 			}
 		}
+
 		return nil
 	})
 	if err != nil {
 		return 0, err
 	}
+
 	stale, err := s.repo.StalePayments(ctx, s.now().Add(-s.settings.PendingAfter), s.settings.RenewalBatch)
 	if err != nil {
 		return 0, err
 	}
+
 	for _, p := range stale {
 		method, err := s.repo.Method(ctx, p.UserID)
 		if err != nil {
 			return 0, err
 		}
+
 		token := ""
 		if method != nil {
 			token = method.Token
 		}
+
 		due = append(due, renewal{payment: p, token: token})
 	}
+
 	for _, r := range due {
 		s.charge(ctx, r)
 	}
+
 	return len(due), nil
 }
 
@@ -338,16 +385,20 @@ func (s *Service) beginRenewal(ctx context.Context, tx Tx, sub domain.Subscripti
 	if !sub.BeginRenewal(now) {
 		return nil, tx.SaveSubscription(ctx, sub)
 	}
+
 	method, err := tx.Method(ctx, sub.UserID)
 	if err != nil {
 		return nil, err
 	}
+
 	price, err := s.settings.Catalog.Price(sub.Plan, sub.Period)
 	if method == nil || err != nil {
 		slog.WarnContext(ctx, "subscription ended without a way to renew", "user_id", sub.UserID, "has_method", method != nil, "err", err)
 		sub.End(now)
+
 		return nil, tx.SaveSubscription(ctx, sub)
 	}
+
 	p := domain.Payment{
 		ID:        uuid.NewV7(),
 		UserID:    sub.UserID,
@@ -362,17 +413,21 @@ func (s *Service) beginRenewal(ctx context.Context, tx Tx, sub domain.Subscripti
 	if err := tx.InsertPayment(ctx, p); err != nil {
 		return nil, err
 	}
+
 	sub.RenewingPaymentID = &p.ID
 	if err := tx.SaveSubscription(ctx, sub); err != nil {
 		return nil, err
 	}
+
 	return &renewal{payment: p, token: method.Token}, nil
 }
 
 func (s *Service) charge(ctx context.Context, r renewal) {
 	result := ChargeResult{Status: ChargeFailed, Failure: "no payment method"}
+
 	if r.token != "" {
 		var err error
+
 		result, err = s.provider.Charge(ctx, ChargeRequest{
 			PaymentID:   r.payment.ID,
 			UserID:      r.payment.UserID,
@@ -383,9 +438,11 @@ func (s *Service) charge(ctx context.Context, r renewal) {
 		if err != nil {
 			slog.ErrorContext(ctx, "renewal charge failed to reach the provider; it will be retried", "payment_id", r.payment.ID, "err", err)
 			renewals.Add(ctx, 1, metric.WithAttributes(attribute.String("outcome", "error")))
+
 			return
 		}
 	}
+
 	if err := s.settle(ctx, r.payment.ID, result); err != nil {
 		slog.ErrorContext(ctx, "settle renewal", "payment_id", r.payment.ID, "err", err)
 	}
@@ -396,43 +453,55 @@ func (s *Service) settle(ctx context.Context, paymentID uuid.UUID, result Charge
 		renewals.Add(ctx, 1, metric.WithAttributes(attribute.String("outcome", string(ChargePending))))
 		return nil
 	}
+
 	return s.repo.InTx(ctx, func(tx Tx) error {
 		p, err := tx.LockPayment(ctx, paymentID)
 		if err != nil {
 			return err
 		}
+
 		if p.Status != domain.PaymentPending {
 			return nil
 		}
+
 		now := s.now()
+
 		p.SettledAt = &now
 		if result.Ref != "" {
 			p.ProviderRef = result.Ref
 		}
+
 		if result.Status == ChargeSucceeded {
 			p.Status = domain.PaymentSucceeded
 		} else {
 			p.Status, p.Failure = domain.PaymentFailed, result.Failure
 		}
+
 		if err := tx.SavePayment(ctx, p); err != nil {
 			return err
 		}
+
 		renewals.Add(ctx, 1, metric.WithAttributes(attribute.String("outcome", string(p.Status))))
+
 		sub, err := tx.LockSubscription(ctx, p.UserID)
 		if err != nil {
 			return err
 		}
+
 		if sub == nil || sub.RenewingPaymentID == nil || *sub.RenewingPaymentID != p.ID {
 			if p.Status == domain.PaymentSucceeded {
 				slog.WarnContext(ctx, "renewal succeeded for a subscription that moved on; refund it by hand", "payment_id", p.ID, "user_id", p.UserID)
 			}
+
 			return nil
 		}
+
 		if p.Status == domain.PaymentSucceeded {
 			sub.Renewed(s.settings.Calendar, now)
 		} else {
 			sub.RenewalFailed(s.settings.RetryDelays, now)
 		}
+
 		return tx.SaveSubscription(ctx, *sub)
 	})
 }
@@ -440,15 +509,18 @@ func (s *Service) settle(ctx context.Context, paymentID uuid.UUID, result Charge
 func (s *Service) Run(ctx context.Context) error {
 	ticker := time.NewTicker(s.settings.RenewalPeriod)
 	defer ticker.Stop()
+
 	for {
 		if n, err := s.RenewDue(ctx); err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
+
 			slog.ErrorContext(ctx, "renew due subscriptions", "err", err)
 		} else if n > 0 {
 			slog.InfoContext(ctx, "renewals processed", "count", n)
 		}
+
 		select {
 		case <-ctx.Done():
 			return nil
@@ -463,21 +535,27 @@ func (s *Service) EndPeriodNow(ctx context.Context, userID uuid.UUID) error {
 		if err != nil {
 			return err
 		}
+
 		if !sub.Current() {
 			return domain.ErrNoSubscription
 		}
+
 		now := s.now()
 		if sub.Status == domain.Active {
 			sub.PeriodEnd = now
 		}
+
 		sub.NextAttemptAt = now
 		sub.UpdatedAt = now
+
 		return tx.SaveSubscription(ctx, *sub)
 	})
 	if err != nil {
 		return err
 	}
+
 	_, err = s.RenewDue(ctx)
+
 	return err
 }
 
@@ -486,11 +564,13 @@ func (s *Service) DeleteUserData(ctx context.Context, userID uuid.UUID) (int64, 
 	if err != nil {
 		return 0, err
 	}
+
 	if method != nil && method.Provider == s.provider.Name() {
 		if err := s.provider.ForgetMethod(ctx, method.Token); err != nil {
 			return 0, fmt.Errorf("forget payment method: %w", err)
 		}
 	}
+
 	return s.repo.DeleteUser(ctx, userID)
 }
 

@@ -68,6 +68,7 @@ func (s *Simulator) show(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, toResponse(c))
 }
 
@@ -80,27 +81,35 @@ func (s *Simulator) submit(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	if c.Status != domain.CheckoutOpen {
 		return httpx.NewError(http.StatusConflict, "this checkout is "+string(c.Status))
 	}
+
 	req, err := httpx.DecodeJSON[submitRequest](w, r, maxBody)
 	if err != nil {
 		return err
 	}
+
 	number := strings.NewReplacer(" ", "", "-", "").Replace(req.Card)
 	if !validNumber(number) {
 		return httpx.NewError(http.StatusUnprocessableEntity, "the card number is not valid")
 	}
+
 	event := s.provider.pay(c.ID, number)
+
 	body, err := json.Marshal(event)
 	if err != nil {
 		return err
 	}
+
 	header := http.Header{}
 	header.Set(SignatureHeader, s.provider.Sign(body))
+
 	if err := s.billing.HandleWebhook(r.Context(), Name, header, body); err != nil {
 		return err
 	}
+
 	return s.show(w, r)
 }
 
@@ -109,10 +118,13 @@ func (s *Simulator) endPeriod(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	if err := s.billing.EndPeriodNow(r.Context(), userID); err != nil {
 		return err
 	}
+
 	httpx.NoContent(w)
+
 	return nil
 }
 
@@ -121,10 +133,12 @@ func (s *Simulator) checkout(r *http.Request) (domain.Checkout, error) {
 	if err != nil {
 		return domain.Checkout{}, err
 	}
+
 	id, ok := httpx.PathUUID(r, "id")
 	if !ok {
 		return domain.Checkout{}, domain.ErrNotFound
 	}
+
 	return s.billing.Checkout(r.Context(), userID, id)
 }
 
@@ -133,6 +147,7 @@ func toResponse(c domain.Checkout) checkoutResponse {
 	for _, card := range Cards {
 		cards = append(cards, cardResponse{Number: card.Number, Note: card.Note})
 	}
+
 	return checkoutResponse{
 		ID:        c.ID,
 		Plan:      string(c.Plan),
@@ -154,5 +169,6 @@ func mapError(err error) *httpx.Error {
 	case errors.Is(err, domain.ErrNoSubscription):
 		return httpx.NewError(http.StatusConflict, domain.ErrNoSubscription.Error())
 	}
+
 	return nil
 }

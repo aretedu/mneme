@@ -31,11 +31,13 @@ func (s *Entitlements) GetEntitlements(ctx context.Context, req *billingv1.GetEn
 	if err != nil {
 		return nil, err
 	}
+
 	e, err := s.billing.Entitlements(ctx, userID)
 	if err != nil {
 		slog.ErrorContext(ctx, "read entitlements", "user_id", userID, "err", err)
 		return nil, status.Error(codes.Internal, "read entitlements")
 	}
+
 	return &billingv1.GetEntitlementsResponse{Entitlements: &billingv1.Entitlements{
 		Plan:          string(e.Plan),
 		StorageBytes:  e.Limits.StorageBytes,
@@ -57,11 +59,13 @@ func (s *UserData) DeleteUserData(ctx context.Context, req *billingv1.DeleteUser
 	if err != nil {
 		return nil, err
 	}
+
 	n, err := s.billing.DeleteUserData(ctx, userID)
 	if err != nil {
 		slog.ErrorContext(ctx, "delete billing data", "user_id", userID, "err", err)
 		return nil, status.Error(codes.Internal, "delete billing data")
 	}
+
 	return &billingv1.DeleteUserDataResponse{Records: n}, nil
 }
 
@@ -70,5 +74,6 @@ func parseUser(raw string) (uuid.UUID, error) {
 	if err != nil || id == uuid.Nil() {
 		return uuid.UUID{}, status.Error(codes.InvalidArgument, "user_id must be a uuid")
 	}
+
 	return id, nil
 }

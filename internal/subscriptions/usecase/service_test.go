@@ -38,11 +38,13 @@ func newMemory() *memory {
 func (m *memory) InTx(_ context.Context, fn func(usecase.Tx) error) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
 	subs, methods, checkouts, payments := clone(m.subs), clone(m.methods), clone(m.checkouts), clone(m.payments)
 	if err := fn(memTx{m}); err != nil {
 		m.subs, m.methods, m.checkouts, m.payments = subs, methods, checkouts, payments
 		return err
 	}
+
 	return nil
 }
 
@@ -51,28 +53,33 @@ func clone[K comparable, V any](in map[K]V) map[K]V {
 	for k, v := range in {
 		out[k] = v
 	}
+
 	return out
 }
 
 func (m *memory) Subscription(_ context.Context, id uuid.UUID) (*domain.Subscription, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
 	return memTx{m}.sub(id), nil
 }
 
 func (m *memory) Method(_ context.Context, id uuid.UUID) (*domain.Method, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
 	return memTx{m}.Method(context.Background(), id)
 }
 
 func (m *memory) Checkout(_ context.Context, userID, id uuid.UUID) (domain.Checkout, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
 	c, ok := m.checkouts[id]
 	if !ok || c.UserID != userID {
 		return domain.Checkout{}, domain.ErrNotFound
 	}
+
 	return c, nil
 }
 
@@ -80,73 +87,91 @@ func (m *memory) InsertCheckout(_ context.Context, c domain.Checkout) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.checkouts[c.ID] = c
+
 	return nil
 }
 
 func (m *memory) Payments(_ context.Context, userID uuid.UUID, limit int) ([]domain.Payment, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
 	var out []domain.Payment
+
 	for _, p := range m.payments {
 		if p.UserID == userID {
 			out = append(out, p)
 		}
 	}
+
 	sort.Slice(out, func(i, j int) bool { return out[i].ID.String() > out[j].ID.String() })
+
 	return out[:min(limit, len(out))], nil
 }
 
 func (m *memory) LastPaid(_ context.Context, userID uuid.UUID) (*domain.Payment, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
 	var last *domain.Payment
+
 	for _, p := range m.payments {
 		if p.UserID != userID || p.Status != domain.PaymentSucceeded || p.SettledAt == nil {
 			continue
 		}
+
 		if last == nil || p.SettledAt.After(*last.SettledAt) {
 			last = &p
 		}
 	}
+
 	return last, nil
 }
 
 func (m *memory) StalePayments(_ context.Context, before time.Time, limit int) ([]domain.Payment, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
 	var out []domain.Payment
+
 	for _, p := range m.payments {
 		if p.Status == domain.PaymentPending && p.Kind == domain.PaymentRenewal && p.CreatedAt.Before(before) {
 			out = append(out, p)
 		}
 	}
+
 	return out[:min(limit, len(out))], nil
 }
 
 func (m *memory) DeleteUser(_ context.Context, userID uuid.UUID) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
 	var n int64
+
 	if _, ok := m.subs[userID]; ok {
 		delete(m.subs, userID)
 		n++
 	}
+
 	if _, ok := m.methods[userID]; ok {
 		delete(m.methods, userID)
 		n++
 	}
+
 	for id, c := range m.checkouts {
 		if c.UserID == userID {
 			delete(m.checkouts, id)
 			n++
 		}
 	}
+
 	for id, p := range m.payments {
 		if p.UserID == userID {
 			delete(m.payments, id)
 			n++
 		}
 	}
+
 	return n, nil
 }
 
@@ -157,6 +182,7 @@ func (t memTx) sub(id uuid.UUID) *domain.Subscription {
 	if !ok {
 		return nil
 	}
+
 	return &s
 }
 
@@ -171,11 +197,13 @@ func (t memTx) SaveSubscription(_ context.Context, s domain.Subscription) error 
 
 func (t memTx) ClaimDue(_ context.Context, now time.Time, limit int) ([]domain.Subscription, error) {
 	var out []domain.Subscription
+
 	for _, s := range t.m.subs {
 		if s.Current() && s.RenewingPaymentID == nil && !s.NextAttemptAt.After(now) {
 			out = append(out, s)
 		}
 	}
+
 	return out[:min(limit, len(out))], nil
 }
 
@@ -184,6 +212,7 @@ func (t memTx) LockCheckout(_ context.Context, id uuid.UUID) (domain.Checkout, e
 	if !ok {
 		return domain.Checkout{}, domain.ErrNotFound
 	}
+
 	return c, nil
 }
 
@@ -197,6 +226,7 @@ func (t memTx) LockPayment(_ context.Context, id uuid.UUID) (domain.Payment, err
 	if !ok {
 		return domain.Payment{}, domain.ErrNotFound
 	}
+
 	return p, nil
 }
 
@@ -215,6 +245,7 @@ func (t memTx) Method(_ context.Context, id uuid.UUID) (*domain.Method, error) {
 	if !ok {
 		return nil, nil
 	}
+
 	return &m, nil
 }
 
@@ -256,6 +287,7 @@ func setup(t *testing.T) *harness {
 		RenewalBatch:  10,
 		RenewalPeriod: time.Minute,
 	}, h.repo, provider, h.clock.Now)
+
 	return h
 }
 
@@ -268,6 +300,7 @@ func (h *harness) pay(t *testing.T, plan domain.PlanID, period domain.Period, ca
 	h.webhook(t, c.ID, card)
 	got, err := h.svc.Checkout(ctx, h.user, c.ID)
 	require.NoError(t, err)
+
 	return got
 }
 
@@ -281,12 +314,15 @@ func (h *harness) webhook(t *testing.T, checkoutID uuid.UUID, card string) {
 
 func fakeEvent(t *testing.T, checkoutID uuid.UUID, card string) []byte {
 	t.Helper()
+
 	event := map[string]any{"type": "checkout.paid", "checkoutId": checkoutID, "ref": "ref-" + card, "method": map[string]string{"token": "fake_pm_" + card[len(card)-4:] + "_x", "label": "Visa •••• " + card[len(card)-4:]}}
 	if card == "4000000000000002" {
 		event = map[string]any{"type": "checkout.failed", "checkoutId": checkoutID, "ref": "ref", "failure": "card_declined"}
 	}
+
 	body, err := json.Marshal(event)
 	require.NoError(t, err)
+
 	return body
 }
 
@@ -294,6 +330,7 @@ func (h *harness) entitlements(t *testing.T) usecase.Entitlements {
 	t.Helper()
 	e, err := h.svc.Entitlements(context.Background(), h.user)
 	require.NoError(t, err)
+
 	return e
 }
 
@@ -302,6 +339,7 @@ func (h *harness) sub(t *testing.T) domain.Subscription {
 	s, err := h.repo.Subscription(context.Background(), h.user)
 	require.NoError(t, err)
 	require.NotNil(t, s)
+
 	return *s
 }
 
@@ -448,12 +486,15 @@ func TestScheduledDowngradeAppliesAtRenewal(t *testing.T) {
 	payments, err := h.svc.Payments(ctx, h.user, 10)
 	require.NoError(t, err)
 	require.Len(t, payments, 2)
+
 	var renewal domain.Payment
+
 	for _, p := range payments {
 		if p.Kind == domain.PaymentRenewal {
 			renewal = p
 		}
 	}
+
 	assert.EqualValues(t, 100, renewal.Amount.Amount)
 	assert.Equal(t, domain.PaymentSucceeded, renewal.Status)
 }

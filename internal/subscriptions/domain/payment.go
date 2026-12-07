@@ -36,6 +36,7 @@ func (c Checkout) EffectiveStatus(now time.Time) CheckoutStatus {
 	if c.Status == CheckoutOpen && !now.Before(c.ExpiresAt) {
 		return CheckoutExpired
 	}
+
 	return c.Status
 }
 

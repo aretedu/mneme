@@ -38,13 +38,17 @@ func (r *Repository) InTx(ctx context.Context, fn func(usecase.Tx) error) error 
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
 	}
+
 	defer func() { _ = dbTx.Rollback(ctx) }()
+
 	if err := fn(&tx{q: r.queries.WithTx(dbTx)}); err != nil {
 		return err
 	}
+
 	if err := dbTx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
+
 	return nil
 }
 
@@ -61,9 +65,11 @@ func (r *Repository) Checkout(ctx context.Context, userID, id uuid.UUID) (domain
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Checkout{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.Checkout{}, fmt.Errorf("select checkout: %w", err)
 	}
+
 	return toCheckout(row), nil
 }
 
@@ -88,6 +94,7 @@ func (r *Repository) InsertCheckout(ctx context.Context, c domain.Checkout) erro
 	}); err != nil {
 		return fmt.Errorf("insert checkout: %w", err)
 	}
+
 	return nil
 }
 
@@ -96,6 +103,7 @@ func (r *Repository) Payments(ctx context.Context, userID uuid.UUID, limit int) 
 	if err != nil {
 		return nil, fmt.Errorf("select payments: %w", err)
 	}
+
 	return toPayments(rows), nil
 }
 
@@ -104,10 +112,13 @@ func (r *Repository) LastPaid(ctx context.Context, userID uuid.UUID) (*domain.Pa
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
+
 	if err != nil {
 		return nil, fmt.Errorf("select last payment: %w", err)
 	}
+
 	p := toPayment(row)
+
 	return &p, nil
 }
 
@@ -116,6 +127,7 @@ func (r *Repository) StalePayments(ctx context.Context, before time.Time, limit 
 	if err != nil {
 		return nil, fmt.Errorf("select stale payments: %w", err)
 	}
+
 	return toPayments(rows), nil
 }
 
@@ -130,10 +142,13 @@ func (r *Repository) DeleteUser(ctx context.Context, userID uuid.UUID) (int64, e
 			if err != nil {
 				return fmt.Errorf("delete user billing data: %w", err)
 			}
+
 			total += n
 		}
+
 		return nil
 	})
+
 	return total, err
 }
 
@@ -164,6 +179,7 @@ func (t *tx) SaveSubscription(ctx context.Context, s domain.Subscription) error 
 	}); err != nil {
 		return fmt.Errorf("save subscription: %w", err)
 	}
+
 	return nil
 }
 
@@ -172,10 +188,12 @@ func (t *tx) ClaimDue(ctx context.Context, now time.Time, limit int) ([]domain.S
 	if err != nil {
 		return nil, fmt.Errorf("claim due subscriptions: %w", err)
 	}
+
 	subs := make([]domain.Subscription, 0, len(rows))
 	for _, row := range rows {
 		subs = append(subs, toSubscription(row))
 	}
+
 	return subs, nil
 }
 
@@ -184,9 +202,11 @@ func (t *tx) LockCheckout(ctx context.Context, id uuid.UUID) (domain.Checkout, e
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Checkout{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.Checkout{}, fmt.Errorf("lock checkout: %w", err)
 	}
+
 	return toCheckout(row), nil
 }
 
@@ -200,6 +220,7 @@ func (t *tx) SaveCheckout(ctx context.Context, c domain.Checkout) error {
 	}); err != nil {
 		return fmt.Errorf("update checkout: %w", err)
 	}
+
 	return nil
 }
 
@@ -208,9 +229,11 @@ func (t *tx) LockPayment(ctx context.Context, id uuid.UUID) (domain.Payment, err
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Payment{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.Payment{}, fmt.Errorf("lock payment: %w", err)
 	}
+
 	return toPayment(row), nil
 }
 
@@ -233,6 +256,7 @@ func (t *tx) InsertPayment(ctx context.Context, p domain.Payment) error {
 	}); err != nil {
 		return fmt.Errorf("insert payment: %w", err)
 	}
+
 	return nil
 }
 
@@ -246,6 +270,7 @@ func (t *tx) SavePayment(ctx context.Context, p domain.Payment) error {
 	}); err != nil {
 		return fmt.Errorf("update payment: %w", err)
 	}
+
 	return nil
 }
 
@@ -263,6 +288,7 @@ func (t *tx) SaveMethod(ctx context.Context, m domain.Method) error {
 	}); err != nil {
 		return fmt.Errorf("save payment method: %w", err)
 	}
+
 	return nil
 }
 
@@ -270,10 +296,13 @@ func optional(row dbgen.Subscription, err error) (*domain.Subscription, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
+
 	if err != nil {
 		return nil, fmt.Errorf("select subscription: %w", err)
 	}
+
 	s := toSubscription(row)
+
 	return &s, nil
 }
 
@@ -281,9 +310,11 @@ func method(row dbgen.PaymentMethod, err error) (*domain.Method, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
+
 	if err != nil {
 		return nil, fmt.Errorf("select payment method: %w", err)
 	}
+
 	return &domain.Method{UserID: row.UserID, Provider: row.Provider, Token: row.Token, Label: row.Label, CreatedAt: row.CreatedAt}, nil
 }
 
@@ -349,5 +380,6 @@ func toPayments(rows []dbgen.Payment) []domain.Payment {
 	for _, row := range rows {
 		out = append(out, toPayment(row))
 	}
+
 	return out
 }
