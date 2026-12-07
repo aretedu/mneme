@@ -82,7 +82,9 @@ func toLesson(l usecase.Lesson) lessonResponse {
 	}
 
 	if l.Next != nil {
-		out.Next = &stepResponse{Stanza: l.Next.Stanza.Index, StanzaKey: l.Next.Stanza.Key, Mode: l.Next.Mode, Stanzas: l.Next.Stanzas}
+		out.Next = &stepResponse{
+			Stanza: l.Next.Stanza.Index, StanzaKey: l.Next.Stanza.Key, Mode: l.Next.Mode, Stanzas: l.Next.Stanzas,
+		}
 	}
 
 	return out
@@ -172,7 +174,9 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) error {
 
 	out := make([]overviewResponse, 0, len(items))
 	for _, o := range items {
-		out = append(out, overviewResponse{PoemID: o.PoemID, Started: o.Started, Learned: o.Learned, Due: o.Due, NextDueAt: o.NextDueAt})
+		out = append(out, overviewResponse{
+			PoemID: o.PoemID, Started: o.Started, Learned: o.Learned, Due: o.Due, NextDueAt: o.NextDueAt,
+		})
 	}
 
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"poems": out})

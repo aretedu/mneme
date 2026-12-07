@@ -40,7 +40,9 @@ const (
 
 const ModeReview = "review"
 
-var pipeline = []Stage{StageRead, StageFade1, StageFade2, StageLetters, StageImages, StageRecall, StageChain, StageLearned}
+var pipeline = []Stage{
+	StageRead, StageFade1, StageFade2, StageLetters, StageImages, StageRecall, StageChain, StageLearned,
+}
 
 func ParseStage(raw string) (Stage, bool) {
 	for _, s := range pipeline {

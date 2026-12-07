@@ -110,7 +110,9 @@ func (h *Handler) analyze(w http.ResponseWriter, r *http.Request) error {
 			options = []string{}
 		}
 
-		out.Findings = append(out.Findings, findingResponse{Line: f.Line, Start: f.Start, End: f.End, Word: f.Word, Options: options, Status: string(f.Status)})
+		out.Findings = append(out.Findings, findingResponse{
+			Line: f.Line, Start: f.Start, End: f.End, Word: f.Word, Options: options, Status: string(f.Status),
+		})
 	}
 
 	return httpx.WriteJSON(w, http.StatusOK, out)

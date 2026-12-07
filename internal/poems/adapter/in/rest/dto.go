@@ -21,7 +21,10 @@ type poemRequest struct {
 }
 
 func (r poemRequest) input() domain.Input {
-	return domain.Input{Title: r.Title, Author: r.Author, Authorship: r.Authorship, Language: r.Language, Source: r.Source, Text: r.Text, Voice: r.Voice}
+	return domain.Input{
+		Title: r.Title, Author: r.Author, Authorship: r.Authorship, Language: r.Language,
+		Source: r.Source, Text: r.Text, Voice: r.Voice,
+	}
 }
 
 type moveRequest struct {

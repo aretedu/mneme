@@ -21,7 +21,9 @@ func New(cfg config.Config, db postgres.Querier, poems usecase.Poems, files usec
 	return NewWith(cfg, postgres.NewRepository(db), poems, files, time.Now)
 }
 
-func NewWith(cfg config.Config, repo usecase.Repository, poems usecase.Poems, files usecase.Files, clock usecase.Clock) (*Module, error) {
+func NewWith(
+	cfg config.Config, repo usecase.Repository, poems usecase.Poems, files usecase.Files, clock usecase.Clock,
+) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}

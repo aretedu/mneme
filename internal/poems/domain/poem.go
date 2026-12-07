@@ -29,7 +29,9 @@ const (
 	AuthorshipOther Authorship = "other"
 )
 
-var voicePattern = regexp.MustCompile(`^(character:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|voice:[a-z0-9][a-z0-9-]{0,39})$`)
+var voicePattern = regexp.MustCompile(
+	`^(character:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|voice:[a-z0-9][a-z0-9-]{0,39})$`,
+)
 
 type Poem struct {
 	ID         uuid.UUID
@@ -74,7 +76,8 @@ func (p *Poem) Edit(in Input, now time.Time) error {
 
 	parsed := verse.Parse(text)
 	switch {
-	case !utf8.ValidString(in.Text) || !utf8.ValidString(in.Title) || !utf8.ValidString(in.Author) || !utf8.ValidString(in.Source):
+	case !utf8.ValidString(in.Text) || !utf8.ValidString(in.Title) ||
+		!utf8.ValidString(in.Author) || !utf8.ValidString(in.Source):
 		return &ValidationError{Message: "the poem is not valid text"}
 	case len(parsed.Lines) == 0:
 		return &ValidationError{Message: "the poem text is required"}

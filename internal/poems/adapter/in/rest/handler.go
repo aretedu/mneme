@@ -14,8 +14,12 @@ import (
 type Poems interface {
 	List(ctx context.Context, userID uuid.UUID) ([]domain.Poem, error)
 	Get(ctx context.Context, userID, id uuid.UUID) (domain.Poem, error)
-	Create(ctx context.Context, userID uuid.UUID, folderID *uuid.UUID, in domain.Input, autoStress bool) (domain.Poem, error)
-	Update(ctx context.Context, userID, id uuid.UUID, in domain.Input, version *int, autoStress bool) (domain.Poem, error)
+	Create(
+		ctx context.Context, userID uuid.UUID, folderID *uuid.UUID, in domain.Input, autoStress bool,
+	) (domain.Poem, error)
+	Update(
+		ctx context.Context, userID, id uuid.UUID, in domain.Input, version *int, autoStress bool,
+	) (domain.Poem, error)
 	Move(ctx context.Context, userID, id uuid.UUID, folderID *uuid.UUID) (domain.Poem, error)
 	Delete(ctx context.Context, userID, id uuid.UUID) error
 	ListFolders(ctx context.Context, userID uuid.UUID) ([]domain.Folder, error)

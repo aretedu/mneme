@@ -155,9 +155,14 @@ func Analyze(text string, variants map[string][][]int) Analysis {
 						forms = append(forms, verse.WithStresses(w.Text, o))
 					}
 
-					findings = append(findings, Finding{Line: li, Start: w.Start + shift, End: w.End + shift, Word: w.Text, Options: forms, Status: StatusAmbiguous})
+					findings = append(findings, Finding{
+						Line: li, Start: w.Start + shift, End: w.End + shift,
+						Word: w.Text, Options: forms, Status: StatusAmbiguous,
+					})
 				default:
-					findings = append(findings, Finding{Line: li, Start: w.Start + shift, End: w.End + shift, Word: w.Text, Status: StatusUnknown})
+					findings = append(findings, Finding{
+						Line: li, Start: w.Start + shift, End: w.End + shift, Word: w.Text, Status: StatusUnknown,
+					})
 				}
 			}
 

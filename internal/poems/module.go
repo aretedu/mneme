@@ -22,7 +22,9 @@ func New(cfg config.Config, db postgres.Querier, stresser usecase.Stresser) (*Mo
 	return NewWith(cfg, postgres.NewRepository(db), stresser, time.Now)
 }
 
-func NewWith(cfg config.Config, repo usecase.Repository, stresser usecase.Stresser, clock usecase.Clock) (*Module, error) {
+func NewWith(
+	cfg config.Config, repo usecase.Repository, stresser usecase.Stresser, clock usecase.Clock,
+) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}

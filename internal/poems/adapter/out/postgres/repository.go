@@ -168,14 +168,19 @@ func (r *Repository) ListFolders(ctx context.Context, userID uuid.UUID) ([]domai
 
 	out := make([]domain.Folder, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, domain.Folder{ID: row.ID, UserID: row.UserID, ParentID: row.ParentID, Name: row.Name, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt})
+		out = append(out, domain.Folder{
+			ID: row.ID, UserID: row.UserID, ParentID: row.ParentID, Name: row.Name,
+			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		})
 	}
 
 	return out, nil
 }
 
 func (r *Repository) InsertFolder(ctx context.Context, f domain.Folder) error {
-	err := r.queries.InsertFolder(ctx, dbgen.InsertFolderParams{ID: f.ID, UserID: f.UserID, ParentID: f.ParentID, Name: f.Name, CreatedAt: f.CreatedAt, UpdatedAt: f.UpdatedAt})
+	err := r.queries.InsertFolder(ctx, dbgen.InsertFolderParams{
+		ID: f.ID, UserID: f.UserID, ParentID: f.ParentID, Name: f.Name, CreatedAt: f.CreatedAt, UpdatedAt: f.UpdatedAt,
+	})
 	if err != nil {
 		return fmt.Errorf("insert folder: %w", err)
 	}
@@ -184,7 +189,9 @@ func (r *Repository) InsertFolder(ctx context.Context, f domain.Folder) error {
 }
 
 func (r *Repository) UpdateFolder(ctx context.Context, f domain.Folder) error {
-	n, err := r.queries.UpdateFolder(ctx, dbgen.UpdateFolderParams{ID: f.ID, UserID: f.UserID, ParentID: f.ParentID, Name: f.Name, UpdatedAt: f.UpdatedAt})
+	n, err := r.queries.UpdateFolder(ctx, dbgen.UpdateFolderParams{
+		ID: f.ID, UserID: f.UserID, ParentID: f.ParentID, Name: f.Name, UpdatedAt: f.UpdatedAt,
+	})
 	if err != nil {
 		return fmt.Errorf("update folder: %w", err)
 	}

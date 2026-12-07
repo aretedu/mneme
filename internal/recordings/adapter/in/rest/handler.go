@@ -110,7 +110,10 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, h.maxBytes))
 	if maxErr, ok := errors.AsType[*http.MaxBytesError](err); ok {
-		return httpx.NewError(http.StatusRequestEntityTooLarge, "the recording is too large: at most "+strconv.FormatInt(maxErr.Limit>>20, 10)+" MiB")
+		return httpx.NewError(
+			http.StatusRequestEntityTooLarge,
+			"the recording is too large: at most "+strconv.FormatInt(maxErr.Limit>>20, 10)+" MiB",
+		)
 	}
 
 	if err != nil {

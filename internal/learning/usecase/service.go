@@ -67,7 +67,9 @@ func build(stanzas []domain.Stanza, rows []domain.Progress, now time.Time) Lesso
 	return out
 }
 
-func (s *Service) Answer(ctx context.Context, userID, poemID uuid.UUID, key, mode string, grade domain.Grade) (Lesson, error) {
+func (s *Service) Answer(
+	ctx context.Context, userID, poemID uuid.UUID, key, mode string, grade domain.Grade,
+) (Lesson, error) {
 	stanzas, err := s.poems.Stanzas(ctx, userID, poemID)
 	if err != nil {
 		return Lesson{}, err

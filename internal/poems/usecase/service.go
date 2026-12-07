@@ -40,7 +40,9 @@ func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (domain.Poem, e
 	return s.repo.Get(ctx, userID, id)
 }
 
-func (s *Service) Create(ctx context.Context, userID uuid.UUID, folderID *uuid.UUID, in domain.Input, autoStress bool) (domain.Poem, error) {
+func (s *Service) Create(
+	ctx context.Context, userID uuid.UUID, folderID *uuid.UUID, in domain.Input, autoStress bool,
+) (domain.Poem, error) {
 	count, err := s.repo.Count(ctx, userID)
 	if err != nil {
 		return domain.Poem{}, err
@@ -74,7 +76,9 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, folderID *uuid.U
 	return poem, nil
 }
 
-func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, in domain.Input, version *int, autoStress bool) (domain.Poem, error) {
+func (s *Service) Update(
+	ctx context.Context, userID, id uuid.UUID, in domain.Input, version *int, autoStress bool,
+) (domain.Poem, error) {
 	poem, err := s.repo.Get(ctx, userID, id)
 	if err != nil {
 		return domain.Poem{}, err
@@ -196,7 +200,9 @@ func (s *Service) ListFolders(ctx context.Context, userID uuid.UUID) ([]domain.F
 	return s.repo.ListFolders(ctx, userID)
 }
 
-func (s *Service) CreateFolder(ctx context.Context, userID uuid.UUID, name string, parentID *uuid.UUID) (domain.Folder, error) {
+func (s *Service) CreateFolder(
+	ctx context.Context, userID uuid.UUID, name string, parentID *uuid.UUID,
+) (domain.Folder, error) {
 	folders, err := s.repo.ListFolders(ctx, userID)
 	if err != nil {
 		return domain.Folder{}, err
@@ -222,7 +228,9 @@ func (s *Service) CreateFolder(ctx context.Context, userID uuid.UUID, name strin
 	return folder, nil
 }
 
-func (s *Service) UpdateFolder(ctx context.Context, userID, id uuid.UUID, name string, parentID *uuid.UUID) (domain.Folder, error) {
+func (s *Service) UpdateFolder(
+	ctx context.Context, userID, id uuid.UUID, name string, parentID *uuid.UUID,
+) (domain.Folder, error) {
 	folders, err := s.repo.ListFolders(ctx, userID)
 	if err != nil {
 		return domain.Folder{}, err

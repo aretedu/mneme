@@ -68,7 +68,9 @@ func (s *Service) Create(ctx context.Context, userID, poemID uuid.UUID, up Uploa
 	}
 
 	if count >= domain.MaxPerPoem {
-		return domain.Recording{}, &domain.ValidationError{Message: fmt.Sprintf("a poem can have at most %d recordings", domain.MaxPerPoem)}
+		return domain.Recording{}, &domain.ValidationError{
+			Message: fmt.Sprintf("a poem can have at most %d recordings", domain.MaxPerPoem),
+		}
 	}
 
 	fileID, err := s.files.Store(ctx, userID, safeName(name)+"."+ext, media, up.Data)
@@ -126,7 +128,8 @@ func (s *Service) PoemDeleted(ctx context.Context, userID, poemID uuid.UUID) err
 	}
 
 	if err := s.files.Delete(ctx, userID, files); err != nil {
-		slog.WarnContext(ctx, "recording files were not deleted from drive", "poem_id", poemID.String(), "files", len(files), "err", err)
+		slog.WarnContext(ctx, "recording files were not deleted from drive",
+			"poem_id", poemID.String(), "files", len(files), "err", err)
 	}
 
 	return nil

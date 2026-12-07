@@ -103,7 +103,9 @@ func (r *Repository) DeletePoem(ctx context.Context, userID, poemID uuid.UUID) (
 }
 
 func (r *Repository) DeleteByFiles(ctx context.Context, userID uuid.UUID, fileIDs []uuid.UUID) (int, error) {
-	n, err := r.queries.DeleteRecordingsByFiles(ctx, dbgen.DeleteRecordingsByFilesParams{UserID: userID, FileIds: fileIDs})
+	n, err := r.queries.DeleteRecordingsByFiles(
+		ctx, dbgen.DeleteRecordingsByFilesParams{UserID: userID, FileIds: fileIDs},
+	)
 	if err != nil {
 		return 0, fmt.Errorf("delete recordings by files: %w", err)
 	}

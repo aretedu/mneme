@@ -15,7 +15,9 @@ import (
 
 type Associations interface {
 	List(ctx context.Context, userID, poemID uuid.UUID) ([]domain.Association, error)
-	Create(ctx context.Context, userID, poemID uuid.UUID, start, end int, drawing domain.Drawing) (domain.Association, error)
+	Create(
+		ctx context.Context, userID, poemID uuid.UUID, start, end int, drawing domain.Drawing,
+	) (domain.Association, error)
 	Update(ctx context.Context, userID, id uuid.UUID, patch usecase.Patch) (domain.Association, error)
 	Delete(ctx context.Context, userID, id uuid.UUID) error
 }
@@ -58,7 +60,10 @@ type associationResponse struct {
 }
 
 func toResponse(a domain.Association) associationResponse {
-	return associationResponse{ID: a.ID, PoemID: a.PoemID, LineStart: a.LineStart, LineEnd: a.LineEnd, Detached: a.Detached, Drawing: a.Drawing, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt}
+	return associationResponse{
+		ID: a.ID, PoemID: a.PoemID, LineStart: a.LineStart, LineEnd: a.LineEnd,
+		Detached: a.Detached, Drawing: a.Drawing, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
+	}
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
@@ -119,7 +124,9 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	a, err := h.associations.Update(r.Context(), userID, id, usecase.Patch{LineStart: req.LineStart, LineEnd: req.LineEnd, Drawing: req.Drawing})
+	patch := usecase.Patch{LineStart: req.LineStart, LineEnd: req.LineEnd, Drawing: req.Drawing}
+
+	a, err := h.associations.Update(r.Context(), userID, id, patch)
 	if err != nil {
 		return err
 	}

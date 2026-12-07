@@ -28,7 +28,9 @@ func (s *Service) List(ctx context.Context, userID, poemID uuid.UUID) ([]domain.
 	return s.repo.List(ctx, userID, poemID)
 }
 
-func (s *Service) Create(ctx context.Context, userID, poemID uuid.UUID, start, end int, drawing domain.Drawing) (domain.Association, error) {
+func (s *Service) Create(
+	ctx context.Context, userID, poemID uuid.UUID, start, end int, drawing domain.Drawing,
+) (domain.Association, error) {
 	lines, err := s.poems.Lines(ctx, userID, poemID)
 	if err != nil {
 		return domain.Association{}, err
@@ -40,7 +42,9 @@ func (s *Service) Create(ctx context.Context, userID, poemID uuid.UUID, start, e
 	}
 
 	if count >= domain.MaxPerPoem {
-		return domain.Association{}, &domain.ValidationError{Message: fmt.Sprintf("a poem can have at most %d associations", domain.MaxPerPoem)}
+		return domain.Association{}, &domain.ValidationError{
+			Message: fmt.Sprintf("a poem can have at most %d associations", domain.MaxPerPoem),
+		}
 	}
 
 	a, err := domain.New(uuid.NewV7(), userID, poemID, lines, start, end, drawing, s.now())
@@ -131,7 +135,8 @@ func (s *Service) PoemChanged(ctx context.Context, userID, poemID uuid.UUID, aft
 	}
 
 	if moved+detached > 0 {
-		slog.InfoContext(ctx, "associations re-anchored", "poem_id", poemID.String(), "moved", moved, "detached", detached)
+		slog.InfoContext(ctx, "associations re-anchored",
+			"poem_id", poemID.String(), "moved", moved, "detached", detached)
 	}
 
 	return nil

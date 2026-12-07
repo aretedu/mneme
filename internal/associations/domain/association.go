@@ -64,7 +64,9 @@ func (d *Drawing) Validate() error {
 
 	switch {
 	case d.Width < MinSide || d.Width > MaxSide || d.Height < MinSide || d.Height > MaxSide:
-		return &ValidationError{Message: fmt.Sprintf("the canvas must be between %d and %d pixels on each side", MinSide, MaxSide)}
+		return &ValidationError{
+			Message: fmt.Sprintf("the canvas must be between %d and %d pixels on each side", MinSide, MaxSide),
+		}
 	case !colorPattern.MatchString(d.Background):
 		return &ValidationError{Message: "background must be a #rrggbb color"}
 	case len(d.Strokes) > MaxStrokes:
@@ -124,7 +126,9 @@ type Association struct {
 	UpdatedAt time.Time
 }
 
-func New(id, userID, poemID uuid.UUID, lines []verse.Line, start, end int, drawing Drawing, now time.Time) (Association, error) {
+func New(
+	id, userID, poemID uuid.UUID, lines []verse.Line, start, end int, drawing Drawing, now time.Time,
+) (Association, error) {
 	a := Association{ID: id, UserID: userID, PoemID: poemID, CreatedAt: now}
 	if err := a.Place(lines, start, end, now); err != nil {
 		return Association{}, err

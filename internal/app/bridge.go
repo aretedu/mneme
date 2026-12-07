@@ -123,7 +123,9 @@ type fileOwner struct {
 	recordings *recordings.Module
 }
 
-func (f fileOwner) ReleaseFiles(ctx context.Context, req *drivev1.ReleaseFilesRequest) (*drivev1.ReleaseFilesResponse, error) {
+func (f fileOwner) ReleaseFiles(
+	ctx context.Context, req *drivev1.ReleaseFilesRequest,
+) (*drivev1.ReleaseFilesResponse, error) {
 	owner, err := parseID(req.GetOwnerId())
 	if err != nil {
 		return nil, err
@@ -160,7 +162,9 @@ type userData struct {
 	recordings   *recordings.Module
 }
 
-func (u userData) DeleteUserData(ctx context.Context, req *poetryv1.DeleteUserDataRequest) (*poetryv1.DeleteUserDataResponse, error) {
+func (u userData) DeleteUserData(
+	ctx context.Context, req *poetryv1.DeleteUserDataRequest,
+) (*poetryv1.DeleteUserDataResponse, error) {
 	owner, err := parseID(req.GetUserId())
 	if err != nil {
 		return nil, err
@@ -186,8 +190,8 @@ func (u userData) DeleteUserData(ctx context.Context, req *poetryv1.DeleteUserDa
 		return nil, err
 	}
 
-	slog.InfoContext(ctx, "user poetry data deleted", "user_id", owner.String(), "poems", poemsCount, "folders", folders,
-		"associations", associationsCount, "recordings", recordingsCount, "progress", progress)
+	slog.InfoContext(ctx, "user poetry data deleted", "user_id", owner.String(), "poems", poemsCount,
+		"folders", folders, "associations", associationsCount, "recordings", recordingsCount, "progress", progress)
 
 	return &poetryv1.DeleteUserDataResponse{
 		Poems:        int64(poemsCount),

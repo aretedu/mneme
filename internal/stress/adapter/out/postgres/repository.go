@@ -56,7 +56,9 @@ func (r *Repository) Dictionary(ctx context.Context) (domain.Dictionary, bool, e
 	return domain.Dictionary{Digest: row.Digest, Words: int(row.Words), LoadedAt: row.LoadedAt}, true, nil
 }
 
-func (r *Repository) Replace(ctx context.Context, digest string, now time.Time, next func() ([]domain.Entry, error)) (int, error) {
+func (r *Repository) Replace(
+	ctx context.Context, digest string, now time.Time, next func() ([]domain.Entry, error),
+) (int, error) {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("begin stress load: %w", err)
@@ -107,7 +109,8 @@ func (r *Repository) Replace(ctx context.Context, digest string, now time.Time, 
 		return 0, fmt.Errorf("publish stress words: %w", err)
 	}
 
-	if err := q.SaveDictionary(ctx, dbgen.SaveDictionaryParams{Digest: digest, Words: int32(words), LoadedAt: now}); err != nil {
+	params := dbgen.SaveDictionaryParams{Digest: digest, Words: int32(words), LoadedAt: now}
+	if err := q.SaveDictionary(ctx, params); err != nil {
 		return 0, fmt.Errorf("save stress dictionary: %w", err)
 	}
 

@@ -47,7 +47,9 @@ func (r *Repository) ListUser(ctx context.Context, userID uuid.UUID) ([]domain.P
 	return toDomainList(rows), nil
 }
 
-func (r *Repository) Answer(ctx context.Context, userID, poemID uuid.UUID, key string, apply func(*domain.Progress) (usecase.Answer, error)) (domain.Progress, error) {
+func (r *Repository) Answer(
+	ctx context.Context, userID, poemID uuid.UUID, key string, apply func(*domain.Progress) (usecase.Answer, error),
+) (domain.Progress, error) {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return domain.Progress{}, fmt.Errorf("begin answer: %w", err)
@@ -118,7 +120,9 @@ func (r *Repository) DeleteStale(ctx context.Context, userID, poemID uuid.UUID, 
 		keep = []string{}
 	}
 
-	n, err := r.queries.DeleteStaleProgress(ctx, dbgen.DeleteStaleProgressParams{UserID: userID, PoemID: poemID, Keep: keep})
+	n, err := r.queries.DeleteStaleProgress(
+		ctx, dbgen.DeleteStaleProgressParams{UserID: userID, PoemID: poemID, Keep: keep},
+	)
 	if err != nil {
 		return 0, fmt.Errorf("delete stale progress: %w", err)
 	}

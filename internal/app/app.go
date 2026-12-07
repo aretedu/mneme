@@ -87,12 +87,16 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		return service.App{}, fmt.Errorf("init poems module: %w", err)
 	}
 
-	associationsModule, err := associations.New(cfg.Associations, associationsPool, associationPoems{poems: poemsModule})
+	associationsModule, err := associations.New(
+		cfg.Associations, associationsPool, associationPoems{poems: poemsModule},
+	)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init associations module: %w", err)
 	}
 
-	learningModule, err := learning.New(cfg.Learning, learningPool, learningPoems{poems: poemsModule, associations: associationsModule})
+	learningModule, err := learning.New(
+		cfg.Learning, learningPool, learningPoems{poems: poemsModule, associations: associationsModule},
+	)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init learning module: %w", err)
 	}
@@ -107,7 +111,8 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	poemsModule.OnDelete(associationsModule.PoemDeleted)
 	poemsModule.OnDelete(learningModule.PoemDeleted)
 
-	slog.InfoContext(ctx, "modules ready", "modules", []string{"poems", "stress", "learning", "associations", "recordings"})
+	slog.InfoContext(ctx, "modules ready",
+		"modules", []string{"poems", "stress", "learning", "associations", "recordings"})
 
 	mux := http.NewServeMux()
 	poemsModule.Routes(mux)
