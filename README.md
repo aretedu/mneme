@@ -1,7 +1,7 @@
 # mneme-billing
 
 Subscriptions and payments. Plans give more library space (drive) and a larger daily AI budget
-(assistant editor and chat share it). The service owns the subscription state machine and the renewal
+for the assistant chat. The service owns the subscription state machine and the renewal
 scheduler; a payment provider only runs checkouts, charges a saved method and sends webhooks.
 Today the only provider is `fake`: a simulated checkout with test cards, no money moves.
 
