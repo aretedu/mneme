@@ -228,8 +228,7 @@ func toDomain(row dbgen.Job) (domain.Job, error) {
 		return domain.Job{}, fmt.Errorf("decode job cards: %w", err)
 	}
 
-	switch job.Kind {
-	case domain.KindLesson:
+	if job.Kind == domain.KindLesson {
 		var script domain.Script
 		if err := json.Unmarshal(row.Config, &script); err != nil {
 			return domain.Job{}, fmt.Errorf("decode lesson script: %w", err)

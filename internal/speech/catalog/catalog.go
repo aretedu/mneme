@@ -63,6 +63,7 @@ func Voices() ([]domain.Voice, error) {
 func Installed(voices []domain.Voice, modelsDir string) (installed []domain.Voice, missing []string) {
 	for _, v := range voices {
 		dir := filepath.Join(modelsDir, v.Model)
+
 		if exists(filepath.Join(dir, v.ModelFile)) && exists(filepath.Join(dir, "tokens.txt")) {
 			installed = append(installed, v)
 			continue
@@ -76,6 +77,7 @@ func Installed(voices []domain.Voice, modelsDir string) (installed []domain.Voic
 
 func Archives(voices []domain.Voice) []domain.Voice {
 	var out []domain.Voice
+
 	for _, v := range voices {
 		if !slices.ContainsFunc(out, func(o domain.Voice) bool { return o.Archive == v.Archive }) {
 			out = append(out, v)

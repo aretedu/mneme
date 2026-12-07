@@ -93,6 +93,7 @@ func (h *Handler) voices(w http.ResponseWriter, r *http.Request) error {
 	out := voicesResponse{Defaults: map[string]string{}}
 	for _, v := range h.speech.Voices() {
 		out.Voices = append(out.Voices, voiceResponse{ID: v.ID, Name: v.Name, Language: v.Language, Gender: v.Gender, License: v.License, Attribution: v.Attribution, Source: v.Source})
+
 		if _, ok := out.Defaults[v.Language]; !ok {
 			out.Defaults[v.Language] = h.defaults(v.Language)
 		}

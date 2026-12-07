@@ -69,6 +69,7 @@ func (l lessonEncoder) Stream(ctx context.Context, rate int) (lessonsusecase.Str
 
 type fileOwner struct {
 	drivev1.UnimplementedFileOwnerServiceServer
+
 	lessons *lessons.Module
 }
 
@@ -102,6 +103,7 @@ func (f fileOwner) ReleaseFiles(ctx context.Context, req *drivev1.ReleaseFilesRe
 
 type userData struct {
 	audiov1.UnimplementedUserDataServiceServer
+
 	speech  *speech.Module
 	lessons *lessons.Module
 }
