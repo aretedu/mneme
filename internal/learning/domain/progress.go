@@ -134,6 +134,8 @@ func applies(stage Stage, s Stanza) bool {
 		return s.HasImages
 	case StageChain:
 		return s.Index > 0
+	case StageRead, StageFade1, StageFade2, StageLetters, StageRecall, StageLearned:
+		return true
 	}
 
 	return true
@@ -229,7 +231,7 @@ func (p *Progress) review(grade Grade, now time.Time) {
 	case GradeHard:
 		p.Ease = math.Max(MinEase, p.Ease-hardEasePenalty)
 		interval = max(1, scale(p.IntervalDays, hardMultiplier))
-	case GradeGood:
+	case GradeAgain, GradeGood:
 		interval = p.goodInterval()
 	case GradeEasy:
 		p.Ease += easyEaseBonus
