@@ -20,14 +20,48 @@ const (
 )
 
 var intentOptions = map[domain.Intent]ai.Option{
-	domain.IntentListDecks:   {Name: string(domain.IntentListDecks), What: "Показати, які набори є, скільки в них карток.", Examples: []string{"які в мене набори?", "покажи мої набори", "скільки карток у наборах"}},
-	domain.IntentReadDeck:    {Name: string(domain.IntentReadDeck), What: "Подивитися чи перевірити вміст одного набору, нічого не змінюючи.", Examples: []string{"що в наборі Слова?", "покажи картки з Фізики", "чи є в наборі картка про Ома"}},
-	domain.IntentCreateDeck:  {Name: string(domain.IntentCreateDeck), What: "Створити новий набір з картками.", Examples: []string{"створи набір з неправильними дієсловами", "зроби пак англійських слів B2", "новий набір про столиці"}},
-	domain.IntentAddCards:    {Name: string(domain.IntentAddCards), What: "Додати нові картки в набір, який уже є.", Examples: []string{"додай у Фізику картку про закон Ома", "докинь ще 10 слів у набір Англійська"}},
-	domain.IntentUpdateCards: {Name: string(domain.IntentUpdateCards), What: "Змінити наявні картки: виправити, переписати, перекласти, поміняти місцями.", Examples: []string{"виправ помилки у відповідях", "переклади питання англійською", "поміняй місцями питання і відповідь"}},
-	domain.IntentDeleteCards: {Name: string(domain.IntentDeleteCards), What: "Видалити деякі картки з набору.", Examples: []string{"видали картки з помилками в наборі Слова", "прибери дублікати", "видали першу картку"}},
-	domain.IntentDeleteDeck:  {Name: string(domain.IntentDeleteDeck), What: "Видалити цілий набір.", Examples: []string{"видали набір Старе", "прибери набір Тест повністю"}},
-	domain.IntentMixed:       {Name: string(domain.IntentMixed), What: "Кілька різних дій одразу або незрозуміло, яка дія потрібна.", Examples: []string{"створи набір і видали старий", "зроби щось з моїми картками"}},
+	domain.IntentListDecks: {
+		Name:     string(domain.IntentListDecks),
+		What:     "Показати, які набори є, скільки в них карток.",
+		Examples: []string{"які в мене набори?", "покажи мої набори", "скільки карток у наборах"},
+	},
+	domain.IntentReadDeck: {
+		Name:     string(domain.IntentReadDeck),
+		What:     "Подивитися чи перевірити вміст одного набору, нічого не змінюючи.",
+		Examples: []string{"що в наборі Слова?", "покажи картки з Фізики", "чи є в наборі картка про Ома"},
+	},
+	domain.IntentCreateDeck: {
+		Name: string(domain.IntentCreateDeck), What: "Створити новий набір з картками.",
+		Examples: []string{
+			"створи набір з неправильними дієсловами", "зроби пак англійських слів B2",
+			"новий набір про столиці",
+		},
+	},
+	domain.IntentAddCards: {
+		Name: string(domain.IntentAddCards), What: "Додати нові картки в набір, який уже є.",
+		Examples: []string{"додай у Фізику картку про закон Ома", "докинь ще 10 слів у набір Англійська"},
+	},
+	domain.IntentUpdateCards: {
+		Name: string(domain.IntentUpdateCards),
+		What: "Змінити наявні картки: виправити, переписати, перекласти, поміняти місцями.",
+		Examples: []string{
+			"виправ помилки у відповідях", "переклади питання англійською",
+			"поміняй місцями питання і відповідь",
+		},
+	},
+	domain.IntentDeleteCards: {
+		Name: string(domain.IntentDeleteCards), What: "Видалити деякі картки з набору.",
+		Examples: []string{"видали картки з помилками в наборі Слова", "прибери дублікати", "видали першу картку"},
+	},
+	domain.IntentDeleteDeck: {
+		Name: string(domain.IntentDeleteDeck), What: "Видалити цілий набір.",
+		Examples: []string{"видали набір Старе", "прибери набір Тест повністю"},
+	},
+	domain.IntentMixed: {
+		Name:     string(domain.IntentMixed),
+		What:     "Кілька різних дій одразу або незрозуміло, яка дія потрібна.",
+		Examples: []string{"створи набір і видали старий", "зроби щось з моїми картками"},
+	},
 }
 
 func intentQuestions() []ai.Question {
@@ -118,12 +152,15 @@ func (c *Classifier) Intent(ctx context.Context, in usecase.IntentInput) (usecas
 			opts = append(opts, ai.Option{Name: "d" + strconv.Itoa(i), What: what})
 		}
 
-		qs = append(qs, pairQuestions("deck", stateGuide+" Про який із наборів людини йдеться в `message` (разом з `previous` і `page`)?", opts)...)
+		qs = append(qs, pairQuestions("deck",
+			stateGuide+" Про який із наборів людини йдеться в `message` (разом з `previous` і `page`)?", opts)...)
 		qs = append(qs, ai.Question{
 			Name: "deck_named", Kind: ai.YesNo,
-			Instructions: stateGuide + " Чи `message` (разом з `previous` і `page`) однозначно вказує на один наявний набір: за назвою, словами «цей набір» на сторінці набору чи з попередніх реплік?",
-			Yes:          "Зрозуміло, про який саме наявний набір ідеться.",
-			No:           "Набір не названо, мова про новий набір або про кілька наборів.",
+			Instructions: stateGuide +
+				" Чи `message` (разом з `previous` і `page`) однозначно вказує на один наявний набір: за назвою, " +
+				"словами «цей набір» на сторінці набору чи з попередніх реплік?",
+			Yes: "Зрозуміло, про який саме наявний набір ідеться.",
+			No:  "Набір не названо, мова про новий набір або про кілька наборів.",
 		})
 	}
 
@@ -176,12 +213,16 @@ func (c *Classifier) Help(ctx context.Context, in usecase.HelpInput) (usecase.He
 		opts = append(opts, ai.Option{Name: a.ID, What: a.Title + ". " + a.What, Examples: a.Examples})
 	}
 
-	qs := pairQuestions("article", stateGuide+" Яка довідкова стаття відповідає на питання в `message` (разом з `previous`)?", opts)
+	qs := pairQuestions("article",
+		stateGuide+" Яка довідкова стаття відповідає на питання в `message` (разом з `previous`)?", opts)
 	qs = append(qs, ai.Question{
 		Name: "article_fits", Kind: ai.YesNo,
-		Instructions: stateGuide + " Чи `message` — питання, як щось зробити чи де щось знайти в mneme, на яке відповідає одна з довідкових статей: " + titles(articles) + "?",
-		Yes:          "Людина питає, як зробити саме те, що описує одна зі статей.",
-		No:           "Людина просить зробити дію за неї, скаржиться на поломку або питає про щось, чого немає в статтях.",
+		Instructions: stateGuide +
+			" Чи `message` — питання, як щось зробити чи де щось знайти в mneme, на яке відповідає одна з довідкових " +
+			"статей: " + titles(articles) + "?",
+		Yes: "Людина питає, як зробити саме те, що описує одна зі статей.",
+		No: "Людина просить зробити дію за неї, скаржиться на поломку або питає про щось, чого немає в " +
+			"статтях.",
 	})
 
 	v, err := c.ask(ctx, deckState{Message: in.Text, Previous: previous(in.Previous), Page: in.Page}, qs)
@@ -230,9 +271,10 @@ func (c *Classifier) Duplicate(ctx context.Context, in usecase.DuplicateInput) (
 	qs := pairQuestions("report", instr+" Яке з відкритих звернень описує ту саму проблему?", opts)
 	qs = append(qs, ai.Question{
 		Name: "same_problem", Kind: ai.YesNo,
-		Instructions: instr + " Чи одне з відкритих звернень описує ту саму проблему в тому самому місці застосунку: " + reportTitles(cands) + "?",
-		Yes:          "Та сама поломка чи побажання, хай іншими словами.",
-		No:           "Інша функція, інший екран або інший симптом.",
+		Instructions: instr + " Чи одне з відкритих звернень описує ту саму проблему в тому самому місці застосунку: " +
+			reportTitles(cands) + "?",
+		Yes: "Та сама поломка чи побажання, хай іншими словами.",
+		No:  "Інша функція, інший екран або інший симптом.",
 	})
 
 	v, err := c.ask(ctx, reportState{Title: in.Title, Summary: in.Summary}, qs)
