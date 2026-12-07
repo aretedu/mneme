@@ -272,8 +272,8 @@ services:
       MNEME_CONCIERGE_ANTHROPIC_API_KEY: ${MNEME_ANTHROPIC_API_KEY:-}
       MNEME_CONCIERGE_DEVELOPER_IDS: ${MNEME_CONCIERGE_DEVELOPER_IDS:-}
       MNEME_CONCIERGE_WEBHOOK_URL: ${MNEME_CONCIERGE_WEBHOOK_URL:-}
-      MNEME_LOG_LEVEL: debug
       MNEME_USAGE_DATABASE_URL: postgres://assistant:assistant@postgres:5432/assistant?sslmode=disable
+      MNEME_LOG_LEVEL: debug
       MNEME_TELEMETRY_SERVICE_NAME: mneme-assistant
       MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
       MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
@@ -281,9 +281,9 @@ services:
     depends_on:
       assistant-concierge-migrate:
         condition: service_completed_successfully
-      cards:
       assistant-usage-migrate:
         condition: service_completed_successfully
+      cards:
         condition: service_started
       victoria-metrics:
         condition: service_started
