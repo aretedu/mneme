@@ -16,6 +16,7 @@ import (
 
 type Server struct {
 	usersv1.UnimplementedUserServiceServer
+
 	accounts usecase.Accounts
 }
 

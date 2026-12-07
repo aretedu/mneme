@@ -14,6 +14,7 @@ const serviceName = "mneme-users"
 
 type Config struct {
 	service.Base
+
 	GRPC      grpcx.ServerConfig    `envPrefix:"GRPC_"`
 	Cards     service.Client        `envPrefix:"CARDS_"`
 	Drive     service.Client        `envPrefix:"DRIVE_"`
