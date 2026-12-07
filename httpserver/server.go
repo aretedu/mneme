@@ -40,19 +40,25 @@ func Run(ctx context.Context, cfg Config, handler http.Handler) error {
 		if errors.Is(err, http.ErrServerClosed) {
 			return nil
 		}
+
 		return fmt.Errorf("serve: %w", err)
 	case <-ctx.Done():
 	}
 
 	slog.Info("http server shutting down", "timeout", cfg.ShutdownTimeout)
+
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfg.ShutdownTimeout)
 	defer cancel()
+
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("shutdown: %w", err)
 	}
+
 	if err := <-serveErr; !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("serve: %w", err)
 	}
+
 	slog.Info("http server stopped")
+
 	return nil
 }

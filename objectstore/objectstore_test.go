@@ -44,6 +44,7 @@ func TestStoreAgainstS3(t *testing.T) {
 	if endpoint == "" {
 		t.Skip("MNEME_KIT_TEST_S3_ENDPOINT is not set")
 	}
+
 	store, err := objectstore.New(objectstore.Config{
 		Endpoint:  endpoint,
 		AccessKey: os.Getenv("MNEME_KIT_TEST_S3_ACCESS_KEY"),

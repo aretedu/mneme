@@ -35,15 +35,19 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.Endpoint) == "" || strings.Contains(c.Endpoint, "://") {
 		errs = append(errs, errors.New("endpoint must be host:port without a scheme"))
 	}
+
 	if strings.TrimSpace(c.AccessKey) == "" || strings.TrimSpace(c.SecretKey) == "" {
 		errs = append(errs, errors.New("access key and secret key are required"))
 	}
+
 	if len(c.Bucket) < 3 || len(c.Bucket) > 63 || strings.ToLower(c.Bucket) != c.Bucket {
 		errs = append(errs, errors.New("bucket must be 3-63 lowercase characters"))
 	}
+
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("object store config: %w", err)
 	}
+
 	return nil
 }
 
@@ -51,6 +55,7 @@ func (c Config) url() string {
 	if c.UseTLS {
 		return "https://" + c.Endpoint
 	}
+
 	return "http://" + c.Endpoint
 }
 
@@ -69,9 +74,11 @@ func New(cfg Config) (*Store, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
+
 	if strings.TrimSpace(cfg.Region) == "" {
 		cfg.Region = defaultRegion
 	}
+
 	creds := aws.Credentials{AccessKeyID: cfg.AccessKey, SecretAccessKey: cfg.SecretKey, Source: "mneme-config"}
 	client := s3.New(s3.Options{
 		Region:                     cfg.Region,
@@ -83,6 +90,7 @@ func New(cfg Config) (*Store, error) {
 		ResponseChecksumValidation: aws.ResponseChecksumValidationWhenRequired,
 		RetryMaxAttempts:           3,
 	})
+
 	return &Store{client: client, bucket: cfg.Bucket, region: cfg.Region}, nil
 }
 
@@ -93,11 +101,13 @@ func missing(err error) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
 func (s *Store) EnsureBucket(ctx context.Context, attempts int, wait time.Duration) error {
 	var lastErr error
+
 	for attempt := range max(1, attempts) {
 		if attempt > 0 {
 			select {
@@ -106,19 +116,24 @@ func (s *Store) EnsureBucket(ctx context.Context, attempts int, wait time.Durati
 			case <-time.After(wait):
 			}
 		}
+
 		_, err := s.client.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: aws.String(s.bucket)})
 		if err == nil {
 			return nil
 		}
+
 		if missing(err) {
 			_, err = s.client.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String(s.bucket)})
+
 			apiErr, isAPI := errors.AsType[smithy.APIError](err)
 			if err == nil || (isAPI && apiErr.ErrorCode() == "BucketAlreadyOwnedByYou") {
 				return nil
 			}
 		}
+
 		lastErr = err
 	}
+
 	return fmt.Errorf("ensure bucket %s: %w", s.bucket, lastErr)
 }
 
@@ -133,6 +148,7 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, size int64, co
 	if err != nil {
 		return fmt.Errorf("put object %s: %w", key, err)
 	}
+
 	return nil
 }
 
@@ -141,9 +157,11 @@ func (s *Store) Get(ctx context.Context, key string) (io.ReadCloser, Object, err
 	if missing(err) {
 		return nil, Object{}, ErrNotFound
 	}
+
 	if err != nil {
 		return nil, Object{}, fmt.Errorf("get object %s: %w", key, err)
 	}
+
 	return out.Body, Object{Size: aws.ToInt64(out.ContentLength), ContentType: aws.ToString(out.ContentType)}, nil
 }
 
@@ -156,9 +174,11 @@ func (s *Store) Copy(ctx context.Context, src, dst string) error {
 	if missing(err) {
 		return ErrNotFound
 	}
+
 	if err != nil {
 		return fmt.Errorf("copy object %s to %s: %w", src, dst, err)
 	}
+
 	return nil
 }
 
@@ -166,6 +186,7 @@ func (s *Store) Delete(ctx context.Context, key string) error {
 	if _, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)}); err != nil {
 		return fmt.Errorf("delete object %s: %w", key, err)
 	}
+
 	return nil
 }
 
@@ -174,5 +195,6 @@ func escapeKey(path string) string {
 	for i, p := range parts {
 		parts[i] = url.PathEscape(p)
 	}
+
 	return strings.Join(parts, "/")
 }

@@ -22,6 +22,7 @@ func freeAddr(t *testing.T) string {
 	require.NoError(t, err)
 	addr := l.Addr().String()
 	require.NoError(t, l.Close())
+
 	return addr
 }
 
@@ -39,6 +40,7 @@ func TestRunServesAndStopsOnCancel(t *testing.T) {
 	srv := grpcx.NewServer()
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 	ctx, cancel := context.WithCancel(context.Background())
+
 	done := make(chan error, 1)
 	go func() { done <- grpcx.Run(ctx, grpcx.ServerConfig{Addr: addr, ShutdownTimeout: time.Second}, srv) }()
 
@@ -85,6 +87,7 @@ func TestPanicsBecomeInternalErrors(t *testing.T) {
 	healthpb.RegisterHealthServer(srv, panicking{})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
+
 	go func() { _ = grpcx.Run(ctx, grpcx.ServerConfig{Addr: addr, ShutdownTimeout: time.Second}, srv) }()
 	conn, err := grpcx.Dial(addr)
 	require.NoError(t, err)

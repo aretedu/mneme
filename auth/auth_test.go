@@ -56,19 +56,23 @@ func TestTrustedHeader(t *testing.T) {
 			next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				seen, _ = auth.UserID(r.Context())
 			})
+
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			if tt.value != "" {
 				req.Header.Set(header, tt.value)
 			}
+
 			rec := httptest.NewRecorder()
 
 			auth.TrustedHeader(header)(next).ServeHTTP(rec, req)
 
 			require.Equal(t, tt.status, rec.Code)
+
 			if tt.status == http.StatusOK {
 				require.Equal(t, id, seen)
 				return
 			}
+
 			require.JSONEq(t, `{"error":"authentication required"}`, rec.Body.String())
 			require.Equal(t, uuid.UUID{}, seen)
 		})

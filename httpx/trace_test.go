@@ -48,14 +48,18 @@ func TestTraceNamesSpanAndLabelsMetricsByRoute(t *testing.T) {
 
 	var rm metricdata.ResourceMetrics
 	require.NoError(t, reader.Collect(context.Background(), &rm))
+
 	var routes []string
+
 	for _, scope := range rm.ScopeMetrics {
 		for _, m := range scope.Metrics {
 			if m.Name != "http.server.request.duration" {
 				continue
 			}
+
 			hist, ok := m.Data.(metricdata.Histogram[float64])
 			require.True(t, ok)
+
 			for _, point := range hist.DataPoints {
 				if route, ok := point.Attributes.Value("http.route"); ok {
 					routes = append(routes, route.AsString())
@@ -63,6 +67,7 @@ func TestTraceNamesSpanAndLabelsMetricsByRoute(t *testing.T) {
 			}
 		}
 	}
+
 	require.Equal(t, []string{"/api/items/{id}"}, routes)
 }
 

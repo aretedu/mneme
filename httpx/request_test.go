@@ -23,6 +23,7 @@ func pathUUID(t *testing.T, raw string) (uuid.UUID, bool) {
 		id, ok = httpx.PathUUID(r, "id")
 	})
 	mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/items/"+raw, nil))
+
 	return id, ok
 }
 

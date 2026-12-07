@@ -22,13 +22,16 @@ func New(w io.Writer, cfg Config, extra ...slog.Handler) *slog.Logger {
 	})}
 	if len(extra) > 0 {
 		handlers := []slog.Handler{handler}
+
 		for _, h := range extra {
 			if h != nil {
 				handlers = append(handlers, levelHandler{Handler: h, level: cfg.Level})
 			}
 		}
+
 		handler = slog.NewMultiHandler(handlers...)
 	}
+
 	return slog.New(contextHandler{Handler: handler})
 }
 
@@ -43,6 +46,7 @@ func (h traceHandler) Handle(ctx context.Context, record slog.Record) error {
 			record.AddAttrs(slog.String("trace_id", sc.TraceID().String()), slog.String("span_id", sc.SpanID().String()))
 		}
 	}
+
 	return h.Handler.Handle(ctx, record)
 }
 
@@ -67,6 +71,7 @@ func (h levelHandler) Handle(ctx context.Context, record slog.Record) error {
 	if record.Level < h.level.Level() {
 		return nil
 	}
+
 	return h.Handler.Handle(ctx, record)
 }
 
@@ -85,6 +90,7 @@ func replaceAttr(groups []string, a slog.Attr) slog.Attr {
 	case a.Value.Kind() == slog.KindDuration:
 		a.Value = slog.StringValue(a.Value.Duration().String())
 	}
+
 	return a
 }
 
@@ -101,6 +107,7 @@ func WithScope(ctx context.Context) context.Context {
 	if _, ok := ctx.Value(scopeKey{}).(*scope); ok {
 		return ctx
 	}
+
 	return context.WithValue(ctx, scopeKey{}, &scope{})
 }
 
@@ -109,6 +116,7 @@ func Annotate(ctx context.Context, attrs ...slog.Attr) {
 	if !ok || len(attrs) == 0 {
 		return
 	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.attrs = append(s.attrs, attrs...)
@@ -119,8 +127,10 @@ func scopeAttrs(ctx context.Context) []slog.Attr {
 	if !ok {
 		return nil
 	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	return append([]slog.Attr(nil), s.attrs...)
 }
 
@@ -128,10 +138,12 @@ func WithAttrs(ctx context.Context, attrs ...slog.Attr) context.Context {
 	if len(attrs) == 0 {
 		return ctx
 	}
+
 	existing := attrsFrom(ctx)
 	merged := make([]slog.Attr, 0, len(existing)+len(attrs))
 	merged = append(merged, existing...)
 	merged = append(merged, attrs...)
+
 	return context.WithValue(ctx, ctxKey{}, merged)
 }
 
@@ -139,7 +151,9 @@ func attrsFrom(ctx context.Context) []slog.Attr {
 	if ctx == nil {
 		return nil
 	}
+
 	attrs, _ := ctx.Value(ctxKey{}).([]slog.Attr)
+
 	return attrs
 }
 
@@ -151,6 +165,7 @@ func (h contextHandler) Handle(ctx context.Context, record slog.Record) error {
 	if ctx == nil {
 		return h.Handler.Handle(ctx, record)
 	}
+
 	extra := append(attrsFrom(ctx), scopeAttrs(ctx)...)
 	if len(extra) == 0 {
 		return h.Handler.Handle(ctx, record)
@@ -162,13 +177,16 @@ func (h contextHandler) Handle(ctx context.Context, record slog.Record) error {
 		return true
 	})
 	record = record.Clone()
+
 	for _, a := range extra {
 		if _, ok := present[a.Key]; ok {
 			continue
 		}
+
 		present[a.Key] = struct{}{}
 		record.AddAttrs(a)
 	}
+
 	return h.Handler.Handle(ctx, record)
 }
 

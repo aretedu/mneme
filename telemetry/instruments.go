@@ -16,6 +16,7 @@ func Counter(meterName, name, unit, description string) metric.Int64Counter {
 	if err != nil {
 		otel.Handle(err)
 	}
+
 	return counter
 }
 
@@ -24,5 +25,6 @@ func End(span trace.Span, err error) {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
 	}
+
 	span.End()
 }

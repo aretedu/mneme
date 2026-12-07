@@ -27,6 +27,7 @@ func (e *Error) Error() string {
 	if e.Err != nil {
 		return e.Message + ": " + e.Err.Error()
 	}
+
 	return e.Message
 }
 
@@ -51,11 +52,14 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error, mapErr ErrorM
 		writeErrorBody(w, httpErr.Status, httpErr.Message)
 		return
 	}
+
 	if errors.Is(err, context.Canceled) && r.Context().Err() != nil {
 		slog.WarnContext(r.Context(), "request canceled by client", "method", r.Method, "path", r.URL.Path, "err", err)
 		writeErrorBody(w, StatusClientClosedRequest, "request canceled")
+
 		return
 	}
+
 	slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "err", err)
 	writeErrorBody(w, http.StatusInternalServerError, internalErrorMessage)
 }
@@ -64,12 +68,15 @@ func resolve(err error, mapErr ErrorMapper) *Error {
 	if httpErr, ok := errors.AsType[*Error](err); ok && validStatus(httpErr.Status) {
 		return httpErr
 	}
+
 	if mapErr == nil {
 		return nil
 	}
+
 	if httpErr := mapErr(err); httpErr != nil && validStatus(httpErr.Status) {
 		return httpErr
 	}
+
 	return nil
 }
 

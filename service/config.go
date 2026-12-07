@@ -56,6 +56,7 @@ func (a Auth) Validate() error {
 	if strings.TrimSpace(a.UserIDHeader) == "" {
 		return errors.New("auth config: user id header is required")
 	}
+
 	return nil
 }
 
@@ -69,12 +70,15 @@ func (c Client) Validate(name string) error {
 	if strings.TrimSpace(c.GRPCTarget) == "" {
 		errs = append(errs, errors.New("grpc target is required"))
 	}
+
 	if c.Timeout <= 0 {
 		errs = append(errs, errors.New("timeout must be positive"))
 	}
+
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("%s config: %w", name, err)
 	}
+
 	return nil
 }
 
@@ -105,23 +109,29 @@ func Load[C any, P interface {
 	if environment == nil {
 		environment = env.ToMap(os.Environ())
 	}
+
 	merged := make(map[string]string, len(environment)+len(defaults))
 	for k, v := range defaults {
 		merged[k] = v
 	}
+
 	for k, v := range environment {
 		merged[k] = v
 	}
+
 	cfg, err := env.ParseAsWithOptions[C](env.Options{Environment: merged, Prefix: EnvPrefix})
 	if err != nil {
 		return cfg, fmt.Errorf("parse config: %w", err)
 	}
+
 	base := P(&cfg).Common()
 	if base.Telemetry.ServiceName == "" {
 		base.Telemetry.ServiceName = name
 	}
+
 	if err := P(&cfg).Validate(); err != nil {
 		return cfg, err
 	}
+
 	return cfg, nil
 }

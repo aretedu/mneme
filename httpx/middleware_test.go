@@ -23,6 +23,7 @@ func captureLogs(t *testing.T) *bytes.Buffer {
 	previous := slog.Default()
 	slog.SetDefault(logging.New(&buf, logging.Config{Level: slog.LevelDebug}))
 	t.Cleanup(func() { slog.SetDefault(previous) })
+
 	return &buf
 }
 
@@ -30,8 +31,10 @@ func lastLog(t *testing.T, buf *bytes.Buffer) map[string]any {
 	t.Helper()
 
 	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+
 	var entry map[string]any
 	require.NoError(t, json.Unmarshal([]byte(lines[len(lines)-1]), &entry))
+
 	return entry
 }
 

@@ -38,6 +38,7 @@ func (c Config) Validate() error {
 			errs = append(errs, fmt.Errorf("%s must be positive", d.name))
 		}
 	}
+
 	if c.MaxHeaderBytes <= 0 {
 		errs = append(errs, errors.New("max header bytes must be positive"))
 	}
@@ -45,5 +46,6 @@ func (c Config) Validate() error {
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("http config: %w", err)
 	}
+
 	return nil
 }

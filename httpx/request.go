@@ -10,5 +10,6 @@ func PathUUID(r *http.Request, name string) (uuid.UUID, bool) {
 	if err != nil || id == uuid.Nil() {
 		return uuid.UUID{}, false
 	}
+
 	return id, true
 }

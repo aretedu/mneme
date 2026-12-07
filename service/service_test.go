@@ -52,6 +52,7 @@ func TestLoadValidates(t *testing.T) {
 
 func TestRuntimeClosesInReverseOrder(t *testing.T) {
 	rt := &service.Runtime{}
+
 	var order []int
 	rt.OnClose(func() { order = append(order, 1) })
 	rt.OnClose(func() { order = append(order, 2) })
@@ -90,5 +91,6 @@ func TestHandlerAndRouter(t *testing.T) {
 		require.Equal(t, status, rec.Code)
 		require.NotEmpty(t, rec.Header().Get("X-Request-Id"))
 	}
+
 	require.Equal(t, 1, guarded)
 }

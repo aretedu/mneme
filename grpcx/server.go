@@ -21,6 +21,7 @@ func NewServer(opts ...grpc.ServerOption) *grpc.Server {
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 		grpc.ChainUnaryInterceptor(recoverUnary, logUnary),
 	}
+
 	return grpc.NewServer(append(base, opts...)...)
 }
 
@@ -29,10 +30,12 @@ func Dial(target string, opts ...grpc.DialOption) (*grpc.ClientConn, error) {
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
 	}
+
 	conn, err := grpc.NewClient(target, append(base, opts...)...)
 	if err != nil {
 		return nil, fmt.Errorf("dial %s: %w", target, err)
 	}
+
 	return conn, nil
 }
 
@@ -57,28 +60,35 @@ func Run(ctx context.Context, cfg ServerConfig, srv *grpc.Server) error {
 		if err == nil || errors.Is(err, grpc.ErrServerStopped) {
 			return nil
 		}
+
 		return fmt.Errorf("serve grpc: %w", err)
 	case <-ctx.Done():
 	}
 
 	slog.Info("grpc server shutting down", "timeout", cfg.ShutdownTimeout)
 	stopped := make(chan struct{})
+
 	go func() {
 		srv.GracefulStop()
 		close(stopped)
 	}()
+
 	timer := time.NewTimer(cfg.ShutdownTimeout)
 	defer timer.Stop()
+
 	select {
 	case <-stopped:
 	case <-timer.C:
 		srv.Stop()
 		<-stopped
 	}
+
 	if err := <-serveErr; err != nil && !errors.Is(err, grpc.ErrServerStopped) {
 		return fmt.Errorf("serve grpc: %w", err)
 	}
+
 	slog.Info("grpc server stopped")
+
 	return nil
 }
 
@@ -89,6 +99,7 @@ func recoverUnary(ctx context.Context, req any, info *grpc.UnaryServerInfo, hand
 			resp, err = nil, status.Error(codes.Internal, "internal error")
 		}
 	}()
+
 	return handler(ctx, req)
 }
 
@@ -97,6 +108,7 @@ func logUnary(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler 
 	resp, err := handler(ctx, req)
 	code := status.Code(err)
 	level := slog.LevelInfo
+
 	switch code {
 	case codes.OK, codes.NotFound, codes.InvalidArgument, codes.AlreadyExists, codes.FailedPrecondition, codes.Unauthenticated, codes.PermissionDenied:
 	case codes.Canceled, codes.DeadlineExceeded:
@@ -104,10 +116,13 @@ func logUnary(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler 
 	default:
 		level = slog.LevelError
 	}
+
 	attrs := []any{"method", info.FullMethod, "code", code.String(), "duration_ms", float64(time.Since(start).Microseconds()) / 1000}
 	if err != nil && level >= slog.LevelError {
 		attrs = append(attrs, "err", err)
 	}
+
 	slog.Log(ctx, level, "grpc request", attrs...)
+
 	return resp, err
 }

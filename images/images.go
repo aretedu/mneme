@@ -58,6 +58,7 @@ func Normalize(r io.Reader, limits Limits) (Image, error) {
 	if err != nil {
 		return Image{}, fmt.Errorf("read image: %w", err)
 	}
+
 	if int64(len(raw)) > limits.MaxBytes {
 		return Image{}, ErrTooLarge
 	}
@@ -71,6 +72,7 @@ func Normalize(r io.Reader, limits Limits) (Image, error) {
 	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
 		return Image{}, ErrInvalid
 	}
+
 	if cfg.Width > limits.MaxPixels/cfg.Height {
 		return Image{}, ErrTooLarge
 	}
@@ -79,24 +81,29 @@ func Normalize(r io.Reader, limits Limits) (Image, error) {
 	if err != nil {
 		return Image{}, ErrInvalid
 	}
+
 	if kind == formatJPEG {
 		img = orient(img, jpegOrientation(raw))
 	}
+
 	img = fit(img, limits.MaxSide)
 
 	var out bytes.Buffer
 	contentType := ContentTypeJPEG
+
 	if opaque(img) {
 		err = jpeg.Encode(&out, flatten(img), &jpeg.Options{Quality: limits.JPEGQuality})
 	} else {
 		contentType = ContentTypePNG
 		err = (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&out, img)
 	}
+
 	if err != nil {
 		return Image{}, fmt.Errorf("encode image: %w", err)
 	}
 
 	b := img.Bounds()
+
 	return Image{Data: out.Bytes(), ContentType: contentType, Width: b.Dx(), Height: b.Dy()}, nil
 }
 
@@ -109,6 +116,7 @@ func sniff(raw []byte) format {
 	case len(raw) >= 12 && bytes.Equal(raw[:4], []byte("RIFF")) && bytes.Equal(raw[8:12], []byte("WEBP")):
 		return formatWebP
 	}
+
 	return formatUnknown
 }
 
@@ -121,6 +129,7 @@ func decodeConfig(kind format, raw []byte) (image.Config, error) {
 	case formatWebP:
 		return webp.DecodeConfig(bytes.NewReader(raw))
 	}
+
 	return image.Config{}, ErrUnsupported
 }
 
@@ -133,15 +142,18 @@ func decode(kind format, raw []byte) (image.Image, error) {
 	case formatWebP:
 		return webp.Decode(bytes.NewReader(raw))
 	}
+
 	return nil, ErrUnsupported
 }
 
 func fit(img image.Image, maxSide int) image.Image {
 	b := img.Bounds()
+
 	w, h := b.Dx(), b.Dy()
 	if maxSide <= 0 || (w <= maxSide && h <= maxSide) {
 		return img
 	}
+
 	if w >= h {
 		h = max(1, h*maxSide/w)
 		w = maxSide
@@ -149,8 +161,10 @@ func fit(img image.Image, maxSide int) image.Image {
 		w = max(1, w*maxSide/h)
 		h = maxSide
 	}
+
 	dst := image.NewNRGBA(image.Rect(0, 0, w, h))
 	draw.CatmullRom.Scale(dst, dst.Bounds(), img, b, draw.Src, nil)
+
 	return dst
 }
 
@@ -158,6 +172,7 @@ func opaque(img image.Image) bool {
 	if o, ok := img.(interface{ Opaque() bool }); ok {
 		return o.Opaque()
 	}
+
 	b := img.Bounds()
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
@@ -166,6 +181,7 @@ func opaque(img image.Image) bool {
 			}
 		}
 	}
+
 	return true
 }
 
@@ -174,9 +190,11 @@ func flatten(img image.Image) image.Image {
 	case *image.YCbCr, *image.Gray, *image.RGBA:
 		return img
 	}
+
 	b := img.Bounds()
 	dst := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
 	draw.Draw(dst, dst.Bounds(), &image.Uniform{C: color.White}, image.Point{}, draw.Src)
 	draw.Draw(dst, dst.Bounds(), img, b.Min, draw.Over)
+
 	return dst
 }

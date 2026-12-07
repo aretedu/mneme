@@ -23,10 +23,12 @@ func jsonRequest(contentType, body string) *http.Request {
 	if body != "" {
 		reader = strings.NewReader(body)
 	}
+
 	req := httptest.NewRequest(http.MethodPost, "/", reader)
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
+
 	return req
 }
 

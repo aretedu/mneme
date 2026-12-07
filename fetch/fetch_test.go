@@ -31,6 +31,7 @@ func TestValidRejectsUnsafeLinks(t *testing.T) {
 	} {
 		assert.Error(t, Valid(raw), raw)
 	}
+
 	assert.NoError(t, Valid("https://upload.wikimedia.org/a.png"))
 	assert.NoError(t, Valid("https://1.1.1.1/a.png"))
 }
@@ -40,6 +41,7 @@ func testClient(t *testing.T, server *httptest.Server, maxBytes int64, deny func
 	opts := DefaultOptions()
 	opts.MaxBytes = maxBytes
 	tlsConfig := server.Client().Transport.(*http.Transport).TLSClientConfig
+
 	return newClient(opts, deny, true, tlsConfig)
 }
 
@@ -104,6 +106,7 @@ type rewriteHost struct{ base http.RoundTripper }
 func (r *rewriteHost) RoundTrip(req *http.Request) (*http.Response, error) {
 	req = req.Clone(req.Context())
 	req.URL.Host = strings.Replace(req.URL.Host, "loopback.test", "127.0.0.1", 1)
+
 	return r.base.RoundTrip(req)
 }
 
@@ -111,6 +114,7 @@ func TestDenied(t *testing.T) {
 	for _, raw := range []string{"127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.1.1", "0.0.0.0", "::1", "fe80::1", "fc00::1", "224.0.0.1", "100.100.100.100"} {
 		assert.True(t, denied(netip.MustParseAddr(raw)), raw)
 	}
+
 	for _, raw := range []string{"1.1.1.1", "8.8.8.8", "2606:4700:4700::1111"} {
 		assert.False(t, denied(netip.MustParseAddr(raw)), raw)
 	}

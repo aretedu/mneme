@@ -20,14 +20,17 @@ func decodeLines(t *testing.T, buf *bytes.Buffer) []map[string]any {
 	t.Helper()
 
 	var out []map[string]any
+
 	for line := range strings.SplitSeq(strings.TrimSpace(buf.String()), "\n") {
 		if line == "" {
 			continue
 		}
+
 		var entry map[string]any
 		require.NoError(t, json.Unmarshal([]byte(line), &entry), line)
 		out = append(out, entry)
 	}
+
 	return out
 }
 
@@ -144,6 +147,7 @@ func TestAnnotateIsSafeForConcurrentUse(t *testing.T) {
 			logger.InfoContext(ctx, "tick")
 		})
 	}
+
 	wg.Wait()
 
 	require.Len(t, decodeLines(t, &buf), 10)
@@ -200,6 +204,7 @@ func (h captureHandler) Handle(_ context.Context, r slog.Record) error {
 	defer h.store.mu.Unlock()
 	h.store.records = append(h.store.records, r)
 	h.store.attrs = append(h.store.attrs, h.attrs...)
+
 	return nil
 }
 
@@ -223,11 +228,13 @@ func TestExtraHandlersGetContextAttrsAndRespectLevel(t *testing.T) {
 	require.Len(t, store.records, 1)
 	record := store.records[0]
 	require.Equal(t, "shown", record.Message)
+
 	var route string
 	record.Attrs(func(a slog.Attr) bool {
 		if a.Key == "route" {
 			route = a.Value.String()
 		}
+
 		return true
 	})
 	require.Equal(t, "GET /x", route)

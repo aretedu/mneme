@@ -19,12 +19,14 @@ func mapDomain(err error) *httpx.Error {
 	if errors.Is(err, errDomain) {
 		return httpx.NewError(http.StatusNotFound, "thing not found")
 	}
+
 	return nil
 }
 
 func serve(fn httpx.HandlerFunc, mapErr httpx.ErrorMapper) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	httpx.Handle(fn, mapErr).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
 	return rec
 }
 

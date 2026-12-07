@@ -37,6 +37,7 @@ func Setup(ctx context.Context, cfg Config) (_ *Telemetry, err error) {
 	}
 
 	t := &Telemetry{}
+
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, t.Shutdown(context.WithoutCancel(ctx)))
@@ -60,6 +61,7 @@ func Setup(ctx context.Context, cfg Config) (_ *Telemetry, err error) {
 		if err != nil {
 			return nil, fmt.Errorf("create trace exporter: %w", err)
 		}
+
 		provider := sdktrace.NewTracerProvider(
 			sdktrace.WithResource(res),
 			sdktrace.WithBatcher(exporter),
@@ -74,12 +76,14 @@ func Setup(ctx context.Context, cfg Config) (_ *Telemetry, err error) {
 		if err != nil {
 			return nil, fmt.Errorf("create metric exporter: %w", err)
 		}
+
 		provider := sdkmetric.NewMeterProvider(
 			sdkmetric.WithResource(res),
 			sdkmetric.WithReader(sdkmetric.NewPeriodicReader(exporter, sdkmetric.WithInterval(cfg.MetricsInterval))),
 			sdkmetric.WithView(DurationView()),
 		)
 		otel.SetMeterProvider(provider)
+
 		t.shutdowns = append(t.shutdowns, provider.Shutdown)
 		if err := runtime.Start(runtime.WithMeterProvider(provider)); err != nil {
 			return nil, fmt.Errorf("start runtime metrics: %w", err)
@@ -91,6 +95,7 @@ func Setup(ctx context.Context, cfg Config) (_ *Telemetry, err error) {
 		if err != nil {
 			return nil, fmt.Errorf("create log exporter: %w", err)
 		}
+
 		provider := sdklog.NewLoggerProvider(
 			sdklog.WithResource(res),
 			sdklog.WithProcessor(sdklog.NewBatchProcessor(exporter)),
@@ -119,7 +124,9 @@ func (t *Telemetry) Shutdown(ctx context.Context) error {
 	for i := len(t.shutdowns) - 1; i >= 0; i-- {
 		errs = append(errs, t.shutdowns[i](ctx))
 	}
+
 	t.shutdowns = nil
+
 	return errors.Join(errs...)
 }
 
@@ -128,13 +135,16 @@ func version() string {
 	if !ok {
 		return "unknown"
 	}
+
 	for _, setting := range info.Settings {
 		if setting.Key == "vcs.revision" && len(setting.Value) >= 12 {
 			return setting.Value[:12]
 		}
 	}
+
 	if info.Main.Version != "" {
 		return info.Main.Version
 	}
+
 	return "unknown"
 }

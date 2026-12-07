@@ -128,6 +128,7 @@ func TestDurationViewAppliesFineBucketsToSecondsHistograms(t *testing.T) {
 	for _, m := range rm.ScopeMetrics[0].Metrics {
 		bounds[m.Name] = m.Data.(metricdata.Histogram[float64]).DataPoints[0].Bounds
 	}
+
 	require.Equal(t, telemetry.DurationBuckets, bounds["op.duration"])
 	require.NotEqual(t, telemetry.DurationBuckets, bounds["op.size"])
 }

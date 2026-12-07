@@ -68,9 +68,11 @@ func newClient(opts Options, deny func(netip.Addr) bool, anyPort bool, tlsConfig
 			if len(via) > opts.MaxRedirects {
 				return fmt.Errorf("%w: too many redirects", ErrUnreached)
 			}
+
 			return c.check(req.URL)
 		},
 	}
+
 	return c
 }
 
@@ -79,9 +81,11 @@ func (c *Client) control(_, address string, _ syscall.RawConn) error {
 	if err != nil {
 		return ErrBlocked
 	}
+
 	if c.deny(addrPort.Addr().Unmap()) {
 		return ErrBlocked
 	}
+
 	return nil
 }
 
@@ -95,36 +99,46 @@ func (c *Client) Get(ctx context.Context, raw string, allowed func(contentType s
 	if err != nil {
 		return File{}, err
 	}
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return File{}, ErrURL
 	}
+
 	req.Header.Set("User-Agent", c.opts.UserAgent)
+
 	resp, err := c.http.Do(req)
 	if err != nil {
 		if errors.Is(err, ErrBlocked) || errors.Is(err, ErrURL) {
 			return File{}, ErrBlocked
 		}
+
 		return File{}, ErrUnreached
 	}
 	defer resp.Body.Close()
+
 	if resp.StatusCode != http.StatusOK {
 		return File{}, fmt.Errorf("%w: status %d", ErrUnreached, resp.StatusCode)
 	}
+
 	mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	if allowed != nil && !allowed(mediaType) {
 		return File{}, ErrType
 	}
+
 	if resp.ContentLength > c.opts.MaxBytes {
 		return File{}, ErrTooLarge
 	}
+
 	data, err := io.ReadAll(io.LimitReader(resp.Body, c.opts.MaxBytes+1))
 	if err != nil {
 		return File{}, ErrUnreached
 	}
+
 	if int64(len(data)) > c.opts.MaxBytes {
 		return File{}, ErrTooLarge
 	}
+
 	return File{Data: data, ContentType: mediaType}, nil
 }
 
@@ -137,13 +151,16 @@ func (c *Client) parse(raw string) (*url.URL, error) {
 	if len(raw) > 2048 {
 		return nil, ErrURL
 	}
+
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
 		return nil, ErrURL
 	}
+
 	if err := c.check(u); err != nil {
 		return nil, err
 	}
+
 	return u, nil
 }
 
@@ -151,16 +168,20 @@ func (c *Client) check(u *url.URL) error {
 	if u.Scheme != "https" || u.Host == "" || u.User != nil {
 		return ErrURL
 	}
+
 	if port := u.Port(); !c.anyPort && port != "" && port != "443" {
 		return ErrURL
 	}
+
 	host := strings.ToLower(u.Hostname())
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".internal") || strings.HasSuffix(host, ".local") {
 		return ErrBlocked
 	}
+
 	if addr, err := netip.ParseAddr(host); err == nil && c.deny(addr.Unmap()) {
 		return ErrBlocked
 	}
+
 	return nil
 }
 
@@ -186,10 +207,12 @@ func denied(addr netip.Addr) bool {
 		addr.IsLinkLocalMulticast() || addr.IsInterfaceLocalMulticast() || addr.IsMulticast() {
 		return true
 	}
+
 	for _, prefix := range reserved {
 		if prefix.Contains(addr) {
 			return true
 		}
 	}
+
 	return false
 }

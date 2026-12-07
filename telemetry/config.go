@@ -23,12 +23,15 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.ServiceName) == "" {
 		errs = append(errs, errors.New("service name is required"))
 	}
+
 	if c.TraceSampleRatio < 0 || c.TraceSampleRatio > 1 {
 		errs = append(errs, errors.New("trace sample ratio must be between 0 and 1"))
 	}
+
 	if c.MetricsInterval <= 0 {
 		errs = append(errs, errors.New("metrics interval must be positive"))
 	}
+
 	for name, endpoint := range map[string]string{
 		"traces":  c.TracesEndpoint,
 		"metrics": c.MetricsEndpoint,
@@ -42,6 +45,7 @@ func (c Config) Validate() error {
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("telemetry config: %w", err)
 	}
+
 	return nil
 }
 
@@ -49,9 +53,11 @@ func validEndpoint(raw string) error {
 	if raw == "" {
 		return nil
 	}
+
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return errors.New("must be an http(s) url")
 	}
+
 	return nil
 }

@@ -24,20 +24,25 @@ func solid(w, h int, c color.Color) *image.NRGBA {
 			img.Set(x, y, c)
 		}
 	}
+
 	return img
 }
 
 func encodeJPEG(t *testing.T, img image.Image) []byte {
 	t.Helper()
+
 	var buf bytes.Buffer
 	require.NoError(t, jpeg.Encode(&buf, img, nil))
+
 	return buf.Bytes()
 }
 
 func encodePNG(t *testing.T, img image.Image) []byte {
 	t.Helper()
+
 	var buf bytes.Buffer
 	require.NoError(t, png.Encode(&buf, img))
+
 	return buf.Bytes()
 }
 
@@ -57,6 +62,7 @@ func withExif(jpegBytes []byte, orientation uint16, extra string) []byte {
 	segment = append(segment, payload...)
 	out := append([]byte{}, jpegBytes[:2]...)
 	out = append(out, segment...)
+
 	return append(out, jpegBytes[2:]...)
 }
 
@@ -80,6 +86,7 @@ func TestNormalizeAppliesExifOrientation(t *testing.T) {
 		img, err := images.Normalize(bytes.NewReader(raw), images.DefaultLimits())
 
 		require.NoError(t, err)
+
 		if rotated {
 			require.Equal(t, [2]int{20, 40}, [2]int{img.Width, img.Height}, orientation)
 		} else {
@@ -184,6 +191,7 @@ func FuzzNormalize(f *testing.F) {
 		if err != nil {
 			return
 		}
+
 		if img.Width <= 0 || img.Height <= 0 || img.Width > 64 || img.Height > 64 {
 			t.Fatalf("bad size %dx%d", img.Width, img.Height)
 		}

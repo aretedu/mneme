@@ -21,6 +21,7 @@ func UserID(ctx context.Context) (uuid.UUID, bool) {
 	if !ok || id == uuid.Nil() {
 		return uuid.UUID{}, false
 	}
+
 	return id, true
 }
 
@@ -29,6 +30,7 @@ func RequireUserID(ctx context.Context) (uuid.UUID, error) {
 	if !ok {
 		return uuid.UUID{}, Unauthenticated()
 	}
+
 	return id, nil
 }
 
@@ -44,6 +46,7 @@ func TrustedHeader(header string) httpx.Middleware {
 				httpx.WriteError(w, r, Unauthenticated(), nil)
 				return
 			}
+
 			logging.Annotate(r.Context(), slog.String("user_id", id.String()))
 			next.ServeHTTP(w, r.WithContext(WithUserID(r.Context(), id)))
 		})
