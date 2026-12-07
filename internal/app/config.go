@@ -25,6 +25,7 @@ var defaults = map[string]string{
 
 type Config struct {
 	service.Base
+
 	GRPC          grpcx.ServerConfig         `envPrefix:"GRPC_"`
 	Subscriptions subscriptionsconfig.Config `envPrefix:"SUBSCRIPTIONS_"`
 }

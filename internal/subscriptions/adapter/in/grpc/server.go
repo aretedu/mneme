@@ -19,6 +19,7 @@ type Billing interface {
 
 type Entitlements struct {
 	billingv1.UnimplementedEntitlementServiceServer
+
 	billing Billing
 }
 
@@ -47,6 +48,7 @@ func (s *Entitlements) GetEntitlements(ctx context.Context, req *billingv1.GetEn
 
 type UserData struct {
 	billingv1.UnimplementedUserDataServiceServer
+
 	billing Billing
 }
 
