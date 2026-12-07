@@ -15,6 +15,7 @@ import (
 
 type config struct {
 	service.Base
+
 	Cards service.Client `envPrefix:"CARDS_"`
 	Flag  string         `env:"FLAG" envDefault:"x"`
 }

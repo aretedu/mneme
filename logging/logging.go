@@ -60,6 +60,7 @@ func (h traceHandler) WithGroup(name string) slog.Handler {
 
 type levelHandler struct {
 	slog.Handler
+
 	level slog.Leveler
 }
 

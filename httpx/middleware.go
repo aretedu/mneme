@@ -155,6 +155,7 @@ func Recover(next http.Handler) http.Handler {
 
 type recorder struct {
 	http.ResponseWriter
+
 	status      int
 	bytes       int
 	wroteHeader bool

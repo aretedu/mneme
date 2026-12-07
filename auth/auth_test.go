@@ -53,7 +53,7 @@ func TestTrustedHeader(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var seen uuid.UUID
-			next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 				seen, _ = auth.UserID(r.Context())
 			})
 

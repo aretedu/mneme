@@ -128,6 +128,7 @@ func decodeConfig(kind format, raw []byte) (image.Config, error) {
 		return png.DecodeConfig(bytes.NewReader(raw))
 	case formatWebP:
 		return webp.DecodeConfig(bytes.NewReader(raw))
+	case formatUnknown:
 	}
 
 	return image.Config{}, ErrUnsupported
@@ -141,6 +142,7 @@ func decode(kind format, raw []byte) (image.Image, error) {
 		return png.Decode(bytes.NewReader(raw))
 	case formatWebP:
 		return webp.Decode(bytes.NewReader(raw))
+	case formatUnknown:
 	}
 
 	return nil, ErrUnsupported
