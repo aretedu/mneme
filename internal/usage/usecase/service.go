@@ -32,10 +32,10 @@ type Repository interface {
 type Budget func(ctx context.Context, userID uuid.UUID) int64
 
 type Service struct {
-	repo        Repository
-	prices      domain.Prices
-	budget      Budget
-	now         func() time.Time
+	repo         Repository
+	prices       domain.Prices
+	budget       Budget
+	now          func() time.Time
 	writeTimeout time.Duration
 
 	mu      sync.Mutex

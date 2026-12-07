@@ -70,22 +70,18 @@ func (m *memRepo) DeleteBefore(_ context.Context, day time.Time) (int, error) {
 	return n, nil
 }
 
-type fakeAgent struct{ out ai.Outcome }
+type fakeAgent struct {
+	out ai.Outcome
+	err error
+}
 
-func (f fakeAgent) Run(context.Context, ai.Task) (ai.Outcome, error) { return f.out, nil }
+func (f fakeAgent) Run(context.Context, ai.Task) (ai.Outcome, error) { return f.out, f.err }
 
 type fakeClassifier struct{ v ai.Verdict }
 
 func (f fakeClassifier) Classify(context.Context, ai.Classification) (ai.Verdict, error) {
 	return f.v, nil
 }
-
-type fakeGenerator struct {
-	out ai.Generated
-	err error
-}
-
-func (f fakeGenerator) Generate(context.Context, ai.Prompt) (ai.Generated, error) { return f.out, f.err }
 
 func setup(t *testing.T, budget int64) (*usecase.Service, *memRepo, *time.Time) {
 	t.Helper()
@@ -137,7 +133,7 @@ func TestStrongerModelCostsMoreAndUnknownModelsPayTheFallback(t *testing.T) {
 	require.NoError(t, err)
 
 	meter.Agent(fakeAgent{out: ai.Outcome{Model: "claude-sonnet-5-5", Usage: ai.Usage{InputTokens: 1000, OutputTokens: 100}}}, svc, "x").Run(ctx, ai.Task{})
-	meter.Generator(fakeGenerator{out: ai.Generated{Usage: ai.Usage{InputTokens: 1000, OutputTokens: 100}}}, svc, "claude-opus-5-5").Generate(ctx, ai.Prompt{})
+	meter.Agent(fakeAgent{out: ai.Outcome{Usage: ai.Usage{InputTokens: 1000, OutputTokens: 100}}}, svc, "claude-opus-5-5").Run(ctx, ai.Task{})
 	require.Equal(t, int64(6000), repo.spent[key{user, domain.Day(*now)}])
 }
 
@@ -147,7 +143,7 @@ func TestFailedCallsStillPayForTheirTokens(t *testing.T) {
 	ctx, _, err := svc.Begin(context.Background(), user)
 	require.NoError(t, err)
 
-	_, err = meter.Generator(fakeGenerator{out: ai.Generated{Model: "claude-haiku-5-5", Usage: ai.Usage{InputTokens: 1000}}, err: ai.ErrRefused}, svc, "claude-haiku-5-5").Generate(ctx, ai.Prompt{})
+	_, err = meter.Agent(fakeAgent{out: ai.Outcome{Model: "claude-haiku-5-5", Usage: ai.Usage{InputTokens: 1000}}, err: ai.ErrRefused}, svc, "claude-haiku-5-5").Run(ctx, ai.Task{})
 	require.ErrorIs(t, err, ai.ErrRefused)
 	require.Equal(t, int64(100), repo.spent[key{user, domain.Day(*now)}])
 }

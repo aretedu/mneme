@@ -56,10 +56,6 @@ func (m *Module) Agent(next ai.Agent, model string) ai.Agent {
 	return meter.Agent(next, m.service, model)
 }
 
-func (m *Module) Generator(next ai.Generator, model string) ai.Generator {
-	return meter.Generator(next, m.service, model)
-}
-
 func (m *Module) DeleteUserData(ctx context.Context, userID uuid.UUID) (int, error) {
 	return m.service.DeleteUserData(ctx, userID)
 }

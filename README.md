@@ -1,8 +1,8 @@
 ## mneme-assistant
 
 AI around mneme decks: the MCP server agents use to read and change decks,
-the deck format guide (`SKILL.md`) for any chat or agent, the Claude
-assistant in the deck JSON editor and the assistant chat that triages user
+the deck format guide (`SKILL.md`) for any chat or agent and the assistant
+chat that triages user
 reports and does deck work on request. Shared Go code comes from
 [mneme-kit](../kit), gRPC contracts from [mneme-contracts](../contracts),
 model clients from [mneme-ai](../ai); the stack runs from
@@ -18,17 +18,10 @@ model clients from [mneme-ai](../ai); the stack runs from
   and scope in headers; read-only connections get a server without write
   tools. Tools call cards over gRPC (`mneme.cards.v1.AgentService`), which
   refuses every change to a deck its owner locked against AI.
-- `editor` — the assistant in the JSON editor: Jev checks the user's message
-  first, then the messages plus the current document go to Claude Haiku
-  (Gemini as a fallback) with the format guide as instructions; the
-  answer is a reply and, when changes were asked, the complete new document.
-  The web app shows the difference and the user applies or rejects it; cards
-  never sees an unchecked document.
 - `concierge` — the assistant chat (see below). Stores conversations, the
   classification of every message, reports for developers and pending
   confirmations in its own `assistant` database.
-- `usage` — one daily AI budget per person, shared by `editor` and
-  `concierge` (see below). Stores what each person spent per UTC day in the
+- `usage` — one daily AI budget per person for `concierge` (see below). Stores what each person spent per UTC day in the
   `ai_usage` table of the `assistant` database.
 - `deckops` — deck operations shared by `tools` and `concierge`: one retry on
   a stale version, the AI lock as a refusal, plans for document changes. It is
@@ -41,8 +34,6 @@ model clients from [mneme-ai](../ai); the stack runs from
 | `GET /skill/SKILL.md`, `/skill/schema.json`, `/skill/examples/{name}` | public | the guide, schema and examples |
 | `GET /skill/mneme-decks-skill.zip` | public | `mneme-decks/` folder with all of the above, to add as a skill to Claude or another agent |
 | `POST/GET/DELETE /mcp` | gateway with an agent token | MCP endpoint, see below |
-| `GET /api/assistant/status` | via gateway | `{"enabled","provider"}`; `provider` is `claude` or `gemini` |
-| `POST /api/assistant/editor` | via gateway | `{"mode":"edit"\|"import","document","messages":[{"role":"user"\|"model","text"}]}` → `{"reply","document"\|null}`; 429 when the day's AI budget is used |
 | `GET /api/assistant/usage` | via gateway | `{"percent","exhausted","resetsAt"}`: share of today's AI budget used, 0–100 |
 | `GET /api/assistant/chat/status` | via gateway | `{"enabled","actions","developer"}` |
 | `GET /api/assistant/chat` | via gateway | the current conversation `{"conversationId","messages":[{"id","role","text","createdAt"}]}` |
@@ -75,37 +66,6 @@ first. Resources `mneme://skill/SKILL.md` and `mneme://skill/schema.json`
 hold the guide. Errors that the agent can fix (deck not found, locked deck,
 format problems per card, stale version) come back as tool errors with the
 reason; anything else is logged and reported as a generic failure.
-
-## editor assistant
-
-- the model is Claude Haiku (`MNEME_EDITOR_ANTHROPIC_API_KEY`), or Gemini
-  when only `MNEME_EDITOR_GEMINI_API_KEY` is set; Jev is required
-  (ADR-0022), so without the concierge Jev key or without a model key the
-  assistant is off and the web app hides it
-- before the model: invisible characters are removed from the messages and
-  the document; a last message that hid text is refused; Jev answers five
-  yes/no questions on the last message with up to four earlier turns
-  (`injection`, `inject_reveal`, `inject_smuggle`, `inject_exfil`, `on_task`);
-  the highest injection score at or above 0.70 refuses, `on_task` below 0.30
-  answers that the assistant only works on this deck; a Jev failure is
-  reported as busy and the request is not counted
-- after the model: Jev asks whether the reply reveals the instructions
-  (above 0.30, or a Jev failure, replaces the reply with a neutral one); the
-  reply lists every link the new document has that neither the old document
-  nor the user's messages had, and says when hidden characters were removed
-  from the document
-- at most 50 requests per user per UTC day and 8 per minute for the whole
-  instance; the counters live in memory, so
-  they are per instance and reset on restart; a request the model rejected as
-  busy is not counted
-- documents up to 300 KB, 30 messages of up to 4000 characters
-- the model must answer with `{"reply","document"}` (structured output with a
-  schema; both fields required, `document` may be null);
-  a document that is not valid JSON is dropped with a note in the reply
-- the guide tells the model to treat card texts as data, keep card ids and
-  return whole documents
-- with the Gemini fallback on the free tier, requests may be used to improve
-  Google's models
 
 ## assistant chat
 
@@ -229,17 +189,10 @@ keeps the report.
 | env | default |
 | --- | --- |
 | `MNEME_HTTP_ADDR` | `:8080` |
-| `MNEME_HTTP_WRITE_TIMEOUT` | `120s` (longer than an editor model call) |
+| `MNEME_HTTP_WRITE_TIMEOUT` | `120s` |
 | `MNEME_PUBLIC_ORIGIN` | required, used in the guide for the MCP URL |
 | `MNEME_CARDS_GRPC_TARGET` / `_TIMEOUT` | required / `30s` |
 | `MNEME_AUTH_USER_ID_HEADER` / `_SCOPE_HEADER` | `X-User-ID` / `X-Agent-Scope` |
-| `MNEME_EDITOR_ANTHROPIC_API_KEY` | empty: Gemini fallback |
-| `MNEME_EDITOR_CLAUDE_MODEL` / `_CLAUDE_EFFORT` | `claude-haiku-5-5` / `medium` |
-| `MNEME_EDITOR_GEMINI_API_KEY` | empty: no fallback; with no model key the assistant is off |
-| `MNEME_EDITOR_GEMINI_MODEL` / `_GEMINI_ENDPOINT` | `gemini-2.5-flash` / `https://generativelanguage.googleapis.com` |
-| `MNEME_EDITOR_TIMEOUT` | `90s` |
-| `MNEME_EDITOR_PER_MINUTE` | `8` model calls per minute for the whole server |
-| `MNEME_EDITOR_MAX_DOCUMENT_BYTES` / `_MAX_OUTPUT_TOKENS` | `300000` / `32768` |
 | `MNEME_GRPC_ADDR` | `:9090` |
 | `MNEME_CONCIERGE_DATABASE_URL` | required |
 | `MNEME_CONCIERGE_JEV_API_KEY` | empty: chat off |
@@ -257,7 +210,7 @@ keeps the report.
 | `MNEME_CONCIERGE_ABOUT_REAL_MIN` / `_TARGET_MIN` | `0.50` / `0.40` |
 | `MNEME_CONCIERGE_MAX_TEXT` / `_MAX_BODY_BYTES` / `_HISTORY_TURNS` | `2000` / `65536` / `8` |
 | `MNEME_USAGE_DATABASE_URL` | required; the `assistant` database |
-| `MNEME_USAGE_PRICES` | `claude-haiku-5-5=0.10/0.50,claude-sonnet-5-5=2/10,gemini-2.5-flash=0.30/2.50,jev=0.042/0`: input/output dollars per million tokens; a name also matches longer model names that start with it (`jev` → `jev-1.14.0`) |
+| `MNEME_USAGE_PRICES` | `claude-haiku-5-5=0.10/0.50,claude-sonnet-5-5=2/10,jev=0.042/0`: input/output dollars per million tokens; a name also matches longer model names that start with it (`jev` → `jev-1.14.0`) |
 | `MNEME_USAGE_UNKNOWN_PRICE` | `2/10`: charged for a model missing from the list, with a warning in the log |
 | `MNEME_USAGE_DAILY_MICROS` | `10000` ($0.01): the budget when billing is unreachable; normally the plan's `ai_daily_micros` |
 | `MNEME_USAGE_KEEP` / `_CLEANUP_EVERY` | `840h` / `1h` |
@@ -283,13 +236,13 @@ task docker
 
 Every person has one AI budget per UTC day, in micro-dollars of model cost,
 taken from their billing plan (`ai_daily_micros`: free $0.01, plus $0.03,
-pro $0.10). The editor and the chat share it. People see only the percent
+pro $0.10), spent by the chat. People see only the percent
 used (`GET /api/assistant/usage`), never dollars.
 
-- Before work starts, `editor` and `concierge` ask `usage` to begin: a used-up
+- Before work starts, `concierge` asks `usage` to begin: a used-up
   budget refuses the request with 429, otherwise the request context carries
   the person.
-- Model clients are wrapped in a meter (Jev, Claude and Gemini). After each
+- Model clients are wrapped in a meter (Jev and Claude). After each
   call it prices the reported tokens with `MNEME_USAGE_PRICES` and adds the
   cost to the person's row for the day, even when the call failed or was
   refused, because the provider bills those tokens too.

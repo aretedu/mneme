@@ -11,7 +11,7 @@ import (
 
 type Config struct {
 	DatabaseURL  string        `env:"DATABASE_URL,required,notEmpty"`
-	Prices       string        `env:"PRICES" envDefault:"claude-haiku-5-5=0.10/0.50,claude-sonnet-5-5=2/10,gemini-2.5-flash=0.30/2.50,jev=0.042/0"`
+	Prices       string        `env:"PRICES" envDefault:"claude-haiku-5-5=0.10/0.50,claude-sonnet-5-5=2/10,jev=0.042/0"`
 	UnknownPrice string        `env:"UNKNOWN_PRICE" envDefault:"2/10"`
 	DailyMicros  int64         `env:"DAILY_MICROS" envDefault:"10000"`
 	Keep         time.Duration `env:"KEEP" envDefault:"840h"`

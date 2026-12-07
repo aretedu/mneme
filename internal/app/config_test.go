@@ -29,8 +29,6 @@ func TestLoadConfigDefaults(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, "mneme-assistant", cfg.Telemetry.ServiceName)
-	require.Equal(t, "gemini-2.5-flash", cfg.Editor.GeminiModel)
-	require.Empty(t, cfg.Editor.GeminiAPIKey)
 	require.Equal(t, int64(10000), cfg.Usage.DailyMicros)
 	prices, err := cfg.Usage.PriceList()
 	require.NoError(t, err)
@@ -58,15 +56,10 @@ func TestLoadConfigReadsDevelopers(t *testing.T) {
 func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 	for key, value := range map[string]string{
 		"MNEME_PUBLIC_ORIGIN":           "https://mneme.test/app",
-		"MNEME_EDITOR_GEMINI_MODEL":     "../other",
-		"MNEME_EDITOR_GEMINI_ENDPOINT":  "ftp://x",
-		"MNEME_EDITOR_PER_MINUTE":       "0",
 		"MNEME_USAGE_PRICES":            "haiku=free",
 		"MNEME_USAGE_DAILY_MICROS":      "0",
 		"MNEME_USAGE_KEEP":              "1h",
 		"MNEME_USAGE_DATABASE_URL":      "",
-		"MNEME_EDITOR_CLAUDE_MODEL":     "a/b",
-		"MNEME_EDITOR_CLAUDE_EFFORT":    "huge",
 		"MNEME_CARDS_TIMEOUT":           "-1s",
 		"MNEME_AUTH_SCOPE_HEADER":       " ",
 		"MNEME_CONCIERGE_DEVELOPER_IDS": "admin",
@@ -84,13 +77,12 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 
 func TestLoadConfigNeverPrintsTheKey(t *testing.T) {
 	_, err := app.LoadConfig(environment(map[string]string{
-		"MNEME_EDITOR_GEMINI_API_KEY":       "AIza-secret",
 		"MNEME_CONCIERGE_ANTHROPIC_API_KEY": "sk-ant-secret",
 		"MNEME_CONCIERGE_JEV_API_KEY":       "jev-secret",
-		"MNEME_EDITOR_PER_MINUTE":           "0",
+		"MNEME_CONCIERGE_CLAUDE_EFFORT":     "huge",
 	}))
 	require.Error(t, err)
-	for _, secret := range []string{"AIza-secret", "sk-ant-secret", "jev-secret"} {
+	for _, secret := range []string{"sk-ant-secret", "jev-secret"} {
 		require.NotContains(t, err.Error(), secret)
 	}
 }

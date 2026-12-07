@@ -42,22 +42,6 @@ func (a agent) Run(ctx context.Context, t ai.Task) (ai.Outcome, error) {
 	return out, err
 }
 
-type generator struct {
-	next    ai.Generator
-	charger Charger
-	model   string
-}
-
-func Generator(next ai.Generator, charger Charger, model string) ai.Generator {
-	return generator{next: next, charger: charger, model: model}
-}
-
-func (g generator) Generate(ctx context.Context, p ai.Prompt) (ai.Generated, error) {
-	out, err := g.next.Generate(ctx, p)
-	g.charger.Charge(ctx, name(out.Model, g.model), out.Usage.InputTokens, out.Usage.OutputTokens)
-	return out, err
-}
-
 func name(reported, configured string) string {
 	if reported != "" {
 		return reported

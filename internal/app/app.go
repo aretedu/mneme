@@ -5,18 +5,13 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"time"
 
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
-	"github.com/aretedu/mneme-ai/claude"
-	"github.com/aretedu/mneme-ai/gemini"
-	"github.com/aretedu/mneme-ai/jev"
 	"github.com/aretedu/mneme-assistant/internal/concierge"
 	"github.com/aretedu/mneme-assistant/internal/deckops"
 	"github.com/aretedu/mneme-assistant/internal/deckops/cards"
-	"github.com/aretedu/mneme-assistant/internal/editor"
 	"github.com/aretedu/mneme-assistant/internal/skill"
 	"github.com/aretedu/mneme-assistant/internal/tools"
 	"github.com/aretedu/mneme-assistant/internal/usage"
@@ -50,8 +45,6 @@ func summary(cfg *Config) []any {
 	return []any{
 		"cards_grpc", cfg.Cards.GRPCTarget,
 		"public_origin", cfg.PublicOrigin,
-		"editor_claude_model", cfg.Editor.ClaudeModel,
-		"editor_enabled", cfg.Concierge.JevAPIKey != "" && (cfg.Editor.AnthropicAPIKey != "" || cfg.Editor.GeminiAPIKey != ""),
 		"grpc_addr", cfg.GRPC.Addr,
 		"concierge_classifier", cfg.Concierge.JevAPIKey != "",
 		"concierge_actions", cfg.Concierge.AnthropicAPIKey != "",
@@ -95,47 +88,6 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		MaxBodyBytes: maxMCPBodyBytes,
 	})
 
-	var model editor.Model
-	var provider string
-	switch {
-	case cfg.Editor.AnthropicAPIKey != "":
-		provider = "claude"
-		model = editor.FromGenerator(usageModule.Generator(claude.New(claude.Config{
-			APIKey:  cfg.Editor.AnthropicAPIKey,
-			Model:   cfg.Editor.ClaudeModel,
-			Effort:  cfg.Editor.ClaudeEffort,
-			Timeout: cfg.Editor.Timeout,
-			Retries: 1,
-		}), cfg.Editor.ClaudeModel), cfg.Editor.MaxOutputTokens)
-	case cfg.Editor.GeminiAPIKey != "":
-		provider = "gemini"
-		model = editor.FromGenerator(usageModule.Generator(gemini.New(gemini.Config{
-			Endpoint: cfg.Editor.GeminiEndpoint,
-			APIKey:   cfg.Editor.GeminiAPIKey,
-			Model:    cfg.Editor.GeminiModel,
-			Timeout:  cfg.Editor.Timeout,
-		}), cfg.Editor.GeminiModel), cfg.Editor.MaxOutputTokens)
-	}
-	if cfg.Concierge.JevAPIKey == "" {
-		model = nil
-		slog.WarnContext(ctx, "editor assistant disabled: no jev api key")
-	} else if model == nil {
-		slog.WarnContext(ctx, "editor assistant disabled: no anthropic or gemini api key")
-	}
-	editorService := editor.NewService(model, skillModule.Markdown(), editor.Limits{
-		PerMinute:      cfg.Editor.PerMinute,
-		MaxDocument:    cfg.Editor.MaxDocumentBytes,
-		MaxMessages:    30,
-		MaxMessageText: 4000,
-	}, usageModule, time.Now).WithProvider(provider)
-	if cfg.Concierge.JevAPIKey != "" {
-		editorService.WithGuard(editor.NewJevGuard(usageModule.Classifier(jev.New(jev.Config{
-			Endpoint: cfg.Concierge.JevEndpoint,
-			APIKey:   cfg.Concierge.JevAPIKey,
-			Model:    cfg.Concierge.JevModel,
-			Timeout:  cfg.Concierge.JevTimeout,
-		}), cfg.Concierge.JevModel)), editor.DefaultThresholds)
-	}
 	conciergePool, err := rt.Postgres(ctx, "concierge", cfg.Concierge.DatabaseURL)
 	if err != nil {
 		return service.App{}, err
@@ -150,14 +102,13 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if cfg.Concierge.AnthropicAPIKey == "" {
 		slog.WarnContext(ctx, "concierge actions disabled: no anthropic api key")
 	}
-	slog.InfoContext(ctx, "modules ready", "modules", []string{"skill", "tools", "editor", "concierge", "usage"})
+	slog.InfoContext(ctx, "modules ready", "modules", []string{"skill", "tools", "concierge", "usage"})
 
 	signedIn := service.Router{Mux: http.NewServeMux(), Middleware: auth.TrustedHeader(cfg.Auth.UserIDHeader)}
 	mux := signedIn.Mux
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	skillModule.Routes(mux)
 	toolsModule.Routes(signedIn)
-	editor.NewHandler(editorService, int64(cfg.Editor.MaxDocumentBytes)+64<<10).Routes(signedIn)
 	conciergeModule.Routes(signedIn)
 	usageModule.Routes(signedIn)
 
