@@ -186,10 +186,14 @@ func (a agentServer) document(ctx context.Context, userID, deckID uuid.UUID) (*c
 		return nil, agentError(err)
 	}
 
-	return &cardsv1.DeckDocument{DeckId: deckID.String(), Json: string(doc.Body), Version: doc.Version, AiLocked: deck.AILocked}, nil
+	return &cardsv1.DeckDocument{
+		DeckId: deckID.String(), Json: string(doc.Body), Version: doc.Version, AiLocked: deck.AILocked,
+	}, nil
 }
 
-func (a agentServer) GetDeckDocument(ctx context.Context, req *cardsv1.GetDeckDocumentRequest) (*cardsv1.GetDeckDocumentResponse, error) {
+func (a agentServer) GetDeckDocument(
+	ctx context.Context, req *cardsv1.GetDeckDocumentRequest,
+) (*cardsv1.GetDeckDocumentResponse, error) {
 	userID, deckID, err := parseIDs(req.GetUserId(), req.GetDeckId(), true)
 	if err != nil {
 		return nil, err
@@ -203,7 +207,9 @@ func (a agentServer) GetDeckDocument(ctx context.Context, req *cardsv1.GetDeckDo
 	return &cardsv1.GetDeckDocumentResponse{Document: doc}, nil
 }
 
-func (a agentServer) ImportDeck(ctx context.Context, req *cardsv1.ImportDeckRequest) (*cardsv1.ImportDeckResponse, error) {
+func (a agentServer) ImportDeck(
+	ctx context.Context, req *cardsv1.ImportDeckRequest,
+) (*cardsv1.ImportDeckResponse, error) {
 	userID, deckID, err := parseIDs(req.GetUserId(), req.GetDeckId(), false)
 	if err != nil {
 		return nil, err
@@ -224,9 +230,12 @@ func (a agentServer) ImportDeck(ctx context.Context, req *cardsv1.ImportDeckRequ
 		return nil, agentError(err)
 	}
 
-	slog.InfoContext(ctx, "agent imported cards", "deck_id", imported.DeckID.String(), "cards", imported.Cards, "created", imported.Created)
+	slog.InfoContext(ctx, "agent imported cards",
+		"deck_id", imported.DeckID.String(), "cards", imported.Cards, "created", imported.Created)
 
-	return &cardsv1.ImportDeckResponse{DeckId: imported.DeckID.String(), Cards: int32(imported.Cards), Created: imported.Created}, nil
+	return &cardsv1.ImportDeckResponse{
+		DeckId: imported.DeckID.String(), Cards: int32(imported.Cards), Created: imported.Created,
+	}, nil
 }
 
 func toPlan(p transferusecase.Plan) *cardsv1.DocumentPlan {
@@ -246,7 +255,9 @@ func toPlan(p transferusecase.Plan) *cardsv1.DocumentPlan {
 	return plan
 }
 
-func (a agentServer) ApplyDeckDocument(ctx context.Context, req *cardsv1.ApplyDeckDocumentRequest) (*cardsv1.ApplyDeckDocumentResponse, error) {
+func (a agentServer) ApplyDeckDocument(
+	ctx context.Context, req *cardsv1.ApplyDeckDocumentRequest,
+) (*cardsv1.ApplyDeckDocumentResponse, error) {
 	userID, deckID, err := parseIDs(req.GetUserId(), req.GetDeckId(), true)
 	if err != nil {
 		return nil, err
@@ -271,7 +282,8 @@ func (a agentServer) ApplyDeckDocument(ctx context.Context, req *cardsv1.ApplyDe
 		return nil, agentError(err)
 	}
 
-	slog.InfoContext(ctx, "agent applied deck document", "deck_id", deckID.String(), "created", plan.Created, "updated", plan.Updated, "deleted", len(plan.Deleted))
+	slog.InfoContext(ctx, "agent applied deck document",
+		"deck_id", deckID.String(), "created", plan.Created, "updated", plan.Updated, "deleted", len(plan.Deleted))
 
 	return &cardsv1.ApplyDeckDocumentResponse{
 		Plan:     toPlan(plan),
@@ -279,7 +291,9 @@ func (a agentServer) ApplyDeckDocument(ctx context.Context, req *cardsv1.ApplyDe
 	}, nil
 }
 
-func (a agentServer) DeleteDeck(ctx context.Context, req *cardsv1.DeleteDeckRequest) (*cardsv1.DeleteDeckResponse, error) {
+func (a agentServer) DeleteDeck(
+	ctx context.Context, req *cardsv1.DeleteDeckRequest,
+) (*cardsv1.DeleteDeckResponse, error) {
 	userID, deckID, err := parseIDs(req.GetUserId(), req.GetDeckId(), true)
 	if err != nil {
 		return nil, err

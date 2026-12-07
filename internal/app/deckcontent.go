@@ -24,7 +24,9 @@ type deckContent struct {
 	cards *cards.Module
 }
 
-func (d deckContent) ListDeckCards(ctx context.Context, req *cardsv1.ListDeckCardsRequest) (*cardsv1.ListDeckCardsResponse, error) {
+func (d deckContent) ListDeckCards(
+	ctx context.Context, req *cardsv1.ListDeckCardsRequest,
+) (*cardsv1.ListDeckCardsResponse, error) {
 	userID, err := uuid.Parse(req.GetUserId())
 	if err != nil || userID == uuid.Nil() {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid user id %q", req.GetUserId())

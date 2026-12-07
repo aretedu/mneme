@@ -144,7 +144,9 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	transferModule := transfer.New(
 		transferDecks{decks: decksModule},
 		transferCards{cards: cardsModule},
-		transferImages{processor: imageProcessor, files: files, fetcher: fetch.New(fetchOptions(cfg.Cards.MaxImageBytes))},
+		transferImages{
+			processor: imageProcessor, files: files, fetcher: fetch.New(fetchOptions(cfg.Cards.MaxImageBytes)),
+		},
 		transferLimits,
 	)
 
@@ -152,7 +154,8 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	decksModule.OnDelete(reviewModule.ForgetDeck)
 	cardsModule.OnDelete(reviewModule.Forget)
 
-	slog.InfoContext(ctx, "modules ready", "modules", []string{"plugins", "decks", "cards", "review", "registry", "transfer"})
+	slog.InfoContext(ctx, "modules ready",
+		"modules", []string{"plugins", "decks", "cards", "review", "registry", "transfer"})
 
 	mux := http.NewServeMux()
 	pluginsModule.Routes(mux)
@@ -165,7 +168,9 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	cardsv1.RegisterUserDataServiceServer(srv, userData{decks: decksModule, cards: cardsModule, plugins: pluginsModule})
 	cardsModule.RegisterGRPC(srv)
 	cardsv1.RegisterDeckContentServiceServer(srv, deckContent{decks: decksModule, cards: cardsModule})
-	cardsv1.RegisterAgentServiceServer(srv, agentServer{decks: decksModule, cards: cardsModule, transfer: transferModule})
+	cardsv1.RegisterAgentServiceServer(srv, agentServer{
+		decks: decksModule, cards: cardsModule, transfer: transferModule,
+	})
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 
 	return service.App{HTTP: Handler(*cfg, mux), GRPC: srv, GRPCConfig: cfg.GRPC}, nil

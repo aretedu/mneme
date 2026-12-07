@@ -62,7 +62,9 @@ func (r reviewCards) DeckExists(ctx context.Context, userID, deckID uuid.UUID) (
 }
 
 func toReviewCard(card cardsdomain.Card) reviewusecase.Card {
-	out := reviewusecase.Card{ID: card.ID, DeckID: card.DeckID, Title: card.Title, Content: card.Content, Front: card.Front, Back: card.Back}
+	out := reviewusecase.Card{
+		ID: card.ID, DeckID: card.DeckID, Title: card.Title, Content: card.Content, Front: card.Front, Back: card.Back,
+	}
 	if card.Image != nil {
 		out.Image = &reviewusecase.CardImage{
 			URL:    "/api/cards/" + card.ID.String() + "/image?v=" + card.Image.ID.String(),

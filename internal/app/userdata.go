@@ -31,7 +31,9 @@ type userData struct {
 	plugins pluginForgetter
 }
 
-func (u userData) DeleteUserData(ctx context.Context, req *cardsv1.DeleteUserDataRequest) (*cardsv1.DeleteUserDataResponse, error) {
+func (u userData) DeleteUserData(
+	ctx context.Context, req *cardsv1.DeleteUserDataRequest,
+) (*cardsv1.DeleteUserDataResponse, error) {
 	userID, err := uuid.Parse(req.GetUserId())
 	if err != nil || userID == uuid.Nil() {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid user id %q", req.GetUserId())

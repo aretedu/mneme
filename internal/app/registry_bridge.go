@@ -139,7 +139,9 @@ func (r registryCards) Copy(ctx context.Context, fromDeckID, toUserID, toDeckID 
 	return count, err
 }
 
-func (r registryCards) OpenImage(ctx context.Context, deckID, cardID uuid.UUID) (io.ReadCloser, registry.ImageInfo, error) {
+func (r registryCards) OpenImage(
+	ctx context.Context, deckID, cardID uuid.UUID,
+) (io.ReadCloser, registry.ImageInfo, error) {
 	body, image, err := r.cards.OpenDeckImage(ctx, deckID, cardID)
 	if errors.Is(err, cardsdomain.ErrNotFound) || errors.Is(err, cardsdomain.ErrImageNotFound) {
 		return nil, registry.ImageInfo{}, registry.ErrImageNotFound
@@ -207,7 +209,10 @@ func (r registryPlugins) Published(ctx context.Context, userID uuid.UUID, query 
 			placements = append(placements, string(pl))
 		}
 
-		out = append(out, registry.Plugin{ID: p.ID, Version: p.Version, Name: p.Name, Description: p.Description, Author: p.Author, Builtin: p.Builtin, Placements: placements, Installed: l.Installed})
+		out = append(out, registry.Plugin{
+			ID: p.ID, Version: p.Version, Name: p.Name, Description: p.Description, Author: p.Author,
+			Builtin: p.Builtin, Placements: placements, Installed: l.Installed,
+		})
 	}
 
 	return out, nil
