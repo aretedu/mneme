@@ -217,7 +217,9 @@ func toDomain(row dbgen.Deck) domain.Deck {
 }
 
 func (r *Repository) MoveDeck(ctx context.Context, userID, deckID uuid.UUID, folderID *uuid.UUID, at time.Time) error {
-	n, err := r.queries.MoveDeck(ctx, dbgen.MoveDeckParams{ID: deckID, UserID: userID, FolderID: folderID, UpdatedAt: at})
+	n, err := r.queries.MoveDeck(ctx, dbgen.MoveDeckParams{
+		ID: deckID, UserID: userID, FolderID: folderID, UpdatedAt: at,
+	})
 	if err != nil {
 		return fmt.Errorf("move deck: %w", err)
 	}
@@ -250,14 +252,19 @@ func (r *Repository) ListFolders(ctx context.Context, userID uuid.UUID) ([]domai
 
 	out := make([]domain.Folder, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, domain.Folder{ID: row.ID, UserID: row.UserID, ParentID: row.ParentID, Name: row.Name, CreatedAt: row.CreatedAt.UTC(), UpdatedAt: row.UpdatedAt.UTC()})
+		out = append(out, domain.Folder{
+			ID: row.ID, UserID: row.UserID, ParentID: row.ParentID, Name: row.Name, CreatedAt: row.CreatedAt.UTC(),
+			UpdatedAt: row.UpdatedAt.UTC(),
+		})
 	}
 
 	return out, nil
 }
 
 func (r *Repository) InsertFolder(ctx context.Context, f domain.Folder) error {
-	if err := r.queries.InsertFolder(ctx, dbgen.InsertFolderParams{ID: f.ID, UserID: f.UserID, ParentID: f.ParentID, Name: f.Name, CreatedAt: f.CreatedAt, UpdatedAt: f.UpdatedAt}); err != nil {
+	if err := r.queries.InsertFolder(ctx, dbgen.InsertFolderParams{
+		ID: f.ID, UserID: f.UserID, ParentID: f.ParentID, Name: f.Name, CreatedAt: f.CreatedAt, UpdatedAt: f.UpdatedAt,
+	}); err != nil {
 		return fmt.Errorf("insert folder: %w", err)
 	}
 
@@ -265,7 +272,9 @@ func (r *Repository) InsertFolder(ctx context.Context, f domain.Folder) error {
 }
 
 func (r *Repository) UpdateFolder(ctx context.Context, f domain.Folder) error {
-	n, err := r.queries.UpdateFolder(ctx, dbgen.UpdateFolderParams{ID: f.ID, UserID: f.UserID, ParentID: f.ParentID, Name: f.Name, UpdatedAt: f.UpdatedAt})
+	n, err := r.queries.UpdateFolder(ctx, dbgen.UpdateFolderParams{
+		ID: f.ID, UserID: f.UserID, ParentID: f.ParentID, Name: f.Name, UpdatedAt: f.UpdatedAt,
+	})
 	if err != nil {
 		return fmt.Errorf("update folder: %w", err)
 	}

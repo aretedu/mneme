@@ -42,7 +42,9 @@ func (s *Service) Browse(ctx context.Context, query string, limit, offset int) (
 	}
 
 	if limit < 1 || limit > MaxPageSize || offset < 0 || offset > MaxOffset {
-		return nil, &ValidationError{Message: fmt.Sprintf("limit must be 1..%d and offset 0..%d", MaxPageSize, MaxOffset)}
+		return nil, &ValidationError{
+			Message: fmt.Sprintf("limit must be 1..%d and offset 0..%d", MaxPageSize, MaxOffset),
+		}
 	}
 
 	decks, err := s.decks.ListPublic(ctx, query, limit, offset)
@@ -168,7 +170,8 @@ func (s *Service) detail(ctx context.Context, deck Deck, access Access) (Detail,
 }
 
 func (s *Service) copy(ctx context.Context, userID uuid.UUID, source Deck) (_ Copied, err error) {
-	ctx, span := tracer.Start(ctx, "registry.Copy", trace.WithAttributes(attribute.String("mneme.source_deck_id", source.ID.String())))
+	ctx, span := tracer.Start(ctx, "registry.Copy",
+		trace.WithAttributes(attribute.String("mneme.source_deck_id", source.ID.String())))
 	defer func() { telemetry.End(span, err) }()
 
 	deckID, err := s.decks.CreateCopy(ctx, userID, source)
@@ -189,7 +192,8 @@ func (s *Service) copy(ctx context.Context, userID uuid.UUID, source Deck) (_ Co
 		slog.WarnContext(ctx, "copy not counted", "deck_id", source.ID.String(), "err", err)
 	}
 
-	slog.InfoContext(ctx, "deck copied", "source_deck_id", source.ID.String(), "deck_id", deckID.String(), "cards", cards)
+	slog.InfoContext(ctx, "deck copied",
+		"source_deck_id", source.ID.String(), "deck_id", deckID.String(), "cards", cards)
 
 	return Copied{DeckID: deckID, Cards: cards}, nil
 }

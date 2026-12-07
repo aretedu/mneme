@@ -110,7 +110,10 @@ func (m *Module) Listing(ctx context.Context, userID uuid.UUID, query string) ([
 	var out []Listed
 
 	for _, manifest := range m.List() {
-		if query != "" && !strings.Contains(strings.ToLower(manifest.Name+" "+manifest.Description+" "+manifest.ID+" "+manifest.Author), query) {
+		searchable := strings.ToLower(
+			manifest.Name + " " + manifest.Description + " " + manifest.ID + " " + manifest.Author,
+		)
+		if query != "" && !strings.Contains(searchable, query) {
 			continue
 		}
 
@@ -145,7 +148,9 @@ func (m *Module) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 	return m.store.DeleteUser(ctx, userID)
 }
 
-func (m *Module) Check(plugin string, version int, placement content.Placement, params content.Params) (content.Params, error) {
+func (m *Module) Check(
+	plugin string, version int, placement content.Placement, params content.Params,
+) (content.Params, error) {
 	manifest, ok := m.byKey[keyOf(plugin, version)]
 	if !ok {
 		return nil, fmt.Errorf("plugin %s v%d is not available", plugin, version)

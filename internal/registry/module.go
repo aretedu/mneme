@@ -13,7 +13,9 @@ type Module struct {
 }
 
 func New(decks usecase.Decks, cards usecase.Cards, authors usecase.Authors, plugins usecase.Plugins) *Module {
-	return &Module{rest: rest.NewHandler(usecase.NewService(decks, cards, authors)), plugins: rest.NewPluginsHandler(plugins)}
+	return &Module{
+		rest: rest.NewHandler(usecase.NewService(decks, cards, authors)), plugins: rest.NewPluginsHandler(plugins),
+	}
 }
 
 func (m *Module) Routes(mux *http.ServeMux) {

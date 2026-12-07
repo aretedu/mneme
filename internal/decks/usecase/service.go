@@ -23,8 +23,12 @@ var (
 	tracer       = telemetry.Tracer(instrumentation)
 	decksCreated = telemetry.Counter(instrumentation, "mneme.decks.created", "{deck}", "Decks created")
 	decksDeleted = telemetry.Counter(instrumentation, "mneme.decks.deleted", "{deck}", "Decks deleted")
-	decksCopied  = telemetry.Counter(instrumentation, "mneme.decks.copied", "{deck}", "Decks copied from the registry or a share link")
-	visibility   = telemetry.Counter(instrumentation, "mneme.decks.visibility_changes", "{change}", "Deck visibility changes by target visibility")
+	decksCopied  = telemetry.Counter(
+		instrumentation, "mneme.decks.copied", "{deck}", "Decks copied from the registry or a share link",
+	)
+	visibility = telemetry.Counter(
+		instrumentation, "mneme.decks.visibility_changes", "{change}", "Deck visibility changes by target visibility",
+	)
 )
 
 const (
@@ -262,7 +266,9 @@ func (s *Service) ListFolders(ctx context.Context, userID uuid.UUID) ([]domain.F
 	return s.repo.ListFolders(ctx, userID)
 }
 
-func (s *Service) CreateFolder(ctx context.Context, userID uuid.UUID, name string, parentID *uuid.UUID) (domain.Folder, error) {
+func (s *Service) CreateFolder(
+	ctx context.Context, userID uuid.UUID, name string, parentID *uuid.UUID,
+) (domain.Folder, error) {
 	folders, err := s.repo.ListFolders(ctx, userID)
 	if err != nil {
 		return domain.Folder{}, err
@@ -288,7 +294,9 @@ func (s *Service) CreateFolder(ctx context.Context, userID uuid.UUID, name strin
 	return folder, nil
 }
 
-func (s *Service) UpdateFolder(ctx context.Context, userID, id uuid.UUID, name string, parentID *uuid.UUID) (domain.Folder, error) {
+func (s *Service) UpdateFolder(
+	ctx context.Context, userID, id uuid.UUID, name string, parentID *uuid.UUID,
+) (domain.Folder, error) {
 	folders, err := s.repo.ListFolders(ctx, userID)
 	if err != nil {
 		return domain.Folder{}, err

@@ -32,7 +32,9 @@ func (r *Repository) Choices(ctx context.Context, userID uuid.UUID) (map[string]
 }
 
 func (r *Repository) Set(ctx context.Context, userID uuid.UUID, pluginID string, installed bool, at time.Time) error {
-	if err := r.queries.SetUserPlugin(ctx, dbgen.SetUserPluginParams{UserID: userID, PluginID: pluginID, Installed: installed, UpdatedAt: at}); err != nil {
+	if err := r.queries.SetUserPlugin(ctx, dbgen.SetUserPluginParams{
+		UserID: userID, PluginID: pluginID, Installed: installed, UpdatedAt: at,
+	}); err != nil {
 		return fmt.Errorf("save user plugin: %w", err)
 	}
 

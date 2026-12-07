@@ -44,7 +44,10 @@ func (h *PluginsHandler) list(w http.ResponseWriter, r *http.Request) error {
 
 	out := make([]pluginResponse, 0, len(list))
 	for _, p := range list {
-		out = append(out, pluginResponse{ID: p.ID, Version: p.Version, Name: p.Name, Description: p.Description, Author: p.Author, Builtin: p.Builtin, Placements: p.Placements, Installed: p.Installed})
+		out = append(out, pluginResponse{
+			ID: p.ID, Version: p.Version, Name: p.Name, Description: p.Description, Author: p.Author,
+			Builtin: p.Builtin, Placements: p.Placements, Installed: p.Installed,
+		})
 	}
 
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"plugins": out})
