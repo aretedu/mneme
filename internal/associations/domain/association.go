@@ -141,7 +141,7 @@ func (a *Association) Place(lines []verse.Line, start, end int, now time.Time) e
 	switch {
 	case start < 0 || end < start || end >= len(lines):
 		return &ValidationError{Message: "the lines are outside the poem"}
-	case end-start+1 > MaxRangeLines:
+	case end-start >= MaxRangeLines:
 		return &ValidationError{Message: fmt.Sprintf("an association can cover at most %d lines", MaxRangeLines)}
 	}
 

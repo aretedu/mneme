@@ -52,6 +52,7 @@ func (r *Repository) Answer(ctx context.Context, userID, poemID uuid.UUID, key s
 	if err != nil {
 		return domain.Progress{}, fmt.Errorf("begin answer: %w", err)
 	}
+
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 
 	q := r.queries.WithTx(tx)

@@ -119,6 +119,7 @@ func poemChanged(l *learning.Module, a *associations.Module) poemsusecase.Change
 
 type fileOwner struct {
 	drivev1.UnimplementedFileOwnerServiceServer
+
 	recordings *recordings.Module
 }
 
@@ -152,6 +153,7 @@ func (f fileOwner) ReleaseFiles(ctx context.Context, req *drivev1.ReleaseFilesRe
 
 type userData struct {
 	poetryv1.UnimplementedUserDataServiceServer
+
 	poems        *poems.Module
 	learning     *learning.Module
 	associations *associations.Module

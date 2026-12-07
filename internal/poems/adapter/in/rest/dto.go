@@ -52,6 +52,7 @@ type summaryResponse struct {
 
 type poemResponse struct {
 	summaryResponse
+
 	Text       string   `json:"text"`
 	StanzaKeys []string `json:"stanzaKeys"`
 }

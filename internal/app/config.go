@@ -22,6 +22,7 @@ var defaults = map[string]string{
 
 type Config struct {
 	service.Base
+
 	GRPC         grpcx.ServerConfig        `envPrefix:"GRPC_"`
 	Drive        service.Client            `envPrefix:"DRIVE_"`
 	Poems        poemsconfig.Config        `envPrefix:"POEMS_"`

@@ -61,6 +61,7 @@ func (r *Repository) Replace(ctx context.Context, digest string, now time.Time, 
 	if err != nil {
 		return 0, fmt.Errorf("begin stress load: %w", err)
 	}
+
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 	q := r.queries.WithTx(tx)
 
