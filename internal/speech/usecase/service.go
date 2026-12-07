@@ -25,10 +25,7 @@ const (
 	contentType     = "audio/ogg"
 )
 
-var (
-	tracer = telemetry.Tracer(instrumentation)
-	spoken = telemetry.Counter(instrumentation, "mneme.audio.spoken_seconds", "s", "Seconds of speech synthesized, by voice and purpose")
-)
+var spoken = telemetry.Counter(instrumentation, "mneme.audio.spoken_seconds", "s", "Seconds of speech synthesized, by voice and purpose")
 
 type Service struct {
 	voices     map[string]domain.Voice

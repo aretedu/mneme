@@ -496,6 +496,7 @@ func order(cards []Card, script domain.Script) []Card {
 	out := append([]Card(nil), cards...)
 
 	switch script.Order {
+	case domain.OrderDeck:
 	case domain.OrderReverse:
 		for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 			out[i], out[j] = out[j], out[i]

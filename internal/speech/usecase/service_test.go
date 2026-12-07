@@ -167,12 +167,12 @@ func TestCharacters(t *testing.T) {
 		return c.Name == "Бабуся" && c.Params.Speed == 0.85
 	})).Return(nil).Once()
 
-	c, err := f.svc.CreateCharacter(ctx, owner, usecase.CharacterInput{Name: "  Бабуся ", VoiceID: "uk-tetiana-missing", Params: domain.DefaultParams()})
+	_, err := f.svc.CreateCharacter(ctx, owner, usecase.CharacterInput{Name: "  Бабуся ", VoiceID: "uk-tetiana-missing", Params: domain.DefaultParams()})
 	require.ErrorIs(t, err, domain.ErrInvalid)
 
 	params := domain.DefaultParams()
 	params.Speed = 0.84
-	c, err = f.svc.CreateCharacter(ctx, owner, usecase.CharacterInput{Name: "  Бабуся ", VoiceID: "uk-lada", Params: params})
+	c, err := f.svc.CreateCharacter(ctx, owner, usecase.CharacterInput{Name: "  Бабуся ", VoiceID: "uk-lada", Params: params})
 	require.NoError(t, err)
 	require.Equal(t, now, c.CreatedAt)
 

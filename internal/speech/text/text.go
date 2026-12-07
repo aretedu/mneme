@@ -81,14 +81,14 @@ func Sentences(s string) []string {
 
 	runes := []rune(s)
 	for i, r := range runes {
-		switch {
-		case r == '\n' || r == '\r':
+		switch r {
+		case '\n', '\r':
 			if t := strings.TrimSpace(b.String()); t != "" && !strings.ContainsRune(".!?…", lastRune(t)) {
 				b.WriteRune('.')
 			}
 
 			flush()
-		case r == '.' || r == '!' || r == '?' || r == '…':
+		case '.', '!', '?', '…':
 			b.WriteRune(r)
 
 			next := rune(0)
