@@ -8,6 +8,7 @@ type Leitner struct{}
 
 func (Leitner) Next(s State, grade Grade, now time.Time) State {
 	box := min(s.Repetitions, len(LeitnerBoxes))
+
 	switch grade {
 	case GradeAgain:
 		return relearn(s, now)
@@ -18,7 +19,9 @@ func (Leitner) Next(s State, grade Grade, now time.Time) State {
 	case GradeEasy:
 		box += 2
 	}
+
 	box = min(box, len(LeitnerBoxes))
 	s.Repetitions = box
+
 	return schedule(s, now, LeitnerBoxes[box-1])
 }

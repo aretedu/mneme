@@ -36,6 +36,7 @@ func newFixture(t *testing.T) fixture {
 	repo := mocks.NewMockRepository(t)
 	cards := mocks.NewMockCards(t)
 	svc := usecase.NewService(repo, cards, func() time.Time { return testTime }, usecase.Options{NewPerDay: newPerDay, Algorithm: domain.AlgorithmSM2})
+
 	return fixture{svc: svc, repo: repo, cards: cards}
 }
 
@@ -49,6 +50,7 @@ func stateDueAt(card usecase.Card, due time.Time) domain.State {
 	state.IntervalDays = 1
 	state.ReviewedAt = due.AddDate(0, 0, -1)
 	state.DueAt = due
+
 	return state
 }
 
@@ -57,6 +59,7 @@ func ids(cards ...usecase.Card) []uuid.UUID {
 	for _, card := range cards {
 		out = append(out, card.ID)
 	}
+
 	return out
 }
 
@@ -65,6 +68,7 @@ func itemCards(items []usecase.Item) []usecase.Card {
 	for _, item := range items {
 		out = append(out, item.Card)
 	}
+
 	return out
 }
 
@@ -158,6 +162,7 @@ func TestAnswerNewCardCreatesState(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
 	card := newCard("a")
+
 	var (
 		saved  domain.State
 		logged domain.LogEntry
@@ -437,10 +442,12 @@ func TestStaleQueueOrdersByLastReviewIncludingRetired(t *testing.T) {
 	recent, oldest, middle, fresh := newCard("recent"), newCard("oldest"), newCard("middle"), newCard("fresh")
 	at := func(card usecase.Card, daysAgo int, retired bool) domain.State {
 		s := stateDueAt(card, testTime.AddDate(0, 0, 30))
+
 		s.ReviewedAt = testTime.AddDate(0, 0, -daysAgo)
 		if retired {
 			s.RetiredAt = s.ReviewedAt
 		}
+
 		return s
 	}
 	f.cards.EXPECT().List(mock.Anything, testUser, &testDeck).Return([]usecase.Card{recent, oldest, middle, fresh}, nil).Once()

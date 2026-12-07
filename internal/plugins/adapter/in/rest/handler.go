@@ -44,6 +44,7 @@ func handle(fn httpx.HandlerFunc) http.Handler {
 		if errors.Is(err, ErrUnknown) {
 			return httpx.NewError(http.StatusNotFound, ErrUnknown.Error())
 		}
+
 		return nil
 	})
 }
@@ -53,14 +54,18 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	rows, err := h.plugins.Rows(r.Context(), userID, r.URL.Query().Get("q"))
 	if err != nil {
 		return err
 	}
+
 	if rows == nil {
 		rows = []Listed{}
 	}
+
 	w.Header().Set("Cache-Control", "no-store")
+
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"plugins": rows})
 }
 
@@ -69,19 +74,24 @@ func (h *Handler) install(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	id := r.PathValue("id")
 	if !pluginID.MatchString(id) {
 		return ErrUnknown
 	}
+
 	req, err := httpx.DecodeJSON[struct {
 		Installed bool `json:"installed"`
 	}](w, r, 1024)
 	if err != nil {
 		return err
 	}
+
 	if err := h.plugins.SetInstalled(r.Context(), userID, id, req.Installed); err != nil {
 		return err
 	}
+
 	httpx.NoContent(w)
+
 	return nil
 }

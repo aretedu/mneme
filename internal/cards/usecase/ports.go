@@ -27,9 +27,11 @@ func (in CardInput) Sides() domain.Sides {
 	if in.Front != nil {
 		sides.Front = *in.Front
 	}
+
 	if in.Back != nil {
 		sides.Back = *in.Back
 	}
+
 	return sides
 }
 

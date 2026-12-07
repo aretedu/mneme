@@ -17,9 +17,11 @@ func (c Config) Validate() error {
 	if c.MaxBodyBytes <= 0 {
 		errs = append(errs, errors.New("max body bytes must be positive"))
 	}
+
 	if c.MaxImageBytes <= 0 {
 		errs = append(errs, errors.New("max image bytes must be positive"))
 	}
+
 	if strings.TrimSpace(c.DatabaseURL) == "" {
 		errs = append(errs, errors.New("database url is required"))
 	}
@@ -27,5 +29,6 @@ func (c Config) Validate() error {
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("cards config: %w", err)
 	}
+
 	return nil
 }

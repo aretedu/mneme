@@ -103,18 +103,22 @@ func toStateResponse(state domain.State) stateResponse {
 		out.DueAt = &state.DueAt
 		out.ReviewedAt = &state.ReviewedAt
 	}
+
 	if state.IsRetired() {
 		out.RetiredAt = &state.RetiredAt
 	}
+
 	return out
 }
 
 func toSettingsResponse(s usecase.DeckSettings) settingsResponse {
 	algorithms := make([]string, 0, len(domain.Algorithms)+1)
+
 	algorithms = append(algorithms, string(domain.AlgorithmAuto))
 	for _, a := range domain.Algorithms {
 		algorithms = append(algorithms, string(a))
 	}
+
 	return settingsResponse{
 		Algorithm:   string(s.Settings.Algorithm),
 		Effective:   string(s.Effective),
@@ -139,6 +143,7 @@ func toQueueResponse(queue usecase.Queue) queueResponse {
 			State:   toStateResponse(item.State),
 		})
 	}
+
 	return queueResponse{Due: queue.Due, New: queue.New, NewTotal: queue.NewTotal, Retired: queue.Retired, Cards: cards}
 }
 
@@ -158,11 +163,13 @@ func toStatsResponse(stats usecase.Stats) statsResponse {
 	for _, day := range stats.Days {
 		days = append(days, toDayResponse(day))
 	}
+
 	out := statsResponse{Today: toDayResponse(stats.Today), Days: days}
 	if stats.HasRetention {
 		retention := stats.Retention
 		out.Retention = &retention
 	}
+
 	return out
 }
 
@@ -170,5 +177,6 @@ func toImageResponse(image *usecase.CardImage) *imageResponse {
 	if image == nil {
 		return nil
 	}
+
 	return &imageResponse{URL: image.URL, Width: image.Width, Height: image.Height}
 }

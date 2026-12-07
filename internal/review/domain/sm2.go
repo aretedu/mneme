@@ -29,9 +29,11 @@ func (SM2) Next(s State, grade Grade, now time.Time) State {
 	}
 
 	var interval int
+
 	switch grade {
 	case GradeHard:
 		s.Ease = math.Max(MinEase, s.Ease-hardEasePenalty)
+
 		interval = firstInterval
 		if s.Repetitions > 0 {
 			interval = max(firstInterval, scale(s.IntervalDays, hardMultiplier))
@@ -40,6 +42,7 @@ func (SM2) Next(s State, grade Grade, now time.Time) State {
 		interval = sm2Good(s)
 	case GradeEasy:
 		s.Ease += easyEaseBonus
+
 		interval = firstEasyInterval
 		if s.Repetitions > 0 {
 			interval = max(sm2Good(s)+1, scale(sm2Good(s), easyMultiplier))
@@ -47,6 +50,7 @@ func (SM2) Next(s State, grade Grade, now time.Time) State {
 	}
 
 	s.Repetitions++
+
 	return schedule(s, now, interval)
 }
 

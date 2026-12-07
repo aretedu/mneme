@@ -22,6 +22,7 @@ func (c Config) Defaults() domain.Settings {
 	if retention == 0 {
 		retention = domain.DefaultRetention
 	}
+
 	return domain.Settings{Algorithm: domain.AlgorithmAuto, RetireAfter: c.RetireAfter, Retention: retention}
 }
 
@@ -29,6 +30,7 @@ func (c Config) DefaultAlgorithm() domain.Algorithm {
 	if c.Algorithm == "" {
 		return domain.AlgorithmFSRS
 	}
+
 	return domain.Algorithm(c.Algorithm)
 }
 
@@ -37,15 +39,19 @@ func (c Config) Validate() error {
 	if c.MaxBodyBytes <= 0 {
 		errs = append(errs, errors.New("max body bytes must be positive"))
 	}
+
 	if c.NewCardsPerDay < 0 {
 		errs = append(errs, errors.New("new cards per day must not be negative"))
 	}
+
 	if a, err := domain.ParseAlgorithm(string(c.DefaultAlgorithm())); err != nil || a == domain.AlgorithmAuto {
 		errs = append(errs, errors.New("algorithm must be one of sm2, fsrs, leitner"))
 	}
+
 	if err := c.Defaults().Validate(); err != nil {
 		errs = append(errs, err)
 	}
+
 	if strings.TrimSpace(c.DatabaseURL) == "" {
 		errs = append(errs, errors.New("database url is required"))
 	}
@@ -53,5 +59,6 @@ func (c Config) Validate() error {
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("review config: %w", err)
 	}
+
 	return nil
 }

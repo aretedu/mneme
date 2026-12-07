@@ -18,6 +18,7 @@ func run(t *testing.T, s domain.Settings, grades ...domain.Grade) []domain.State
 	t.Helper()
 	state := domain.NewState(uuid.New(), uuid.New())
 	at := now
+
 	out := make([]domain.State, 0, len(grades))
 	for _, g := range grades {
 		next, err := domain.Review(state, g, at, s)
@@ -26,6 +27,7 @@ func run(t *testing.T, s domain.Settings, grades ...domain.Grade) []domain.State
 		state = next
 		at = next.DueAt
 	}
+
 	return out
 }
 
@@ -34,6 +36,7 @@ func intervals(states []domain.State) []int {
 	for _, s := range states {
 		out = append(out, s.IntervalDays)
 	}
+
 	return out
 }
 
@@ -55,6 +58,7 @@ func TestFSRSGoodOnTimeKeepsGrowing(t *testing.T) {
 	for i := 1; i < len(got); i++ {
 		require.Greater(t, got[i], got[i-1], "intervals %v", got)
 	}
+
 	require.Equal(t, 3, got[0])
 }
 
@@ -112,6 +116,7 @@ func TestLeitnerTopBoxIsCapped(t *testing.T) {
 	for i := range grades {
 		grades[i] = domain.GradeEasy
 	}
+
 	states := run(t, settings(domain.AlgorithmLeitner, 0), grades...)
 
 	require.Equal(t, domain.LeitnerBoxes[len(domain.LeitnerBoxes)-1], states[len(states)-1].IntervalDays)
@@ -170,6 +175,7 @@ func TestRestored(t *testing.T) {
 
 func TestReviewRejectsInvalidSettings(t *testing.T) {
 	state := domain.NewState(uuid.New(), uuid.New())
+
 	for name, s := range map[string]domain.Settings{
 		"algorithm":    {Algorithm: "anki", Retention: 0.9},
 		"retention":    {Algorithm: domain.AlgorithmFSRS, Retention: 0.99},
@@ -197,6 +203,7 @@ func TestParseAlgorithm(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, domain.Algorithm(raw), a)
 	}
+
 	_, err := domain.ParseAlgorithm("SM2")
 	require.ErrorIs(t, err, domain.ErrInvalid)
 }

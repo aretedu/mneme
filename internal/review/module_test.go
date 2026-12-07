@@ -41,6 +41,7 @@ func TestAnswerStoresScheduledState(t *testing.T) {
 	mux := http.NewServeMux()
 	module.Routes(mux)
 	card := usecase.Card{ID: uuid.New(), DeckID: uuid.New(), Title: "Q", Content: "A"}
+
 	var saved domain.State
 	cards.EXPECT().Get(mock.Anything, testUser, card.ID).Return(card, nil).Once()
 	repo.EXPECT().Settings(mock.Anything, testUser, card.DeckID).Return(domain.Settings{}, false, nil).Once()

@@ -9,11 +9,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/pgtest"
-
 	"github.com/aretedu/mneme-cards/internal/cards/adapter/out/postgres"
 	"github.com/aretedu/mneme-cards/internal/cards/domain"
 	"github.com/aretedu/mneme-cards/internal/cards/usecase"
+	"github.com/aretedu/mneme-kit/pgtest"
 )
 
 const testDatabaseURLEnv = "MNEME_CARDS_TEST_DATABASE_URL"
@@ -44,6 +43,7 @@ func newCardIn(t *testing.T, userID, deckID uuid.UUID, title string, offset time
 
 	card, err := domain.NewCard(uuid.NewV7(), userID, deckID, title, "content of "+title, base.Add(offset))
 	require.NoError(t, err)
+
 	return card
 }
 
@@ -85,6 +85,7 @@ func TestRepositoryListOrdersByCreation(t *testing.T) {
 	ctx := context.Background()
 	third := newCard(t, "c", 2*time.Minute)
 	first := newCard(t, "a", 0)
+
 	second := newCard(t, "b", time.Minute)
 	for _, card := range []domain.Card{third, first, second} {
 		require.NoError(t, repo.Insert(ctx, card))
@@ -185,6 +186,7 @@ func TestRepositoryDeckScopedQueries(t *testing.T) {
 	first := newCardIn(t, owner, deck, "a", 0)
 	second := newCardIn(t, owner, deck, "b", time.Minute)
 	elsewhere := newCardIn(t, owner, other, "c", 2*time.Minute)
+
 	foreign := newCardIn(t, uuid.NewV7(), deck, "d", 3*time.Minute)
 	for _, card := range []domain.Card{second, elsewhere, first, foreign} {
 		require.NoError(t, repo.Insert(ctx, card))
@@ -330,10 +332,12 @@ func TestRepositoryDeckScopedReads(t *testing.T) {
 func TestRepositoryApplyDeck(t *testing.T) {
 	repo := newRepository(t)
 	ctx := context.Background()
+
 	keep, edit, gone := newCard(t, "keep", 0), newCard(t, "edit", time.Second), newCard(t, "gone", 2*time.Second)
 	for _, card := range []domain.Card{keep, edit, gone} {
 		require.NoError(t, repo.Insert(ctx, card))
 	}
+
 	keepImage := domain.NewImage(uuid.NewV7(), keep.ID, owner, uuid.NewV7(), "image/jpeg", 4, 3, 10, base)
 	goneImage := domain.NewImage(uuid.NewV7(), gone.ID, owner, uuid.NewV7(), "image/jpeg", 4, 3, 10, base)
 	_, err := repo.ReplaceImage(ctx, keepImage)

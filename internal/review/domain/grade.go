@@ -24,6 +24,7 @@ func ParseGrade(raw string) (Grade, error) {
 			return grade, nil
 		}
 	}
+
 	return 0, &ValidationError{Message: invalidGradeMessage}
 }
 
@@ -36,5 +37,6 @@ func (g Grade) String() string {
 	if name, ok := gradeNames[g]; ok {
 		return name
 	}
+
 	return "unknown"
 }

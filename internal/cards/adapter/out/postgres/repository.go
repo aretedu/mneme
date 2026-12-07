@@ -39,6 +39,7 @@ func insertCard(ctx context.Context, q *dbgen.Queries, card domain.Card) error {
 	if err != nil {
 		return err
 	}
+
 	err = q.InsertCard(ctx, dbgen.InsertCardParams{
 		Front:     front,
 		Back:      back,
@@ -53,6 +54,7 @@ func insertCard(ctx context.Context, q *dbgen.Queries, card domain.Card) error {
 	if err != nil {
 		return fmt.Errorf("insert into cards: %w", err)
 	}
+
 	return nil
 }
 
@@ -61,17 +63,21 @@ func (r *Repository) Get(ctx context.Context, userID, id uuid.UUID) (domain.Card
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Card{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.Card{}, fmt.Errorf("select card: %w", err)
 	}
+
 	card, err := toDomain(row)
 	if err != nil {
 		return domain.Card{}, err
 	}
+
 	cards, err := r.withImages(ctx, []domain.Card{card})
 	if err != nil {
 		return domain.Card{}, err
 	}
+
 	return cards[0], nil
 }
 
@@ -85,6 +91,7 @@ func (r *Repository) List(ctx context.Context, userID uuid.UUID, filter usecase.
 	} else {
 		rows, err = r.queries.ListCards(ctx, userID)
 	}
+
 	if err != nil {
 		return nil, fmt.Errorf("select cards: %w", err)
 	}
@@ -95,8 +102,10 @@ func (r *Repository) List(ctx context.Context, userID uuid.UUID, filter usecase.
 		if err != nil {
 			return nil, err
 		}
+
 		cards = append(cards, card)
 	}
+
 	return r.withImages(ctx, cards)
 }
 
@@ -105,6 +114,7 @@ func (r *Repository) ListIDsByDeck(ctx context.Context, userID, deckID uuid.UUID
 	if err != nil {
 		return nil, fmt.Errorf("select card ids: %w", err)
 	}
+
 	return ids, nil
 }
 
@@ -117,6 +127,7 @@ func updateCard(ctx context.Context, q *dbgen.Queries, card domain.Card) error {
 	if err != nil {
 		return err
 	}
+
 	affected, err := q.UpdateCard(ctx, dbgen.UpdateCardParams{
 		Front:     front,
 		Back:      back,
@@ -130,9 +141,11 @@ func updateCard(ctx context.Context, q *dbgen.Queries, card domain.Card) error {
 	if err != nil {
 		return fmt.Errorf("update cards: %w", err)
 	}
+
 	if affected == 0 {
 		return domain.ErrNotFound
 	}
+
 	return nil
 }
 
@@ -141,9 +154,11 @@ func (r *Repository) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	if err != nil {
 		return fmt.Errorf("delete from cards: %w", err)
 	}
+
 	if affected == 0 {
 		return domain.ErrNotFound
 	}
+
 	return nil
 }
 
@@ -151,6 +166,7 @@ func (r *Repository) DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID)
 	if err := r.queries.DeleteCardsByDeck(ctx, dbgen.DeleteCardsByDeckParams{UserID: userID, DeckID: deckID}); err != nil {
 		return fmt.Errorf("delete deck cards: %w", err)
 	}
+
 	return nil
 }
 
@@ -159,17 +175,21 @@ func (r *Repository) GetInDeck(ctx context.Context, deckID, cardID uuid.UUID) (d
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Card{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.Card{}, fmt.Errorf("select deck card: %w", err)
 	}
+
 	card, err := toDomain(row)
 	if err != nil {
 		return domain.Card{}, err
 	}
+
 	cards, err := r.withImages(ctx, []domain.Card{card})
 	if err != nil {
 		return domain.Card{}, err
 	}
+
 	return cards[0], nil
 }
 
@@ -178,14 +198,17 @@ func (r *Repository) ListDeck(ctx context.Context, deckID uuid.UUID) ([]domain.C
 	if err != nil {
 		return nil, fmt.Errorf("select deck cards: %w", err)
 	}
+
 	cards := make([]domain.Card, 0, len(rows))
 	for _, row := range rows {
 		card, err := toDomain(row)
 		if err != nil {
 			return nil, err
 		}
+
 		cards = append(cards, card)
 	}
+
 	return r.withImages(ctx, cards)
 }
 
@@ -194,10 +217,12 @@ func (r *Repository) CountByDecks(ctx context.Context, deckIDs []uuid.UUID) (map
 	if err != nil {
 		return nil, fmt.Errorf("count deck cards: %w", err)
 	}
+
 	counts := make(map[uuid.UUID]int, len(rows))
 	for _, row := range rows {
 		counts[row.DeckID] = int(row.Cards)
 	}
+
 	return counts, nil
 }
 
@@ -213,8 +238,10 @@ func (r *Repository) ReplaceImage(ctx context.Context, image domain.Image) (*dom
 			old := imageToDomain(row)
 			previous = &old
 		}
+
 		return insertImage(ctx, q, image)
 	})
+
 	return previous, err
 }
 
@@ -223,9 +250,11 @@ func (r *Repository) RemoveImage(ctx context.Context, userID, cardID uuid.UUID) 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Image{}, domain.ErrImageNotFound
 	}
+
 	if err != nil {
 		return domain.Image{}, fmt.Errorf("delete image: %w", err)
 	}
+
 	return imageToDomain(row), nil
 }
 
@@ -234,10 +263,12 @@ func (r *Repository) ImagesOf(ctx context.Context, cardIDs []uuid.UUID) ([]domai
 	if err != nil {
 		return nil, fmt.Errorf("select images: %w", err)
 	}
+
 	out := make([]domain.Image, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, imageToDomain(row))
 	}
+
 	return out, nil
 }
 
@@ -246,6 +277,7 @@ func (r *Repository) ImageFilesByDeck(ctx context.Context, userID, deckID uuid.U
 	if err != nil {
 		return nil, fmt.Errorf("select image files: %w", err)
 	}
+
 	return files, nil
 }
 
@@ -254,6 +286,7 @@ func (r *Repository) ReleaseFiles(ctx context.Context, userID uuid.UUID, fileIDs
 	if err != nil {
 		return 0, fmt.Errorf("delete images by files: %w", err)
 	}
+
 	return len(released), nil
 }
 
@@ -263,18 +296,21 @@ func (r *Repository) InsertMany(ctx context.Context, cards []domain.Card) error 
 			if err := insertCard(ctx, q, card); err != nil {
 				return err
 			}
+
 			if card.Image != nil {
 				if err := insertImage(ctx, q, *card.Image); err != nil {
 					return err
 				}
 			}
 		}
+
 		return nil
 	})
 }
 
 func (r *Repository) ApplyDeck(ctx context.Context, userID uuid.UUID, change usecase.DeckChange) ([]uuid.UUID, error) {
 	var files []uuid.UUID
+
 	err := r.inTx(ctx, func(q *dbgen.Queries) error {
 		for _, cardID := range append(slices.Clone(change.DropImages), change.Deletes...) {
 			row, err := q.DeleteCardImage(ctx, dbgen.DeleteCardImageParams{CardID: cardID, UserID: userID})
@@ -286,35 +322,42 @@ func (r *Repository) ApplyDeck(ctx context.Context, userID uuid.UUID, change use
 				files = append(files, row.FileID)
 			}
 		}
+
 		for _, id := range change.Deletes {
 			affected, err := q.DeleteCard(ctx, dbgen.DeleteCardParams{ID: id, UserID: userID})
 			if err != nil {
 				return fmt.Errorf("delete card %s: %w", id, err)
 			}
+
 			if affected == 0 {
 				return domain.ErrNotFound
 			}
 		}
+
 		for _, card := range change.Updates {
 			if err := updateCard(ctx, q, card); err != nil {
 				return err
 			}
 		}
+
 		for _, card := range change.Inserts {
 			if err := insertCard(ctx, q, card); err != nil {
 				return err
 			}
 		}
+
 		for _, image := range change.Images {
 			if err := insertImage(ctx, q, image); err != nil {
 				return err
 			}
 		}
+
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
+
 	return files, nil
 }
 
@@ -322,23 +365,28 @@ func (r *Repository) withImages(ctx context.Context, cards []domain.Card) ([]dom
 	if len(cards) == 0 {
 		return cards, nil
 	}
+
 	ids := make([]uuid.UUID, 0, len(cards))
 	for _, card := range cards {
 		ids = append(ids, card.ID)
 	}
+
 	images, err := r.ImagesOf(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
+
 	byCard := make(map[uuid.UUID]domain.Image, len(images))
 	for _, image := range images {
 		byCard[image.CardID] = image
 	}
+
 	for i := range cards {
 		if image, ok := byCard[cards[i].ID]; ok {
 			cards[i].Image = &image
 		}
 	}
+
 	return cards, nil
 }
 
@@ -347,13 +395,17 @@ func (r *Repository) inTx(ctx context.Context, fn func(q *dbgen.Queries) error) 
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	if err := fn(r.queries.WithTx(tx)); err != nil {
 		return err
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit transaction: %w", err)
 	}
+
 	return nil
 }
 
@@ -372,6 +424,7 @@ func insertImage(ctx context.Context, q *dbgen.Queries, image domain.Image) erro
 	if err != nil {
 		return fmt.Errorf("insert image: %w", err)
 	}
+
 	return nil
 }
 
@@ -402,9 +455,11 @@ func toDomain(row dbgen.Card) (domain.Card, error) {
 	if err := json.Unmarshal(row.Front, &card.Front); err != nil {
 		return domain.Card{}, fmt.Errorf("decode front of card %s: %w", row.ID, err)
 	}
+
 	if err := json.Unmarshal(row.Back, &card.Back); err != nil {
 		return domain.Card{}, fmt.Errorf("decode back of card %s: %w", row.ID, err)
 	}
+
 	return card, nil
 }
 
@@ -412,16 +467,20 @@ func documents(card domain.Card) ([]byte, []byte, error) {
 	if card.Front.Blocks == nil {
 		card.Front.Blocks = []content.BlockNode{}
 	}
+
 	if card.Back.Blocks == nil {
 		card.Back.Blocks = []content.BlockNode{}
 	}
+
 	front, err := json.Marshal(card.Front)
 	if err != nil {
 		return nil, nil, fmt.Errorf("encode front: %w", err)
 	}
+
 	back, err := json.Marshal(card.Back)
 	if err != nil {
 		return nil, nil, fmt.Errorf("encode back: %w", err)
 	}
+
 	return front, back, nil
 }

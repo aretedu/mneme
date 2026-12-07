@@ -37,6 +37,7 @@ func NewWith(cfg config.Config, repo usecase.Repository, decks usecase.Decks, fi
 	service := usecase.NewService(repo, decks, files, images, clock, plugins)
 	m := &Module{plugins: plugins}
 	m.service, m.rest = service, rest.NewHandler(service, cfg)
+
 	return m, nil
 }
 
@@ -57,6 +58,7 @@ func (m *Module) Count(ctx context.Context, userID uuid.UUID) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+
 	return len(cards), nil
 }
 

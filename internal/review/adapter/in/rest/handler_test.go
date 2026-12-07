@@ -33,6 +33,7 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockReview) {
 	review := mocks.NewMockReview(t)
 	mux := http.NewServeMux()
 	rest.NewHandler(review, config.Config{MaxBodyBytes: 1024}).Routes(mux)
+
 	return mux, review
 }
 
@@ -45,8 +46,10 @@ func newRequest(method, path, body string) *http.Request {
 	if body != "" {
 		reader = strings.NewReader(body)
 	}
+
 	req := httptest.NewRequest(method, path, reader)
 	req.Header.Set("Content-Type", "application/json")
+
 	return req
 }
 
@@ -55,6 +58,7 @@ func do(mux http.Handler, method, path, body string) *httptest.ResponseRecorder 
 	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
+
 	return rec
 }
 

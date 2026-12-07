@@ -13,5 +13,6 @@ func testPlugins(t *testing.T) *plugins.Module {
 	t.Helper()
 	m, err := plugins.NewWith(builtin.Manifests(), nil)
 	require.NoError(t, err)
+
 	return m
 }

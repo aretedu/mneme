@@ -43,6 +43,7 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockRepository) {
 
 	mux := http.NewServeMux()
 	module.Routes(mux)
+
 	return mux, repo
 }
 
@@ -51,13 +52,17 @@ func do(mux http.Handler, method, path, body string) *httptest.ResponseRecorder 
 	if body != "" {
 		reader = strings.NewReader(body)
 	}
+
 	req := httptest.NewRequest(method, path, reader)
+
 	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
+
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
+
 	return rec
 }
 
@@ -90,6 +95,7 @@ func TestListGoesThroughToRepository(t *testing.T) {
 
 func TestCreateStoresNormalizedCardWithClockTime(t *testing.T) {
 	mux, repo := newMux(t)
+
 	var stored domain.Card
 	repo.EXPECT().Insert(mock.Anything, mock.Anything).
 		Run(func(_ context.Context, card domain.Card) { stored = card }).

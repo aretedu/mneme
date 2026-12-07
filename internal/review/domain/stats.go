@@ -22,8 +22,10 @@ func Retention(days []DayStats) (float64, bool) {
 		reviews += day.MatureReviews
 		again += day.MatureAgain
 	}
+
 	if reviews == 0 {
 		return 0, false
 	}
+
 	return float64(reviews-again) / float64(reviews), true
 }

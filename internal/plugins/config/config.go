@@ -13,5 +13,6 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.DatabaseURL) == "" {
 		return errors.New("plugins config: database url is required")
 	}
+
 	return nil
 }

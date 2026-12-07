@@ -32,6 +32,7 @@ func newImageFixture(t *testing.T) imageFixture {
 	images := mocks.NewMockImageProcessor(t)
 	decks := mocks.NewMockDecks(t)
 	svc := usecase.NewService(repo, decks, files, images, func() time.Time { return testTime }, testPlugins(t))
+
 	return imageFixture{svc: svc, repo: repo, files: files, images: images, decks: decks}
 }
 
@@ -190,6 +191,7 @@ func TestCreateMany(t *testing.T) {
 		stored := uuid.New()
 		f.decks.EXPECT().Exists(mock.Anything, testUser, testDeck).Return(true, nil).Once()
 		f.files.EXPECT().Store(mock.Anything, testUser, "Q1", picture).Return(stored, nil).Once()
+
 		var inserted []domain.Card
 		f.repo.EXPECT().InsertMany(mock.Anything, mock.Anything).
 			Run(func(_ context.Context, cards []domain.Card) { inserted = cards }).Return(nil).Once()
@@ -270,6 +272,7 @@ func TestCopyDeckCopiesCardsAndImages(t *testing.T) {
 	copied := uuid.New()
 	f.repo.EXPECT().ListDeck(mock.Anything, testDeck).Return([]domain.Card{source, plain}, nil).Once()
 	f.files.EXPECT().Copy(mock.Anything, author, img.FileID, testUser, source.Title).Return(copied, nil).Once()
+
 	var inserted []domain.Card
 	f.repo.EXPECT().InsertMany(mock.Anything, mock.Anything).
 		Run(func(_ context.Context, cards []domain.Card) { inserted = cards }).Return(nil).Once()

@@ -45,11 +45,13 @@ func mapError(err error) error {
 	if rejected, ok := errors.AsType[*client.RejectedError](err); ok {
 		return &domain.ImageError{Message: rejected.Message}
 	}
+
 	switch {
 	case errors.Is(err, client.ErrNotFound):
 		return fmt.Errorf("%w: %w", domain.ErrImageNotFound, err)
 	case errors.Is(err, client.ErrQuota):
 		return fmt.Errorf("%w: %w", domain.ErrStorageFull, err)
 	}
+
 	return err
 }

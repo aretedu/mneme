@@ -23,6 +23,7 @@ func reviewed(reps, interval int, ease float64) domain.State {
 	state.Ease = ease
 	state.ReviewedAt = now.AddDate(0, 0, -interval)
 	state.DueAt = now
+
 	return state
 }
 

@@ -64,6 +64,7 @@ func toImageResponse(card domain.Card) *imageResponse {
 	if card.Image == nil {
 		return nil
 	}
+
 	return &imageResponse{
 		ID:     card.Image.ID,
 		URL:    "/api/cards/" + card.ID.String() + "/image?v=" + card.Image.ID.String(),
@@ -77,5 +78,6 @@ func toListResponse(cards []domain.Card) listResponse {
 	for _, card := range cards {
 		out = append(out, toCardResponse(card))
 	}
+
 	return listResponse{Cards: out}
 }

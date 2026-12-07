@@ -19,6 +19,7 @@ func registry(t *testing.T) *plugins.Module {
 	t.Helper()
 	m, err := plugins.NewWith(builtin.Manifests(), nil)
 	require.NoError(t, err)
+
 	return m
 }
 
@@ -31,6 +32,7 @@ func TestBuiltins(t *testing.T) {
 		require.True(t, p.Builtin)
 		require.Equal(t, "mneme", p.Author)
 	}
+
 	require.Equal(t, []string{"math", "code", "cloze"}, ids)
 	raw, err := json.Marshal(m.List())
 	require.NoError(t, err)
@@ -39,6 +41,7 @@ func TestBuiltins(t *testing.T) {
 
 func TestCheckParams(t *testing.T) {
 	m := registry(t)
+
 	tests := []struct {
 		name      string
 		plugin    string
@@ -68,10 +71,12 @@ func TestCheckParams(t *testing.T) {
 				require.ErrorContains(t, err, tc.err)
 				return
 			}
+
 			require.NoError(t, err)
 			require.Equal(t, tc.want, got)
 		})
 	}
+
 	_, err := m.Check("math", 2, content.Inline, content.Params{"latex": "x"})
 	require.ErrorContains(t, err, "v2 is not available")
 }
@@ -108,6 +113,7 @@ func TestDocumentRejects(t *testing.T) {
 	limits := content.DefaultLimits()
 	limits.MaxBlocks = 2
 	limits.MaxTextRunes = 10
+
 	tests := map[string]content.Document{
 		"block type":       {Blocks: []content.BlockNode{{Type: "html"}}},
 		"node type":        {Blocks: []content.BlockNode{{Type: content.BlockParagraph, Content: []content.Node{{Type: "img"}}}}},
@@ -172,6 +178,7 @@ func TestInstalls(t *testing.T) {
 
 	listed, err := m.Listing(ctx, user, "")
 	require.NoError(t, err)
+
 	for _, l := range listed {
 		require.True(t, l.Installed, l.Manifest.ID)
 	}

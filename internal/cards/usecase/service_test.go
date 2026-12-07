@@ -30,6 +30,7 @@ func newServiceAt(t *testing.T, now time.Time) (*usecase.Service, *mocks.MockRep
 
 	decks := mocks.NewMockDecks(t)
 	decks.EXPECT().Exists(mock.Anything, mock.Anything, mock.Anything).Return(true, nil).Maybe()
+
 	return newServiceWith(t, now, decks)
 }
 
@@ -39,6 +40,7 @@ func newServiceWith(t *testing.T, now time.Time, decks usecase.Decks) (*usecase.
 	repo := mocks.NewMockRepository(t)
 	repo.EXPECT().ImagesOf(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 	repo.EXPECT().ImageFilesByDeck(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+
 	return usecase.NewService(repo, decks, mocks.NewMockFiles(t), mocks.NewMockImageProcessor(t), func() time.Time { return now }, testPlugins(t)), repo
 }
 
@@ -52,12 +54,14 @@ func existingCard(t *testing.T) domain.Card {
 
 	card, err := domain.NewCard(uuid.New(), testUser, testDeck, "Question", "Answer", testTime)
 	require.NoError(t, err)
+
 	return card
 }
 
 func TestServiceCreate(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newService(t)
+
 	var inserted domain.Card
 	repo.EXPECT().Insert(mock.Anything, mock.Anything).
 		Run(func(_ context.Context, card domain.Card) { inserted = card }).
@@ -79,6 +83,7 @@ func TestServiceCreate(t *testing.T) {
 func TestServiceCreateGeneratesDistinctIDs(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newService(t)
+
 	var ids []uuid.UUID
 	repo.EXPECT().Insert(mock.Anything, mock.Anything).
 		Run(func(_ context.Context, card domain.Card) { ids = append(ids, card.ID) }).
@@ -205,6 +210,7 @@ func TestServiceUpdate(t *testing.T) {
 	later := testTime.Add(time.Hour)
 	svc, repo := newServiceAt(t, later)
 	existing := existingCard(t)
+
 	var saved domain.Card
 	repo.EXPECT().Get(mock.Anything, testUser, existing.ID).Return(existing, nil).Once()
 	repo.EXPECT().Update(mock.Anything, mock.Anything).
@@ -282,6 +288,7 @@ func TestServiceDelete(t *testing.T) {
 				require.NoError(t, err)
 				return
 			}
+
 			require.ErrorIs(t, err, tt.err)
 		})
 	}
@@ -369,11 +376,13 @@ func TestServiceDeleteRunsHooksBeforeDeleting(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newService(t)
 	id := uuid.New()
+
 	var calls []string
 	svc.OnDelete(func(_ context.Context, userID uuid.UUID, ids []uuid.UUID) error {
 		require.Equal(t, testUser, userID)
 		require.Equal(t, []uuid.UUID{id}, ids)
 		calls = append(calls, "hook")
+
 		return nil
 	})
 	repo.EXPECT().Delete(mock.Anything, testUser, id).
@@ -399,6 +408,7 @@ func TestServiceDeleteByDeck(t *testing.T) {
 	ctx := context.Background()
 	svc, repo := newService(t)
 	ids := []uuid.UUID{uuid.New(), uuid.New()}
+
 	var released []uuid.UUID
 	svc.OnDelete(func(_ context.Context, _ uuid.UUID, got []uuid.UUID) error {
 		released = got

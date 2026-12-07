@@ -39,6 +39,7 @@ func math() domain.Manifest {
 				if m := forbiddenLatex.FindString(domain.String(p, "latex")); m != "" {
 					return fmt.Errorf("command %s is not allowed", m)
 				}
+
 				return nil
 			},
 			Plain:  func(p content.Params) string { return "$" + domain.String(p, "latex") + "$" },

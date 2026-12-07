@@ -28,6 +28,7 @@ func NewFSRS(retention float64) FSRS {
 	if retention < MinRetention || retention > MaxRetention {
 		retention = DefaultRetention
 	}
+
 	return FSRS{W: FSRSDefaultWeights, Retention: retention}
 }
 
@@ -38,6 +39,7 @@ func (f FSRS) Next(s State, grade Grade, now time.Time) State {
 		s.Difficulty = f.initialDifficulty(g)
 	} else {
 		s = f.prime(s)
+
 		elapsed := now.Sub(s.ReviewedAt).Hours() / 24
 		switch {
 		case elapsed < 1:
@@ -47,14 +49,18 @@ func (f FSRS) Next(s State, grade Grade, now time.Time) State {
 		default:
 			s.Stability = f.recallStability(s.Difficulty, s.Stability, f.Retrievability(elapsed, s.Stability), grade)
 		}
+
 		s.Difficulty = f.nextDifficulty(s.Difficulty, g)
 	}
+
 	s.Stability = math.Max(fsrsMinStability, s.Stability)
 
 	if grade == GradeAgain {
 		return relearn(s, now)
 	}
+
 	s.Repetitions++
+
 	return schedule(s, now, f.Interval(s.Stability))
 }
 
@@ -71,8 +77,10 @@ func (f FSRS) prime(s State) State {
 	if s.Stability > 0 && s.Difficulty > 0 {
 		return s
 	}
+
 	s.Stability = math.Max(float64(s.IntervalDays), 1)
 	s.Difficulty = clampDifficulty(5 + (InitialEase-s.Ease)*5/(InitialEase-MinEase))
+
 	return s
 }
 
@@ -87,17 +95,20 @@ func (f FSRS) initialDifficulty(g float64) float64 {
 func (f FSRS) nextDifficulty(d, g float64) float64 {
 	damped := d - f.W[6]*(g-3)*(10-d)/9
 	reverted := f.W[7]*f.initialDifficulty(4) + (1-f.W[7])*damped
+
 	return clampDifficulty(reverted)
 }
 
 func (f FSRS) recallStability(d, s, r float64, grade Grade) float64 {
 	bonus := 1.0
+
 	switch grade {
 	case GradeHard:
 		bonus = f.W[15]
 	case GradeEasy:
 		bonus = f.W[16]
 	}
+
 	return s * (1 + math.Exp(f.W[8])*(11-d)*math.Pow(s, -f.W[9])*(math.Exp(f.W[10]*(1-r))-1)*bonus)
 }
 

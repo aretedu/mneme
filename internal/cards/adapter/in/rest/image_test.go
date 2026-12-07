@@ -23,6 +23,7 @@ func imageRequest(method, path, contentType string, body io.Reader) *http.Reques
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
+
 	return req.WithContext(auth.WithUserID(req.Context(), testUser))
 }
 
@@ -33,7 +34,7 @@ func TestPutImage(t *testing.T) {
 	withImage := card
 	withImage.Image = &image
 	cards.EXPECT().SetImage(mock.Anything, testUser, card.ID, mock.Anything).
-		Run(func(_ context.Context, _ uuid.UUID, _ uuid.UUID, r io.Reader) {
+		Run(func(_ context.Context, _, _ uuid.UUID, r io.Reader) {
 			body, _ := io.ReadAll(r)
 			require.Equal(t, "raw-image", string(body))
 		}).Return(withImage, nil).Once()

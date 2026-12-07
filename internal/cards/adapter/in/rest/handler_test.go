@@ -42,6 +42,7 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockCards) {
 	cards := mocks.NewMockCards(t)
 	mux := http.NewServeMux()
 	rest.NewHandler(cards, config.Config{MaxBodyBytes: maxBodyBytes, MaxImageBytes: maxImageBytes}).Routes(mux)
+
 	return mux, cards
 }
 
@@ -50,6 +51,7 @@ func newCard(t *testing.T) domain.Card {
 
 	card, err := domain.NewCard(uuid.New(), testUser, testDeck, "Question", "Answer", testTime)
 	require.NoError(t, err)
+
 	return card
 }
 
@@ -65,6 +67,7 @@ func documentJSON(doc content.Document) string {
 	if err != nil {
 		panic(err)
 	}
+
 	return string(raw)
 }
 
@@ -77,10 +80,12 @@ func newRequest(method, path, contentType, body string) *http.Request {
 	if body != "" {
 		reader = strings.NewReader(body)
 	}
+
 	req := httptest.NewRequest(method, path, reader)
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
+
 	return req
 }
 
@@ -89,6 +94,7 @@ func do(mux http.Handler, method, path, contentType, body string) *httptest.Resp
 	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
+
 	return rec
 }
 
@@ -283,6 +289,7 @@ func TestMalformedRequestsNeverReachUseCases(t *testing.T) {
 		for _, method := range []string{http.MethodPost, http.MethodPut} {
 			t.Run(tt.name+"/"+method, func(t *testing.T) {
 				mux, _ := newMux(t)
+
 				path := "/api/cards"
 				if method == http.MethodPut {
 					path += "/" + uuid.New().String()

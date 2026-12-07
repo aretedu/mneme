@@ -27,5 +27,6 @@ func (p Processor) Normalize(r io.Reader) (usecase.Picture, error) {
 	case err != nil:
 		return usecase.Picture{}, err
 	}
+
 	return usecase.Picture{Data: img.Data, ContentType: img.ContentType, Width: img.Width, Height: img.Height}, nil
 }

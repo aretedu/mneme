@@ -29,7 +29,9 @@ func TestProcessorNormalizes(t *testing.T) {
 	for i := range src.Pix {
 		src.Pix[i] = 0xff
 	}
+
 	src.Set(0, 0, color.NRGBA{R: 255, A: 255})
+
 	var buf bytes.Buffer
 	require.NoError(t, png.Encode(&buf, src))
 

@@ -9,10 +9,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/pgtest"
-
 	"github.com/aretedu/mneme-cards/internal/review/adapter/out/postgres"
 	"github.com/aretedu/mneme-cards/internal/review/domain"
+	"github.com/aretedu/mneme-kit/pgtest"
 )
 
 const testDatabaseURLEnv = "MNEME_REVIEW_TEST_DATABASE_URL"
@@ -43,6 +42,7 @@ func countLog(t *testing.T, db *pgxpool.Pool, userID, cardID uuid.UUID) int {
 	var n int
 	err := db.QueryRow(context.Background(), "SELECT count(*) FROM review_log WHERE user_id = $1 AND card_id = $2", userID, cardID).Scan(&n)
 	require.NoError(t, err)
+
 	return n
 }
 
@@ -51,6 +51,7 @@ func answered(t *testing.T, userID, cardID uuid.UUID, grade domain.Grade, at tim
 
 	state := domain.NewState(userID, cardID)
 	require.NoError(t, state.Answer(grade, at))
+
 	return state
 }
 
@@ -88,6 +89,7 @@ func TestRepositoryListAndDeleteByCards(t *testing.T) {
 	first := answered(t, owner, uuid.NewV7(), domain.GradeGood, base)
 	second := answered(t, owner, uuid.NewV7(), domain.GradeHard, base)
 	untouched := answered(t, owner, uuid.NewV7(), domain.GradeEasy, base)
+
 	foreign := answered(t, stranger, first.CardID, domain.GradeGood, base)
 	for _, state := range []domain.State{first, second, untouched, foreign} {
 		require.NoError(t, record(t, repo, domain.NewState(state.UserID, state.CardID), state, domain.GradeGood))
@@ -149,6 +151,7 @@ func TestRepositoryDeleteByCardsRemovesLog(t *testing.T) {
 	db := newDatabase(t)
 	repo := postgres.NewRepository(db)
 	ctx := context.Background()
+
 	gone, kept := uuid.NewV7(), uuid.NewV7()
 	for _, cardID := range []uuid.UUID{gone, kept} {
 		require.NoError(t, record(t, repo, domain.NewState(owner, cardID), answered(t, owner, cardID, domain.GradeGood, base), domain.GradeGood))

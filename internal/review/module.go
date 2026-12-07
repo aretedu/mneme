@@ -31,6 +31,7 @@ func NewWith(cfg config.Config, repo usecase.Repository, cards usecase.Cards, cl
 		Defaults:  cfg.Defaults(),
 		Algorithm: cfg.DefaultAlgorithm(),
 	})
+
 	return &Module{service: service, rest: rest.NewHandler(service, cfg)}, nil
 }
 

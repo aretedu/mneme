@@ -16,6 +16,7 @@ func deckCard(t *testing.T, title string) domain.Card {
 	t.Helper()
 	card, err := domain.NewCard(uuid.New(), testUser, testDeck, title, "answer", testTime)
 	require.NoError(t, err)
+
 	return card
 }
 
@@ -24,6 +25,7 @@ func TestApplyDeck(t *testing.T) {
 	keep, edit, gone := deckCard(t, "keep"), deckCard(t, "edit"), deckCard(t, "gone")
 	img := image(keep, testUser)
 	keep.Image = &img
+
 	var hooked []uuid.UUID
 	f.svc.OnDelete(func(_ context.Context, _ uuid.UUID, ids []uuid.UUID) error {
 		hooked = ids
@@ -44,6 +46,7 @@ func TestApplyDeck(t *testing.T) {
 			require.Equal(t, edit.ID, updates[0].ID)
 			require.Equal(t, "edited", updates[0].Title)
 			require.Equal(t, edit.CreatedAt, updates[0].CreatedAt)
+
 			return []uuid.UUID{img.FileID}, nil
 		}).Once()
 	f.files.EXPECT().Delete(mock.Anything, testUser, []uuid.UUID{img.FileID}).Return(nil).Once()
@@ -78,6 +81,7 @@ func TestApplyDeckStoresPhotos(t *testing.T) {
 			require.Equal(t, newFile, change.Images[0].FileID)
 			require.Equal(t, withPhoto.ID, change.Images[1].CardID)
 			require.Equal(t, plain.ID, change.Images[2].CardID)
+
 			return []uuid.UUID{old.FileID}, nil
 		}).Once()
 	f.files.EXPECT().Delete(mock.Anything, testUser, []uuid.UUID{old.FileID}).Return(nil).Once()

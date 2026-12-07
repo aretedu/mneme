@@ -32,9 +32,11 @@ func (r *Repository) Find(ctx context.Context, userID, cardID uuid.UUID) (domain
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.State{}, false, nil
 	}
+
 	if err != nil {
 		return domain.State{}, false, fmt.Errorf("select review state: %w", err)
 	}
+
 	return toDomain(row), true, nil
 }
 
@@ -48,6 +50,7 @@ func (r *Repository) ListByCards(ctx context.Context, userID uuid.UUID, cardIDs 
 	for _, row := range rows {
 		states = append(states, toDomain(row))
 	}
+
 	return states, nil
 }
 
@@ -89,6 +92,7 @@ func (r *Repository) Record(ctx context.Context, state domain.State, entry domai
 		if err != nil {
 			return fmt.Errorf("insert review log: %w", err)
 		}
+
 		return nil
 	})
 }
@@ -98,6 +102,7 @@ func (r *Repository) Restore(ctx context.Context, userID, cardID uuid.UUID) (boo
 	if err != nil {
 		return false, fmt.Errorf("restore review state: %w", err)
 	}
+
 	return n > 0, nil
 }
 
@@ -106,9 +111,11 @@ func (r *Repository) Settings(ctx context.Context, userID, deckID uuid.UUID) (do
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Settings{}, false, nil
 	}
+
 	if err != nil {
 		return domain.Settings{}, false, fmt.Errorf("select review settings: %w", err)
 	}
+
 	return domain.Settings{Algorithm: domain.Algorithm(row.Algorithm), RetireAfter: int(row.RetireAfter), Retention: row.Retention}, true, nil
 }
 
@@ -124,6 +131,7 @@ func (r *Repository) SaveSettings(ctx context.Context, userID, deckID uuid.UUID,
 	if err != nil {
 		return fmt.Errorf("upsert review settings: %w", err)
 	}
+
 	return nil
 }
 
@@ -131,6 +139,7 @@ func (r *Repository) DeleteSettings(ctx context.Context, userID, deckID uuid.UUI
 	if err := r.queries.DeleteReviewSettings(ctx, dbgen.DeleteReviewSettingsParams{UserID: userID, DeckID: deckID}); err != nil {
 		return fmt.Errorf("delete review settings: %w", err)
 	}
+
 	return nil
 }
 
@@ -139,9 +148,11 @@ func (r *Repository) DeleteByCards(ctx context.Context, userID uuid.UUID, cardID
 		if err := q.DeleteReviewStatesByCards(ctx, dbgen.DeleteReviewStatesByCardsParams{UserID: userID, CardIds: cardIDs}); err != nil {
 			return fmt.Errorf("delete review states: %w", err)
 		}
+
 		if err := q.DeleteReviewLogByCards(ctx, dbgen.DeleteReviewLogByCardsParams{UserID: userID, CardIds: cardIDs}); err != nil {
 			return fmt.Errorf("delete review log: %w", err)
 		}
+
 		return nil
 	})
 }
@@ -151,6 +162,7 @@ func (r *Repository) CountIntroduced(ctx context.Context, userID uuid.UUID, card
 	if err != nil {
 		return 0, fmt.Errorf("count introduced cards: %w", err)
 	}
+
 	return int(n), nil
 }
 
@@ -158,6 +170,7 @@ func (r *Repository) Daily(ctx context.Context, userID uuid.UUID, cardIDs []uuid
 	if cardIDs != nil && len(cardIDs) == 0 {
 		return []domain.DayStats{}, nil
 	}
+
 	rows, err := r.queries.DailyReviewStats(ctx, dbgen.DailyReviewStatsParams{
 		UserID:   userID,
 		TimeZone: loc.String(),
@@ -174,6 +187,7 @@ func (r *Repository) Daily(ctx context.Context, userID uuid.UUID, cardIDs []uuid
 		if err != nil {
 			return nil, fmt.Errorf("parse review day %q: %w", row.Day, err)
 		}
+
 		days = append(days, domain.DayStats{
 			Day:           day,
 			Reviews:       int(row.Reviews),
@@ -183,6 +197,7 @@ func (r *Repository) Daily(ctx context.Context, userID uuid.UUID, cardIDs []uuid
 			MatureAgain:   int(row.MatureAgain),
 		})
 	}
+
 	return days, nil
 }
 
@@ -191,14 +206,17 @@ func (r *Repository) inTx(ctx context.Context, fn func(q *dbgen.Queries) error) 
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	if err := fn(r.queries.WithTx(tx)); err != nil {
 		return err
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit transaction: %w", err)
 	}
+
 	return nil
 }
 
@@ -224,6 +242,7 @@ func optionalTime(t time.Time) *time.Time {
 	if t.IsZero() {
 		return nil
 	}
+
 	return &t
 }
 
@@ -231,5 +250,6 @@ func valueTime(t *time.Time) time.Time {
 	if t == nil {
 		return time.Time{}
 	}
+
 	return t.UTC()
 }

@@ -44,6 +44,7 @@ func (s State) IsDue(now time.Time) bool {
 	if s.IsRetired() {
 		return false
 	}
+
 	return s.IsNew() || !s.DueAt.After(now)
 }
 
@@ -51,6 +52,7 @@ func Review(s State, grade Grade, now time.Time, settings Settings) (State, erro
 	if !grade.Valid() {
 		return State{}, &ValidationError{Message: invalidGradeMessage}
 	}
+
 	if err := settings.Validate(); err != nil {
 		return State{}, err
 	}
@@ -58,6 +60,7 @@ func Review(s State, grade Grade, now time.Time, settings Settings) (State, erro
 	next := settings.Scheduler().Next(s, grade, now)
 	next.ReviewedAt = now
 	next.Reviews = s.Reviews + 1
+
 	switch {
 	case grade == GradeAgain:
 		next.Streak = 0
@@ -65,9 +68,11 @@ func Review(s State, grade Grade, now time.Time, settings Settings) (State, erro
 	case grade >= GradeGood:
 		next.Streak = s.Streak + 1
 	}
+
 	if !next.IsRetired() && settings.RetireAfter > 0 && next.Streak >= settings.RetireAfter {
 		next.RetiredAt = now
 	}
+
 	return next, nil
 }
 
@@ -76,19 +81,23 @@ func (s *State) Answer(grade Grade, now time.Time) error {
 	if err != nil {
 		return err
 	}
+
 	*s = next
+
 	return nil
 }
 
 func (s State) Restored() State {
 	s.RetiredAt = time.Time{}
 	s.Streak = 0
+
 	return s
 }
 
 func schedule(s State, now time.Time, days int) State {
 	s.IntervalDays = min(max(days, 1), MaxIntervalDays)
 	s.DueAt = now.AddDate(0, 0, s.IntervalDays)
+
 	return s
 }
 
@@ -96,8 +105,10 @@ func relearn(s State, now time.Time) State {
 	if s.Repetitions > 0 {
 		s.Lapses++
 	}
+
 	s.Repetitions = 0
 	s.IntervalDays = 0
 	s.DueAt = now.Add(RelearnDelay)
+
 	return s
 }
