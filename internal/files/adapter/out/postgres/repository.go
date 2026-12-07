@@ -35,6 +35,7 @@ func (r *Repository) Insert(ctx context.Context, file domain.File, planQuota int
 		if err := q.EnsureQuota(ctx, dbgen.EnsureQuotaParams{OwnerID: file.OwnerID, UpdatedAt: file.CreatedAt}); err != nil {
 			return fmt.Errorf("ensure quota: %w", err)
 		}
+
 		reserved, err := q.ReserveSpace(ctx, dbgen.ReserveSpaceParams{
 			Size:      file.Size,
 			UpdatedAt: file.CreatedAt,
@@ -44,13 +45,16 @@ func (r *Repository) Insert(ctx context.Context, file domain.File, planQuota int
 		if err != nil {
 			return fmt.Errorf("reserve space: %w", err)
 		}
+
 		if reserved == 0 {
 			usage, err := q.GetUsage(ctx, dbgen.GetUsageParams{PlanQuota: planQuota, OwnerID: file.OwnerID})
 			if err != nil {
 				return fmt.Errorf("read usage: %w", err)
 			}
+
 			return &domain.QuotaError{Used: usage.UsedBytes, Quota: usage.QuotaBytes, Need: file.Size}
 		}
+
 		if err := q.InsertFile(ctx, dbgen.InsertFileParams{
 			ID:          file.ID,
 			OwnerID:     file.OwnerID,
@@ -63,6 +67,7 @@ func (r *Repository) Insert(ctx context.Context, file domain.File, planQuota int
 		}); err != nil {
 			return fmt.Errorf("insert file: %w", err)
 		}
+
 		return nil
 	})
 }
@@ -72,9 +77,11 @@ func (r *Repository) Get(ctx context.Context, ownerID, fileID uuid.UUID) (domain
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.File{}, domain.ErrNotFound
 	}
+
 	if err != nil {
 		return domain.File{}, fmt.Errorf("select file: %w", err)
 	}
+
 	return toDomain(row), nil
 }
 
@@ -83,15 +90,18 @@ func (r *Repository) List(ctx context.Context, ownerID uuid.UUID, q usecase.List
 		rows []dbgen.File
 		err  error
 	)
+
 	limit, offset := int32(q.Limit), int32(q.Offset)
 	if q.Sort == usecase.SortSize {
 		rows, err = r.queries.ListFilesBySize(ctx, dbgen.ListFilesBySizeParams{OwnerID: ownerID, Limit: limit, Offset: offset})
 	} else {
 		rows, err = r.queries.ListFilesRecent(ctx, dbgen.ListFilesRecentParams{OwnerID: ownerID, Limit: limit, Offset: offset})
 	}
+
 	if err != nil {
 		return nil, fmt.Errorf("select files: %w", err)
 	}
+
 	return toDomainAll(rows), nil
 }
 
@@ -100,9 +110,11 @@ func (r *Repository) Usage(ctx context.Context, ownerID uuid.UUID, planQuota int
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Usage{QuotaBytes: planQuota}, nil
 	}
+
 	if err != nil {
 		return domain.Usage{}, fmt.Errorf("select usage: %w", err)
 	}
+
 	return domain.Usage{UsedBytes: row.UsedBytes, QuotaBytes: row.QuotaBytes, Files: row.FileCount}, nil
 }
 
@@ -113,19 +125,24 @@ func (r *Repository) Delete(ctx context.Context, ownerID uuid.UUID, fileIDs []uu
 		if err != nil {
 			return fmt.Errorf("delete files: %w", err)
 		}
+
 		deleted = toDomainAll(rows)
 		if len(deleted) == 0 {
 			return nil
 		}
+
 		var size int64
 		for _, f := range deleted {
 			size += f.Size
 		}
+
 		if err := q.ReleaseSpace(ctx, dbgen.ReleaseSpaceParams{Size: size, Files: int64(len(deleted)), UpdatedAt: at, OwnerID: ownerID}); err != nil {
 			return fmt.Errorf("release space: %w", err)
 		}
+
 		return nil
 	})
+
 	return deleted, err
 }
 
@@ -136,12 +153,16 @@ func (r *Repository) DeleteOwner(ctx context.Context, ownerID uuid.UUID) ([]doma
 		if err != nil {
 			return fmt.Errorf("delete owner files: %w", err)
 		}
+
 		deleted = toDomainAll(rows)
+
 		if err := q.DeleteQuota(ctx, ownerID); err != nil {
 			return fmt.Errorf("delete quota: %w", err)
 		}
+
 		return nil
 	})
+
 	return deleted, err
 }
 
@@ -150,13 +171,17 @@ func (r *Repository) inTx(ctx context.Context, fn func(q *dbgen.Queries) error) 
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }()
+
 	if err := fn(r.queries.WithTx(tx)); err != nil {
 		return err
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit transaction: %w", err)
 	}
+
 	return nil
 }
 
@@ -165,6 +190,7 @@ func toDomainAll(rows []dbgen.File) []domain.File {
 	for _, row := range rows {
 		out = append(out, toDomain(row))
 	}
+
 	return out
 }
 

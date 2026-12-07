@@ -57,19 +57,24 @@ func (c OwnersConfig) Validate() error {
 	if len(c.Targets) == 0 {
 		errs = append(errs, errors.New("at least one service=target pair is required"))
 	}
+
 	for service, target := range c.Targets {
 		if !domain.ValidService(service) {
 			errs = append(errs, fmt.Errorf("service name %q must be 1-32 characters of a-z, 0-9 and -", service))
 		}
+
 		if strings.TrimSpace(target) == "" {
 			errs = append(errs, fmt.Errorf("service %q has no grpc target", service))
 		}
 	}
+
 	if c.Timeout <= 0 {
 		errs = append(errs, errors.New("timeout must be positive"))
 	}
+
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("owners config: %w", err)
 	}
+
 	return nil
 }

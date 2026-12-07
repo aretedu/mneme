@@ -37,19 +37,24 @@ func (f *fakeDrive) UploadFile(stream grpc.ClientStreamingServer[drivev1.UploadF
 		if errors.Is(err, io.EOF) {
 			break
 		}
+
 		if err != nil {
 			return err
 		}
+
 		if h := msg.GetHeader(); h != nil {
 			f.header = h
 			continue
 		}
+
 		f.chunks++
 		f.received = append(f.received, msg.GetChunk()...)
 	}
+
 	if f.err != nil {
 		return f.err
 	}
+
 	return stream.SendAndClose(&drivev1.UploadFileResponse{File: &drivev1.File{Id: uuid.NewV7().String()}})
 }
 
@@ -58,16 +63,20 @@ func (f *fakeDrive) DownloadFile(req *drivev1.DownloadFileRequest, stream grpc.S
 	if !ok {
 		return status.Error(codes.NotFound, "file not found")
 	}
+
 	if err := stream.Send(&drivev1.DownloadFileResponse{Payload: &drivev1.DownloadFileResponse_File{File: &drivev1.File{Id: req.GetFileId()}}}); err != nil {
 		return err
 	}
+
 	for len(data) > 0 {
 		n := min(1000, len(data))
 		if err := stream.Send(&drivev1.DownloadFileResponse{Payload: &drivev1.DownloadFileResponse_Chunk{Chunk: data[:n]}}); err != nil {
 			return err
 		}
+
 		data = data[n:]
 	}
+
 	return nil
 }
 
@@ -75,6 +84,7 @@ func (f *fakeDrive) CopyFile(context.Context, *drivev1.CopyFileRequest) (*drivev
 	if f.err != nil {
 		return nil, f.err
 	}
+
 	return &drivev1.CopyFileResponse{File: &drivev1.File{Id: uuid.NewV7().String()}}, nil
 }
 
@@ -87,6 +97,7 @@ func newFiles(t *testing.T, fake *fakeDrive) *client.Client {
 	t.Helper()
 	listener := bufconn.Listen(1 << 20)
 	srv := grpc.NewServer()
+
 	drivev1.RegisterFileServiceServer(srv, fake)
 	go func() { _ = srv.Serve(listener) }()
 	t.Cleanup(srv.Stop)
@@ -96,6 +107,7 @@ func newFiles(t *testing.T, fake *fakeDrive) *client.Client {
 	)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
+
 	return client.New(drivev1.NewFileServiceClient(conn), "cards", 5*time.Second)
 }
 
@@ -131,6 +143,7 @@ func TestStoreMapsDriveErrors(t *testing.T) {
 			require.ErrorIs(t, err, tc.want)
 		})
 	}
+
 	_, err := newFiles(t, &fakeDrive{err: status.Error(codes.InvalidArgument, "bad type")}).Store(context.Background(), uuid.NewV7(), "x", "image/png", []byte("abc"))
 	rejected, ok := errors.AsType[*client.RejectedError](err)
 	require.True(t, ok, err)

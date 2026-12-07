@@ -33,6 +33,7 @@ func newService(t *testing.T) (*usecase.Service, deps) {
 	t.Helper()
 	d := deps{repo: mocks.NewMockRepository(t), store: mocks.NewMockStore(t), owners: mocks.NewMockOwners(t)}
 	cfg := config.Config{DatabaseURL: "x", DefaultQuotaBytes: quota, MaxFileBytes: 500, MaxPageSize: 100}
+
 	return usecase.NewService(cfg, []string{"cards"}, d.repo, d.store, d.owners, nil, func() time.Time { return now }), d
 }
 
@@ -94,6 +95,7 @@ func TestUploadRejectsContentOfWrongSize(t *testing.T) {
 			d.store.EXPECT().Put(mock.Anything, mock.Anything, mock.Anything, int64(5), "image/png").RunAndReturn(func(ctx context.Context, key string, r io.Reader, size int64, ct string) error {
 				buf := make([]byte, size)
 				_, err := io.ReadFull(r, buf)
+
 				return err
 			})
 			d.store.EXPECT().Delete(mock.Anything, mock.Anything).Return(nil)
@@ -133,6 +135,7 @@ func TestRemoveReleasesInOwnerServiceFirst(t *testing.T) {
 	owner := uuid.NewV7()
 	file := domain.File{ID: uuid.NewV7(), OwnerID: owner, Service: "cards", Size: 40, ObjectKey: "k"}
 	d.repo.EXPECT().Get(mock.Anything, owner, file.ID).Return(file, nil)
+
 	var order []string
 	d.owners.EXPECT().Release(mock.Anything, "cards", owner, []uuid.UUID{file.ID}).Run(func(context.Context, string, uuid.UUID, []uuid.UUID) { order = append(order, "release") }).Return(nil)
 	d.repo.EXPECT().Delete(mock.Anything, owner, []uuid.UUID{file.ID}, now).Run(func(context.Context, uuid.UUID, []uuid.UUID, time.Time) { order = append(order, "delete") }).Return([]domain.File{file}, nil)
@@ -188,6 +191,7 @@ func TestUploadUsesThePlanQuota(t *testing.T) {
 	cfg := config.Config{DatabaseURL: "x", DefaultQuotaBytes: quota, MaxFileBytes: 500, MaxPageSize: 100}
 	svc := usecase.NewService(cfg, []string{"cards"}, d.repo, d.store, d.owners, plans, func() time.Time { return now })
 	owner := uuid.NewV7()
+
 	const pro = 50 * quota
 	plans.EXPECT().QuotaBytes(mock.Anything, owner).Return(int64(pro), nil).Once()
 	d.repo.EXPECT().Usage(mock.Anything, owner, int64(pro)).Return(domain.Usage{UsedBytes: quota, QuotaBytes: pro}, nil)

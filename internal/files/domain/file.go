@@ -99,22 +99,27 @@ func NewFile(id uuid.UUID, h Header, services map[string]bool, maxBytes int64, n
 	if h.OwnerID == uuid.Nil() {
 		problems = append(problems, "owner is required")
 	}
+
 	if !services[h.Service] {
 		problems = append(problems, fmt.Sprintf("service %q may not store files", h.Service))
 	}
+
 	contentType, err := NormalizeContentType(h.ContentType)
 	if err != nil {
 		problems = append(problems, err.Error())
 	}
+
 	switch {
 	case h.Size <= 0:
 		problems = append(problems, "size must be positive")
 	case h.Size > maxBytes:
 		problems = append(problems, fmt.Sprintf("file is larger than %d bytes", maxBytes))
 	}
+
 	if len(problems) > 0 {
 		return File{}, &ValidationError{Message: strings.Join(problems, "; ")}
 	}
+
 	return File{
 		ID:          id,
 		OwnerID:     h.OwnerID,
@@ -131,6 +136,7 @@ func (f File) Copied(id, owner uuid.UUID, name string, now time.Time) File {
 	if strings.TrimSpace(name) == "" {
 		name = f.Name
 	}
+
 	return File{
 		ID:          id,
 		OwnerID:     owner,
@@ -148,6 +154,7 @@ func NormalizeContentType(raw string) (string, error) {
 	if err != nil || !contentTypes[strings.ToLower(mediaType)] {
 		return "", fmt.Errorf("content type %q is not allowed", raw)
 	}
+
 	return strings.ToLower(mediaType), nil
 }
 
@@ -155,11 +162,13 @@ func ValidService(name string) bool {
 	if name == "" || len(name) > maxServiceBytes {
 		return false
 	}
+
 	for _, r := range name {
 		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-') {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -167,13 +176,16 @@ func CleanName(raw string) string {
 	if !utf8.ValidString(raw) {
 		raw = strings.ToValidUTF8(raw, "")
 	}
+
 	var b strings.Builder
 	runes := 0
 	space := false
+
 	for _, r := range raw {
 		if runes >= MaxNameRunes {
 			break
 		}
+
 		switch {
 		case unicode.IsSpace(r):
 			space = b.Len() > 0
@@ -181,19 +193,24 @@ func CleanName(raw string) string {
 		case unicode.IsControl(r) || unicode.Is(unicode.Cf, r):
 			continue
 		}
+
 		if space {
 			b.WriteByte(' ')
 			runes++
 			space = false
+
 			if runes >= MaxNameRunes {
 				break
 			}
 		}
+
 		b.WriteRune(r)
 		runes++
 	}
+
 	if b.Len() == 0 {
 		return fallbackName
 	}
+
 	return b.String()
 }

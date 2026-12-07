@@ -21,9 +21,11 @@ func NewPlans(client billingv1.EntitlementServiceClient, timeout time.Duration) 
 func (p *Plans) QuotaBytes(ctx context.Context, ownerID uuid.UUID) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.timeout)
 	defer cancel()
+
 	resp, err := p.client.GetEntitlements(ctx, &billingv1.GetEntitlementsRequest{UserId: ownerID.String()})
 	if err != nil {
 		return 0, fmt.Errorf("get entitlements: %w", err)
 	}
+
 	return resp.GetEntitlements().GetStorageBytes(), nil
 }

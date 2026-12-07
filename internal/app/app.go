@@ -36,6 +36,7 @@ func load() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &cfg, nil
 }
 
@@ -59,9 +60,11 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err != nil {
 		return service.App{}, fmt.Errorf("init object store: %w", err)
 	}
+
 	if err := store.EnsureBucket(ctx, bucketAttempts, bucketWait); err != nil {
 		return service.App{}, err
 	}
+
 	slog.InfoContext(ctx, "object store ready", "endpoint", cfg.Storage.Endpoint, "bucket", cfg.Storage.Bucket)
 
 	clients := make(map[string]drivev1.FileOwnerServiceClient, len(cfg.Owners.Targets))
@@ -70,6 +73,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		if err != nil {
 			return service.App{}, err
 		}
+
 		clients[owner] = drivev1.NewFileOwnerServiceClient(conn)
 	}
 
@@ -77,12 +81,14 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err != nil {
 		return service.App{}, err
 	}
+
 	plans := billing.NewPlans(billingv1.NewEntitlementServiceClient(billingConn), cfg.Billing.Timeout)
 
 	filesModule, err := files.New(cfg.Files, cfg.Owners.Services(), filesPool, objectstore.NewFiles(store), owners.NewClients(clients, cfg.Owners.Timeout), plans)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init files module: %w", err)
 	}
+
 	slog.InfoContext(ctx, "modules ready", "modules", []string{"files"})
 
 	mux := http.NewServeMux()
@@ -90,6 +96,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	srv := grpcx.NewServer()
 	filesModule.RegisterGRPC(srv)
 	healthpb.RegisterHealthServer(srv, health.NewServer())
+
 	return service.App{HTTP: Handler(*cfg, mux), GRPC: srv, GRPCConfig: cfg.GRPC}, nil
 }
 

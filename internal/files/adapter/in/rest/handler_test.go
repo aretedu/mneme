@@ -27,6 +27,7 @@ func serve(t *testing.T, files *mocks.MockFiles, user uuid.UUID, method, target 
 	req = req.WithContext(auth.WithUserID(req.Context(), user))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
+
 	return rec
 }
 

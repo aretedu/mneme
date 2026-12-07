@@ -32,20 +32,24 @@ func (s *Server) UploadFile(stream grpc.ClientStreamingServer[drivev1.UploadFile
 	if err != nil {
 		return status.Error(codes.InvalidArgument, "upload must start with a header")
 	}
+
 	h := first.GetHeader()
 	if h == nil {
 		return status.Error(codes.InvalidArgument, "upload must start with a header")
 	}
+
 	ownerID, err := parseID("owner id", h.GetOwnerId())
 	if err != nil {
 		return err
 	}
+
 	header := domain.Header{OwnerID: ownerID, Service: h.GetService(), Name: h.GetName(), ContentType: h.GetContentType(), Size: h.GetSize()}
 
 	file, err := s.files.Upload(stream.Context(), header, &chunks{stream: stream})
 	if err != nil {
 		return toStatus(err)
 	}
+
 	return stream.SendAndClose(&drivev1.UploadFileResponse{File: toProto(file)})
 }
 
@@ -54,10 +58,12 @@ func (s *Server) DownloadFile(req *drivev1.DownloadFileRequest, stream grpc.Serv
 	if err != nil {
 		return err
 	}
+
 	fileID, err := parseID("file id", req.GetFileId())
 	if err != nil {
 		return err
 	}
+
 	file, body, err := s.files.Open(stream.Context(), ownerID, fileID)
 	if err != nil {
 		return toStatus(err)
@@ -67,6 +73,7 @@ func (s *Server) DownloadFile(req *drivev1.DownloadFileRequest, stream grpc.Serv
 	if err := stream.Send(&drivev1.DownloadFileResponse{Payload: &drivev1.DownloadFileResponse_File{File: toProto(file)}}); err != nil {
 		return err
 	}
+
 	buf := make([]byte, chunkSize)
 	for {
 		n, err := body.Read(buf)
@@ -75,9 +82,11 @@ func (s *Server) DownloadFile(req *drivev1.DownloadFileRequest, stream grpc.Serv
 				return sendErr
 			}
 		}
+
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
+
 		if err != nil {
 			return toStatus(err)
 		}
@@ -89,18 +98,22 @@ func (s *Server) CopyFile(ctx context.Context, req *drivev1.CopyFileRequest) (*d
 	if err != nil {
 		return nil, err
 	}
+
 	fileID, err := parseID("file id", req.GetFileId())
 	if err != nil {
 		return nil, err
 	}
+
 	newOwnerID, err := parseID("new owner id", req.GetNewOwnerId())
 	if err != nil {
 		return nil, err
 	}
+
 	file, err := s.files.Copy(ctx, ownerID, fileID, newOwnerID, req.GetName())
 	if err != nil {
 		return nil, toStatus(err)
 	}
+
 	return &drivev1.CopyFileResponse{File: toProto(file)}, nil
 }
 
@@ -109,14 +122,17 @@ func (s *Server) DeleteFiles(ctx context.Context, req *drivev1.DeleteFilesReques
 	if err != nil {
 		return nil, err
 	}
+
 	ids, err := parseIDs(req.GetFileIds())
 	if err != nil {
 		return nil, err
 	}
+
 	deleted, err := s.files.Delete(ctx, ownerID, ids)
 	if err != nil {
 		return nil, toStatus(err)
 	}
+
 	return &drivev1.DeleteFilesResponse{Deleted: deleted.Files, FreedBytes: deleted.FreedBytes}, nil
 }
 
@@ -134,10 +150,12 @@ func (u *UserData) DeleteUserData(ctx context.Context, req *drivev1.DeleteUserDa
 	if err != nil {
 		return nil, err
 	}
+
 	deleted, err := u.files.DeleteUserData(ctx, userID)
 	if err != nil {
 		return nil, toStatus(err)
 	}
+
 	return &drivev1.DeleteUserDataResponse{Files: deleted.Files, FreedBytes: deleted.FreedBytes}, nil
 }
 
@@ -152,13 +170,17 @@ func (c *chunks) Read(p []byte) (int, error) {
 		if err != nil {
 			return 0, err
 		}
+
 		if msg.GetHeader() != nil {
 			return 0, status.Error(codes.InvalidArgument, "header sent twice")
 		}
+
 		c.buf = msg.GetChunk()
 	}
+
 	n := copy(p, c.buf)
 	c.buf = c.buf[n:]
+
 	return n, nil
 }
 
@@ -168,14 +190,17 @@ func parseIDs(raw []string) ([]uuid.UUID, error) {
 	if len(raw) > maxIDs {
 		return nil, status.Errorf(codes.InvalidArgument, "at most %d file ids per call", maxIDs)
 	}
+
 	ids := make([]uuid.UUID, 0, len(raw))
 	for _, r := range raw {
 		id, err := parseID("file id", r)
 		if err != nil {
 			return nil, err
 		}
+
 		ids = append(ids, id)
 	}
+
 	return ids, nil
 }
 
@@ -184,6 +209,7 @@ func parseID(what, raw string) (uuid.UUID, error) {
 	if err != nil || id == uuid.Nil() {
 		return uuid.UUID{}, status.Errorf(codes.InvalidArgument, "invalid %s %q", what, raw)
 	}
+
 	return id, nil
 }
 
@@ -191,6 +217,7 @@ func toStatus(err error) error {
 	if _, ok := status.FromError(err); ok && status.Code(err) != codes.Unknown {
 		return err
 	}
+
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		return status.Error(codes.NotFound, err.Error())

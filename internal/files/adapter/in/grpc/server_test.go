@@ -30,6 +30,7 @@ func newClient(t *testing.T, files *mocks.MockFiles) drivev1.FileServiceClient {
 	t.Helper()
 	listener := bufconn.Listen(1 << 20)
 	srv := grpc.NewServer()
+
 	drivev1.RegisterFileServiceServer(srv, grpcadapter.NewServer(files))
 	go func() { _ = srv.Serve(listener) }()
 	t.Cleanup(srv.Stop)
@@ -39,6 +40,7 @@ func newClient(t *testing.T, files *mocks.MockFiles) drivev1.FileServiceClient {
 	)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
+
 	return drivev1.NewFileServiceClient(conn)
 }
 
@@ -53,16 +55,20 @@ func TestUploadStreamsChunksIntoUseCase(t *testing.T) {
 			if err != nil {
 				return domain.File{}, err
 			}
+
 			require.Equal(t, content, got)
+
 			return domain.File{ID: uuid.NewV7(), OwnerID: owner, Service: h.Service, Name: h.Name, ContentType: h.ContentType, Size: h.Size, CreatedAt: time.Now()}, nil
 		})
 
 	stream, err := client.UploadFile(context.Background())
 	require.NoError(t, err)
 	require.NoError(t, stream.Send(&drivev1.UploadFileRequest{Payload: &drivev1.UploadFileRequest_Header{Header: &drivev1.FileHeader{OwnerId: owner.String(), Service: "cards", Name: "cat", ContentType: "image/png", Size: int64(len(content))}}}))
+
 	for chunk := range slices.Chunk(content, 100_000) {
 		require.NoError(t, stream.Send(&drivev1.UploadFileRequest{Payload: &drivev1.UploadFileRequest_Chunk{Chunk: chunk}}))
 	}
+
 	resp, err := stream.CloseAndRecv()
 
 	require.NoError(t, err)
@@ -105,15 +111,19 @@ func TestDownloadSendsFileThenChunks(t *testing.T) {
 	first, err := stream.Recv()
 	require.NoError(t, err)
 	require.Equal(t, id.String(), first.GetFile().GetId())
+
 	var got bytes.Buffer
+
 	for {
 		msg, err := stream.Recv()
 		if errors.Is(err, io.EOF) {
 			break
 		}
+
 		require.NoError(t, err)
 		got.Write(msg.GetChunk())
 	}
+
 	require.Equal(t, content, got.String())
 }
 

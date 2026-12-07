@@ -26,14 +26,18 @@ func (c Clients) Release(ctx context.Context, service string, ownerID uuid.UUID,
 	if !ok {
 		return fmt.Errorf("no owner service configured for %q", service)
 	}
+
 	ids := make([]string, 0, len(fileIDs))
 	for _, id := range fileIDs {
 		ids = append(ids, id.String())
 	}
+
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
+
 	if _, err := client.ReleaseFiles(ctx, &drivev1.ReleaseFilesRequest{OwnerId: ownerID.String(), FileIds: ids}); err != nil {
 		return fmt.Errorf("release files: %w", err)
 	}
+
 	return nil
 }

@@ -29,6 +29,7 @@ func (f Files) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 	if errors.Is(err, objectstore.ErrNotFound) {
 		return nil, domain.ErrNotFound
 	}
+
 	return body, err
 }
 
@@ -37,6 +38,7 @@ func (f Files) Copy(ctx context.Context, src, dst string) error {
 	if errors.Is(err, objectstore.ErrNotFound) {
 		return domain.ErrNotFound
 	}
+
 	return err
 }
 

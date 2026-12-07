@@ -10,11 +10,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/pgtest"
-
 	"github.com/aretedu/mneme-drive/internal/files/adapter/out/postgres"
 	"github.com/aretedu/mneme-drive/internal/files/domain"
 	"github.com/aretedu/mneme-drive/internal/files/usecase"
+	"github.com/aretedu/mneme-kit/pgtest"
 )
 
 const (
@@ -27,6 +26,7 @@ var base = time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
 func newRepository(t *testing.T) (*postgres.Repository, *pgxpool.Pool) {
 	t.Helper()
 	pool := pgtest.New(t, testDatabaseURLEnv, "files", "migrations")
+
 	return postgres.NewRepository(pool), pool
 }
 
@@ -51,6 +51,7 @@ func TestInsertListUsageDelete(t *testing.T) {
 	require.NoError(t, repo.Insert(ctx, newFile(other, 5, base), quota))
 
 	err = repo.Insert(ctx, newFile(owner, 31, base), quota)
+
 	var quotaErr *domain.QuotaError
 	require.ErrorAs(t, err, &quotaErr)
 	require.Equal(t, &domain.QuotaError{Used: 70, Quota: quota, Need: 31}, quotaErr)
@@ -103,20 +104,25 @@ func TestConcurrentInsertsNeverExceedQuota(t *testing.T) {
 
 	var wg sync.WaitGroup
 	results := make(chan error, 30)
+
 	for range 30 {
 		wg.Go(func() { results <- repo.Insert(ctx, newFile(owner, 7, base), quota) })
 	}
+
 	wg.Wait()
 	close(results)
 
 	stored := 0
+
 	for err := range results {
 		if err == nil {
 			stored++
 			continue
 		}
+
 		require.ErrorIs(t, err, domain.ErrQuotaExceeded)
 	}
+
 	require.Equal(t, quota/7, stored)
 	usage, err := repo.Usage(ctx, owner, quota)
 	require.NoError(t, err)
