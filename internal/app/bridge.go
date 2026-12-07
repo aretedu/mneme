@@ -52,7 +52,8 @@ func mapSpeechError(err error) error {
 		return fmt.Errorf("%w: %w", lessonsdomain.ErrStorageFull, err)
 	case errors.Is(err, speechdomain.ErrNotFound):
 		return &lessonsdomain.ValidationError{Message: "a voice character of this lesson no longer exists"}
-	case errors.Is(err, speechdomain.ErrInvalid), errors.Is(err, speechdomain.ErrVoiceMissing), errors.Is(err, speechdomain.ErrTooLong):
+	case errors.Is(err, speechdomain.ErrInvalid), errors.Is(err, speechdomain.ErrVoiceMissing),
+		errors.Is(err, speechdomain.ErrTooLong):
 		return &lessonsdomain.ValidationError{Message: err.Error()}
 	}
 
@@ -73,7 +74,9 @@ type fileOwner struct {
 	lessons *lessons.Module
 }
 
-func (f fileOwner) ReleaseFiles(ctx context.Context, req *drivev1.ReleaseFilesRequest) (*drivev1.ReleaseFilesResponse, error) {
+func (f fileOwner) ReleaseFiles(
+	ctx context.Context, req *drivev1.ReleaseFilesRequest,
+) (*drivev1.ReleaseFilesResponse, error) {
 	owner, err := parseID(req.GetOwnerId())
 	if err != nil {
 		return nil, err
@@ -108,7 +111,9 @@ type userData struct {
 	lessons *lessons.Module
 }
 
-func (u userData) DeleteUserData(ctx context.Context, req *audiov1.DeleteUserDataRequest) (*audiov1.DeleteUserDataResponse, error) {
+func (u userData) DeleteUserData(
+	ctx context.Context, req *audiov1.DeleteUserDataRequest,
+) (*audiov1.DeleteUserDataResponse, error) {
 	owner, err := parseID(req.GetUserId())
 	if err != nil {
 		return nil, err

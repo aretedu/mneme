@@ -92,7 +92,10 @@ func (h *Handler) voices(w http.ResponseWriter, r *http.Request) error {
 
 	out := voicesResponse{Defaults: map[string]string{}}
 	for _, v := range h.speech.Voices() {
-		out.Voices = append(out.Voices, voiceResponse{ID: v.ID, Name: v.Name, Language: v.Language, Gender: v.Gender, License: v.License, Attribution: v.Attribution, Source: v.Source})
+		out.Voices = append(out.Voices, voiceResponse{
+			ID: v.ID, Name: v.Name, Language: v.Language, Gender: v.Gender,
+			License: v.License, Attribution: v.Attribution, Source: v.Source,
+		})
 
 		if _, ok := out.Defaults[v.Language]; !ok {
 			out.Defaults[v.Language] = h.defaults(v.Language)
@@ -136,7 +139,9 @@ func (h *Handler) createCharacter(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 
-	c, err := h.speech.CreateCharacter(r.Context(), userID, usecase.CharacterInput{Name: req.Name, VoiceID: req.Voice, Params: domain.DefaultParams().With(req.Params)})
+	c, err := h.speech.CreateCharacter(r.Context(), userID, usecase.CharacterInput{
+		Name: req.Name, VoiceID: req.Voice, Params: domain.DefaultParams().With(req.Params),
+	})
 	if err != nil {
 		return err
 	}
@@ -160,7 +165,9 @@ func (h *Handler) updateCharacter(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 
-	c, err := h.speech.UpdateCharacter(r.Context(), userID, id, usecase.CharacterInput{Name: req.Name, VoiceID: req.Voice, Params: domain.DefaultParams().With(req.Params)})
+	c, err := h.speech.UpdateCharacter(r.Context(), userID, id, usecase.CharacterInput{
+		Name: req.Name, VoiceID: req.Voice, Params: domain.DefaultParams().With(req.Params),
+	})
 	if err != nil {
 		return err
 	}
@@ -231,7 +238,11 @@ func (h *Handler) speechRequest(w http.ResponseWriter, r *http.Request) (uuid.UU
 }
 
 func toCharacter(c domain.Character) characterResponse {
-	out := characterResponse{ID: c.ID, Name: c.Name, Voice: c.VoiceID, Params: c.Params, Public: c.Public(), PublishedAt: c.PublishedAt, Copies: c.Copies, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
+	out := characterResponse{
+		ID: c.ID, Name: c.Name, Voice: c.VoiceID, Params: c.Params,
+		Public: c.Public(), PublishedAt: c.PublishedAt, Copies: c.Copies,
+		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+	}
 	if c.Origin != nil {
 		out.Origin = &originResponse{CharacterID: c.Origin.CharacterID, AuthorID: c.Origin.AuthorID}
 	}

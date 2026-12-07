@@ -193,7 +193,9 @@ func originAuthor(c domain.Character) *uuid.UUID {
 }
 
 func (r *Repository) SetPublic(ctx context.Context, ownerID, id uuid.UUID, publishedAt *time.Time, at time.Time) error {
-	n, err := r.queries.SetCharacterPublic(ctx, dbgen.SetCharacterPublicParams{OwnerID: ownerID, ID: id, Public: publishedAt != nil, PublishedAt: publishedAt, UpdatedAt: at})
+	n, err := r.queries.SetCharacterPublic(ctx, dbgen.SetCharacterPublicParams{
+		OwnerID: ownerID, ID: id, Public: publishedAt != nil, PublishedAt: publishedAt, UpdatedAt: at,
+	})
 	if err != nil {
 		return fmt.Errorf("publish character: %w", err)
 	}
@@ -219,7 +221,9 @@ func (r *Repository) GetPublic(ctx context.Context, id uuid.UUID) (domain.Charac
 }
 
 func (r *Repository) ListPublic(ctx context.Context, query string, limit, offset int) ([]domain.Character, error) {
-	rows, err := r.queries.ListPublicCharacters(ctx, dbgen.ListPublicCharactersParams{Query: escapeLike(query), RowLimit: int32(limit), RowOffset: int32(offset)})
+	rows, err := r.queries.ListPublicCharacters(ctx, dbgen.ListPublicCharactersParams{
+		Query: escapeLike(query), RowLimit: int32(limit), RowOffset: int32(offset),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("select public characters: %w", err)
 	}

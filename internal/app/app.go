@@ -59,7 +59,8 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 
 	voices, missing := catalog.Installed(all, cfg.Speech.ModelsDir)
 	if len(missing) > 0 {
-		slog.WarnContext(ctx, "voices without models are disabled", "voices", missing, "models_dir", cfg.Speech.ModelsDir)
+		slog.WarnContext(ctx, "voices without models are disabled",
+			"voices", missing, "models_dir", cfg.Speech.ModelsDir)
 	}
 
 	if len(voices) == 0 {
@@ -71,7 +72,10 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		return service.App{}, fmt.Errorf("espeak-ng is not usable: %w", err)
 	}
 
-	engine := sherpa.New(sherpa.Config{ModelsDir: cfg.Speech.ModelsDir, Threads: cfg.Speech.Threads, MaxLoaded: cfg.Speech.LoadedModels, IdleUnload: cfg.Speech.IdleUnload})
+	engine := sherpa.New(sherpa.Config{
+		ModelsDir: cfg.Speech.ModelsDir, Threads: cfg.Speech.Threads,
+		MaxLoaded: cfg.Speech.LoadedModels, IdleUnload: cfg.Speech.IdleUnload,
+	})
 	rt.OnClose(engine.Close)
 	codec := ffmpeg.New(cfg.Speech.FFmpegPath, cfg.Speech.OpusBitrate)
 
@@ -133,7 +137,10 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	audiov1.RegisterUserDataServiceServer(srv, userData{speech: speechModule, lessons: lessonsModule})
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 
-	return service.App{HTTP: Handler(*cfg, mux), GRPC: srv, GRPCConfig: cfg.GRPC, Workers: []func(context.Context) error{lessonsModule.Run}}, nil
+	return service.App{
+		HTTP: Handler(*cfg, mux), GRPC: srv, GRPCConfig: cfg.GRPC,
+		Workers: []func(context.Context) error{lessonsModule.Run},
+	}, nil
 }
 
 func Handler(cfg Config, routes *http.ServeMux) http.Handler {

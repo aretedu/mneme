@@ -18,7 +18,9 @@ import (
 	"github.com/aretedu/mneme-audio/internal/speech/usecase"
 )
 
-func (r *Repository) GetChunk(ctx context.Context, ownerID uuid.UUID, key string, now time.Time) (usecase.Audio, bool, error) {
+func (r *Repository) GetChunk(
+	ctx context.Context, ownerID uuid.UUID, key string, now time.Time,
+) (usecase.Audio, bool, error) {
 	row, err := r.queries.TouchChunk(ctx, dbgen.TouchChunkParams{OwnerID: ownerID, Key: key, UsedAt: now})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return usecase.Audio{}, false, nil
@@ -36,7 +38,9 @@ func (r *Repository) GetChunk(ctx context.Context, ownerID uuid.UUID, key string
 	return usecase.Audio{Samples: samples, Rate: int(row.Rate)}, true, nil
 }
 
-func (r *Repository) PutChunk(ctx context.Context, ownerID uuid.UUID, key string, audio usecase.Audio, now time.Time, budget int64) error {
+func (r *Repository) PutChunk(
+	ctx context.Context, ownerID uuid.UUID, key string, audio usecase.Audio, now time.Time, budget int64,
+) error {
 	if len(audio.Samples) == 0 || len(audio.Samples) > math.MaxInt32 {
 		return fmt.Errorf("chunk has %d samples", len(audio.Samples))
 	}

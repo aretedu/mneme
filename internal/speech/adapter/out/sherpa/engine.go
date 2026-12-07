@@ -161,7 +161,9 @@ func (e *Engine) Tokens(voice domain.Voice) (func(rune) bool, error) {
 	return allowed, nil
 }
 
-func (e *Engine) Generate(ctx context.Context, voice domain.Voice, phonemes []rune, params domain.Params) (usecase.Audio, error) {
+func (e *Engine) Generate(
+	ctx context.Context, voice domain.Voice, phonemes []rune, params domain.Params,
+) (usecase.Audio, error) {
 	if err := ctx.Err(); err != nil {
 		return usecase.Audio{}, err
 	}

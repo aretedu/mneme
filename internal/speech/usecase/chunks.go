@@ -27,7 +27,9 @@ const (
 	expireEvery  = time.Hour
 )
 
-var chunkCount = telemetry.Counter(instrumentation, "mneme.audio.chunks", "{chunk}", "Speech chunks rendered, by cache result")
+var chunkCount = telemetry.Counter(
+	instrumentation, "mneme.audio.chunks", "{chunk}", "Speech chunks rendered, by cache result",
+)
 
 type synthesis struct {
 	service *Service
@@ -107,7 +109,8 @@ func Polish(a Audio) Audio {
 
 func ChunkKey(voice domain.Voice, params domain.Params, speakable string) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "%d\x00%s\x00%s\x00%d\x00%.3f\x00%.3f\x00%s", ChunkVersion, voice.ID, voice.SHA256, voice.Speaker, params.Speed, params.NoiseScale(), speakable)
+	fmt.Fprintf(h, "%d\x00%s\x00%s\x00%d\x00%.3f\x00%.3f\x00%s",
+		ChunkVersion, voice.ID, voice.SHA256, voice.Speaker, params.Speed, params.NoiseScale(), speakable)
 
 	return hex.EncodeToString(h.Sum(nil))
 }

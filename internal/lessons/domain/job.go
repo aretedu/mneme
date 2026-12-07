@@ -244,7 +244,10 @@ type Job struct {
 }
 
 func NewLesson(id, owner, deck uuid.UUID, script Script, now time.Time) Job {
-	return Job{ID: id, OwnerID: owner, Kind: KindLesson, DeckID: deck, Title: script.Title, Script: &script, Status: StatusQueued, CreatedAt: now, UpdatedAt: now}
+	return Job{
+		ID: id, OwnerID: owner, Kind: KindLesson, DeckID: deck, Title: script.Title, Script: &script,
+		Status: StatusQueued, CreatedAt: now, UpdatedAt: now,
+	}
 }
 
 func bad(v, limit float64) bool {

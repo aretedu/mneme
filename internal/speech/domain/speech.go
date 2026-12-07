@@ -190,7 +190,10 @@ func (c Character) CopyFor(id, owner uuid.UUID, now time.Time) Character {
 		origin.AuthorID = c.Origin.AuthorID
 	}
 
-	return Character{ID: id, OwnerID: owner, Name: c.Name, VoiceID: c.VoiceID, Params: c.Params, CreatedAt: now, UpdatedAt: now, Origin: origin}
+	return Character{
+		ID: id, OwnerID: owner, Name: c.Name, VoiceID: c.VoiceID, Params: c.Params,
+		CreatedAt: now, UpdatedAt: now, Origin: origin,
+	}
 }
 
 func NewCharacter(id, owner uuid.UUID, name, voiceID string, params Params, now time.Time) (Character, error) {

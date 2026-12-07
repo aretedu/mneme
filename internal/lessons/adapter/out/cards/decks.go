@@ -29,7 +29,9 @@ func (d Decks) Cards(ctx context.Context, ownerID, deckID uuid.UUID, limit int) 
 	ctx, cancel := context.WithTimeout(ctx, d.timeout)
 	defer cancel()
 
-	resp, err := d.client.ListDeckCards(ctx, &cardsv1.ListDeckCardsRequest{UserId: ownerID.String(), DeckId: deckID.String(), Limit: int32(limit)})
+	resp, err := d.client.ListDeckCards(ctx, &cardsv1.ListDeckCardsRequest{
+		UserId: ownerID.String(), DeckId: deckID.String(), Limit: int32(limit),
+	})
 	if status.Code(err) == codes.NotFound {
 		return usecase.Deck{}, domain.ErrDeckNotFound
 	}
@@ -38,7 +40,10 @@ func (d Decks) Cards(ctx context.Context, ownerID, deckID uuid.UUID, limit int) 
 		return usecase.Deck{}, fmt.Errorf("list deck cards: %w", err)
 	}
 
-	deck := usecase.Deck{Name: resp.GetDeckName(), Truncated: resp.GetTruncated(), Cards: make([]usecase.Card, 0, len(resp.GetCards()))}
+	deck := usecase.Deck{
+		Name: resp.GetDeckName(), Truncated: resp.GetTruncated(),
+		Cards: make([]usecase.Card, 0, len(resp.GetCards())),
+	}
 	for _, c := range resp.GetCards() {
 		id, err := uuid.Parse(c.GetId())
 		if err != nil {

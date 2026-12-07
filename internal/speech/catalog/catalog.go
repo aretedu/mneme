@@ -48,7 +48,8 @@ func Voices() ([]domain.Voice, error) {
 	for _, v := range voices {
 		for language, id := range v.Partners {
 			if partner, ok := byID[id]; !ok || partner.Language != language || language == v.Language {
-				errs = append(errs, fmt.Errorf("voice %q: partner %q must be a voice of another language %q", v.ID, id, language))
+				errs = append(errs, fmt.Errorf("voice %q: partner %q must be a voice of another language %q",
+					v.ID, id, language))
 			}
 		}
 	}

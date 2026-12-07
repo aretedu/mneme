@@ -118,7 +118,8 @@ func (r *Repository) Requeue(ctx context.Context, now time.Time) (int, error) {
 }
 
 func (r *Repository) Progress(ctx context.Context, id uuid.UUID, progress int, now time.Time) error {
-	if err := r.queries.SetProgress(ctx, dbgen.SetProgressParams{ID: id, Progress: int32(progress), UpdatedAt: now}); err != nil {
+	err := r.queries.SetProgress(ctx, dbgen.SetProgressParams{ID: id, Progress: int32(progress), UpdatedAt: now})
+	if err != nil {
 		return fmt.Errorf("update progress: %w", err)
 	}
 
@@ -171,7 +172,9 @@ func (r *Repository) Delete(ctx context.Context, ownerID, id uuid.UUID) (bool, e
 	return n > 0, nil
 }
 
-func (r *Repository) ReleaseFiles(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID, now time.Time) (int, error) {
+func (r *Repository) ReleaseFiles(
+	ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID, now time.Time,
+) (int, error) {
 	n, err := r.queries.ReleaseJobFiles(ctx, dbgen.ReleaseJobFilesParams{Now: now, OwnerID: ownerID, FileIds: fileIDs})
 	if err != nil {
 		return 0, fmt.Errorf("release job files: %w", err)

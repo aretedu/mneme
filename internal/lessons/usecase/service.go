@@ -26,7 +26,9 @@ const (
 
 var (
 	tracer   = telemetry.Tracer(instrumentation)
-	finished = telemetry.Counter(instrumentation, "mneme.audio.jobs", "{job}", "Audio jobs finished, by kind and status")
+	finished = telemetry.Counter(
+		instrumentation, "mneme.audio.jobs", "{job}", "Audio jobs finished, by kind and status",
+	)
 )
 
 type Service struct {
@@ -50,7 +52,9 @@ type runningJob struct {
 
 var _ Jobs = (*Service)(nil)
 
-func NewService(cfg config.Config, repo Repository, decks Decks, speech Speech, encoder Encoder, files Files, clock Clock) *Service {
+func NewService(
+	cfg config.Config, repo Repository, decks Decks, speech Speech, encoder Encoder, files Files, clock Clock,
+) *Service {
 	return &Service{
 		cfg:     cfg,
 		repo:    repo,
@@ -68,7 +72,9 @@ func (s *Service) now() time.Time {
 	return s.clock().UTC().Truncate(time.Microsecond)
 }
 
-func (s *Service) CreateLesson(ctx context.Context, ownerID, deckID uuid.UUID, script domain.Script) (domain.Job, error) {
+func (s *Service) CreateLesson(
+	ctx context.Context, ownerID, deckID uuid.UUID, script domain.Script,
+) (domain.Job, error) {
 	script, err := script.Normalize(s.cfg.MaxCards)
 	if err != nil {
 		return domain.Job{}, err
@@ -87,7 +93,9 @@ func (s *Service) CreateLesson(ctx context.Context, ownerID, deckID uuid.UUID, s
 
 func (s *Service) Rebuild(ctx context.Context, ownerID, id uuid.UUID, exclude []uuid.UUID) (domain.Job, error) {
 	if len(exclude) > s.cfg.MaxCards {
-		return domain.Job{}, &domain.ValidationError{Message: fmt.Sprintf("at most %d cards can be removed at once", s.cfg.MaxCards)}
+		return domain.Job{}, &domain.ValidationError{
+			Message: fmt.Sprintf("at most %d cards can be removed at once", s.cfg.MaxCards),
+		}
 	}
 
 	job, err := s.repo.Get(ctx, ownerID, id)
@@ -211,7 +219,8 @@ func (s *Service) enqueue(ctx context.Context, job domain.Job) (domain.Job, erro
 	default:
 	}
 
-	slog.InfoContext(ctx, "audio job queued", "job_id", job.ID.String(), "kind", string(job.Kind), "deck_id", job.DeckID.String())
+	slog.InfoContext(ctx, "audio job queued",
+		"job_id", job.ID.String(), "kind", string(job.Kind), "deck_id", job.DeckID.String())
 
 	return job, nil
 }
@@ -282,7 +291,9 @@ func (s *Service) execute(parent context.Context, job domain.Job) {
 	}()
 
 	ctx, span := tracer.Start(ctx, "lessons.execute")
-	span.SetAttributes(attribute.String("mneme.job_id", job.ID.String()), attribute.String("mneme.kind", string(job.Kind)))
+	span.SetAttributes(
+		attribute.String("mneme.job_id", job.ID.String()), attribute.String("mneme.kind", string(job.Kind)),
+	)
 
 	var err error
 
@@ -316,7 +327,9 @@ func (s *Service) execute(parent context.Context, job domain.Job) {
 		slog.ErrorContext(ctx, "finish audio job failed", "job_id", job.ID.String(), "err", finishErr)
 	}
 
-	finished.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.kind", string(job.Kind)), attribute.String("mneme.status", string(job.Status))))
+	finished.Add(ctx, 1, metric.WithAttributes(
+		attribute.String("mneme.kind", string(job.Kind)), attribute.String("mneme.status", string(job.Status)),
+	))
 }
 
 func (s *Service) lesson(ctx context.Context, job *domain.Job) (err error) {
@@ -447,7 +460,8 @@ func (s *Service) lesson(ctx context.Context, job *domain.Job) (err error) {
 	}
 
 	job.DurationMs = int64(written) * 1000 / Rate
-	slog.InfoContext(ctx, "audio lesson rendered", "job_id", job.ID.String(), "cards", len(cards), "seconds", job.DurationMs/1000, "bytes", len(data))
+	slog.InfoContext(ctx, "audio lesson rendered",
+		"job_id", job.ID.String(), "cards", len(cards), "seconds", job.DurationMs/1000, "bytes", len(data))
 
 	return nil
 }
@@ -459,7 +473,8 @@ func (s *Service) progress(ctx context.Context, id uuid.UUID, progress int) {
 }
 
 func describe(err error) string {
-	for _, known := range []error{domain.ErrStorageFull, domain.ErrEmptyDeck, domain.ErrDeckNotFound, domain.ErrTooLong} {
+	kinds := []error{domain.ErrStorageFull, domain.ErrEmptyDeck, domain.ErrDeckNotFound, domain.ErrTooLong}
+	for _, known := range kinds {
 		if errors.Is(err, known) {
 			return err.Error()
 		}

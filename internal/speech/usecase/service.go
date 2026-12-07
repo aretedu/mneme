@@ -25,7 +25,9 @@ const (
 	contentType     = "audio/ogg"
 )
 
-var spoken = telemetry.Counter(instrumentation, "mneme.audio.spoken_seconds", "s", "Seconds of speech synthesized, by voice and purpose")
+var spoken = telemetry.Counter(
+	instrumentation, "mneme.audio.spoken_seconds", "s", "Seconds of speech synthesized, by voice and purpose",
+)
 
 type Service struct {
 	voices     map[string]domain.Voice
@@ -42,7 +44,10 @@ type Service struct {
 
 var _ Speaker = (*Service)(nil)
 
-func NewService(cfg config.Config, voices []domain.Voice, engine Engine, phonemizer Phonemizer, encoder Encoder, repo Repository, clock Clock) *Service {
+func NewService(
+	cfg config.Config, voices []domain.Voice, engine Engine, phonemizer Phonemizer, encoder Encoder,
+	repo Repository, clock Clock,
+) *Service {
 	s := &Service{
 		voices:     make(map[string]domain.Voice, len(voices)),
 		ordered:    voices,
@@ -84,7 +89,9 @@ func (s *Service) Preview(ctx context.Context, ownerID uuid.UUID, req SpeechRequ
 		return nil, err
 	}
 
-	spoken.Add(ctx, int64(audio.Duration().Seconds()+0.5), metric.WithAttributes(attribute.String("mneme.voice", voice.ID), attribute.String("mneme.purpose", "preview")))
+	spoken.Add(ctx, int64(audio.Duration().Seconds()+0.5), metric.WithAttributes(
+		attribute.String("mneme.voice", voice.ID), attribute.String("mneme.purpose", "preview"),
+	))
 
 	return s.encoder.Encode(ctx, audio)
 }
@@ -101,7 +108,9 @@ func (s *Service) Render(ctx context.Context, ownerID uuid.UUID, req SpeechReque
 
 	audio, err := s.render(ctx, ownerID, voice, params, req.Text, 0)
 	if err == nil {
-		spoken.Add(ctx, int64(audio.Duration().Seconds()+0.5), metric.WithAttributes(attribute.String("mneme.voice", voice.ID), attribute.String("mneme.purpose", "lesson")))
+		spoken.Add(ctx, int64(audio.Duration().Seconds()+0.5), metric.WithAttributes(
+			attribute.String("mneme.voice", voice.ID), attribute.String("mneme.purpose", "lesson"),
+		))
 	}
 
 	return audio, err
@@ -126,7 +135,9 @@ func (s *Service) CreateCharacter(ctx context.Context, ownerID uuid.UUID, in Cha
 	}
 
 	if count >= s.cfg.MaxCharacters {
-		return domain.Character{}, &domain.ValidationError{Message: fmt.Sprintf("you can have at most %d characters", s.cfg.MaxCharacters)}
+		return domain.Character{}, &domain.ValidationError{
+			Message: fmt.Sprintf("you can have at most %d characters", s.cfg.MaxCharacters),
+		}
 	}
 
 	c, err := domain.NewCharacter(uuid.NewV7(), ownerID, in.Name, in.VoiceID, in.Params.Normalized(), s.now())
@@ -141,7 +152,9 @@ func (s *Service) CreateCharacter(ctx context.Context, ownerID uuid.UUID, in Cha
 	return c, nil
 }
 
-func (s *Service) UpdateCharacter(ctx context.Context, ownerID, id uuid.UUID, in CharacterInput) (domain.Character, error) {
+func (s *Service) UpdateCharacter(
+	ctx context.Context, ownerID, id uuid.UUID, in CharacterInput,
+) (domain.Character, error) {
 	if err := s.knownVoice(in.VoiceID); err != nil {
 		return domain.Character{}, err
 	}
@@ -190,7 +203,9 @@ func (s *Service) checkText(t string, limit int) error {
 	return nil
 }
 
-func (s *Service) resolve(ctx context.Context, ownerID uuid.UUID, req SpeechRequest) (domain.Voice, domain.Params, error) {
+func (s *Service) resolve(
+	ctx context.Context, ownerID uuid.UUID, req SpeechRequest,
+) (domain.Voice, domain.Params, error) {
 	params := domain.DefaultParams()
 
 	voiceID := req.Voice.VoiceID
@@ -234,7 +249,10 @@ func (s *Service) DefaultVoice(language string) string {
 	return ""
 }
 
-func (s *Service) render(ctx context.Context, ownerID uuid.UUID, primary domain.Voice, params domain.Params, input string, wait time.Duration) (Audio, error) {
+func (s *Service) render(
+	ctx context.Context, ownerID uuid.UUID, primary domain.Voice, params domain.Params,
+	input string, wait time.Duration,
+) (Audio, error) {
 	synth := &synthesis{service: s, owner: ownerID, params: params, wait: wait}
 	defer synth.done()
 
@@ -252,7 +270,9 @@ func (s *Service) render(ctx context.Context, ownerID uuid.UUID, primary domain.
 			inSentence := false
 
 			for i, segment := range segments {
-				chunk, err := synth.chunk(ctx, s.voiceFor(primary, segment.Language), segment.Speakable(i == len(segments)-1))
+				chunk, err := synth.chunk(
+					ctx, s.voiceFor(primary, segment.Language), segment.Speakable(i == len(segments)-1),
+				)
 				if err != nil {
 					return Audio{}, err
 				}
@@ -496,7 +516,9 @@ func (s *Service) CopyCharacter(ctx context.Context, ownerID, id uuid.UUID) (dom
 	}
 
 	if count >= s.cfg.MaxCharacters {
-		return domain.Character{}, &domain.ValidationError{Message: fmt.Sprintf("you can have at most %d characters", s.cfg.MaxCharacters)}
+		return domain.Character{}, &domain.ValidationError{
+			Message: fmt.Sprintf("you can have at most %d characters", s.cfg.MaxCharacters),
+		}
 	}
 
 	copied := source.CopyFor(uuid.NewV7(), ownerID, s.now())
