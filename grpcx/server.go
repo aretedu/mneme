@@ -92,10 +92,13 @@ func Run(ctx context.Context, cfg ServerConfig, srv *grpc.Server) error {
 	return nil
 }
 
-func recoverUnary(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (resp any, err error) {
+func recoverUnary(
+	ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler,
+) (resp any, err error) {
 	defer func() {
 		if v := recover(); v != nil {
-			slog.ErrorContext(ctx, "grpc panic recovered", "method", info.FullMethod, "panic", v, "stack", string(debug.Stack()))
+			slog.ErrorContext(ctx, "grpc panic recovered",
+				"method", info.FullMethod, "panic", v, "stack", string(debug.Stack()))
 			resp, err = nil, status.Error(codes.Internal, "internal error")
 		}
 	}()
@@ -110,14 +113,18 @@ func logUnary(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler 
 	level := slog.LevelInfo
 
 	switch code {
-	case codes.OK, codes.NotFound, codes.InvalidArgument, codes.AlreadyExists, codes.FailedPrecondition, codes.Unauthenticated, codes.PermissionDenied:
+	case codes.OK, codes.NotFound, codes.InvalidArgument, codes.AlreadyExists,
+		codes.FailedPrecondition, codes.Unauthenticated, codes.PermissionDenied:
 	case codes.Canceled, codes.DeadlineExceeded:
 		level = slog.LevelWarn
 	default:
 		level = slog.LevelError
 	}
 
-	attrs := []any{"method", info.FullMethod, "code", code.String(), "duration_ms", float64(time.Since(start).Microseconds()) / 1000}
+	attrs := []any{
+		"method", info.FullMethod, "code", code.String(),
+		"duration_ms", float64(time.Since(start).Microseconds()) / 1000,
+	}
 	if err != nil && level >= slog.LevelError {
 		attrs = append(attrs, "err", err)
 	}

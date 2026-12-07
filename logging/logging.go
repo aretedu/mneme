@@ -43,7 +43,9 @@ func (h traceHandler) Handle(ctx context.Context, record slog.Record) error {
 	if ctx != nil {
 		if sc := trace.SpanContextFromContext(ctx); sc.IsValid() {
 			record = record.Clone()
-			record.AddAttrs(slog.String("trace_id", sc.TraceID().String()), slog.String("span_id", sc.SpanID().String()))
+			record.AddAttrs(
+				slog.String("trace_id", sc.TraceID().String()), slog.String("span_id", sc.SpanID().String()),
+			)
 		}
 	}
 

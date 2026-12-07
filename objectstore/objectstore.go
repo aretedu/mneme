@@ -81,10 +81,12 @@ func New(cfg Config) (*Store, error) {
 
 	creds := aws.Credentials{AccessKeyID: cfg.AccessKey, SecretAccessKey: cfg.SecretKey, Source: "mneme-config"}
 	client := s3.New(s3.Options{
-		Region:                     cfg.Region,
-		BaseEndpoint:               aws.String(cfg.url()),
-		UsePathStyle:               true,
-		Credentials:                aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) { return creds, nil }),
+		Region:       cfg.Region,
+		BaseEndpoint: aws.String(cfg.url()),
+		UsePathStyle: true,
+		Credentials: aws.CredentialsProviderFunc(
+			func(context.Context) (aws.Credentials, error) { return creds, nil },
+		),
 		HTTPClient:                 &http.Client{Transport: otelhttp.NewTransport(http.DefaultTransport)},
 		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
 		ResponseChecksumValidation: aws.ResponseChecksumValidationWhenRequired,
@@ -183,7 +185,8 @@ func (s *Store) Copy(ctx context.Context, src, dst string) error {
 }
 
 func (s *Store) Delete(ctx context.Context, key string) error {
-	if _, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)}); err != nil {
+	input := &s3.DeleteObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)}
+	if _, err := s.client.DeleteObject(ctx, input); err != nil {
 		return fmt.Errorf("delete object %s: %w", key, err)
 	}
 

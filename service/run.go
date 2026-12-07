@@ -53,7 +53,8 @@ func (r *Runtime) Postgres(ctx context.Context, module, databaseURL string) (*pg
 
 	r.OnClose(pool.Close)
 	conn := pool.Config().ConnConfig
-	slog.InfoContext(ctx, "database connected", "module", module, "host", conn.Host, "port", conn.Port, "database", conn.Database)
+	slog.InfoContext(ctx, "database connected",
+		"module", module, "host", conn.Host, "port", conn.Port, "database", conn.Database)
 
 	return pool, nil
 }
