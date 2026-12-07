@@ -11,6 +11,7 @@ func invisible(r rune) bool {
 	case r == 0x200B, r == 0x2060, r == 0xFEFF, r == 0x00AD:
 		return true
 	}
+
 	return false
 }
 
@@ -18,10 +19,12 @@ func Unhide(s string) (string, bool) {
 	if strings.IndexFunc(s, invisible) < 0 {
 		return s, false
 	}
+
 	return strings.Map(func(r rune) rune {
 		if invisible(r) {
 			return -1
 		}
+
 		return r
 	}, s), true
 }

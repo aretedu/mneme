@@ -24,6 +24,7 @@ func TestUsageRepository(t *testing.T) {
 	for range 20 {
 		wg.Go(func() { require.NoError(t, repo.Add(ctx, user, today, 150)) })
 	}
+
 	wg.Wait()
 	require.NoError(t, repo.Add(ctx, user, yesterday, 9000))
 	require.NoError(t, repo.Add(ctx, other, today, 7))

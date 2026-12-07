@@ -18,13 +18,16 @@ type plans struct {
 func (p plans) aiDailyMicros(ctx context.Context, userID uuid.UUID) int64 {
 	ctx, cancel := context.WithTimeout(ctx, p.timeout)
 	defer cancel()
+
 	resp, err := p.client.GetEntitlements(ctx, &billingv1.GetEntitlementsRequest{UserId: userID.String()})
 	if err != nil {
 		slog.WarnContext(ctx, "plan limits unavailable, using the default", "user_id", userID, "err", err)
 		return p.fallback
 	}
+
 	if budget := resp.GetEntitlements().GetAiDailyMicros(); budget > 0 {
 		return budget
 	}
+
 	return p.fallback
 }

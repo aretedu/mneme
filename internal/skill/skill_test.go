@@ -21,12 +21,15 @@ func serve(t *testing.T, target string, headers map[string]string) *httptest.Res
 	require.NoError(t, err)
 	mux := http.NewServeMux()
 	m.Routes(mux)
+
 	req := httptest.NewRequest(http.MethodGet, target, nil)
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
+
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
+
 	return rec
 }
 
@@ -50,6 +53,7 @@ func TestSchemaAndExamplesAreValidJSON(t *testing.T) {
 		require.Equal(t, http.StatusOK, rec.Code, target)
 		require.True(t, json.Valid(rec.Body.Bytes()), target)
 	}
+
 	require.Equal(t, http.StatusNotFound, serve(t, "/skill/examples/nope.json", nil).Code)
 }
 
@@ -61,6 +65,7 @@ func TestSkillArchive(t *testing.T) {
 	r, err := zip.NewReader(bytes.NewReader(rec.Body.Bytes()), int64(rec.Body.Len()))
 	require.NoError(t, err)
 	names := map[string]string{}
+
 	for _, f := range r.File {
 		rc, err := f.Open()
 		require.NoError(t, err)
@@ -68,6 +73,7 @@ func TestSkillArchive(t *testing.T) {
 		require.NoError(t, err)
 		names[f.Name] = string(body)
 	}
+
 	require.Contains(t, names, "mneme-decks/SKILL.md")
 	require.Contains(t, names, "mneme-decks/schema.json")
 	require.Contains(t, names, "mneme-decks/examples/words.json")

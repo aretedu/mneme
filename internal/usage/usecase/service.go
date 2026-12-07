@@ -60,10 +60,12 @@ func UserFrom(ctx context.Context) (uuid.UUID, bool) {
 func (s *Service) Status(ctx context.Context, userID uuid.UUID) (domain.Status, error) {
 	now := s.now()
 	day := domain.Day(now)
+
 	spent, err := s.repo.Spent(ctx, userID, day)
 	if err != nil {
 		return domain.Status{}, err
 	}
+
 	return domain.NewStatus(spent, s.budget(ctx, userID), day.AddDate(0, 0, 1)), nil
 }
 
@@ -72,10 +74,12 @@ func (s *Service) Begin(ctx context.Context, userID uuid.UUID) (context.Context,
 	if err != nil {
 		return ctx, false, err
 	}
+
 	if status.Exhausted {
 		refusals.Add(ctx, 1)
 		return ctx, false, nil
 	}
+
 	return WithUser(ctx, userID), true, nil
 }
 
@@ -84,20 +88,25 @@ func (s *Service) Charge(ctx context.Context, model string, input, output int) {
 	if !ok {
 		return
 	}
+
 	price, known := s.prices.For(model)
 	if !known {
 		s.warnUnknown(ctx, model)
 	}
+
 	micros := price.Micros(input, output)
 	if micros <= 0 {
 		return
 	}
+
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.writeTimeout)
 	defer cancel()
+
 	if err := s.repo.Add(ctx, userID, domain.Day(s.now()), micros); err != nil {
 		slog.WarnContext(ctx, "ai usage not recorded", "user_id", userID, "model", model, "micros", micros, "err", err)
 		return
 	}
+
 	spentMicros.Add(ctx, micros, metric.WithAttributes(attribute.String("mneme.model", model)))
 	slog.DebugContext(ctx, "ai usage charged", "user_id", userID, "model", model, "input_tokens", input, "output_tokens", output, "micros", micros)
 }
@@ -107,6 +116,7 @@ func (s *Service) warnUnknown(ctx context.Context, model string) {
 	seen := s.unknown[model]
 	s.unknown[model] = true
 	s.mu.Unlock()
+
 	if !seen {
 		slog.WarnContext(ctx, "no price for model, charging the fallback price", "model", model)
 	}
@@ -117,6 +127,7 @@ func (s *Service) Cleanup(ctx context.Context, keep time.Duration) (int, error) 
 	if err != nil {
 		return 0, fmt.Errorf("delete old ai usage: %w", err)
 	}
+
 	return n, nil
 }
 
@@ -125,5 +136,6 @@ func (s *Service) DeleteUserData(ctx context.Context, userID uuid.UUID) (int, er
 	if err != nil {
 		return 0, fmt.Errorf("delete ai usage: %w", err)
 	}
+
 	return n, nil
 }

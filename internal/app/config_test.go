@@ -21,6 +21,7 @@ func environment(overrides map[string]string) map[string]string {
 	for k, v := range overrides {
 		env[k] = v
 	}
+
 	return env
 }
 
@@ -82,6 +83,7 @@ func TestLoadConfigNeverPrintsTheKey(t *testing.T) {
 		"MNEME_CONCIERGE_CLAUDE_EFFORT":     "huge",
 	}))
 	require.Error(t, err)
+
 	for _, secret := range []string{"sk-ant-secret", "jev-secret"} {
 		require.NotContains(t, err.Error(), secret)
 	}

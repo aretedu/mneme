@@ -32,6 +32,7 @@ func TestParsePricesRejectsBadSpecs(t *testing.T) {
 		_, err := domain.ParsePrices(spec, "1/1")
 		require.Error(t, err, spec)
 	}
+
 	_, err := domain.ParsePrices("", "bad")
 	require.Error(t, err)
 }

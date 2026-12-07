@@ -108,6 +108,7 @@ func decode(raw string) (map[string]any, error) {
 	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
 		return nil, fmt.Errorf("decode deck document: %w", err)
 	}
+
 	return doc, nil
 }
 
@@ -116,6 +117,7 @@ func encode(v any) (string, error) {
 	if err != nil {
 		return "", &Refusal{Message: "the document is not valid JSON"}
 	}
+
 	return string(raw), nil
 }
 
@@ -124,9 +126,11 @@ func (o *Ops) ListDecks(ctx context.Context, user uuid.UUID) ([]Deck, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	if decks == nil {
 		decks = []Deck{}
 	}
+
 	return decks, nil
 }
 
@@ -135,10 +139,12 @@ func (o *Ops) GetDeck(ctx context.Context, user uuid.UUID, deckID string) (View,
 	if err != nil {
 		return View{}, err
 	}
+
 	body, err := decode(doc.JSON)
 	if err != nil {
 		return View{}, err
 	}
+
 	return View{DeckID: doc.DeckID, Version: doc.Version, Locked: doc.Locked, Document: body}, nil
 }
 
@@ -147,10 +153,12 @@ func (o *Ops) CreateDeck(ctx context.Context, user uuid.UUID, document map[strin
 	if err != nil {
 		return Created{}, err
 	}
+
 	imported, err := o.cards.Import(ctx, user, raw, "", name)
 	if err != nil {
 		return Created{}, err
 	}
+
 	return Created{DeckID: imported.DeckID, Cards: imported.Cards}, nil
 }
 
@@ -158,17 +166,21 @@ func (o *Ops) AddCards(ctx context.Context, user uuid.UUID, deckID string, cards
 	if len(cards) == 0 {
 		return Created{}, &Refusal{Message: "give at least one card"}
 	}
+
 	for _, card := range cards {
 		delete(card, "id")
 	}
+
 	raw, err := encode(map[string]any{"format": "mneme-deck", "version": 1, "deck": map[string]any{"name": "cards"}, "cards": cards})
 	if err != nil {
 		return Created{}, err
 	}
+
 	imported, err := o.cards.Import(ctx, user, raw, strings.TrimSpace(deckID), "")
 	if err != nil {
 		return Created{}, err
 	}
+
 	return Created{DeckID: imported.DeckID, Cards: imported.Cards}, nil
 }
 
@@ -176,28 +188,36 @@ func (o *Ops) UpdateCards(ctx context.Context, user uuid.UUID, deckID string, pa
 	if len(patches) == 0 {
 		return Applied{}, &Refusal{Message: "give at least one card to change"}
 	}
+
 	byID := make(map[string]CardPatch, len(patches))
 	for _, p := range patches {
 		byID[strings.ToLower(strings.TrimSpace(p.ID))] = p
 	}
+
 	return o.rewrite(ctx, user, strings.TrimSpace(deckID), func(cards []any) ([]any, error) {
 		found := 0
+
 		for _, item := range cards {
 			card, ok := item.(map[string]any)
 			if !ok {
 				continue
 			}
+
 			id, _ := card["id"].(string)
+
 			patch, ok := byID[strings.ToLower(id)]
 			if !ok {
 				continue
 			}
+
 			found++
 			apply(card, patch)
 		}
+
 		if found != len(byID) {
 			return nil, &Refusal{Message: fmt.Sprintf("%d of the given card ids are not in this deck; call get_deck for the ids", len(byID)-found)}
 		}
+
 		return cards, nil
 	})
 }
@@ -207,18 +227,22 @@ func apply(card map[string]any, patch CardPatch) {
 		card["question"] = *patch.Question
 		delete(card, "front")
 	}
+
 	if patch.Answer != nil {
 		card["answer"] = *patch.Answer
 		delete(card, "back")
 	}
+
 	if patch.Front != nil {
 		card["front"] = patch.Front
 		delete(card, "question")
 	}
+
 	if patch.Back != nil {
 		card["back"] = patch.Back
 		delete(card, "answer")
 	}
+
 	if patch.Image != nil {
 		if *patch.Image == "" {
 			delete(card, "image")
@@ -232,22 +256,27 @@ func (o *Ops) DeleteCards(ctx context.Context, user uuid.UUID, deckID string, ca
 	if len(cardIDs) == 0 {
 		return Applied{}, &Refusal{Message: "give at least one card id"}
 	}
+
 	remove := make(map[string]bool, len(cardIDs))
 	for _, id := range cardIDs {
 		remove[strings.ToLower(strings.TrimSpace(id))] = true
 	}
+
 	return o.rewrite(ctx, user, strings.TrimSpace(deckID), func(cards []any) ([]any, error) {
 		kept := make([]any, 0, len(cards))
 		for _, item := range cards {
 			card, _ := item.(map[string]any)
+
 			id, _ := card["id"].(string)
 			if !remove[strings.ToLower(id)] {
 				kept = append(kept, item)
 			}
 		}
+
 		if len(cards)-len(kept) != len(remove) {
 			return nil, &Refusal{Message: "some of the given card ids are not in this deck; call get_deck for the ids"}
 		}
+
 		return kept, nil
 	})
 }
@@ -258,28 +287,35 @@ func (o *Ops) rewrite(ctx context.Context, user uuid.UUID, deckID string, change
 		if err != nil {
 			return Applied{}, err
 		}
+
 		if doc.Locked {
 			return Applied{}, &Refusal{Message: lockedMessage, Locked: true}
 		}
+
 		body, err := decode(doc.JSON)
 		if err != nil {
 			return Applied{}, err
 		}
+
 		cards, _ := body["cards"].([]any)
 		if body["cards"], err = change(cards); err != nil {
 			return Applied{}, err
 		}
+
 		raw, err := encode(body)
 		if err != nil {
 			return Applied{}, err
 		}
+
 		plan, after, err := o.cards.Apply(ctx, user, deckID, raw, doc.Version, false)
 		if refusal, ok := errors.AsType[*Refusal](err); ok && refusal.Stale && attempt == 0 {
 			continue
 		}
+
 		if err != nil {
 			return Applied{}, err
 		}
+
 		return Applied{Plan: plan, Version: after.Version}, nil
 	}
 }
@@ -289,10 +325,12 @@ func (o *Ops) UpdateDeck(ctx context.Context, user uuid.UUID, deckID, version st
 	if err != nil {
 		return Applied{}, err
 	}
+
 	plan, after, err := o.cards.Apply(ctx, user, strings.TrimSpace(deckID), raw, version, dryRun)
 	if err != nil {
 		return Applied{}, err
 	}
+
 	return Applied{Plan: plan, Version: after.Version}, nil
 }
 

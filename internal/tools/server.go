@@ -49,9 +49,11 @@ func New(cards Cards, opts Options) *Module {
 		if r.Header.Get(opts.ScopeHeader) == "write" {
 			return m.write
 		}
+
 		return m.read
 	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: opts.MaxBodyBytes, DisableLocalhostProtection: true})
 	m.handler = m.guard(streamable)
+
 	return m
 }
 
@@ -65,12 +67,14 @@ func (m *Module) guard(next http.Handler) http.Handler {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+
 		switch r.Header.Get(m.opts.ScopeHeader) {
 		case "read", "write":
 		default:
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+
 		next.ServeHTTP(w, r)
 	})
 }
@@ -98,6 +102,7 @@ func (m *Module) server(write bool) *mcp.Server {
 		Description: "Return the guide for writing mneme-deck JSON documents: fields, limits, formulas, code, cloze gaps and photos. Read it before creating or editing cards.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(false)},
 	}, track(m, "get_deck_format", m.format))
+
 	if !write {
 		return s
 	}
@@ -138,6 +143,7 @@ func (m *Module) server(write bool) *mcp.Server {
 		Description: "Delete a deck with all its cards, photos and review progress. Cannot be undone; ask the user first.",
 		Annotations: &mcp.ToolAnnotations{IdempotentHint: true, OpenWorldHint: new(false), DestructiveHint: new(true)},
 	}, track(m, "delete_deck", m.deleteDeck))
+
 	return s
 }
 
@@ -152,15 +158,19 @@ type handler[In, Out any] func(ctx context.Context, user uuid.UUID, write bool, 
 func track[In, Out any](m *Module, name string, h handler[In, Out]) mcp.ToolHandlerFor[In, Out] {
 	return func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
 		var zero Out
+
 		header := http.Header{}
 		if extra := req.GetExtra(); extra != nil && extra.Header != nil {
 			header = extra.Header
 		}
+
 		user, err := uuid.Parse(header.Get(m.opts.UserHeader))
 		if err != nil {
 			return nil, zero, errors.New("not signed in")
 		}
+
 		out, err := h(ctx, user, header.Get(m.opts.ScopeHeader) == "write", in)
+
 		outcome := "ok"
 		if refusal, ok := errors.AsType[*Refusal](err); ok {
 			outcome = "refused"
@@ -172,10 +182,13 @@ func track[In, Out any](m *Module, name string, h handler[In, Out]) mcp.ToolHand
 			slog.ErrorContext(ctx, "mcp tool failed", "tool", name, "err", err)
 			err = errors.New("mneme could not complete the request; try again later")
 		}
+
 		calls.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.tool", name), attribute.String("mneme.outcome", outcome)))
+
 		if err != nil {
 			return nil, zero, err
 		}
+
 		return nil, out, nil
 	}
 }
@@ -191,6 +204,7 @@ func (m *Module) listDecks(ctx context.Context, user uuid.UUID, _ bool, _ empty)
 	if err != nil {
 		return decksOutput{}, err
 	}
+
 	return decksOutput{Decks: decks}, nil
 }
 
@@ -210,6 +224,7 @@ func (m *Module) getDeck(ctx context.Context, user uuid.UUID, _ bool, in deckInp
 	if err != nil {
 		return deckOutput{}, err
 	}
+
 	return deckOutput{DeckID: v.DeckID, Version: v.Version, Locked: v.Locked, Document: v.Document}, nil
 }
 
@@ -236,7 +251,9 @@ func (m *Module) createDeck(ctx context.Context, user uuid.UUID, write bool, in 
 	if !write {
 		return createdOutput{}, ErrReadOnly
 	}
+
 	c, err := m.ops.CreateDeck(ctx, user, in.Document, in.Name)
+
 	return createdOutput(c), err
 }
 
@@ -249,7 +266,9 @@ func (m *Module) addCards(ctx context.Context, user uuid.UUID, write bool, in ad
 	if !write {
 		return createdOutput{}, ErrReadOnly
 	}
+
 	c, err := m.ops.AddCards(ctx, user, in.DeckID, in.Cards)
+
 	return createdOutput(c), err
 }
 
@@ -276,11 +295,14 @@ func (m *Module) updateCards(ctx context.Context, user uuid.UUID, write bool, in
 	if !write {
 		return planOutput{}, ErrReadOnly
 	}
+
 	patches := make([]deckops.CardPatch, 0, len(in.Cards))
 	for _, p := range in.Cards {
 		patches = append(patches, deckops.CardPatch(p))
 	}
+
 	a, err := m.ops.UpdateCards(ctx, user, in.DeckID, patches)
+
 	return planOutput(a), err
 }
 
@@ -293,7 +315,9 @@ func (m *Module) deleteCards(ctx context.Context, user uuid.UUID, write bool, in
 	if !write {
 		return planOutput{}, ErrReadOnly
 	}
+
 	a, err := m.ops.DeleteCards(ctx, user, in.DeckID, in.CardIDs)
+
 	return planOutput(a), err
 }
 
@@ -308,7 +332,9 @@ func (m *Module) updateDeck(ctx context.Context, user uuid.UUID, write bool, in 
 	if !write {
 		return planOutput{}, ErrReadOnly
 	}
+
 	a, err := m.ops.UpdateDeck(ctx, user, in.DeckID, in.Version, in.Document, in.DryRun)
+
 	return planOutput(a), err
 }
 
@@ -321,9 +347,11 @@ func (m *Module) deleteDeck(ctx context.Context, user uuid.UUID, write bool, in 
 	if !write {
 		return deletedOutput{}, ErrReadOnly
 	}
+
 	cards, err := m.ops.DeleteDeck(ctx, user, in.DeckID)
 	if err != nil {
 		return deletedOutput{}, err
 	}
+
 	return deletedOutput{Deleted: true, Cards: cards}, nil
 }

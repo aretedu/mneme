@@ -47,10 +47,13 @@ func (f *fakeCards) ListDecks(context.Context, uuid.UUID) ([]tools.Deck, error) 
 func (f *fakeCards) GetDocument(_ context.Context, u uuid.UUID, deckID string) (tools.Document, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	if u != user || deckID != "d1" {
 		return tools.Document{}, &tools.Refusal{Message: "deck not found"}
 	}
+
 	raw, _ := json.Marshal(f.doc)
+
 	return tools.Document{DeckID: "d1", JSON: string(raw), Version: f.version, Locked: f.locked}, nil
 }
 
@@ -58,21 +61,27 @@ func (f *fakeCards) Import(_ context.Context, _ uuid.UUID, raw, deckID, name str
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.imported = append(f.imported, deckID+"|"+name+"|"+raw)
+
 	return tools.Imported{DeckID: "new", Cards: 1, Created: deckID == ""}, nil
 }
 
 func (f *fakeCards) Apply(_ context.Context, _ uuid.UUID, deckID, raw, version string, dryRun bool) (tools.Plan, tools.Document, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	if f.stale > 0 {
 		f.stale--
 		f.version = `"v2"`
+
 		return tools.Plan{}, tools.Document{}, &tools.Refusal{Message: "stale", Stale: true}
 	}
+
 	if version != f.version {
 		return tools.Plan{}, tools.Document{}, &tools.Refusal{Message: "stale", Stale: true}
 	}
+
 	f.applied = append(f.applied, raw)
+
 	return tools.Plan{Updated: 1, Deleted: []tools.DeletedCard{}}, tools.Document{DeckID: deckID, Version: `"v3"`}, nil
 }
 
@@ -90,6 +99,7 @@ func (h headers) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
 	r.Header.Set("X-User-ID", user.String())
 	r.Header.Set("X-Agent-Scope", h.scope)
+
 	return h.base.RoundTrip(r)
 }
 
@@ -104,6 +114,7 @@ func connect(t *testing.T, cards tools.Cards, scope string) *mcp.ClientSession {
 	session, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{Endpoint: server.URL + "/mcp", HTTPClient: &http.Client{Transport: headers{base: http.DefaultTransport, scope: scope}}}, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = session.Close() })
+
 	return session
 }
 
@@ -112,20 +123,24 @@ func call(t *testing.T, s *mcp.ClientSession, name string, args any) (*mcp.CallT
 	res, err := s.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: args})
 	require.NoError(t, err)
 	out := map[string]any{}
+
 	if res.StructuredContent != nil {
 		raw, _ := json.Marshal(res.StructuredContent)
 		require.NoError(t, json.Unmarshal(raw, &out))
 	}
+
 	return res, out
 }
 
 func text(res *mcp.CallToolResult) string {
 	var parts []string
+
 	for _, c := range res.Content {
 		if tc, ok := c.(*mcp.TextContent); ok {
 			parts = append(parts, tc.Text)
 		}
 	}
+
 	return strings.Join(parts, " ")
 }
 
@@ -133,11 +148,14 @@ func toolNames(t *testing.T, s *mcp.ClientSession) []string {
 	t.Helper()
 	list, err := s.ListTools(context.Background(), nil)
 	require.NoError(t, err)
+
 	var names []string
 	for _, tool := range list.Tools {
 		names = append(names, tool.Name)
 	}
+
 	slices.Sort(names)
+
 	return names
 }
 
@@ -180,6 +198,7 @@ func TestUpdateCardsPatchesAndRetriesOnce(t *testing.T) {
 	require.False(t, res.IsError, text(res))
 	require.Equal(t, `"v3"`, out["version"])
 	require.Len(t, fake.applied, 1)
+
 	var doc map[string]any
 	require.NoError(t, json.Unmarshal([]byte(fake.applied[0]), &doc))
 	card := doc["cards"].([]any)[1].(map[string]any)
@@ -199,6 +218,7 @@ func TestDeleteCards(t *testing.T) {
 	res, _ := call(t, s, "delete_cards", map[string]any{"deck_id": "d1", "card_ids": []string{"c1"}})
 
 	require.False(t, res.IsError, text(res))
+
 	var doc map[string]any
 	require.NoError(t, json.Unmarshal([]byte(fake.applied[0]), &doc))
 	require.Len(t, doc["cards"], 1)
@@ -252,6 +272,7 @@ func TestRequestsWithoutGatewayHeadersAreRejected(t *testing.T) {
 		for k, v := range h {
 			req.Header.Set(k, v)
 		}
+
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		require.Equal(t, http.StatusUnauthorized, rec.Code)

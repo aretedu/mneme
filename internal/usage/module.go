@@ -7,7 +7,6 @@ import (
 	"uuid"
 
 	"github.com/aretedu/mneme-ai"
-
 	"github.com/aretedu/mneme-assistant/internal/usage/adapter/in/rest"
 	"github.com/aretedu/mneme-assistant/internal/usage/adapter/meter"
 	"github.com/aretedu/mneme-assistant/internal/usage/adapter/out/postgres"
@@ -28,15 +27,19 @@ func New(cfg config.Config, db postgres.Querier, budget Budget) (*Module, error)
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
+
 	prices, err := cfg.PriceList()
 	if err != nil {
 		return nil, err
 	}
+
 	if budget == nil {
 		fallback := cfg.DailyMicros
 		budget = func(context.Context, uuid.UUID) int64 { return fallback }
 	}
+
 	service := usecase.NewService(postgres.NewRepository(db), prices, budget, time.Now)
+
 	return &Module{service: service, rest: rest.NewHandler(service), keep: cfg.Keep, every: cfg.CleanupEvery}, nil
 }
 
@@ -63,6 +66,7 @@ func (m *Module) DeleteUserData(ctx context.Context, userID uuid.UUID) (int, err
 func (m *Module) Run(ctx context.Context) error {
 	ticker := time.NewTicker(m.every)
 	defer ticker.Stop()
+
 	for {
 		n, err := m.service.Cleanup(ctx, m.keep)
 		if err != nil && ctx.Err() == nil {
@@ -70,6 +74,7 @@ func (m *Module) Run(ctx context.Context) error {
 		} else if n > 0 {
 			slog.InfoContext(ctx, "old ai usage deleted", "rows", n)
 		}
+
 		select {
 		case <-ctx.Done():
 			return nil

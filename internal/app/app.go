@@ -38,6 +38,7 @@ func load() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &cfg, nil
 }
 
@@ -58,6 +59,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err != nil {
 		return service.App{}, fmt.Errorf("init skill module: %w", err)
 	}
+
 	cardsConn, err := rt.Dial("cards", cfg.Cards.GRPCTarget)
 	if err != nil {
 		return service.App{}, err
@@ -67,11 +69,14 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err != nil {
 		return service.App{}, err
 	}
+
 	limits := plans{client: billingv1.NewEntitlementServiceClient(billingConn), timeout: cfg.Billing.Timeout, fallback: cfg.Usage.DailyMicros}
+
 	usagePool, err := rt.Postgres(ctx, "usage", cfg.Usage.DatabaseURL)
 	if err != nil {
 		return service.App{}, err
 	}
+
 	usageModule, err := usage.New(cfg.Usage, usagePool, limits.aiDailyMicros)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init usage module: %w", err)
@@ -92,16 +97,20 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	if err != nil {
 		return service.App{}, err
 	}
+
 	conciergeModule, err := concierge.New(cfg.Concierge, conciergePool, deckops.New(cardsClient), skillModule.Markdown(), cfg.PublicOrigin, usageModule, usageModule)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init concierge module: %w", err)
 	}
+
 	if cfg.Concierge.JevAPIKey == "" {
 		slog.WarnContext(ctx, "concierge disabled: no jev api key")
 	}
+
 	if cfg.Concierge.AnthropicAPIKey == "" {
 		slog.WarnContext(ctx, "concierge actions disabled: no anthropic api key")
 	}
+
 	slog.InfoContext(ctx, "modules ready", "modules", []string{"skill", "tools", "concierge", "usage"})
 
 	signedIn := service.Router{Mux: http.NewServeMux(), Middleware: auth.TrustedHeader(cfg.Auth.UserIDHeader)}
@@ -115,6 +124,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	srv := grpcx.NewServer()
 	assistantv1.RegisterUserDataServiceServer(srv, userData{concierge: conciergeModule, usage: usageModule})
 	healthpb.RegisterHealthServer(srv, health.NewServer())
+
 	return service.App{
 		HTTP:       service.Handler(mux),
 		GRPC:       srv,

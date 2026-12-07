@@ -9,6 +9,7 @@ var link = regexp.MustCompile(`(?i)(?:\b(?:https?|ftp|data|javascript|file):|\bw
 
 func Links(s string) []string {
 	found := link.FindAllString(s, -1)
+
 	out := make([]string, 0, len(found))
 	for _, l := range found {
 		l = strings.TrimRight(l, ".,;:!?)]}…")
@@ -16,5 +17,6 @@ func Links(s string) []string {
 			out = append(out, strings.ToLower(l))
 		}
 	}
+
 	return out
 }

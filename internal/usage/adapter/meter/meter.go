@@ -23,6 +23,7 @@ func Classifier(next ai.Classifier, charger Charger, model string) ai.Classifier
 func (c classifier) Classify(ctx context.Context, x ai.Classification) (ai.Verdict, error) {
 	v, err := c.next.Classify(ctx, x)
 	c.charger.Charge(ctx, name(v.Model, c.model), v.InputTokens, 0)
+
 	return v, err
 }
 
@@ -39,6 +40,7 @@ func Agent(next ai.Agent, charger Charger, model string) ai.Agent {
 func (a agent) Run(ctx context.Context, t ai.Task) (ai.Outcome, error) {
 	out, err := a.next.Run(ctx, t)
 	a.charger.Charge(ctx, name(out.Model, a.model), out.Usage.InputTokens, out.Usage.OutputTokens)
+
 	return out, err
 }
 
@@ -46,5 +48,6 @@ func name(reported, configured string) string {
 	if reported != "" {
 		return reported
 	}
+
 	return configured
 }

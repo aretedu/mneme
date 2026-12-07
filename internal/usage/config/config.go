@@ -27,20 +27,26 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.DatabaseURL) == "" {
 		errs = append(errs, errors.New("database url is required"))
 	}
+
 	if _, err := c.PriceList(); err != nil {
 		errs = append(errs, err)
 	}
+
 	if c.DailyMicros <= 0 {
 		errs = append(errs, errors.New("daily micros must be positive"))
 	}
+
 	if c.Keep < 48*time.Hour {
 		errs = append(errs, errors.New("keep must be at least 48h"))
 	}
+
 	if c.CleanupEvery <= 0 {
 		errs = append(errs, errors.New("cleanup every must be positive"))
 	}
+
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("usage config: %w", err)
 	}
+
 	return nil
 }

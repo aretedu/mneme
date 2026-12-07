@@ -24,15 +24,19 @@ func (u userData) DeleteUserData(ctx context.Context, req *assistantv1.DeleteUse
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, "user id must be a uuid")
 	}
+
 	n, err := u.concierge.DeleteUserData(ctx, owner)
 	if err != nil {
 		return nil, err
 	}
+
 	spent, err := u.usage.DeleteUserData(ctx, owner)
 	if err != nil {
 		return nil, err
 	}
+
 	n += spent
 	slog.InfoContext(ctx, "user assistant data deleted", "user_id", owner.String(), "records", n)
+
 	return &assistantv1.DeleteUserDataResponse{Records: int64(n)}, nil
 }

@@ -32,27 +32,35 @@ func New(origin string) (*Module, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read skill: %w", err)
 	}
+
 	markdown = bytes.ReplaceAll(markdown, []byte("<mneme origin>"), []byte(strings.TrimRight(origin, "/")))
+
 	schema, err := files.ReadFile("files/schema.json")
 	if err != nil {
 		return nil, fmt.Errorf("read schema: %w", err)
 	}
+
 	examples := map[string][]byte{}
+
 	entries, err := fs.ReadDir(files, "files/examples")
 	if err != nil {
 		return nil, fmt.Errorf("read examples: %w", err)
 	}
+
 	for _, e := range entries {
 		body, err := files.ReadFile("files/examples/" + e.Name())
 		if err != nil {
 			return nil, fmt.Errorf("read example %s: %w", e.Name(), err)
 		}
+
 		examples[e.Name()] = body
 	}
+
 	m := &Module{markdown: markdown, schema: schema, examples: examples, built: time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)}
 	if m.archive, err = m.zip(); err != nil {
 		return nil, err
 	}
+
 	return m, nil
 }
 
@@ -67,28 +75,35 @@ func (m *Module) Schema() string {
 func (m *Module) zip() ([]byte, error) {
 	var buf bytes.Buffer
 	w := zip.NewWriter(&buf)
+
 	add := func(name string, body []byte) error {
 		f, err := w.CreateHeader(&zip.FileHeader{Name: path.Join("mneme-decks", name), Method: zip.Deflate, Modified: m.built})
 		if err != nil {
 			return err
 		}
+
 		_, err = f.Write(body)
+
 		return err
 	}
 	if err := add("SKILL.md", m.markdown); err != nil {
 		return nil, fmt.Errorf("zip skill: %w", err)
 	}
+
 	if err := add("schema.json", m.schema); err != nil {
 		return nil, fmt.Errorf("zip schema: %w", err)
 	}
+
 	for name, body := range m.examples {
 		if err := add(path.Join("examples", name), body); err != nil {
 			return nil, fmt.Errorf("zip example: %w", err)
 		}
 	}
+
 	if err := w.Close(); err != nil {
 		return nil, fmt.Errorf("close zip: %w", err)
 	}
+
 	return buf.Bytes(), nil
 }
 
@@ -102,6 +117,7 @@ func (m *Module) Routes(mux *http.ServeMux) {
 			http.NotFound(w, r)
 			return
 		}
+
 		m.serve("application/json", "", func() []byte { return body })(w, r)
 	})
 }
@@ -116,9 +132,11 @@ func (m *Module) serve(contentType, attachment string, body func() []byte) http.
 		header.Set("ETag", `"`+hex.EncodeToString(sum[:12])+`"`)
 		header.Set("Access-Control-Allow-Origin", "*")
 		header.Set("X-Content-Type-Options", "nosniff")
+
 		if attachment != "" {
 			header.Set("Content-Disposition", `attachment; filename="`+attachment+`"`)
 		}
+
 		http.ServeContent(w, r, "", m.built, bytes.NewReader(content))
 	}
 }

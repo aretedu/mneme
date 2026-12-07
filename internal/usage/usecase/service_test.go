@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/aretedu/mneme-ai"
-
 	"github.com/aretedu/mneme-assistant/internal/usage/adapter/meter"
 	"github.com/aretedu/mneme-assistant/internal/usage/domain"
 	"github.com/aretedu/mneme-assistant/internal/usage/usecase"
@@ -31,16 +30,20 @@ type memRepo struct {
 func (m *memRepo) Add(_ context.Context, userID uuid.UUID, day time.Time, micros int64) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
 	if m.fail != nil {
 		return m.fail
 	}
+
 	m.spent[key{userID, day}] += micros
+
 	return nil
 }
 
 func (m *memRepo) Spent(_ context.Context, userID uuid.UUID, day time.Time) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
 	return m.spent[key{userID, day}], m.fail
 }
 
@@ -48,12 +51,14 @@ func (m *memRepo) DeleteUser(_ context.Context, userID uuid.UUID) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	n := 0
+
 	for k := range m.spent {
 		if k.user == userID {
 			delete(m.spent, k)
 			n++
 		}
 	}
+
 	return n, nil
 }
 
@@ -61,12 +66,14 @@ func (m *memRepo) DeleteBefore(_ context.Context, day time.Time) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	n := 0
+
 	for k := range m.spent {
 		if k.day.Before(day) {
 			delete(m.spent, k)
 			n++
 		}
 	}
+
 	return n, nil
 }
 
@@ -90,6 +97,7 @@ func setup(t *testing.T, budget int64) (*usecase.Service, *memRepo, *time.Time) 
 	repo := &memRepo{spent: map[key]int64{}}
 	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
 	svc := usecase.NewService(repo, prices, func(context.Context, uuid.UUID) int64 { return budget }, func() time.Time { return now })
+
 	return svc, repo, &now
 }
 
@@ -117,6 +125,7 @@ func TestCallsChargeTheBoundUserUntilTheBudgetIsUsed(t *testing.T) {
 		_, err = agent.Run(ctx, ai.Task{})
 		require.NoError(t, err)
 	}
+
 	status, err = svc.Status(context.Background(), user)
 	require.NoError(t, err)
 	require.True(t, status.Exhausted)

@@ -36,9 +36,11 @@ func (h *Handler) usage(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+
 	status, err := h.service.Status(r.Context(), userID)
 	if err != nil {
 		return err
 	}
+
 	return httpx.WriteJSON(w, http.StatusOK, usageResponse{Percent: status.Percent, Exhausted: status.Exhausted, ResetsAt: status.ResetsAt})
 }

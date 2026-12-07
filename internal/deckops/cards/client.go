@@ -29,6 +29,7 @@ func refusal(err error) error {
 	if !ok {
 		return err
 	}
+
 	switch st.Code() {
 	case codes.NotFound:
 		return &deckops.Refusal{Message: "deck not found; call list_decks to see the user's decks"}
@@ -39,16 +40,19 @@ func refusal(err error) error {
 	case codes.Aborted:
 		return &deckops.Refusal{Message: "the deck changed since it was read; call get_deck again and redo the edit", Stale: true}
 	}
+
 	return fmt.Errorf("cards: %w", err)
 }
 
 func (c *Client) ListDecks(ctx context.Context, userID uuid.UUID) ([]deckops.Deck, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
+
 	resp, err := c.client.ListDecks(ctx, &cardsv1.ListDecksRequest{UserId: userID.String()})
 	if err != nil {
 		return nil, refusal(err)
 	}
+
 	out := make([]deckops.Deck, 0, len(resp.GetDecks()))
 	for _, d := range resp.GetDecks() {
 		out = append(out, deckops.Deck{
@@ -62,6 +66,7 @@ func (c *Client) ListDecks(ctx context.Context, userID uuid.UUID) ([]deckops.Dec
 			UpdatedAt:   d.GetUpdatedAt(),
 		})
 	}
+
 	return out, nil
 }
 
@@ -72,31 +77,38 @@ func document(d *cardsv1.DeckDocument) deckops.Document {
 func (c *Client) GetDocument(ctx context.Context, userID uuid.UUID, deckID string) (deckops.Document, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
+
 	resp, err := c.client.GetDeckDocument(ctx, &cardsv1.GetDeckDocumentRequest{UserId: userID.String(), DeckId: deckID})
 	if err != nil {
 		return deckops.Document{}, refusal(err)
 	}
+
 	return document(resp.GetDocument()), nil
 }
 
 func (c *Client) Import(ctx context.Context, userID uuid.UUID, json, deckID, name string) (deckops.Imported, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
+
 	resp, err := c.client.ImportDeck(ctx, &cardsv1.ImportDeckRequest{UserId: userID.String(), Json: json, DeckId: deckID, Name: name})
 	if err != nil {
 		return deckops.Imported{}, refusal(err)
 	}
+
 	return deckops.Imported{DeckID: resp.GetDeckId(), Cards: int(resp.GetCards()), Created: resp.GetCreated()}, nil
 }
 
 func (c *Client) Apply(ctx context.Context, userID uuid.UUID, deckID, json, version string, dryRun bool) (deckops.Plan, deckops.Document, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
+
 	resp, err := c.client.ApplyDeckDocument(ctx, &cardsv1.ApplyDeckDocumentRequest{UserId: userID.String(), DeckId: deckID, Json: json, Version: version, DryRun: dryRun})
 	if err != nil {
 		return deckops.Plan{}, deckops.Document{}, refusal(err)
 	}
+
 	p := resp.GetPlan()
+
 	plan := deckops.Plan{
 		Renamed:            p.GetRenamed(),
 		DescriptionChanged: p.GetDescriptionChanged(),
@@ -110,15 +122,18 @@ func (c *Client) Apply(ctx context.Context, userID uuid.UUID, deckID, json, vers
 	for _, d := range p.GetDeleted() {
 		plan.Deleted = append(plan.Deleted, deckops.DeletedCard{ID: d.GetId(), Question: d.GetQuestion()})
 	}
+
 	return plan, document(resp.GetDocument()), nil
 }
 
 func (c *Client) DeleteDeck(ctx context.Context, userID uuid.UUID, deckID string) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
+
 	resp, err := c.client.DeleteDeck(ctx, &cardsv1.DeleteDeckRequest{UserId: userID.String(), DeckId: deckID})
 	if err != nil {
 		return 0, refusal(err)
 	}
+
 	return int(resp.GetCards()), nil
 }

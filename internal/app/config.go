@@ -57,6 +57,7 @@ func validOrigin(raw string) error {
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || (u.Path != "" && u.Path != "/") {
 		return errors.New("public origin must be an http(s) origin without a path")
 	}
+
 	return nil
 }
 
@@ -64,5 +65,6 @@ func (c AgentConfig) Validate() error {
 	if strings.TrimSpace(c.ScopeHeader) == "" {
 		return errors.New("auth config: scope header is required")
 	}
+
 	return nil
 }

@@ -26,6 +26,7 @@ func (r *Repository) Add(ctx context.Context, userID uuid.UUID, day time.Time, m
 	if err := r.queries.AddUsage(ctx, dbgen.AddUsageParams{UserID: userID, Day: day, Micros: micros}); err != nil {
 		return fmt.Errorf("add ai usage: %w", err)
 	}
+
 	return nil
 }
 
@@ -34,6 +35,7 @@ func (r *Repository) Spent(ctx context.Context, userID uuid.UUID, day time.Time)
 	if err != nil {
 		return 0, fmt.Errorf("select ai usage: %w", err)
 	}
+
 	return spent, nil
 }
 
