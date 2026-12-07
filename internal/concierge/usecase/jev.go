@@ -57,6 +57,8 @@ func (s *Service) shortcut(ctx context.Context, userID uuid.UUID, act *ActInput,
 
 			return s.listDecks(decks, v), "", true
 		}
+	default:
+		return "", "", false
 	}
 
 	return "", "", false

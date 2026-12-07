@@ -60,9 +60,9 @@ func (t Tone) Heated() bool {
 	switch t {
 	case ToneFrustrated, ToneAngry, ToneSarcastic, ToneAbusive:
 		return true
+	default:
+		return false
 	}
-
-	return false
 }
 
 type Social string

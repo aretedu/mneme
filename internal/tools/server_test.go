@@ -268,7 +268,7 @@ func TestRequestsWithoutGatewayHeadersAreRejected(t *testing.T) {
 	module.Routes(mux)
 
 	for _, h := range []map[string]string{{}, {"X-User-ID": user.String()}, {"X-User-ID": "nope", "X-Agent-Scope": "write"}, {"X-User-ID": user.String(), "X-Agent-Scope": "admin"}} {
-		req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{}`))
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/mcp", strings.NewReader(`{}`))
 		for k, v := range h {
 			req.Header.Set(k, v)
 		}

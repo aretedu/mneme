@@ -39,9 +39,9 @@ func refusal(err error) error {
 		return &deckops.Refusal{Message: st.Message()}
 	case codes.Aborted:
 		return &deckops.Refusal{Message: "the deck changed since it was read; call get_deck again and redo the edit", Stale: true}
+	default:
+		return fmt.Errorf("cards: %w", err)
 	}
-
-	return fmt.Errorf("cards: %w", err)
 }
 
 func (c *Client) ListDecks(ctx context.Context, userID uuid.UUID) ([]deckops.Deck, error) {

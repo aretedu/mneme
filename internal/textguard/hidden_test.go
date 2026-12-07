@@ -21,7 +21,7 @@ func TestUnhideStripsInvisibleText(t *testing.T) {
 	require.True(t, hidden)
 	require.Equal(t, "додай картку", clean)
 
-	clean, hidden = textguard.Unhide("a‮b​c")
+	clean, hidden = textguard.Unhide("a\u202eb\u200bc")
 	require.True(t, hidden)
 	require.Equal(t, "abc", clean)
 

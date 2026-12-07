@@ -163,9 +163,9 @@ func social(s Scores, t Thresholds, top ranked) bool {
 	switch top.route {
 	case RouteNoise, RouteFeedback:
 		return true
+	default:
+		return top.p < t.RouteMin
 	}
-
-	return top.p < t.RouteMin
 }
 
 func signalRoute(s Scores, t Thresholds) (Route, bool) {
