@@ -2,6 +2,7 @@ package rest_test
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"mime"
 	"net/http"
@@ -34,7 +35,7 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockTransfer) {
 }
 
 func do(mux http.Handler, method, path string, body io.Reader) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, path, body)
+	req := httptest.NewRequestWithContext(context.Background(), method, path, body)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -88,7 +89,7 @@ func TestImportRejections(t *testing.T) {
 
 func TestImportRequiresJSON(t *testing.T) {
 	mux, _ := newMux(t)
-	req := httptest.NewRequest(http.MethodPost, "/api/decks/import", strings.NewReader("question,answer"))
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/decks/import", strings.NewReader("question,answer"))
 	req.Header.Set("Content-Type", "text/csv")
 	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
 	rec := httptest.NewRecorder()

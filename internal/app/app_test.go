@@ -64,7 +64,7 @@ func TestHandlerAppliesMiddleware(t *testing.T) {
 	user := uuid.New()
 
 	t.Run("authenticated", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/whoami", nil)
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/whoami", http.NoBody)
 		req.Header.Set("X-User-ID", user.String())
 		rec := httptest.NewRecorder()
 
@@ -79,14 +79,14 @@ func TestHandlerAppliesMiddleware(t *testing.T) {
 	t.Run("anonymous", func(t *testing.T) {
 		rec := httptest.NewRecorder()
 
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/whoami", nil))
+		h.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/whoami", http.NoBody))
 
 		require.Equal(t, http.StatusUnauthorized, rec.Code)
 		require.NotEmpty(t, rec.Header().Get(httpx.RequestIDHeader))
 	})
 
 	t.Run("panic", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/panic", nil)
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/panic", http.NoBody)
 		req.Header.Set("X-User-ID", user.String())
 		rec := httptest.NewRecorder()
 
@@ -116,7 +116,7 @@ func TestHandlerAccessLogNamesRouteAndUser(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	user := uuid.New()
-	req := httptest.NewRequest(http.MethodGet, "/api/things/42", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/things/42", http.NoBody)
 	req.Header.Set("X-User-ID", user.String())
 
 	app.Handler(cfg, routes).ServeHTTP(httptest.NewRecorder(), req)

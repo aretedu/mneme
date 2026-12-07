@@ -1,6 +1,7 @@
 package rest_test
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -33,7 +34,7 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockRegistry) {
 }
 
 func do(mux http.Handler, method, path string, signedIn bool) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, path, nil)
+	req := httptest.NewRequestWithContext(context.Background(), method, path, http.NoBody)
 	if signedIn {
 		req = req.WithContext(auth.WithUserID(req.Context(), testUser))
 	}

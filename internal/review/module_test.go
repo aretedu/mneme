@@ -50,7 +50,7 @@ func TestAnswerStoresScheduledState(t *testing.T) {
 		Run(func(_ context.Context, state domain.State, _ domain.LogEntry) { saved = state }).
 		Return(nil).Once()
 
-	req := httptest.NewRequest(http.MethodPost, "/api/review/cards/"+card.ID.String(), strings.NewReader(`{"grade":"good"}`))
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/review/cards/"+card.ID.String(), strings.NewReader(`{"grade":"good"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
 	rec := httptest.NewRecorder()

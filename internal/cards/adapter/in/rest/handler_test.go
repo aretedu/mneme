@@ -1,6 +1,7 @@
 package rest_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -81,7 +82,7 @@ func newRequest(method, path, contentType, body string) *http.Request {
 		reader = strings.NewReader(body)
 	}
 
-	req := httptest.NewRequest(method, path, reader)
+	req := httptest.NewRequestWithContext(context.Background(), method, path, reader)
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}

@@ -184,8 +184,6 @@ func TestDeleteByDeckDropsImageFiles(t *testing.T) {
 }
 
 func TestCreateMany(t *testing.T) {
-	ctx := context.Background()
-
 	t.Run("stores images and inserts in one go", func(t *testing.T) {
 		f := newImageFixture(t)
 		stored := uuid.New()
@@ -196,7 +194,7 @@ func TestCreateMany(t *testing.T) {
 		f.repo.EXPECT().InsertMany(mock.Anything, mock.Anything).
 			Run(func(_ context.Context, cards []domain.Card) { inserted = cards }).Return(nil).Once()
 
-		n, err := f.svc.CreateMany(ctx, testUser, testDeck, []usecase.NewCard{
+		n, err := f.svc.CreateMany(t.Context(), testUser, testDeck, []usecase.NewCard{
 			{Title: " Q1 ", Content: "A1", Image: &picture},
 			{Title: "Q2", Content: "A2"},
 		})
@@ -216,7 +214,7 @@ func TestCreateMany(t *testing.T) {
 		f := newImageFixture(t)
 		f.decks.EXPECT().Exists(mock.Anything, testUser, testDeck).Return(true, nil).Once()
 
-		_, err := f.svc.CreateMany(ctx, testUser, testDeck, []usecase.NewCard{{Title: "ok", Content: "ok"}, {Title: "", Content: "x"}})
+		_, err := f.svc.CreateMany(t.Context(), testUser, testDeck, []usecase.NewCard{{Title: "ok", Content: "ok"}, {Title: "", Content: "x"}})
 
 		require.ErrorIs(t, err, domain.ErrInvalid)
 		require.EqualError(t, err, "card 2: title is required")
@@ -230,7 +228,7 @@ func TestCreateMany(t *testing.T) {
 		f.repo.EXPECT().InsertMany(mock.Anything, mock.Anything).Return(errBoom).Once()
 		f.files.EXPECT().Delete(mock.Anything, testUser, []uuid.UUID{stored}).Return(nil).Once()
 
-		_, err := f.svc.CreateMany(ctx, testUser, testDeck, []usecase.NewCard{{Title: "Q", Content: "A", Image: &picture}})
+		_, err := f.svc.CreateMany(t.Context(), testUser, testDeck, []usecase.NewCard{{Title: "Q", Content: "A", Image: &picture}})
 
 		require.ErrorIs(t, err, errBoom)
 	})
@@ -243,7 +241,7 @@ func TestCreateMany(t *testing.T) {
 		f.files.EXPECT().Store(mock.Anything, testUser, "Q2", picture).Return(uuid.UUID{}, domain.ErrStorageFull).Once()
 		f.files.EXPECT().Delete(mock.Anything, testUser, []uuid.UUID{stored}).Return(nil).Once()
 
-		_, err := f.svc.CreateMany(ctx, testUser, testDeck, []usecase.NewCard{{Title: "Q1", Content: "A", Image: &picture}, {Title: "Q2", Content: "A", Image: &picture}})
+		_, err := f.svc.CreateMany(t.Context(), testUser, testDeck, []usecase.NewCard{{Title: "Q1", Content: "A", Image: &picture}, {Title: "Q2", Content: "A", Image: &picture}})
 
 		require.ErrorIs(t, err, domain.ErrStorageFull)
 	})
@@ -252,7 +250,7 @@ func TestCreateMany(t *testing.T) {
 		f := newImageFixture(t)
 		f.decks.EXPECT().Exists(mock.Anything, testUser, testDeck).Return(false, nil).Once()
 
-		_, err := f.svc.CreateMany(ctx, testUser, testDeck, []usecase.NewCard{{Title: "Q", Content: "A"}})
+		_, err := f.svc.CreateMany(t.Context(), testUser, testDeck, []usecase.NewCard{{Title: "Q", Content: "A"}})
 
 		require.EqualError(t, err, "deck not found")
 	})

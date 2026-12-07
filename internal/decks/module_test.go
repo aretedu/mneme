@@ -50,7 +50,7 @@ func do(module *decks.Module, method, path, body string) *httptest.ResponseRecor
 		reader = strings.NewReader(body)
 	}
 
-	req := httptest.NewRequest(method, path, reader)
+	req := httptest.NewRequestWithContext(context.Background(), method, path, reader)
 
 	req = req.WithContext(auth.WithUserID(req.Context(), testUser))
 	if body != "" {

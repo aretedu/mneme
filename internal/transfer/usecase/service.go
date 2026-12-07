@@ -107,14 +107,14 @@ func (s *Service) Import(ctx context.Context, userID uuid.UUID, raw []byte, opts
 		items = append(items, NewCard{Title: card.Question, Content: card.Answer, Front: card.Front, Back: card.Back, Image: pictures[i]})
 	}
 
-	deck, created := Deck{}, false
+	created := existing == nil
+
+	var deck Deck
 	if existing != nil {
 		deck = *existing
 	} else if deck, err = s.create(ctx, userID, doc, opts); err != nil {
 		return Imported{}, err
 	}
-
-	created = existing == nil
 
 	count, err := s.cards.CreateMany(ctx, userID, deck.ID, items)
 	if err != nil {

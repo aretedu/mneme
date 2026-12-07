@@ -107,6 +107,7 @@ func (f FSRS) recallStability(d, s, r float64, grade Grade) float64 {
 		bonus = f.W[15]
 	case GradeEasy:
 		bonus = f.W[16]
+	case GradeAgain, GradeGood:
 	}
 
 	return s * (1 + math.Exp(f.W[8])*(11-d)*math.Pow(s, -f.W[9])*(math.Exp(f.W[10]*(1-r))-1)*bonus)

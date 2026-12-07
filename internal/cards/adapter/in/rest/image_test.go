@@ -19,7 +19,7 @@ import (
 )
 
 func imageRequest(method, path, contentType string, body io.Reader) *http.Request {
-	req := httptest.NewRequest(method, path, body)
+	req := httptest.NewRequestWithContext(context.Background(), method, path, body)
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}

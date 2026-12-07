@@ -23,22 +23,21 @@ const (
 )
 
 type Field struct {
-	Name        string    `json:"name"`
-	Type        FieldType `json:"type"`
-	Label       string    `json:"label"`
-	Hint        string    `json:"hint,omitempty"`
-	Required    bool      `json:"required,omitempty"`
-	Default     any       `json:"default,omitempty"`
-	MaxLength   int       `json:"maxLength,omitempty"`
-	Min         *float64  `json:"min,omitempty"`
-	Max         *float64  `json:"max,omitempty"`
-	Values      []string  `json:"values,omitempty"`
-	Labels      []string  `json:"labels,omitempty"`
-	Pattern     string    `json:"pattern,omitempty"`
-	KeepSpaces  bool      `json:"keepSpaces,omitempty"`
-	Widget      string    `json:"widget,omitempty"`
-	pattern     *regexp.Regexp
-	description string
+	Name       string    `json:"name"`
+	Type       FieldType `json:"type"`
+	Label      string    `json:"label"`
+	Hint       string    `json:"hint,omitempty"`
+	Required   bool      `json:"required,omitempty"`
+	Default    any       `json:"default,omitempty"`
+	MaxLength  int       `json:"maxLength,omitempty"`
+	Min        *float64  `json:"min,omitempty"`
+	Max        *float64  `json:"max,omitempty"`
+	Values     []string  `json:"values,omitempty"`
+	Labels     []string  `json:"labels,omitempty"`
+	Pattern    string    `json:"pattern,omitempty"`
+	KeepSpaces bool      `json:"keepSpaces,omitempty"`
+	Widget     string    `json:"widget,omitempty"`
+	pattern    *regexp.Regexp
 }
 
 type Manifest struct {

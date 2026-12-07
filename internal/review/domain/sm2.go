@@ -31,6 +31,7 @@ func (SM2) Next(s State, grade Grade, now time.Time) State {
 	var interval int
 
 	switch grade {
+	case GradeAgain:
 	case GradeHard:
 		s.Ease = math.Max(MinEase, s.Ease-hardEasePenalty)
 
