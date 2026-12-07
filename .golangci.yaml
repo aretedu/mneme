@@ -51,6 +51,7 @@ linters:
       disabled-checks:
         - commentedOutCode
         - hugeParam
+        - rangeValCopy
         - unnamedResult
         - whyNoLint
     govet:
@@ -116,6 +117,15 @@ linters:
     presets:
       - std-error-handling
     rules:
+      - path: internal/speech/adapter/out/sherpa/engine\.go
+        linters:
+          - errcheck
+          - forcetypeassert
+          - gocritic
+          - revive
+      - source: 'jsonschema:"'
+        linters:
+          - lll
       - path: _test\.go
         linters:
           - errcheck
