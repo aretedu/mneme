@@ -66,10 +66,14 @@ tasks:
       - sqlc generate -f .sqlc.yaml
 
   lint:
-    desc: Check formatting and vet
+    desc: Run golangci-lint
     cmds:
-      - test -z "$(gofmt -l cmd internal)" || (gofmt -l cmd internal && exit 1)
-      - go vet ./...
+      - golangci-lint run ./...
+
+  lint:fix:
+    desc: Apply golangci-lint autofixes
+    cmds:
+      - golangci-lint run --fix ./...
 
   docker:
     desc: Build the image (context is the parent folder with kit, contracts and ai)
