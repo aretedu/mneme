@@ -28,7 +28,10 @@ func NewRepository(db Querier) *Repository {
 }
 
 func conversation(c dbgen.ConciergeConversation) domain.Conversation {
-	return domain.Conversation{ID: c.ID, UserID: c.UserID, Awaiting: domain.Awaiting(c.Awaiting), PendingText: c.PendingText, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
+	return domain.Conversation{
+		ID: c.ID, UserID: c.UserID, Awaiting: domain.Awaiting(c.Awaiting),
+		PendingText: c.PendingText, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+	}
 }
 
 func notFound(err error, what string) error {
@@ -39,7 +42,9 @@ func notFound(err error, what string) error {
 	return fmt.Errorf("%s: %w", what, err)
 }
 
-func (r *Repository) LatestConversation(ctx context.Context, userID uuid.UUID, since time.Time) (domain.Conversation, error) {
+func (r *Repository) LatestConversation(
+	ctx context.Context, userID uuid.UUID, since time.Time,
+) (domain.Conversation, error) {
 	c, err := r.queries.LatestConversation(ctx, dbgen.LatestConversationParams{UserID: userID, UpdatedAt: since})
 	if err != nil {
 		return domain.Conversation{}, notFound(err, "select latest conversation")
@@ -59,7 +64,8 @@ func (r *Repository) GetConversation(ctx context.Context, userID, id uuid.UUID) 
 
 func (r *Repository) InsertConversation(ctx context.Context, c domain.Conversation) error {
 	err := r.queries.InsertConversation(ctx, dbgen.InsertConversationParams{
-		ID: c.ID, UserID: c.UserID, Awaiting: string(c.Awaiting), PendingText: c.PendingText, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		ID: c.ID, UserID: c.UserID, Awaiting: string(c.Awaiting), PendingText: c.PendingText, CreatedAt: c.CreatedAt,
+		UpdatedAt: c.UpdatedAt,
 	})
 	if err != nil {
 		return fmt.Errorf("insert conversation: %w", err)
@@ -85,7 +91,8 @@ func (r *Repository) UpdateConversation(ctx context.Context, c domain.Conversati
 
 func (r *Repository) InsertMessage(ctx context.Context, m domain.Message) error {
 	err := r.queries.InsertMessage(ctx, dbgen.InsertMessageParams{
-		ID: m.ID, ConversationID: m.ConversationID, UserID: m.UserID, Role: string(m.Role), Text: m.Text, CreatedAt: m.CreatedAt,
+		ID: m.ID, ConversationID: m.ConversationID, UserID: m.UserID, Role: string(m.Role), Text: m.Text,
+		CreatedAt: m.CreatedAt,
 	})
 	if err != nil {
 		return fmt.Errorf("insert message: %w", err)
@@ -94,15 +101,23 @@ func (r *Repository) InsertMessage(ctx context.Context, m domain.Message) error 
 	return nil
 }
 
-func (r *Repository) RecentMessages(ctx context.Context, conversationID uuid.UUID, limit int) ([]domain.Message, error) {
-	rows, err := r.queries.RecentMessages(ctx, dbgen.RecentMessagesParams{ConversationID: conversationID, Limit: int32(limit)})
+func (r *Repository) RecentMessages(
+	ctx context.Context, conversationID uuid.UUID, limit int,
+) ([]domain.Message, error) {
+	rows, err := r.queries.RecentMessages(ctx, dbgen.RecentMessagesParams{
+		ConversationID: conversationID,
+		Limit:          int32(limit),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("select messages: %w", err)
 	}
 
 	out := make([]domain.Message, 0, len(rows))
 	for _, m := range rows {
-		out = append(out, domain.Message{ID: m.ID, ConversationID: m.ConversationID, UserID: m.UserID, Role: domain.Role(m.Role), Text: m.Text, CreatedAt: m.CreatedAt})
+		out = append(out, domain.Message{
+			ID: m.ID, ConversationID: m.ConversationID, UserID: m.UserID,
+			Role: domain.Role(m.Role), Text: m.Text, CreatedAt: m.CreatedAt,
+		})
 	}
 
 	return out, nil
@@ -141,9 +156,11 @@ func (r *Repository) InsertClassification(ctx context.Context, c domain.Classifi
 	}
 
 	err = r.queries.InsertClassification(ctx, dbgen.InsertClassificationParams{
-		MessageID: c.MessageID, UserID: c.UserID, Classifier: c.Scores.Classifier, Model: c.Scores.Model, Scores: scores,
-		Tone: string(c.Scores.Tone), AboutMneme: c.Scores.AboutMneme, HasTarget: c.Scores.HasTarget,
-		Route: string(c.Decision.Route), Clarify: string(c.Decision.Clarify), Uncertain: c.Decision.Uncertain, Reason: c.Decision.Reason,
+		MessageID: c.MessageID, UserID: c.UserID, Classifier: c.Scores.Classifier, Model: c.Scores.Model,
+		Scores: scores,
+		Tone:   string(c.Scores.Tone), AboutMneme: c.Scores.AboutMneme, HasTarget: c.Scores.HasTarget,
+		Route: string(c.Decision.Route), Clarify: string(c.Decision.Clarify), Uncertain: c.Decision.Uncertain,
+		Reason:    c.Decision.Reason,
 		LatencyMs: int32(c.Scores.Latency.Milliseconds()), CreatedAt: c.CreatedAt, Signals: signals,
 	})
 	if err != nil {
@@ -160,8 +177,9 @@ func (r *Repository) InsertReport(ctx context.Context, rep domain.Report) error 
 	}
 
 	err = r.queries.InsertReport(ctx, dbgen.InsertReportParams{
-		ID: rep.ID, UserID: rep.UserID, ConversationID: rep.ConversationID, Kind: string(rep.Kind), Status: string(rep.Status),
-		Title: rep.Title, Summary: rep.Summary, Context: info, CreatedAt: rep.CreatedAt, UpdatedAt: rep.UpdatedAt,
+		ID: rep.ID, UserID: rep.UserID, ConversationID: rep.ConversationID, Kind: string(rep.Kind),
+		Status: string(rep.Status),
+		Title:  rep.Title, Summary: rep.Summary, Context: info, CreatedAt: rep.CreatedAt, UpdatedAt: rep.UpdatedAt,
 	})
 	if err != nil {
 		return fmt.Errorf("insert report: %w", err)
@@ -179,8 +197,13 @@ func (r *Repository) ListReports(ctx context.Context, status domain.ReportStatus
 	return reports(rows)
 }
 
-func (r *Repository) UpdateReportStatus(ctx context.Context, id uuid.UUID, status domain.ReportStatus, at time.Time) error {
-	n, err := r.queries.UpdateReportStatus(ctx, dbgen.UpdateReportStatusParams{ID: id, Status: string(status), UpdatedAt: at})
+func (r *Repository) UpdateReportStatus(
+	ctx context.Context, id uuid.UUID, status domain.ReportStatus, at time.Time,
+) error {
+	n, err := r.queries.UpdateReportStatus(ctx, dbgen.UpdateReportStatusParams{
+		ID: id, Status: string(status),
+		UpdatedAt: at,
+	})
 	if err != nil {
 		return fmt.Errorf("update report: %w", err)
 	}
@@ -203,8 +226,9 @@ func (r *Repository) InsertPendingAction(ctx context.Context, a domain.PendingAc
 	}
 
 	err := r.queries.InsertPendingAction(ctx, dbgen.InsertPendingActionParams{
-		ID: a.ID, UserID: a.UserID, ConversationID: a.ConversationID, Kind: string(a.Kind), DeckID: a.DeckID, DeckName: a.DeckName,
-		CardIds: cardIDs, Questions: questions, ExpiresAt: a.ExpiresAt, CreatedAt: a.CreatedAt,
+		ID: a.ID, UserID: a.UserID, ConversationID: a.ConversationID, Kind: string(a.Kind), DeckID: a.DeckID,
+		DeckName: a.DeckName,
+		CardIds:  cardIDs, Questions: questions, ExpiresAt: a.ExpiresAt, CreatedAt: a.CreatedAt,
 	})
 	if err != nil {
 		return fmt.Errorf("insert pending action: %w", err)
@@ -222,16 +246,22 @@ func reports(rows []dbgen.ConciergeReport) ([]domain.Report, error) {
 		}
 
 		out = append(out, domain.Report{
-			ID: row.ID, UserID: row.UserID, ConversationID: row.ConversationID, Kind: domain.ReportKind(row.Kind), Status: domain.ReportStatus(row.Status),
-			Title: row.Title, Summary: row.Summary, Context: info, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+			ID: row.ID, UserID: row.UserID, ConversationID: row.ConversationID, Kind: domain.ReportKind(row.Kind),
+			Status: domain.ReportStatus(row.Status),
+			Title:  row.Title, Summary: row.Summary, Context: info, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		})
 	}
 
 	return out, nil
 }
 
-func (r *Repository) OpenReports(ctx context.Context, kind domain.ReportKind, since time.Time, limit int) ([]domain.Report, error) {
-	rows, err := r.queries.OpenReports(ctx, dbgen.OpenReportsParams{Kind: string(kind), CreatedAt: since, RowLimit: int32(limit)})
+func (r *Repository) OpenReports(
+	ctx context.Context, kind domain.ReportKind, since time.Time, limit int,
+) ([]domain.Report, error) {
+	rows, err := r.queries.OpenReports(ctx, dbgen.OpenReportsParams{
+		Kind: string(kind), CreatedAt: since,
+		RowLimit: int32(limit),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("select open reports: %w", err)
 	}
@@ -241,13 +271,19 @@ func (r *Repository) OpenReports(ctx context.Context, kind domain.ReportKind, si
 
 func pending(a dbgen.ConciergePendingAction) domain.PendingAction {
 	return domain.PendingAction{
-		ID: a.ID, UserID: a.UserID, ConversationID: a.ConversationID, Kind: domain.ActionKind(a.Kind), DeckID: a.DeckID, DeckName: a.DeckName,
-		CardIDs: a.CardIds, Questions: a.Questions, ExpiresAt: a.ExpiresAt, CreatedAt: a.CreatedAt,
+		ID: a.ID, UserID: a.UserID, ConversationID: a.ConversationID, Kind: domain.ActionKind(a.Kind), DeckID: a.DeckID,
+		DeckName: a.DeckName,
+		CardIDs:  a.CardIds, Questions: a.Questions, ExpiresAt: a.ExpiresAt, CreatedAt: a.CreatedAt,
 	}
 }
 
-func (r *Repository) LivePendingAction(ctx context.Context, userID, conversationID uuid.UUID, now time.Time) (domain.PendingAction, error) {
-	a, err := r.queries.LivePendingAction(ctx, dbgen.LivePendingActionParams{ConversationID: conversationID, UserID: userID, ExpiresAt: now})
+func (r *Repository) LivePendingAction(
+	ctx context.Context, userID, conversationID uuid.UUID, now time.Time,
+) (domain.PendingAction, error) {
+	a, err := r.queries.LivePendingAction(ctx, dbgen.LivePendingActionParams{
+		ConversationID: conversationID,
+		UserID:         userID, ExpiresAt: now,
+	})
 	if err != nil {
 		return domain.PendingAction{}, notFound(err, "select pending action")
 	}

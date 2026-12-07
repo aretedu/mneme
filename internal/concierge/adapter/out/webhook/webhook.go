@@ -32,7 +32,10 @@ type Notifier struct {
 var _ usecase.Notifier = (*Notifier)(nil)
 
 func New(url string, format Format, origin string, timeout time.Duration) *Notifier {
-	return &Notifier{url: url, format: format, origin: strings.TrimRight(origin, "/"), http: &http.Client{Timeout: timeout, Transport: otelhttp.NewTransport(http.DefaultTransport)}}
+	return &Notifier{
+		url: url, format: format, origin: strings.TrimRight(origin, "/"),
+		http: &http.Client{Timeout: timeout, Transport: otelhttp.NewTransport(http.DefaultTransport)},
+	}
 }
 
 var kinds = map[domain.ReportKind]string{
