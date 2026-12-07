@@ -1,6 +1,7 @@
 package agents_test
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -52,7 +53,7 @@ func setup(t *testing.T, rateLimit int) http.Handler {
 }
 
 func send(h http.Handler, method, target, body string, headers map[string]string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, target, strings.NewReader(body))
+	req := httptest.NewRequestWithContext(context.Background(), method, target, strings.NewReader(body))
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}

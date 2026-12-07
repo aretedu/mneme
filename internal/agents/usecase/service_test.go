@@ -59,17 +59,17 @@ func newFixture(t *testing.T) *fixture {
 	return f
 }
 
-func (f *fixture) client(t *testing.T) domain.Client {
+func (f *fixture) client(ctx context.Context, t *testing.T) domain.Client {
 	t.Helper()
-	client, err := f.svc.Register(context.Background(), "Claude", []string{"https://claude.ai/cb", "http://localhost:3000/callback"})
+	client, err := f.svc.Register(ctx, "Claude", []string{"https://claude.ai/cb", "http://localhost:3000/callback"})
 	require.NoError(t, err)
 
 	return client
 }
 
-func (f *fixture) authorize(t *testing.T, client domain.Client, scope string) string {
+func (f *fixture) authorize(ctx context.Context, t *testing.T, client domain.Client, scope string) string {
 	t.Helper()
-	id, err := f.svc.Authorize(context.Background(), usecase.AuthorizeParams{
+	id, err := f.svc.Authorize(ctx, usecase.AuthorizeParams{
 		ResponseType: "code", ClientID: client.ID, RedirectURI: "https://claude.ai/cb", State: "xyz",
 		CodeChallenge: challenge(verifier), CodeChallengeMethod: "S256", Scope: scope, Resource: issuer + "/mcp",
 	})
@@ -91,8 +91,8 @@ func codeFrom(t *testing.T, location string) string {
 func TestFullAuthorizationFlow(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	client := f.client(t)
-	id := f.authorize(t, client, "")
+	client := f.client(ctx, t)
+	id := f.authorize(ctx, t, client, "")
 
 	pending, err := f.svc.Pending(ctx, id)
 	require.NoError(t, err)
@@ -140,16 +140,16 @@ func TestFullAuthorizationFlow(t *testing.T) {
 func TestUserCanNarrowButNotWidenScope(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	client := f.client(t)
+	client := f.client(ctx, t)
 
-	readID := f.authorize(t, client, "decks:read")
+	readID := f.authorize(ctx, t, client, "decks:read")
 	location, err := f.svc.Decide(ctx, user, readID, true, domain.ScopeWrite)
 	require.NoError(t, err)
 	issued, err := f.svc.Exchange(ctx, usecase.TokenRequest{GrantType: "authorization_code", Code: codeFrom(t, location), RedirectURI: "https://claude.ai/cb", ClientID: client.ID, CodeVerifier: verifier})
 	require.NoError(t, err)
 	require.Equal(t, domain.ScopeRead, issued.Scope)
 
-	writeID := f.authorize(t, client, "decks:read decks:write")
+	writeID := f.authorize(ctx, t, client, "decks:read decks:write")
 	location, err = f.svc.Decide(ctx, user, writeID, true, domain.ScopeRead)
 	require.NoError(t, err)
 	issued, err = f.svc.Exchange(ctx, usecase.TokenRequest{GrantType: "authorization_code", Code: codeFrom(t, location), RedirectURI: "https://claude.ai/cb", ClientID: client.ID, CodeVerifier: verifier})
@@ -159,21 +159,23 @@ func TestUserCanNarrowButNotWidenScope(t *testing.T) {
 
 func TestDenyRedirectsWithError(t *testing.T) {
 	f := newFixture(t)
-	id := f.authorize(t, f.client(t), "")
+	ctx := context.Background()
+	id := f.authorize(ctx, t, f.client(ctx, t), "")
 
-	location, err := f.svc.Decide(context.Background(), user, id, false, domain.ScopeRead)
+	location, err := f.svc.Decide(ctx, user, id, false, domain.ScopeRead)
 
 	require.NoError(t, err)
 	u, _ := url.Parse(location)
 	require.Equal(t, "access_denied", u.Query().Get("error"))
 	require.Equal(t, "xyz", u.Query().Get("state"))
-	_, err = f.svc.Decide(context.Background(), user, id, true, domain.ScopeRead)
+	_, err = f.svc.Decide(ctx, user, id, true, domain.ScopeRead)
 	require.ErrorIs(t, err, domain.ErrNotFound)
 }
 
 func TestAuthorizeRejections(t *testing.T) {
 	f := newFixture(t)
-	client := f.client(t)
+	ctx := context.Background()
+	client := f.client(ctx, t)
 	base := usecase.AuthorizeParams{ResponseType: "code", ClientID: client.ID, RedirectURI: "https://claude.ai/cb", CodeChallenge: challenge(verifier), CodeChallengeMethod: "S256"}
 
 	for name, tc := range map[string]struct {
@@ -191,7 +193,7 @@ func TestAuthorizeRejections(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p := base
 			tc.mutate(&p)
-			_, err := f.svc.Authorize(context.Background(), p)
+			_, err := f.svc.Authorize(ctx, p)
 			require.ErrorContains(t, err, tc.code)
 			_, isRedirect := errors.AsType[*usecase.RedirectError](err)
 			require.Equal(t, tc.redirect, isRedirect)
@@ -221,8 +223,8 @@ func TestExchangeChecksCodeBinding(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
-			client := f.client(t)
-			location, err := f.svc.Decide(ctx, user, f.authorize(t, client, ""), true, domain.ScopeWrite)
+			client := f.client(ctx, t)
+			location, err := f.svc.Decide(ctx, user, f.authorize(ctx, t, client, ""), true, domain.ScopeWrite)
 			require.NoError(t, err)
 			f.now = f.now.Add(tc.after)
 

@@ -1,6 +1,7 @@
 package rest_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -37,9 +38,9 @@ func newMux(t *testing.T) (*http.ServeMux, *mocks.MockAccounts) {
 func do(mux http.Handler, method, body string, user bool) *httptest.ResponseRecorder {
 	var req *http.Request
 	if body == "" {
-		req = httptest.NewRequest(method, "/api/users/me", nil)
+		req = httptest.NewRequestWithContext(context.Background(), method, "/api/users/me", http.NoBody)
 	} else {
-		req = httptest.NewRequest(method, "/api/users/me", strings.NewReader(body))
+		req = httptest.NewRequestWithContext(context.Background(), method, "/api/users/me", strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 	}
 

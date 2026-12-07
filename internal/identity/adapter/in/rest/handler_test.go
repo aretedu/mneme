@@ -82,7 +82,7 @@ func withCookie(req *http.Request, value string) *http.Request {
 func TestLoginRedirectsToProvider(t *testing.T) {
 	f := &fakeSessions{}
 
-	rec := serve(t, f, httptest.NewRequest(http.MethodGet, "/auth/google/login?return_to=/decks", nil))
+	rec := serve(t, f, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/auth/google/login?return_to=/decks", http.NoBody))
 
 	require.Equal(t, http.StatusFound, rec.Code)
 	require.Equal(t, "https://accounts.example/auth?state=s", rec.Header().Get("Location"))
@@ -90,7 +90,7 @@ func TestLoginRedirectsToProvider(t *testing.T) {
 }
 
 func TestLoginFailureIsInternalError(t *testing.T) {
-	rec := serve(t, &fakeSessions{beginErr: errors.New("discovery down")}, httptest.NewRequest(http.MethodGet, "/auth/google/login", nil))
+	rec := serve(t, &fakeSessions{beginErr: errors.New("discovery down")}, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/auth/google/login", http.NoBody))
 
 	require.Equal(t, http.StatusInternalServerError, rec.Code)
 }
@@ -98,7 +98,7 @@ func TestLoginFailureIsInternalError(t *testing.T) {
 func TestCallbackSetsCookieAndReturns(t *testing.T) {
 	f := &fakeSessions{complete: usecase.Completed{Token: "tok", UserID: testUser, ExpiresAt: testExpires, ReturnTo: "/decks"}}
 
-	rec := serve(t, f, httptest.NewRequest(http.MethodGet, "/auth/google/callback?state=s&code=c", nil))
+	rec := serve(t, f, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/auth/google/callback?state=s&code=c", http.NoBody))
 
 	require.Equal(t, http.StatusFound, rec.Code)
 	require.Equal(t, "http://localhost:5173/decks", rec.Header().Get("Location"))
@@ -129,7 +129,7 @@ func TestCallbackFailuresRedirectWithReason(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := serve(t, &fakeSessions{completeErr: tt.err}, httptest.NewRequest(http.MethodGet, "/auth/google/callback"+tt.query, nil))
+			rec := serve(t, &fakeSessions{completeErr: tt.err}, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/auth/google/callback"+tt.query, http.NoBody))
 
 			require.Equal(t, http.StatusFound, rec.Code)
 			require.Equal(t, "http://localhost:5173/?auth_error="+tt.reason, rec.Header().Get("Location"))
@@ -141,7 +141,7 @@ func TestCallbackFailuresRedirectWithReason(t *testing.T) {
 func TestLogoutClearsCookie(t *testing.T) {
 	f := &fakeSessions{}
 
-	rec := serve(t, f, withCookie(httptest.NewRequest(http.MethodPost, "/auth/logout", nil), "tok"))
+	rec := serve(t, f, withCookie(httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/auth/logout", http.NoBody), "tok"))
 
 	require.Equal(t, http.StatusNoContent, rec.Code)
 	require.Equal(t, "tok", f.loggedOut)
@@ -152,7 +152,7 @@ func TestLogoutClearsCookie(t *testing.T) {
 
 func TestStatus(t *testing.T) {
 	t.Run("signed in refreshes cookie", func(t *testing.T) {
-		rec := serve(t, &fakeSessions{}, withCookie(httptest.NewRequest(http.MethodGet, "/auth/status", nil), "tok"))
+		rec := serve(t, &fakeSessions{}, withCookie(httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/auth/status", http.NoBody), "tok"))
 
 		require.Equal(t, http.StatusOK, rec.Code)
 		require.JSONEq(t, `{"authenticated":true,"userId":"`+testUser.String()+`","expiresAt":"2026-12-11T12:00:00Z"}`, rec.Body.String())
@@ -160,7 +160,7 @@ func TestStatus(t *testing.T) {
 	})
 
 	t.Run("anonymous", func(t *testing.T) {
-		rec := serve(t, &fakeSessions{}, httptest.NewRequest(http.MethodGet, "/auth/status", nil))
+		rec := serve(t, &fakeSessions{}, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/auth/status", http.NoBody))
 
 		require.Equal(t, http.StatusOK, rec.Code)
 		require.JSONEq(t, `{"authenticated":false}`, rec.Body.String())
@@ -168,7 +168,7 @@ func TestStatus(t *testing.T) {
 	})
 
 	t.Run("stale cookie is cleared", func(t *testing.T) {
-		rec := serve(t, &fakeSessions{authErr: domain.ErrUnauthenticated}, withCookie(httptest.NewRequest(http.MethodGet, "/auth/status", nil), "old"))
+		rec := serve(t, &fakeSessions{authErr: domain.ErrUnauthenticated}, withCookie(httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/auth/status", http.NoBody), "old"))
 
 		require.JSONEq(t, `{"authenticated":false}`, rec.Body.String())
 		require.Equal(t, -1, rec.Result().Cookies()[0].MaxAge)
@@ -177,7 +177,7 @@ func TestStatus(t *testing.T) {
 
 func TestSessionForwardAuth(t *testing.T) {
 	forwarded := func(method, origin string) *http.Request {
-		req := withCookie(httptest.NewRequest(http.MethodGet, "/auth/session", nil), "tok")
+		req := withCookie(httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/auth/session", http.NoBody), "tok")
 		req.Header.Set("X-Forwarded-Method", method)
 
 		if origin != "" {
@@ -195,7 +195,7 @@ func TestSessionForwardAuth(t *testing.T) {
 	})
 
 	t.Run("no session", func(t *testing.T) {
-		rec := serve(t, &fakeSessions{}, httptest.NewRequest(http.MethodGet, "/auth/session", nil))
+		rec := serve(t, &fakeSessions{}, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/auth/session", http.NoBody))
 
 		require.Equal(t, http.StatusUnauthorized, rec.Code)
 		require.Empty(t, rec.Header().Get("X-User-ID"))
