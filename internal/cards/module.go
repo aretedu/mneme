@@ -17,6 +17,7 @@ import (
 	"github.com/aretedu/mneme-cards/internal/cards/usecase"
 	"github.com/aretedu/mneme-cards/internal/content"
 	drivev1 "github.com/aretedu/mneme-contracts/gen/go/mneme/drive/v1"
+	"github.com/aretedu/mneme-kit/audit"
 )
 
 type Module struct {
@@ -45,6 +46,10 @@ func NewWith(
 	m.service, m.rest = service, rest.NewHandler(service, cfg)
 
 	return m, nil
+}
+
+func (m *Module) UseAudit(recorder audit.Recorder) {
+	m.service.UseAudit(recorder)
 }
 
 func (m *Module) Routes(mux *http.ServeMux) {

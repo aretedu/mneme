@@ -42,6 +42,8 @@ state belongs to a user; other users' data behaves as not found.
 | `MNEME_GRPC_ADDR` | `:9090` |
 | `MNEME_GRPC_SHUTDOWN_TIMEOUT` | `10s` |
 | `MNEME_AUTH_USER_ID_HEADER` | `X-User-ID` |
+| `MNEME_AUDIT_DATABASE_URL` | required; this service's own database |
+| `MNEME_AUDIT_RETENTION` / `_PURGE_EVERY` | `8760h` / `24h` |
 | `MNEME_DECKS_DATABASE_URL` | required |
 | `MNEME_DECKS_MAX_BODY_BYTES` | `65536` |
 | `MNEME_CARDS_DATABASE_URL` | required |
@@ -238,6 +240,13 @@ from, and reports the rest as `newTotal`.
 `mneme.cards.v1.UserDataService/DeleteUserData` (from mneme-contracts) deletes
 all decks of a user through the usual cascade (cards, review states, review log);
 mneme-users calls it when an account is deleted. Standard gRPC health service included.
+
+`mneme.cards.v1.AdminService` for the admin service: `GetLibrarySummary` (counts, reviews per day
+for 30 days, installed plugins), `ListFolders`, `ListUserDecks` (with card counts and algorithm),
+`GetDeckCards` (documents and review state), `ListReviewLog`, `UnpublishDeck` (back to private),
+`RemoveDeck`.
+
+Audit: user actions are recorded in `audit_events` of this service's database (shared migrations from `mneme-kit/audit`, applied by the infra `<service>-audit-migrate` job), served by `mneme.audit.v1.AuditService/ListEvents` and erased by `DeleteUserData`.
 
 ## observability
 

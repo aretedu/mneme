@@ -1300,6 +1300,86 @@ func (_c *MockRepository_ListByCards_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// Log provides a mock function for the type MockRepository
+func (_mock *MockRepository) Log(ctx context.Context, userID uuid.UUID, before time.Time, limit int) ([]domain.LogEntry, error) {
+	ret := _mock.Called(ctx, userID, before, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Log")
+	}
+
+	var r0 []domain.LogEntry
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, time.Time, int) ([]domain.LogEntry, error)); ok {
+		return returnFunc(ctx, userID, before, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, time.Time, int) []domain.LogEntry); ok {
+		r0 = returnFunc(ctx, userID, before, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.LogEntry)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, time.Time, int) error); ok {
+		r1 = returnFunc(ctx, userID, before, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_Log_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Log'
+type MockRepository_Log_Call struct {
+	*mock.Call
+}
+
+// Log is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - before time.Time
+//   - limit int
+func (_e *MockRepository_Expecter) Log(ctx any, userID any, before any, limit any) *MockRepository_Log_Call {
+	return &MockRepository_Log_Call{Call: _e.mock.On("Log", ctx, userID, before, limit)}
+}
+
+func (_c *MockRepository_Log_Call) Run(run func(ctx context.Context, userID uuid.UUID, before time.Time, limit int)) *MockRepository_Log_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_Log_Call) Return(logEntrys []domain.LogEntry, err error) *MockRepository_Log_Call {
+	_c.Call.Return(logEntrys, err)
+	return _c
+}
+
+func (_c *MockRepository_Log_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, before time.Time, limit int) ([]domain.LogEntry, error)) *MockRepository_Log_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Record provides a mock function for the type MockRepository
 func (_mock *MockRepository) Record(ctx context.Context, state domain.State, entry domain.LogEntry) error {
 	ret := _mock.Called(ctx, state, entry)
@@ -1584,6 +1664,78 @@ func (_c *MockRepository_Settings_Call) Return(settings domain.Settings, b bool,
 }
 
 func (_c *MockRepository_Settings_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (domain.Settings, bool, error)) *MockRepository_Settings_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Totals provides a mock function for the type MockRepository
+func (_mock *MockRepository) Totals(ctx context.Context, userID uuid.UUID) (int64, time.Time, error) {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Totals")
+	}
+
+	var r0 int64
+	var r1 time.Time
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (int64, time.Time, error)); ok {
+		return returnFunc(ctx, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) int64); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) time.Time); ok {
+		r1 = returnFunc(ctx, userID)
+	} else {
+		r1 = ret.Get(1).(time.Time)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, uuid.UUID) error); ok {
+		r2 = returnFunc(ctx, userID)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockRepository_Totals_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Totals'
+type MockRepository_Totals_Call struct {
+	*mock.Call
+}
+
+// Totals is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+func (_e *MockRepository_Expecter) Totals(ctx any, userID any) *MockRepository_Totals_Call {
+	return &MockRepository_Totals_Call{Call: _e.mock.On("Totals", ctx, userID)}
+}
+
+func (_c *MockRepository_Totals_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockRepository_Totals_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_Totals_Call) Return(n int64, time1 time.Time, err error) *MockRepository_Totals_Call {
+	_c.Call.Return(n, time1, err)
+	return _c
+}
+
+func (_c *MockRepository_Totals_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) (int64, time.Time, error)) *MockRepository_Totals_Call {
 	_c.Call.Return(run)
 	return _c
 }

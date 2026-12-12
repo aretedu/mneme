@@ -9,6 +9,7 @@ import (
 	"github.com/aretedu/mneme-cards/internal/review/adapter/in/rest"
 	"github.com/aretedu/mneme-cards/internal/review/adapter/out/postgres"
 	"github.com/aretedu/mneme-cards/internal/review/config"
+	"github.com/aretedu/mneme-cards/internal/review/domain"
 	"github.com/aretedu/mneme-cards/internal/review/usecase"
 )
 
@@ -37,6 +38,27 @@ func NewWith(cfg config.Config, repo usecase.Repository, cards usecase.Cards, cl
 
 func (m *Module) Routes(mux *http.ServeMux) {
 	m.rest.Routes(mux)
+}
+
+func (m *Module) Log(ctx context.Context, userID uuid.UUID, before time.Time, limit int) ([]domain.LogEntry, error) {
+	return m.service.Log(ctx, userID, before, limit)
+}
+
+func (m *Module) Summary(ctx context.Context, userID uuid.UUID) (usecase.Summary, error) {
+	return m.service.Summary(ctx, userID)
+}
+
+func (m *Module) States(ctx context.Context, userID, deckID uuid.UUID) ([]domain.State, error) {
+	return m.service.States(ctx, userID, &deckID)
+}
+
+func (m *Module) Algorithm(ctx context.Context, userID, deckID uuid.UUID) (string, error) {
+	settings, err := m.service.Settings(ctx, userID, deckID)
+	if err != nil {
+		return "", err
+	}
+
+	return string(settings.Effective), nil
 }
 
 func (m *Module) ForgetDeck(ctx context.Context, userID, deckID uuid.UUID) error {

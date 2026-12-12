@@ -12,6 +12,7 @@ import (
 	"github.com/aretedu/mneme-cards/internal/decks/config"
 	"github.com/aretedu/mneme-cards/internal/decks/domain"
 	"github.com/aretedu/mneme-cards/internal/decks/usecase"
+	"github.com/aretedu/mneme-kit/audit"
 )
 
 type Module struct {
@@ -31,6 +32,14 @@ func NewWith(cfg config.Config, repo usecase.Repository, clock usecase.Clock, se
 	service := usecase.NewService(repo, clock, secret)
 
 	return &Module{service: service, rest: rest.NewHandler(service, cfg)}, nil
+}
+
+func (m *Module) UseAudit(recorder audit.Recorder) {
+	m.service.UseAudit(recorder)
+}
+
+func (m *Module) Unpublish(ctx context.Context, userID, deckID uuid.UUID) (domain.Deck, error) {
+	return m.service.SetVisibility(ctx, userID, deckID, domain.Private)
 }
 
 func (m *Module) Routes(mux *http.ServeMux) {

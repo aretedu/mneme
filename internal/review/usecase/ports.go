@@ -106,6 +106,14 @@ type Repository interface {
 	Settings(ctx context.Context, userID, deckID uuid.UUID) (domain.Settings, bool, error)
 	SaveSettings(ctx context.Context, userID, deckID uuid.UUID, settings domain.Settings, at time.Time) error
 	DeleteSettings(ctx context.Context, userID, deckID uuid.UUID) error
+	Log(ctx context.Context, userID uuid.UUID, before time.Time, limit int) ([]domain.LogEntry, error)
+	Totals(ctx context.Context, userID uuid.UUID) (int64, time.Time, error)
+}
+
+type Summary struct {
+	Total        int64
+	LastReviewAt time.Time
+	Daily        []domain.DayStats
 }
 
 type Clock func() time.Time

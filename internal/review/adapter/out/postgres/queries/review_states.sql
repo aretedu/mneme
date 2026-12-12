@@ -63,3 +63,15 @@ WHERE user_id = $1
   AND (sqlc.narg(card_ids)::uuid[] IS NULL OR card_id = ANY(sqlc.narg(card_ids)::uuid[]))
 GROUP BY 1
 ORDER BY 1;
+
+-- name: ListReviewLog :many
+SELECT id, user_id, card_id, grade, was_new, previous_interval_days, interval_days, ease, reviewed_at, algorithm, stability, difficulty
+FROM review_log
+WHERE user_id = $1 AND reviewed_at < sqlc.arg(before)
+ORDER BY reviewed_at DESC, id DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: ReviewTotals :one
+SELECT count(*)::bigint AS total, COALESCE(max(reviewed_at), 'epoch'::timestamptz)::timestamptz AS last_reviewed_at
+FROM review_log
+WHERE user_id = $1;

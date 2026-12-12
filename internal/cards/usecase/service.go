@@ -14,6 +14,7 @@ import (
 
 	"github.com/aretedu/mneme-cards/internal/cards/domain"
 	"github.com/aretedu/mneme-cards/internal/content"
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
 
@@ -35,6 +36,7 @@ type Service struct {
 	images      ImageProcessor
 	clock       Clock
 	plugins     content.Plugins
+	audit       audit.Recorder
 	deleteHooks []DeleteHook
 }
 
@@ -43,7 +45,24 @@ var _ Cards = (*Service)(nil)
 func NewService(
 	repo Repository, decks Decks, files Files, images ImageProcessor, clock Clock, plugins content.Plugins,
 ) *Service {
-	return &Service{repo: repo, decks: decks, files: files, images: images, clock: clock, plugins: plugins}
+	return &Service{
+		repo: repo, decks: decks, files: files, images: images, clock: clock, plugins: plugins, audit: audit.Discard,
+	}
+}
+
+func (s *Service) UseAudit(recorder audit.Recorder) {
+	s.audit = recorder
+}
+
+func (s *Service) recordCard(ctx context.Context, userID uuid.UUID, kind string, cardID, deckID uuid.UUID) {
+	s.audit.Record(ctx, userID, kind, audit.Subject{Type: "card", ID: cardID.String()},
+		map[string]any{"deckId": deckID.String()})
+}
+
+func (s *Service) recordDeck(
+	ctx context.Context, userID uuid.UUID, kind string, deckID uuid.UUID, data map[string]any,
+) {
+	s.audit.Record(ctx, userID, kind, audit.Subject{Type: "deck", ID: deckID.String()}, data)
 }
 
 func (s *Service) build(
@@ -91,6 +110,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in CardInput) (d
 	}
 
 	cardsCreated.Add(ctx, 1)
+	s.recordCard(ctx, userID, "card_created", card.ID, card.DeckID)
 
 	return card, nil
 }
@@ -135,6 +155,8 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, in CardInput
 		return domain.Card{}, fmt.Errorf("update card %s: %w", id, err)
 	}
 
+	s.recordCard(ctx, userID, "card_updated", card.ID, card.DeckID)
+
 	return card, nil
 }
 
@@ -163,6 +185,7 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	s.dropFiles(ctx, userID, files)
 	cardsDeleted.Add(ctx, 1, metric.WithAttributes(attribute.Bool("mneme.with_deck", false)))
 	slog.InfoContext(ctx, "card deleted", "card_id", id.String())
+	s.audit.Record(ctx, userID, "card_deleted", audit.Subject{Type: "card", ID: id.String()}, nil)
 
 	return nil
 }
@@ -256,12 +279,14 @@ func (s *Service) SetImage(ctx context.Context, userID, cardID uuid.UUID, r io.R
 
 	imagesStored.Add(ctx, 1)
 	card.Image = &image
+	s.recordCard(ctx, userID, "card_image_set", card.ID, card.DeckID)
 
 	return card, nil
 }
 
 func (s *Service) RemoveImage(ctx context.Context, userID, cardID uuid.UUID) error {
-	if _, err := s.repo.Get(ctx, userID, cardID); err != nil {
+	card, err := s.repo.Get(ctx, userID, cardID)
+	if err != nil {
 		return fmt.Errorf("get card %s: %w", cardID, err)
 	}
 
@@ -271,6 +296,7 @@ func (s *Service) RemoveImage(ctx context.Context, userID, cardID uuid.UUID) err
 	}
 
 	s.dropFiles(ctx, userID, []uuid.UUID{image.FileID})
+	s.recordCard(ctx, userID, "card_image_removed", card.ID, card.DeckID)
 
 	return nil
 }
@@ -387,6 +413,7 @@ func (s *Service) CreateMany(ctx context.Context, userID, deckID uuid.UUID, item
 	}
 
 	cardsCreated.Add(ctx, int64(len(cards)))
+	s.recordDeck(ctx, userID, "cards_added", deckID, map[string]any{"count": len(cards)})
 
 	return len(cards), nil
 }
@@ -541,6 +568,9 @@ func (s *Service) ApplyDeck(ctx context.Context, userID, deckID uuid.UUID, chang
 	slog.InfoContext(ctx, "deck changes applied",
 		"deck_id", deckID.String(), "created", len(inserts), "updated", len(updates), "deleted", len(changes.Delete),
 		"images_dropped", len(files), "images_stored", len(change.Images))
+	s.recordDeck(ctx, userID, "deck_document_applied", deckID, map[string]any{
+		"created": len(inserts), "updated": len(updates), "deleted": len(changes.Delete),
+	})
 
 	return nil
 }

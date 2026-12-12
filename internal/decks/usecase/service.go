@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/aretedu/mneme-cards/internal/decks/domain"
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
 
@@ -40,13 +41,32 @@ type Service struct {
 	repo        Repository
 	clock       Clock
 	secret      Secrets
+	audit       audit.Recorder
 	deleteHooks []DeleteHook
 }
 
 var _ Decks = (*Service)(nil)
 
 func NewService(repo Repository, clock Clock, secret Secrets) *Service {
-	return &Service{repo: repo, clock: clock, secret: secret}
+	return &Service{repo: repo, clock: clock, secret: secret, audit: audit.Discard}
+}
+
+func (s *Service) UseAudit(recorder audit.Recorder) {
+	s.audit = recorder
+}
+
+func (s *Service) record(ctx context.Context, userID uuid.UUID, kind string, deck domain.Deck, data map[string]any) {
+	if data == nil {
+		data = map[string]any{}
+	}
+
+	data["name"] = deck.Name
+	s.audit.Record(ctx, userID, kind, audit.Subject{Type: "deck", ID: deck.ID.String()}, data)
+}
+
+func (s *Service) recordFolder(ctx context.Context, userID uuid.UUID, kind string, folder domain.Folder) {
+	s.audit.Record(ctx, userID, kind, audit.Subject{Type: "folder", ID: folder.ID.String()},
+		map[string]any{"name": folder.Name})
 }
 
 func (s *Service) OnDelete(hook DeleteHook) {
@@ -68,6 +88,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in DeckInput) (d
 	}
 
 	decksCreated.Add(ctx, 1)
+	s.record(ctx, userID, "deck_created", deck, nil)
 
 	return deck, nil
 }
@@ -104,6 +125,8 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, in DeckInput
 		return domain.Deck{}, fmt.Errorf("update deck %s: %w", id, err)
 	}
 
+	s.record(ctx, userID, "deck_updated", deck, nil)
+
 	return deck, nil
 }
 
@@ -111,7 +134,8 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) (err error) 
 	ctx, span := tracer.Start(ctx, "decks.Delete", trace.WithAttributes(attribute.String("mneme.deck_id", id.String())))
 	defer func() { telemetry.End(span, err) }()
 
-	if _, err := s.repo.Get(ctx, userID, id); err != nil {
+	deck, err := s.repo.Get(ctx, userID, id)
+	if err != nil {
 		return fmt.Errorf("get deck %s: %w", id, err)
 	}
 
@@ -127,6 +151,7 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) (err error) 
 
 	decksDeleted.Add(ctx, 1)
 	slog.InfoContext(ctx, "deck deleted", "deck_id", id.String())
+	s.record(ctx, userID, "deck_deleted", deck, nil)
 
 	return nil
 }
@@ -156,6 +181,7 @@ func (s *Service) SetVisibility(ctx context.Context, userID, id uuid.UUID, v dom
 
 	visibility.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.visibility", string(v))))
 	slog.InfoContext(ctx, "deck visibility changed", "deck_id", id.String(), "visibility", string(v))
+	s.record(ctx, userID, "deck_visibility_changed", deck, map[string]any{"visibility": string(v)})
 
 	return deck, nil
 }
@@ -173,6 +199,8 @@ func (s *Service) RotateShareLink(ctx context.Context, userID, id uuid.UUID) (do
 	if err := s.repo.Update(ctx, deck); err != nil {
 		return domain.Deck{}, fmt.Errorf("update deck %s: %w", id, err)
 	}
+
+	s.record(ctx, userID, "deck_share_link_rotated", deck, nil)
 
 	return deck, nil
 }
@@ -218,6 +246,8 @@ func (s *Service) CreateCopy(ctx context.Context, userID uuid.UUID, source domai
 		return domain.Deck{}, fmt.Errorf("insert deck copy: %w", err)
 	}
 
+	s.record(ctx, userID, "deck_copied", deck, map[string]any{"originDeckId": source.ID.String()})
+
 	return deck, nil
 }
 
@@ -249,7 +279,19 @@ func (s *Service) MoveDeck(ctx context.Context, userID, id uuid.UUID, folderID *
 		return domain.Deck{}, err
 	}
 
-	return s.repo.Get(ctx, userID, id)
+	deck, err := s.repo.Get(ctx, userID, id)
+	if err != nil {
+		return domain.Deck{}, err
+	}
+
+	folder := ""
+	if folderID != nil {
+		folder = folderID.String()
+	}
+
+	s.record(ctx, userID, "deck_moved", deck, map[string]any{"folderId": folder})
+
+	return deck, nil
 }
 
 func (s *Service) SetAILock(ctx context.Context, userID, id uuid.UUID, locked bool) (domain.Deck, error) {
@@ -259,7 +301,14 @@ func (s *Service) SetAILock(ctx context.Context, userID, id uuid.UUID, locked bo
 
 	slog.InfoContext(ctx, "deck ai lock changed", "deck_id", id.String(), "locked", locked)
 
-	return s.repo.Get(ctx, userID, id)
+	deck, err := s.repo.Get(ctx, userID, id)
+	if err != nil {
+		return domain.Deck{}, err
+	}
+
+	s.record(ctx, userID, "deck_ai_lock_changed", deck, map[string]any{"locked": locked})
+
+	return deck, nil
 }
 
 func (s *Service) ListFolders(ctx context.Context, userID uuid.UUID) ([]domain.Folder, error) {
@@ -291,6 +340,8 @@ func (s *Service) CreateFolder(
 		return domain.Folder{}, err
 	}
 
+	s.recordFolder(ctx, userID, "folder_created", folder)
+
 	return folder, nil
 }
 
@@ -320,11 +371,19 @@ func (s *Service) UpdateFolder(
 		return domain.Folder{}, err
 	}
 
+	s.recordFolder(ctx, userID, "folder_updated", folder)
+
 	return folder, nil
 }
 
 func (s *Service) DeleteFolder(ctx context.Context, userID, id uuid.UUID) error {
-	return s.repo.DeleteFolder(ctx, userID, id)
+	if err := s.repo.DeleteFolder(ctx, userID, id); err != nil {
+		return err
+	}
+
+	s.audit.Record(ctx, userID, "folder_deleted", audit.Subject{Type: "folder", ID: id.String()}, nil)
+
+	return nil
 }
 
 func (s *Service) DeleteUserFolders(ctx context.Context, userID uuid.UUID) (int, error) {

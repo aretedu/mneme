@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
@@ -22,6 +23,8 @@ import (
 	drivev1 "github.com/aretedu/mneme-contracts/gen/go/mneme/drive/v1"
 	usersv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/users/v1"
 	driveclient "github.com/aretedu/mneme-drive/client"
+	"github.com/aretedu/mneme-kit/audit"
+	"github.com/aretedu/mneme-kit/audit/auditgrpc"
 	"github.com/aretedu/mneme-kit/auth"
 	"github.com/aretedu/mneme-kit/fetch"
 	"github.com/aretedu/mneme-kit/grpcx"
@@ -91,6 +94,13 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		return service.App{}, err
 	}
 
+	auditPool, err := rt.Postgres(ctx, "audit", cfg.Audit.DatabaseURL)
+	if err != nil {
+		return service.App{}, err
+	}
+
+	events := audit.NewStore(auditPool, "cards")
+
 	driveConn, err := rt.Dial("drive", cfg.Drive.GRPCTarget)
 	if err != nil {
 		return service.App{}, err
@@ -150,6 +160,8 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		transferLimits,
 	)
 
+	decksModule.UseAudit(events)
+	cardsModule.UseAudit(events)
 	decksModule.OnDelete(cardsModule.DeleteByDeck)
 	decksModule.OnDelete(reviewModule.ForgetDeck)
 	cardsModule.OnDelete(reviewModule.Forget)
@@ -164,15 +176,24 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	reviewModule.Routes(mux)
 	registryModule.Routes(mux)
 	transferModule.Routes(mux)
-	srv := grpcx.NewServer()
-	cardsv1.RegisterUserDataServiceServer(srv, userData{decks: decksModule, cards: cardsModule, plugins: pluginsModule})
+	srv := grpcx.NewServer(grpc.ChainUnaryInterceptor(audit.UnaryActor), grpc.ChainStreamInterceptor(audit.StreamActor))
+	cardsv1.RegisterUserDataServiceServer(srv, userData{
+		decks: decksModule, cards: cardsModule, plugins: pluginsModule, events: events,
+	})
+	cardsv1.RegisterAdminServiceServer(srv, adminServer{
+		decks: decksModule, cards: cardsModule, review: reviewModule, plugins: pluginsModule,
+	})
+	auditgrpc.Register(srv, events)
 	cardsModule.RegisterGRPC(srv)
 	cardsv1.RegisterAgentServiceServer(srv, agentServer{
 		decks: decksModule, cards: cardsModule, transfer: transferModule,
 	})
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 
-	return service.App{HTTP: Handler(*cfg, mux), GRPC: srv, GRPCConfig: cfg.GRPC}, nil
+	return service.App{
+		HTTP: Handler(*cfg, mux), GRPC: srv, GRPCConfig: cfg.GRPC,
+		Workers: []func(context.Context) error{events.Janitor(cfg.Audit.Retention, cfg.Audit.PurgeEvery)},
+	}, nil
 }
 
 func Handler(cfg Config, routes *http.ServeMux) http.Handler {

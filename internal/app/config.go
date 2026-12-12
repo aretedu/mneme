@@ -7,6 +7,7 @@ import (
 	decksconfig "github.com/aretedu/mneme-cards/internal/decks/config"
 	pluginsconfig "github.com/aretedu/mneme-cards/internal/plugins/config"
 	reviewconfig "github.com/aretedu/mneme-cards/internal/review/config"
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/service"
 )
@@ -29,6 +30,7 @@ type Config struct {
 	Decks   decksconfig.Config   `envPrefix:"DECKS_"`
 	Plugins pluginsconfig.Config `envPrefix:"PLUGINS_"`
 	Review  reviewconfig.Config  `envPrefix:"REVIEW_"`
+	Audit   audit.Config         `envPrefix:"AUDIT_"`
 }
 
 func LoadConfig(environment map[string]string) (Config, error) {
@@ -45,5 +47,6 @@ func (c Config) Validate() error {
 		c.Decks.Validate(),
 		c.Plugins.Validate(),
 		c.Review.Validate(),
+		c.Audit.Validate(),
 	)
 }

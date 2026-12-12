@@ -198,6 +198,53 @@ func (q *Queries) InsertReviewLog(ctx context.Context, arg InsertReviewLogParams
 	return err
 }
 
+const listReviewLog = `-- name: ListReviewLog :many
+SELECT id, user_id, card_id, grade, was_new, previous_interval_days, interval_days, ease, reviewed_at, algorithm, stability, difficulty
+FROM review_log
+WHERE user_id = $1 AND reviewed_at < $2
+ORDER BY reviewed_at DESC, id DESC
+LIMIT $3
+`
+
+type ListReviewLogParams struct {
+	UserID   uuid.UUID
+	Before   time.Time
+	RowLimit int32
+}
+
+func (q *Queries) ListReviewLog(ctx context.Context, arg ListReviewLogParams) ([]ReviewLog, error) {
+	rows, err := q.db.Query(ctx, listReviewLog, arg.UserID, arg.Before, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReviewLog{}
+	for rows.Next() {
+		var i ReviewLog
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.CardID,
+			&i.Grade,
+			&i.WasNew,
+			&i.PreviousIntervalDays,
+			&i.IntervalDays,
+			&i.Ease,
+			&i.ReviewedAt,
+			&i.Algorithm,
+			&i.Stability,
+			&i.Difficulty,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReviewStatesByCards = `-- name: ListReviewStatesByCards :many
 SELECT user_id, card_id, ease, interval_days, repetitions, lapses, due_at, reviewed_at, stability, difficulty, streak, reviews, retired_at
 FROM review_states
@@ -260,6 +307,24 @@ func (q *Queries) RestoreReviewState(ctx context.Context, arg RestoreReviewState
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const reviewTotals = `-- name: ReviewTotals :one
+SELECT count(*)::bigint AS total, COALESCE(max(reviewed_at), 'epoch'::timestamptz)::timestamptz AS last_reviewed_at
+FROM review_log
+WHERE user_id = $1
+`
+
+type ReviewTotalsRow struct {
+	Total          int64
+	LastReviewedAt time.Time
+}
+
+func (q *Queries) ReviewTotals(ctx context.Context, userID uuid.UUID) (ReviewTotalsRow, error) {
+	row := q.db.QueryRow(ctx, reviewTotals, userID)
+	var i ReviewTotalsRow
+	err := row.Scan(&i.Total, &i.LastReviewedAt)
+	return i, err
 }
 
 const upsertReviewState = `-- name: UpsertReviewState :exec

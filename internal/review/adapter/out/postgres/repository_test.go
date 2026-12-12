@@ -286,3 +286,33 @@ func TestRepositorySettings(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, ok)
 }
+
+func TestRepositoryLogAndTotals(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	user := uuid.NewV7()
+
+	total, last, err := repo.Totals(ctx, user)
+	require.NoError(t, err)
+	require.Zero(t, total)
+	require.True(t, last.IsZero())
+
+	card := uuid.NewV7()
+	at(t, repo, card, []domain.Grade{domain.GradeGood, domain.GradeAgain}, base, base.Add(time.Hour))
+
+	total, last, err = repo.Totals(ctx, owner)
+	require.NoError(t, err)
+	require.EqualValues(t, 2, total)
+	require.Equal(t, base.Add(time.Hour), last)
+
+	entries, err := repo.Log(ctx, owner, base.Add(2*time.Hour), 10)
+	require.NoError(t, err)
+	require.Len(t, entries, 2)
+	require.Equal(t, domain.GradeAgain, entries[0].Grade)
+	require.Equal(t, card, entries[0].CardID)
+
+	older, err := repo.Log(ctx, owner, entries[0].ReviewedAt, 10)
+	require.NoError(t, err)
+	require.Len(t, older, 1)
+	require.Equal(t, domain.GradeGood, older[0].Grade)
+}

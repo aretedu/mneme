@@ -31,6 +31,7 @@ func TestNewReportsDatabaseConnectionError(t *testing.T) {
 		"MNEME_DECKS_DATABASE_URL":   "postgres://%zz",
 		"MNEME_PLUGINS_DATABASE_URL": "postgres://%zz",
 		"MNEME_REVIEW_DATABASE_URL":  "postgres://%zz",
+		"MNEME_AUDIT_DATABASE_URL":   "postgres://%zz",
 		"MNEME_DRIVE_GRPC_TARGET":    "drive:9090",
 		"MNEME_USERS_GRPC_TARGET":    "users:9090",
 	})
@@ -48,6 +49,7 @@ func TestHandlerAppliesMiddleware(t *testing.T) {
 		"MNEME_DECKS_DATABASE_URL":   "postgres://localhost/mneme",
 		"MNEME_PLUGINS_DATABASE_URL": "postgres://localhost/mneme",
 		"MNEME_REVIEW_DATABASE_URL":  "postgres://localhost/mneme",
+		"MNEME_AUDIT_DATABASE_URL":   "postgres://localhost/mneme",
 		"MNEME_DRIVE_GRPC_TARGET":    "drive:9090",
 		"MNEME_USERS_GRPC_TARGET":    "users:9090",
 	})
@@ -107,6 +109,7 @@ func TestHandlerAccessLogNamesRouteAndUser(t *testing.T) {
 		"MNEME_DECKS_DATABASE_URL":   "postgres://localhost/mneme",
 		"MNEME_PLUGINS_DATABASE_URL": "postgres://localhost/mneme",
 		"MNEME_REVIEW_DATABASE_URL":  "postgres://localhost/mneme",
+		"MNEME_AUDIT_DATABASE_URL":   "postgres://localhost/mneme",
 		"MNEME_DRIVE_GRPC_TARGET":    "drive:9090",
 		"MNEME_USERS_GRPC_TARGET":    "users:9090",
 	})

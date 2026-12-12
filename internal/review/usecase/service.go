@@ -397,3 +397,37 @@ func (s *Service) Forget(ctx context.Context, userID uuid.UUID, cardIDs []uuid.U
 
 	return nil
 }
+
+const (
+	maxLogLimit = 500
+	summaryDays = 30
+	hoursPerDay = 24
+)
+
+func (s *Service) Log(ctx context.Context, userID uuid.UUID, before time.Time, limit int) ([]domain.LogEntry, error) {
+	if before.IsZero() {
+		before = s.now().Add(time.Hour)
+	}
+
+	if limit <= 0 || limit > maxLogLimit {
+		limit = maxLogLimit
+	}
+
+	return s.repo.Log(ctx, userID, before, limit)
+}
+
+func (s *Service) Summary(ctx context.Context, userID uuid.UUID) (Summary, error) {
+	total, last, err := s.repo.Totals(ctx, userID)
+	if err != nil {
+		return Summary{}, err
+	}
+
+	since := s.now().Add(-summaryDays * hoursPerDay * time.Hour)
+
+	daily, err := s.repo.Daily(ctx, userID, nil, since, time.UTC)
+	if err != nil {
+		return Summary{}, err
+	}
+
+	return Summary{Total: total, LastReviewAt: last, Daily: daily}, nil
+}

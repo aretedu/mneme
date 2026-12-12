@@ -12,6 +12,7 @@ import (
 	decksconfig "github.com/aretedu/mneme-cards/internal/decks/config"
 	pluginsconfig "github.com/aretedu/mneme-cards/internal/plugins/config"
 	reviewconfig "github.com/aretedu/mneme-cards/internal/review/config"
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/service"
 	"github.com/aretedu/mneme-kit/telemetry"
@@ -25,6 +26,7 @@ func environment(overrides map[string]string) map[string]string {
 		"MNEME_DECKS_DATABASE_URL":   databaseURL,
 		"MNEME_PLUGINS_DATABASE_URL": databaseURL,
 		"MNEME_REVIEW_DATABASE_URL":  databaseURL,
+		"MNEME_AUDIT_DATABASE_URL":   databaseURL,
 		"MNEME_DRIVE_GRPC_TARGET":    "drive:9090",
 		"MNEME_USERS_GRPC_TARGET":    "users:9090",
 	}
@@ -51,7 +53,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 				ShutdownTimeout:   10 * time.Second,
 				MaxHeaderBytes:    16384,
 			},
-			Auth: service.Auth{UserIDHeader: "X-User-ID"},
+			Auth: service.Auth{UserIDHeader: "X-User-ID", RoleHeader: "X-User-Role"},
 			Telemetry: telemetry.Config{
 				ServiceName:      "mneme-cards",
 				Environment:      "local",
@@ -66,6 +68,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 		Decks:   decksconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL},
 		Plugins: pluginsconfig.Config{DatabaseURL: databaseURL},
 		Review:  reviewconfig.Config{MaxBodyBytes: 65536, DatabaseURL: databaseURL, NewCardsPerDay: 20, Algorithm: "fsrs", Retention: 0.9},
+		Audit:   audit.Config{DatabaseURL: databaseURL, Retention: 8760 * time.Hour, PurgeEvery: 24 * time.Hour},
 	}, cfg)
 }
 
@@ -107,7 +110,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 				ShutdownTimeout:   5 * time.Second,
 				MaxHeaderBytes:    4096,
 			},
-			Auth: service.Auth{UserIDHeader: "X-Gateway-User"},
+			Auth: service.Auth{UserIDHeader: "X-Gateway-User", RoleHeader: "X-User-Role"},
 			Telemetry: telemetry.Config{
 				ServiceName:      "mneme-test",
 				Environment:      "ci",
@@ -125,6 +128,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 		Decks:   decksconfig.Config{MaxBodyBytes: 1024, DatabaseURL: databaseURL},
 		Plugins: pluginsconfig.Config{DatabaseURL: databaseURL},
 		Review:  reviewconfig.Config{MaxBodyBytes: 512, DatabaseURL: databaseURL, NewCardsPerDay: 5, Algorithm: "fsrs", Retention: 0.9},
+		Audit:   audit.Config{DatabaseURL: databaseURL, Retention: 8760 * time.Hour, PurgeEvery: 24 * time.Hour},
 	}, cfg)
 }
 

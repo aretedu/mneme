@@ -219,6 +219,50 @@ func (r *Repository) Daily(
 	return days, nil
 }
 
+func (r *Repository) Log(
+	ctx context.Context, userID uuid.UUID, before time.Time, limit int,
+) ([]domain.LogEntry, error) {
+	rows, err := r.queries.ListReviewLog(ctx, dbgen.ListReviewLogParams{
+		UserID: userID, Before: before, RowLimit: int32(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("select review log: %w", err)
+	}
+
+	entries := make([]domain.LogEntry, 0, len(rows))
+	for _, row := range rows {
+		entries = append(entries, domain.LogEntry{
+			ID:                   row.ID,
+			UserID:               row.UserID,
+			CardID:               row.CardID,
+			Grade:                domain.Grade(row.Grade),
+			WasNew:               row.WasNew,
+			PreviousIntervalDays: int(row.PreviousIntervalDays),
+			IntervalDays:         int(row.IntervalDays),
+			Ease:                 row.Ease,
+			Algorithm:            domain.Algorithm(row.Algorithm),
+			Stability:            row.Stability,
+			Difficulty:           row.Difficulty,
+			ReviewedAt:           row.ReviewedAt.UTC(),
+		})
+	}
+
+	return entries, nil
+}
+
+func (r *Repository) Totals(ctx context.Context, userID uuid.UUID) (int64, time.Time, error) {
+	row, err := r.queries.ReviewTotals(ctx, userID)
+	if err != nil {
+		return 0, time.Time{}, fmt.Errorf("select review totals: %w", err)
+	}
+
+	if row.Total == 0 {
+		return 0, time.Time{}, nil
+	}
+
+	return row.Total, row.LastReviewedAt.UTC(), nil
+}
+
 func (r *Repository) inTx(ctx context.Context, fn func(q *dbgen.Queries) error) error {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {

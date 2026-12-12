@@ -23,12 +23,17 @@ type pluginForgetter interface {
 	DeleteUser(ctx context.Context, userID uuid.UUID) error
 }
 
+type eventEraser interface {
+	DeleteUser(ctx context.Context, userID uuid.UUID) (int64, error)
+}
+
 type userData struct {
 	cardsv1.UnimplementedUserDataServiceServer
 
 	decks   deckRemover
 	cards   cardCounter
 	plugins pluginForgetter
+	events  eventEraser
 }
 
 func (u userData) DeleteUserData(
@@ -51,6 +56,12 @@ func (u userData) DeleteUserData(
 
 	if u.plugins != nil {
 		if err := u.plugins.DeleteUser(ctx, userID); err != nil {
+			return nil, err
+		}
+	}
+
+	if u.events != nil {
+		if _, err := u.events.DeleteUser(ctx, userID); err != nil {
 			return nil, err
 		}
 	}
