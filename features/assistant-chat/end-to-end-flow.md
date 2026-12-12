@@ -80,7 +80,7 @@
 
 ## A report
 
-1. A developer (listed in `MNEME_CONCIERGE_DEVELOPER_IDS`) opens `/reports`
+1. An admin (role `admin` in users, sent by the gateway as `X-User-Role`) opens `/reports`
    from the webhook link or the link under the chat.
 2. `GET /api/assistant/reports?status=new`; marking it seen, fixed or
    won't-fix is `PATCH /api/assistant/reports/{id}`.

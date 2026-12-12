@@ -47,7 +47,7 @@
 | `GET /api/assistant/chat` | 200 |
 | `POST /api/assistant/chat` | 200, 422 invalid, 429 AI budget used, 503 off or busy |
 | `POST /api/assistant/chat/actions/{id}` | 200, 404 unknown or not yours |
-| `GET /api/assistant/reports` | 200, 404 for non-developers |
+| `GET /api/assistant/reports` | 200, 404 for non-admins |
 | `PATCH /api/assistant/reports/{id}` | 204, 404, 422 |
 | gRPC `UserDataService/DeleteUserData` | OK, InvalidArgument |
 

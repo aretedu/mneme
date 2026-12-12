@@ -13,13 +13,13 @@
     with «зупинити» (`api.chat.stream`, `lib/sse.ts`), «відкрити «набір»»
     links under replies, suggestion chips under the last reply
     (a click sends the text), «нова розмова», the privacy note and, for
-    developers, a link to reports;
+    admins, a link to reports;
   - `ChatDock` is the round button above the font picker; hidden when the
     chat is off and on `/assistant`;
   - `AssistantPage` hosts the full-page chat.
 - `components/ReportsPage.tsx`: filter by status, report cards with context
   (page, tone, scores, failed calls, tool errors, the last messages, user
-  agent, version), status buttons; a non-developer gets a 404 and sees «лише
+  agent, version), status buttons; a non-admin gets a 404 and sees «лише
   розробникам».
 - `lib/api.ts`: `chat.status/history/send/decide/recentFailures`,
   `reports.list/setStatus`; `createApi` keeps the last five failed calls

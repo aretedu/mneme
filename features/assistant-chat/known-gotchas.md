@@ -45,7 +45,8 @@
   starts using that code for anything else, the chat will call it a lock.
 - Pending deletions are checked against the deck when prepared, not when
   confirmed; cards the user removed in between are skipped by cards.
-- The developer list is an env allowlist; there is no admin role yet.
+- Reports are for admins: the `admin` role from users (`X-User-Role`), granted only by
+  `task admin:grant` in infra.
 - Account deletion now waits for the assistant; if it is down, the deletion
   fails and the user can retry.
 - The concierge API is camelCase like the rest of mneme; older notes in the
