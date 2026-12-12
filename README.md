@@ -16,7 +16,7 @@ does not pull the rest of drive into a build.
 
 ## module `files`
 
-- a file belongs to one owner and one service (`cards` now, `audio` later),
+- a file belongs to one owner and one service (`cards` today),
   has a label for the library, a content type from an allowlist of images and
   audio (nothing that can run script: no HTML, SVG, XML) and an exact size
 - quota: `quotas.used_bytes` is reserved in the same transaction as the file
