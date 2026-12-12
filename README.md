@@ -19,10 +19,11 @@ model clients from [mneme-ai](../ai); the stack runs from
   tools. Tools call cards over gRPC (`mneme.cards.v1.AgentService`), which
   refuses every change to a deck its owner locked against AI.
 - `concierge` — the assistant chat (see below). Stores conversations, the
-  classification of every message, reports for developers and pending
+  classification of every message, reports for admins and pending
   confirmations in its own `assistant` database.
 - `usage` — one daily AI budget per person for `concierge` (see below). Stores what each person spent per UTC day in the
-  `ai_usage` table of the `assistant` database.
+  `ai_usage` table and every model call (time, model, feature `chat` or `jev`, input and output
+  tokens, cost) in `ai_calls`, both in the `assistant` database.
 - `deckops` — deck operations shared by `tools` and `concierge`: one retry on
   a stale version, the AI lock as a refusal, plans for document changes. It is
   a plain package, so the modules still never import each other.
@@ -39,13 +40,18 @@ model clients from [mneme-ai](../ai); the stack runs from
 | `GET /api/assistant/chat` | via gateway | the current conversation `{"conversationId","messages":[{"id","role","text","createdAt"}]}` |
 | `POST /api/assistant/chat` | via gateway | `{"conversationId","new","text","page":{"route","deckId"},"clientErrors":[…],"appVersion"}` → `{"conversationId","reply","route","clarify","pending","reported","suggestions","decks"}`; `ask` is `guess` (default), `brief` or `detailed`; with `Accept: text/event-stream` the answer streams `progress` events (`{"stage","text"}`), then one `reply` or `error` event (`{"status","message"}`), with a ping every 15 s; closing the connection stops the run; the `X-Timezone` header picks morning, evening and night greetings; 422 invalid, 429 the day's AI budget is used, 503 off or busy |
 | `POST /api/assistant/chat/actions/{id}` | via gateway | `{"approve":true\|false}` confirms or cancels a pending deletion |
-| `GET /api/assistant/reports?status=` | developers | reports, newest first; 404 for everyone else |
-| `PATCH /api/assistant/reports/{id}` | developers | `{"status":"seen"\|"fixed"\|"wontfix"}` |
+| `GET /api/assistant/reports?status=` | admins | reports, newest first; 404 for everyone else |
+| `PATCH /api/assistant/reports/{id}` | admins | `{"status":"seen"\|"fixed"\|"wontfix"}` |
 | `GET /healthz` | internal | liveness |
 
 gRPC on `MNEME_GRPC_ADDR`: `mneme.assistant.v1.UserDataService/DeleteUserData`
-removes a user's conversations, classifications, reports and pending actions;
-mneme-users calls it when an account is deleted.
+removes a user's conversations, classifications, reports, pending actions, AI
+usage, AI calls and audit events; mneme-users calls it when an account is deleted.
+`mneme.assistant.v1.AdminService` serves the admin service: `GetAiUsage` (days, today, limit,
+tokens over 30 days), `ListAiCalls`, `ListConversations`, `ListChatMessages` (with the route of
+each user message), `ListReports`, `ResetAiBudget`. User actions (`chat_message`,
+`report_filed`, `action_executed`, `mcp_tool_called`, `ai_budget_reset`) are recorded in
+`audit_events` (`mneme-kit/audit`) and served by `mneme.audit.v1.AuditService/ListEvents`.
 
 ## mcp tools
 
@@ -149,7 +155,7 @@ cleared for.
 6. Reports keep the route scores, tone, severity, page, recent failed API
    calls of the web app, the user agent, app version and the last messages.
    Jev links a report to an open one about the same problem (`duplicateOf`,
-   no webhook). Developers (`MNEME_CONCIERGE_DEVELOPER_IDS`) see them on the
+   no webhook). Admins (role `admin` from users, header `X-User-Role`) see them on the
    «Звернення» page, sorted by date or severity; an optional webhook posts
    only the kind and a link, never the user's text.
 
@@ -192,7 +198,10 @@ keeps the report.
 | `MNEME_HTTP_WRITE_TIMEOUT` | `120s` |
 | `MNEME_PUBLIC_ORIGIN` | required, used in the guide for the MCP URL |
 | `MNEME_CARDS_GRPC_TARGET` / `_TIMEOUT` | required / `30s` |
-| `MNEME_AUTH_USER_ID_HEADER` / `_SCOPE_HEADER` | `X-User-ID` / `X-Agent-Scope` |
+| `MNEME_AUTH_USER_ID_HEADER` / `_ROLE_HEADER` | `X-User-ID` / `X-User-Role` |
+| `MNEME_AUTH_SCOPE_HEADER` / `MNEME_AUTH_TOKEN_HEADER` | `X-Agent-Scope` / `X-Agent-Token` (the token id names MCP calls in audit events) |
+| `MNEME_AUDIT_DATABASE_URL` | required; this service's own database |
+| `MNEME_AUDIT_RETENTION` / `_PURGE_EVERY` | `8760h` / `24h` |
 | `MNEME_GRPC_ADDR` | `:9090` |
 | `MNEME_CONCIERGE_DATABASE_URL` | required |
 | `MNEME_CONCIERGE_JEV_API_KEY` | empty: chat off |
@@ -213,10 +222,9 @@ keeps the report.
 | `MNEME_USAGE_PRICES` | `claude-haiku-5-5=0.10/0.50,claude-sonnet-5-5=2/10,jev=0.042/0`: input/output dollars per million tokens; a name also matches longer model names that start with it (`jev` → `jev-1.14.0`) |
 | `MNEME_USAGE_UNKNOWN_PRICE` | `2/10`: charged for a model missing from the list, with a warning in the log |
 | `MNEME_USAGE_DAILY_MICROS` | `10000` ($0.01): the budget when billing is unreachable; normally the plan's `ai_daily_micros` |
-| `MNEME_USAGE_KEEP` / `_CLEANUP_EVERY` | `840h` / `1h` |
+| `MNEME_USAGE_KEEP` / `_KEEP_CALLS` / `_CLEANUP_EVERY` | `840h` / `2160h` (at least `24h`) / `1h` |
 | `MNEME_BILLING_GRPC_TARGET` / `MNEME_BILLING_TIMEOUT` | required / `10s` |
 | `MNEME_CONCIERGE_CONVERSATION_TTL` / `_ACTION_TTL` / `_RETENTION` / `_CLEANUP_EVERY` | `24h` / `10m` / `2160h` / `1h` |
-| `MNEME_CONCIERGE_DEVELOPER_IDS` | comma-separated user ids that see reports |
 | `MNEME_CONCIERGE_WEBHOOK_URL` / `_WEBHOOK_FORMAT` / `_WEBHOOK_TIMEOUT` | empty / `text` or `slack` / `5s` |
 | `MNEME_LOG_*`, `MNEME_HTTP_*`, `MNEME_TELEMETRY_*` | as in mneme-cards (service name `mneme-assistant`) |
 

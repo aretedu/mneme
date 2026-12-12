@@ -27,6 +27,11 @@ type Repository interface {
 	OpenReports(ctx context.Context, kind domain.ReportKind, since time.Time, limit int) ([]domain.Report, error)
 	DeleteUserData(ctx context.Context, userID uuid.UUID) (int, error)
 	DeleteConversationsBefore(ctx context.Context, before time.Time) (int, error)
+	UserConversations(ctx context.Context, userID uuid.UUID, limit int) ([]domain.ConversationSummary, error)
+	UserMessages(
+		ctx context.Context, userID uuid.UUID, conversationID *uuid.UUID, before time.Time, limit int,
+	) ([]domain.LoggedMessage, error)
+	UserReports(ctx context.Context, userID uuid.UUID, limit int) ([]domain.Report, error)
 }
 
 type Turn struct {

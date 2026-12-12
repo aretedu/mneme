@@ -140,6 +140,19 @@ type Message struct {
 	CreatedAt      time.Time
 }
 
+type ConversationSummary struct {
+	ID        uuid.UUID
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	Messages  int
+}
+
+type LoggedMessage struct {
+	Message
+
+	Route Route
+}
+
 type Classification struct {
 	MessageID uuid.UUID
 	UserID    uuid.UUID

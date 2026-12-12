@@ -18,6 +18,11 @@ type userData struct {
 
 	concierge *concierge.Module
 	usage     *usage.Module
+	events    eventEraser
+}
+
+type eventEraser interface {
+	DeleteUser(ctx context.Context, userID uuid.UUID) (int64, error)
 }
 
 func (u userData) DeleteUserData(
@@ -39,6 +44,16 @@ func (u userData) DeleteUserData(
 	}
 
 	n += spent
+
+	if u.events != nil {
+		erased, err := u.events.DeleteUser(ctx, owner)
+		if err != nil {
+			return nil, err
+		}
+
+		n += int(erased)
+	}
+
 	slog.InfoContext(ctx, "user assistant data deleted", "user_id", owner.String(), "records", n)
 
 	return &assistantv1.DeleteUserDataResponse{Records: int64(n)}, nil

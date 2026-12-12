@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/aretedu/mneme-assistant/internal/deckops"
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
 
@@ -27,6 +28,8 @@ type Options struct {
 	Version      string
 	UserHeader   string
 	ScopeHeader  string
+	TokenHeader  string
+	Audit        audit.Recorder
 	Instructions string
 	Skill        string
 	Schema       string
@@ -42,6 +45,10 @@ type Module struct {
 }
 
 func New(cards Cards, opts Options) *Module {
+	if opts.Audit == nil {
+		opts.Audit = audit.Discard
+	}
+
 	m := &Module{ops: deckops.New(cards), opts: opts}
 	m.read = m.server(false)
 	m.write = m.server(true)
@@ -189,7 +196,20 @@ func track[In, Out any](m *Module, name string, h handler[In, Out]) mcp.ToolHand
 			return nil, zero, errors.New("not signed in")
 		}
 
-		out, err := h(ctx, user, header.Get(m.opts.ScopeHeader) == "write", in)
+		token := ""
+
+		if m.opts.TokenHeader != "" {
+			if id, err := uuid.Parse(header.Get(m.opts.TokenHeader)); err == nil && id != uuid.Nil() {
+				token = id.String()
+			}
+		}
+
+		if token != "" {
+			ctx = audit.WithActor(ctx, audit.Actor{Type: audit.ActorAgent, ID: token})
+		}
+
+		write := header.Get(m.opts.ScopeHeader) == "write"
+		out, err := h(ctx, user, write, in)
 
 		outcome := "ok"
 		if refusal, ok := errors.AsType[*RefusalError](err); ok {
@@ -205,6 +225,8 @@ func track[In, Out any](m *Module, name string, h handler[In, Out]) mcp.ToolHand
 
 		calls.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.tool", name),
 			attribute.String("mneme.outcome", outcome)))
+		m.opts.Audit.Record(ctx, user, "mcp_tool_called", audit.Subject{Type: "agent_token", ID: token},
+			map[string]any{"tool": name, "outcome": outcome, "write": write})
 
 		if err != nil {
 			return nil, zero, err

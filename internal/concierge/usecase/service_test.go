@@ -16,6 +16,8 @@ import (
 	"github.com/aretedu/mneme-assistant/internal/concierge/help"
 	"github.com/aretedu/mneme-assistant/internal/concierge/replies"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
+	"github.com/aretedu/mneme-kit/audit"
+	"github.com/aretedu/mneme-kit/auth"
 )
 
 type memRepo struct {
@@ -212,6 +214,62 @@ func (r *memRepo) DeleteConversationsBefore(context.Context, time.Time) (int, er
 	return 0, nil
 }
 
+func (r *memRepo) UserConversations(_ context.Context, userID uuid.UUID, limit int) ([]domain.ConversationSummary, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	var out []domain.ConversationSummary
+
+	for _, c := range r.conversations {
+		if c.UserID != userID {
+			continue
+		}
+
+		n := 0
+
+		for _, m := range r.messages {
+			if m.ConversationID == c.ID {
+				n++
+			}
+		}
+
+		out = append(out, domain.ConversationSummary{ID: c.ID, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, Messages: n})
+	}
+
+	return out[:min(limit, len(out))], nil
+}
+
+func (r *memRepo) UserMessages(_ context.Context, userID uuid.UUID, conversationID *uuid.UUID, before time.Time, limit int) ([]domain.LoggedMessage, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	var out []domain.LoggedMessage
+
+	for i := len(r.messages) - 1; i >= 0 && len(out) < limit; i-- {
+		m := r.messages[i]
+		if m.UserID == userID && m.CreatedAt.Before(before) && (conversationID == nil || *conversationID == m.ConversationID) {
+			out = append(out, domain.LoggedMessage{Message: m})
+		}
+	}
+
+	return out, nil
+}
+
+func (r *memRepo) UserReports(_ context.Context, userID uuid.UUID, _ int) ([]domain.Report, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	var out []domain.Report
+
+	for _, rep := range r.reports {
+		if rep.UserID == userID {
+			out = append(out, rep)
+		}
+	}
+
+	return out, nil
+}
+
 type fakeClassifier struct {
 	scores    []domain.Scores
 	err       error
@@ -391,7 +449,7 @@ func setup(t *testing.T, actor *fakeActor, scores ...domain.Scores) env {
 	settings := usecase.Settings{
 		Thresholds: domain.DefaultThresholds, Budget: e.budget, MaxText: 2000, HistoryTurns: 8,
 		ConversationTTL: 24 * time.Hour, ActionTTL: 10 * time.Minute, Retention: 90 * 24 * time.Hour,
-		Developers: map[uuid.UUID]bool{user: true}, StrongRetry: true,
+		StrongRetry: true,
 	}
 
 	var a usecase.Actor
@@ -550,16 +608,48 @@ func TestUsedBudgetAndValidation(t *testing.T) {
 	require.True(t, errors.As(err, &v))
 }
 
-func TestReportsAreForDevelopersOnly(t *testing.T) {
+func TestReportsAreForAdminsOnly(t *testing.T) {
 	e := setup(t, &fakeActor{describe: usecase.Writeup{Title: "t"}}, route(domain.RouteEdgeCase, 0.9, domain.ToneNeutral, 0.9, 0.8))
+	events := &recorded{}
+	e.svc.UseAudit(events)
 	chat(t, e, "імпорт 20000 карток зависає")
-	list, err := e.svc.Reports(context.Background(), user, domain.StatusNew)
+	admin := auth.WithRole(context.Background(), auth.RoleAdmin)
+	list, err := e.svc.Reports(admin, user, domain.StatusNew)
 	require.NoError(t, err)
 	require.Len(t, list, 1)
-	_, err = e.svc.Reports(context.Background(), uuid.NewV7(), "")
+	_, err = e.svc.Reports(context.Background(), user, "")
 	require.ErrorIs(t, err, domain.ErrForbidden)
-	require.NoError(t, e.svc.SetReportStatus(context.Background(), user, list[0].ID, domain.StatusFixed))
-	require.ErrorIs(t, e.svc.SetReportStatus(context.Background(), uuid.NewV7(), list[0].ID, domain.StatusFixed), domain.ErrForbidden)
+	require.NoError(t, e.svc.SetReportStatus(admin, user, list[0].ID, domain.StatusFixed))
+	require.ErrorIs(t, e.svc.SetReportStatus(context.Background(), user, list[0].ID, domain.StatusFixed), domain.ErrForbidden)
+
+	status, err := e.svc.Status(admin, user)
+	require.NoError(t, err)
+	require.True(t, status.Developer)
+	require.Equal(t, []string{"chat_message", "report_filed"}, events.kinds)
+
+	own, err := e.svc.UserReports(context.Background(), user)
+	require.NoError(t, err)
+	require.Len(t, own, 1)
+
+	conversations, err := e.svc.UserConversations(context.Background(), user, 0)
+	require.NoError(t, err)
+	require.Len(t, conversations, 1)
+
+	messages, err := e.svc.UserMessages(context.Background(), user, &conversations[0].ID, time.Time{}, 0)
+	require.NoError(t, err)
+	require.Len(t, messages, conversations[0].Messages)
+}
+
+type recorded struct {
+	mu    sync.Mutex
+	kinds []string
+}
+
+func (r *recorded) Record(_ context.Context, _ uuid.UUID, kind string, _ audit.Subject, _ map[string]any) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.kinds = append(r.kinds, kind)
 }
 
 func TestDisabledWithoutClassifier(t *testing.T) {

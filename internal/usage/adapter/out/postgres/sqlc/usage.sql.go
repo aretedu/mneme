@@ -29,12 +29,53 @@ func (q *Queries) AddUsage(ctx context.Context, arg AddUsageParams) error {
 	return err
 }
 
+const deleteCallsBefore = `-- name: DeleteCallsBefore :execrows
+DELETE FROM ai_calls WHERE at < $1
+`
+
+func (q *Queries) DeleteCallsBefore(ctx context.Context, at time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCallsBefore, at)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteUsageBefore = `-- name: DeleteUsageBefore :execrows
 DELETE FROM ai_usage WHERE day < $1
 `
 
 func (q *Queries) DeleteUsageBefore(ctx context.Context, day time.Time) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteUsageBefore, day)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteUsageDay = `-- name: DeleteUsageDay :execrows
+DELETE FROM ai_usage WHERE user_id = $1 AND day = $2
+`
+
+type DeleteUsageDayParams struct {
+	UserID uuid.UUID
+	Day    time.Time
+}
+
+func (q *Queries) DeleteUsageDay(ctx context.Context, arg DeleteUsageDayParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUsageDay, arg.UserID, arg.Day)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteUserCalls = `-- name: DeleteUserCalls :execrows
+DELETE FROM ai_calls WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserCalls(ctx context.Context, userID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserCalls, userID)
 	if err != nil {
 		return 0, err
 	}
@@ -53,6 +94,114 @@ func (q *Queries) DeleteUserUsage(ctx context.Context, userID uuid.UUID) (int64,
 	return result.RowsAffected(), nil
 }
 
+const insertCall = `-- name: InsertCall :exec
+INSERT INTO ai_calls (id, user_id, at, model, feature, input_tokens, output_tokens, micros)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type InsertCallParams struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	At           time.Time
+	Model        string
+	Feature      string
+	InputTokens  int32
+	OutputTokens int32
+	Micros       int64
+}
+
+func (q *Queries) InsertCall(ctx context.Context, arg InsertCallParams) error {
+	_, err := q.db.Exec(ctx, insertCall,
+		arg.ID,
+		arg.UserID,
+		arg.At,
+		arg.Model,
+		arg.Feature,
+		arg.InputTokens,
+		arg.OutputTokens,
+		arg.Micros,
+	)
+	return err
+}
+
+const listCalls = `-- name: ListCalls :many
+SELECT id, user_id, at, model, feature, input_tokens, output_tokens, micros FROM ai_calls
+WHERE user_id = $1 AND at < $2
+ORDER BY at DESC, id DESC
+LIMIT $3
+`
+
+type ListCallsParams struct {
+	UserID   uuid.UUID
+	Before   time.Time
+	RowLimit int32
+}
+
+func (q *Queries) ListCalls(ctx context.Context, arg ListCallsParams) ([]AiCall, error) {
+	rows, err := q.db.Query(ctx, listCalls, arg.UserID, arg.Before, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AiCall{}
+	for rows.Next() {
+		var i AiCall
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.At,
+			&i.Model,
+			&i.Feature,
+			&i.InputTokens,
+			&i.OutputTokens,
+			&i.Micros,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDays = `-- name: ListDays :many
+SELECT day, spent_micros FROM ai_usage
+WHERE user_id = $1 AND day >= $2
+ORDER BY day DESC
+`
+
+type ListDaysParams struct {
+	UserID uuid.UUID
+	Since  time.Time
+}
+
+type ListDaysRow struct {
+	Day         time.Time
+	SpentMicros int64
+}
+
+func (q *Queries) ListDays(ctx context.Context, arg ListDaysParams) ([]ListDaysRow, error) {
+	rows, err := q.db.Query(ctx, listDays, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDaysRow{}
+	for rows.Next() {
+		var i ListDaysRow
+		if err := rows.Scan(&i.Day, &i.SpentMicros); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const spentOn = `-- name: SpentOn :one
 SELECT COALESCE(SUM(spent_micros), 0)::bigint AS spent
 FROM ai_usage
@@ -69,4 +218,28 @@ func (q *Queries) SpentOn(ctx context.Context, arg SpentOnParams) (int64, error)
 	var spent int64
 	err := row.Scan(&spent)
 	return spent, err
+}
+
+const tokenTotals = `-- name: TokenTotals :one
+SELECT COALESCE(SUM(input_tokens), 0)::bigint AS input_tokens,
+       COALESCE(SUM(output_tokens), 0)::bigint AS output_tokens
+FROM ai_calls
+WHERE user_id = $1 AND at >= $2
+`
+
+type TokenTotalsParams struct {
+	UserID uuid.UUID
+	Since  time.Time
+}
+
+type TokenTotalsRow struct {
+	InputTokens  int64
+	OutputTokens int64
+}
+
+func (q *Queries) TokenTotals(ctx context.Context, arg TokenTotalsParams) (TokenTotalsRow, error) {
+	row := q.db.QueryRow(ctx, tokenTotals, arg.UserID, arg.Since)
+	var i TokenTotalsRow
+	err := row.Scan(&i.InputTokens, &i.OutputTokens)
+	return i, err
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/aretedu/mneme-ai"
+	"github.com/aretedu/mneme-assistant/internal/usage/usecase"
 )
 
 type Charger interface {
@@ -21,6 +22,7 @@ func Classifier(next ai.Classifier, charger Charger, model string) ai.Classifier
 }
 
 func (c classifier) Classify(ctx context.Context, x ai.Classification) (ai.Verdict, error) {
+	ctx = usecase.WithFeature(ctx, usecase.FeatureFrom(ctx, usecase.FeatureJev))
 	v, err := c.next.Classify(ctx, x)
 	c.charger.Charge(ctx, name(v.Model, c.model), v.InputTokens, 0)
 

@@ -7,6 +7,7 @@ import (
 
 	conciergeconfig "github.com/aretedu/mneme-assistant/internal/concierge/config"
 	usageconfig "github.com/aretedu/mneme-assistant/internal/usage/config"
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/service"
 )
@@ -29,11 +30,13 @@ type Config struct {
 	Cards        service.Client         `envPrefix:"CARDS_"`
 	Billing      service.Client         `envPrefix:"BILLING_"`
 	Usage        usageconfig.Config     `envPrefix:"USAGE_"`
+	Audit        audit.Config           `envPrefix:"AUDIT_"`
 	PublicOrigin string                 `env:"PUBLIC_ORIGIN,required,notEmpty"`
 }
 
 type AgentConfig struct {
 	ScopeHeader string `env:"SCOPE_HEADER" envDefault:"X-Agent-Scope"`
+	TokenHeader string `env:"TOKEN_HEADER" envDefault:"X-Agent-Token"`
 }
 
 func LoadConfig(environment map[string]string) (Config, error) {
@@ -49,6 +52,7 @@ func (c Config) Validate() error {
 		c.Cards.Validate("cards"),
 		c.Billing.Validate("billing"),
 		c.Usage.Validate(),
+		c.Audit.Validate(),
 		validOrigin(c.PublicOrigin),
 	)
 }
@@ -63,8 +67,8 @@ func validOrigin(raw string) error {
 }
 
 func (c AgentConfig) Validate() error {
-	if strings.TrimSpace(c.ScopeHeader) == "" {
-		return errors.New("auth config: scope header is required")
+	if strings.TrimSpace(c.ScopeHeader) == "" || strings.TrimSpace(c.TokenHeader) == "" {
+		return errors.New("auth config: scope and token headers are required")
 	}
 
 	return nil

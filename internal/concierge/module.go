@@ -18,6 +18,7 @@ import (
 	"github.com/aretedu/mneme-assistant/internal/concierge/help"
 	"github.com/aretedu/mneme-assistant/internal/concierge/replies"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
+	"github.com/aretedu/mneme-kit/audit"
 )
 
 type Module struct {
@@ -125,11 +126,6 @@ func NewWith(cfg config.Config, p Ports) (*Module, error) {
 		return nil, err
 	}
 
-	developers, err := cfg.Developers()
-	if err != nil {
-		return nil, err
-	}
-
 	book, err := replies.Ukrainian()
 	if err != nil {
 		return nil, err
@@ -144,7 +140,7 @@ func NewWith(cfg config.Config, p Ports) (*Module, error) {
 		usecase.Settings{
 			Thresholds: cfg.Thresholds(), Budget: p.Budget, MaxText: cfg.MaxText, HistoryTurns: cfg.HistoryTurns,
 			ConversationTTL: cfg.ConversationTTL, ActionTTL: cfg.ActionTTL, Retention: cfg.Retention,
-			Developers: developers, StrongRetry: p.StrongRetry && p.Classifier != nil,
+			StrongRetry: p.StrongRetry && p.Classifier != nil,
 		}).WithHelp(articles)
 	if p.Decks != nil {
 		service.WithDecks(p.Decks)
@@ -155,6 +151,14 @@ func NewWith(cfg config.Config, p Ports) (*Module, error) {
 
 func (m *Module) Routes(mux rest.Router) {
 	m.rest.Routes(mux)
+}
+
+func (m *Module) UseAudit(recorder audit.Recorder) {
+	m.service.UseAudit(recorder)
+}
+
+func (m *Module) Service() *usecase.Service {
+	return m.service
 }
 
 func (m *Module) DeleteUserData(ctx context.Context, userID uuid.UUID) (int, error) {

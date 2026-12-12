@@ -13,3 +13,33 @@ DELETE FROM ai_usage WHERE user_id = @user_id;
 
 -- name: DeleteUsageBefore :execrows
 DELETE FROM ai_usage WHERE day < @day;
+
+-- name: InsertCall :exec
+INSERT INTO ai_calls (id, user_id, at, model, feature, input_tokens, output_tokens, micros)
+VALUES (@id, @user_id, @at, @model, @feature, @input_tokens, @output_tokens, @micros);
+
+-- name: ListCalls :many
+SELECT * FROM ai_calls
+WHERE user_id = @user_id AND at < @before
+ORDER BY at DESC, id DESC
+LIMIT @row_limit;
+
+-- name: ListDays :many
+SELECT day, spent_micros FROM ai_usage
+WHERE user_id = @user_id AND day >= @since
+ORDER BY day DESC;
+
+-- name: TokenTotals :one
+SELECT COALESCE(SUM(input_tokens), 0)::bigint AS input_tokens,
+       COALESCE(SUM(output_tokens), 0)::bigint AS output_tokens
+FROM ai_calls
+WHERE user_id = @user_id AND at >= @since;
+
+-- name: DeleteUsageDay :execrows
+DELETE FROM ai_usage WHERE user_id = @user_id AND day = @day;
+
+-- name: DeleteUserCalls :execrows
+DELETE FROM ai_calls WHERE user_id = @user_id;
+
+-- name: DeleteCallsBefore :execrows
+DELETE FROM ai_calls WHERE at < @at;

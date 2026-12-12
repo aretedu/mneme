@@ -316,6 +316,155 @@ func (q *Queries) ListReports(ctx context.Context, arg ListReportsParams) ([]Con
 	return items, nil
 }
 
+const listUserConversations = `-- name: ListUserConversations :many
+SELECT c.id, c.created_at, c.updated_at, COUNT(m.id)::bigint AS messages
+FROM concierge_conversations c
+LEFT JOIN concierge_messages m ON m.conversation_id = c.id
+WHERE c.user_id = $1
+GROUP BY c.id
+ORDER BY c.updated_at DESC
+LIMIT $2
+`
+
+type ListUserConversationsParams struct {
+	UserID   uuid.UUID
+	RowLimit int32
+}
+
+type ListUserConversationsRow struct {
+	ID        uuid.UUID
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	Messages  int64
+}
+
+func (q *Queries) ListUserConversations(ctx context.Context, arg ListUserConversationsParams) ([]ListUserConversationsRow, error) {
+	rows, err := q.db.Query(ctx, listUserConversations, arg.UserID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserConversationsRow{}
+	for rows.Next() {
+		var i ListUserConversationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Messages,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserMessages = `-- name: ListUserMessages :many
+SELECT m.id, m.conversation_id, m.role, m.text, m.created_at, COALESCE(cl.route, '')::text AS route
+FROM concierge_messages m
+LEFT JOIN concierge_classifications cl ON cl.message_id = m.id
+WHERE m.user_id = $1
+  AND ($2::uuid IS NULL OR m.conversation_id = $2::uuid)
+  AND m.created_at < $3
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT $4
+`
+
+type ListUserMessagesParams struct {
+	UserID         uuid.UUID
+	ConversationID *uuid.UUID
+	Before         time.Time
+	RowLimit       int32
+}
+
+type ListUserMessagesRow struct {
+	ID             uuid.UUID
+	ConversationID uuid.UUID
+	Role           string
+	Text           string
+	CreatedAt      time.Time
+	Route          string
+}
+
+func (q *Queries) ListUserMessages(ctx context.Context, arg ListUserMessagesParams) ([]ListUserMessagesRow, error) {
+	rows, err := q.db.Query(ctx, listUserMessages,
+		arg.UserID,
+		arg.ConversationID,
+		arg.Before,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserMessagesRow{}
+	for rows.Next() {
+		var i ListUserMessagesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ConversationID,
+			&i.Role,
+			&i.Text,
+			&i.CreatedAt,
+			&i.Route,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserReports = `-- name: ListUserReports :many
+SELECT id, user_id, conversation_id, kind, status, title, summary, context, created_at, updated_at FROM concierge_reports
+WHERE user_id = $1
+ORDER BY created_at DESC
+LIMIT $2
+`
+
+type ListUserReportsParams struct {
+	UserID   uuid.UUID
+	RowLimit int32
+}
+
+func (q *Queries) ListUserReports(ctx context.Context, arg ListUserReportsParams) ([]ConciergeReport, error) {
+	rows, err := q.db.Query(ctx, listUserReports, arg.UserID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ConciergeReport{}
+	for rows.Next() {
+		var i ConciergeReport
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ConversationID,
+			&i.Kind,
+			&i.Status,
+			&i.Title,
+			&i.Summary,
+			&i.Context,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const livePendingAction = `-- name: LivePendingAction :one
 SELECT id, user_id, conversation_id, kind, deck_id, deck_name, card_ids, questions, expires_at, created_at FROM concierge_pending_actions
 WHERE conversation_id = $1 AND user_id = $2 AND expires_at > $3

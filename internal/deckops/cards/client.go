@@ -11,6 +11,7 @@ import (
 
 	"github.com/aretedu/mneme-assistant/internal/deckops"
 	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
+	"github.com/aretedu/mneme-kit/audit"
 )
 
 type Client struct {
@@ -22,6 +23,17 @@ var _ deckops.Cards = (*Client)(nil)
 
 func New(client cardsv1.AgentServiceClient, timeout time.Duration) *Client {
 	return &Client{client: client, timeout: timeout}
+}
+
+const assistantActor = "assistant"
+
+func (c *Client) call(ctx context.Context) (context.Context, context.CancelFunc) {
+	actor := audit.ActorFrom(ctx)
+	if actor.Type != audit.ActorAgent {
+		actor = audit.Actor{Type: audit.ActorAgent, ID: assistantActor}
+	}
+
+	return context.WithTimeout(audit.OutgoingActor(ctx, actor), c.timeout)
 }
 
 func refusal(err error) error {
@@ -46,7 +58,7 @@ func refusal(err error) error {
 }
 
 func (c *Client) ListDecks(ctx context.Context, userID uuid.UUID) ([]deckops.Deck, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	ctx, cancel := c.call(ctx)
 	defer cancel()
 
 	resp, err := c.client.ListDecks(ctx, &cardsv1.ListDecksRequest{UserId: userID.String()})
@@ -76,7 +88,7 @@ func document(d *cardsv1.DeckDocument) deckops.Document {
 }
 
 func (c *Client) GetDocument(ctx context.Context, userID uuid.UUID, deckID string) (deckops.Document, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	ctx, cancel := c.call(ctx)
 	defer cancel()
 
 	resp, err := c.client.GetDeckDocument(ctx, &cardsv1.GetDeckDocumentRequest{UserId: userID.String(), DeckId: deckID})
@@ -88,7 +100,7 @@ func (c *Client) GetDocument(ctx context.Context, userID uuid.UUID, deckID strin
 }
 
 func (c *Client) Import(ctx context.Context, userID uuid.UUID, json, deckID, name string) (deckops.Imported, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	ctx, cancel := c.call(ctx)
 	defer cancel()
 
 	resp, err := c.client.ImportDeck(ctx, &cardsv1.ImportDeckRequest{
@@ -105,7 +117,7 @@ func (c *Client) Import(ctx context.Context, userID uuid.UUID, json, deckID, nam
 func (c *Client) Apply(
 	ctx context.Context, userID uuid.UUID, deckID, json, version string, dryRun bool,
 ) (deckops.Plan, deckops.Document, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	ctx, cancel := c.call(ctx)
 	defer cancel()
 
 	resp, err := c.client.ApplyDeckDocument(ctx, &cardsv1.ApplyDeckDocumentRequest{
@@ -136,7 +148,7 @@ func (c *Client) Apply(
 }
 
 func (c *Client) DeleteDeck(ctx context.Context, userID uuid.UUID, deckID string) (int, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	ctx, cancel := c.call(ctx)
 	defer cancel()
 
 	resp, err := c.client.DeleteDeck(ctx, &cardsv1.DeleteDeckRequest{UserId: userID.String(), DeckId: deckID})

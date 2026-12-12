@@ -71,3 +71,28 @@ DELETE FROM concierge_conversations WHERE user_id = $1;
 
 -- name: DeleteConversationsBefore :execrows
 DELETE FROM concierge_conversations WHERE updated_at < $1;
+
+-- name: ListUserConversations :many
+SELECT c.id, c.created_at, c.updated_at, COUNT(m.id)::bigint AS messages
+FROM concierge_conversations c
+LEFT JOIN concierge_messages m ON m.conversation_id = c.id
+WHERE c.user_id = $1
+GROUP BY c.id
+ORDER BY c.updated_at DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: ListUserMessages :many
+SELECT m.id, m.conversation_id, m.role, m.text, m.created_at, COALESCE(cl.route, '')::text AS route
+FROM concierge_messages m
+LEFT JOIN concierge_classifications cl ON cl.message_id = m.id
+WHERE m.user_id = $1
+  AND (sqlc.narg(conversation_id)::uuid IS NULL OR m.conversation_id = sqlc.narg(conversation_id)::uuid)
+  AND m.created_at < sqlc.arg(before)
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: ListUserReports :many
+SELECT * FROM concierge_reports
+WHERE user_id = $1
+ORDER BY created_at DESC
+LIMIT sqlc.arg(row_limit);

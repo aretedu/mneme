@@ -10,6 +10,17 @@ import (
 	"uuid"
 )
 
+type AiCall struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	At           time.Time
+	Model        string
+	Feature      string
+	InputTokens  int32
+	OutputTokens int32
+	Micros       int64
+}
+
 type AiUsage struct {
 	UserID      uuid.UUID
 	Day         time.Time

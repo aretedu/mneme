@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"uuid"
 
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 )
@@ -55,7 +54,6 @@ type Config struct {
 	ActionTTL       time.Duration `env:"ACTION_TTL" envDefault:"10m"`
 	Retention       time.Duration `env:"RETENTION" envDefault:"2160h"`
 	CleanupEvery    time.Duration `env:"CLEANUP_EVERY" envDefault:"1h"`
-	DeveloperIDs    []string      `env:"DEVELOPER_IDS" envSeparator:","`
 	WebhookURL      string        `env:"WEBHOOK_URL"`
 	WebhookFormat   string        `env:"WEBHOOK_FORMAT" envDefault:"text"`
 	WebhookTimeout  time.Duration `env:"WEBHOOK_TIMEOUT" envDefault:"5s"`
@@ -74,26 +72,6 @@ func (c Config) Thresholds() domain.Thresholds {
 		DuplicateMin: c.DuplicateMin, SameMin: c.SameMin, GateMin: c.GateMin, GateMax: c.GateMax, CallMin: c.CallMin,
 		CallMax: c.CallMax, RetryMin: c.RetryMin,
 	}
-}
-
-func (c Config) Developers() (map[uuid.UUID]bool, error) {
-	out := map[uuid.UUID]bool{}
-
-	for _, raw := range c.DeveloperIDs {
-		raw = strings.TrimSpace(raw)
-		if raw == "" {
-			continue
-		}
-
-		id, err := uuid.Parse(raw)
-		if err != nil {
-			return nil, fmt.Errorf("developer id %q is not a uuid", raw)
-		}
-
-		out[id] = true
-	}
-
-	return out, nil
 }
 
 func validURL(raw string) bool {
@@ -130,10 +108,6 @@ func (c Config) Validate() error {
 
 	if c.ClaudeMaxSteps <= 0 || c.ClaudeMaxTokens <= 0 || c.MaxText <= 0 || c.MaxBodyBytes <= 0 || c.HistoryTurns <= 0 {
 		errs = append(errs, errors.New("limits must be positive"))
-	}
-
-	if _, err := c.Developers(); err != nil {
-		errs = append(errs, err)
 	}
 
 	if c.WebhookURL != "" && !validURL(c.WebhookURL) {

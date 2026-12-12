@@ -14,6 +14,7 @@ import (
 	"github.com/aretedu/mneme-assistant/internal/usage/adapter/meter"
 	"github.com/aretedu/mneme-assistant/internal/usage/domain"
 	"github.com/aretedu/mneme-assistant/internal/usage/usecase"
+	"github.com/aretedu/mneme-kit/audit"
 )
 
 type key struct {
@@ -24,7 +25,93 @@ type key struct {
 type memRepo struct {
 	mu    sync.Mutex
 	spent map[key]int64
+	calls []domain.Call
 	fail  error
+}
+
+func (m *memRepo) AddCall(_ context.Context, c domain.Call) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.calls = append(m.calls, c)
+
+	return m.fail
+}
+
+func (m *memRepo) Calls(_ context.Context, userID uuid.UUID, before time.Time, limit int) ([]domain.Call, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var out []domain.Call
+
+	for i := len(m.calls) - 1; i >= 0 && len(out) < limit; i-- {
+		if c := m.calls[i]; c.UserID == userID && c.At.Before(before) {
+			out = append(out, c)
+		}
+	}
+
+	return out, nil
+}
+
+func (m *memRepo) Days(_ context.Context, userID uuid.UUID, since time.Time) ([]domain.DayUsage, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var out []domain.DayUsage
+
+	for k, v := range m.spent {
+		if k.user == userID && !k.day.Before(since) {
+			out = append(out, domain.DayUsage{Day: k.day, Micros: v})
+		}
+	}
+
+	return out, nil
+}
+
+func (m *memRepo) Tokens(_ context.Context, userID uuid.UUID, since time.Time) (domain.Tokens, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var out domain.Tokens
+
+	for _, c := range m.calls {
+		if c.UserID == userID && !c.At.Before(since) {
+			out.Input += int64(c.InputTokens)
+			out.Output += int64(c.OutputTokens)
+		}
+	}
+
+	return out, nil
+}
+
+func (m *memRepo) ResetDay(_ context.Context, userID uuid.UUID, day time.Time) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if _, ok := m.spent[key{userID, day}]; !ok {
+		return 0, nil
+	}
+
+	delete(m.spent, key{userID, day})
+
+	return 1, nil
+}
+
+func (m *memRepo) DeleteCallsBefore(_ context.Context, at time.Time) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	kept := m.calls[:0]
+	for _, c := range m.calls {
+		if !c.At.Before(at) {
+			kept = append(kept, c)
+		}
+	}
+
+	n := len(m.calls) - len(kept)
+	m.calls = kept
+
+	return n, nil
 }
 
 func (m *memRepo) Add(_ context.Context, userID uuid.UUID, day time.Time, micros int64) error {
@@ -180,9 +267,9 @@ func TestNewDayStartsFromZeroAndCleanupKeepsRecentDays(t *testing.T) {
 	require.True(t, ok)
 
 	*now = now.Add(40 * 24 * time.Hour)
-	n, err := svc.Cleanup(context.Background(), 35*24*time.Hour)
+	n, err := svc.Cleanup(context.Background(), 35*24*time.Hour, 35*24*time.Hour)
 	require.NoError(t, err)
-	require.Equal(t, 1, n)
+	require.Equal(t, 2, n)
 	require.Empty(t, repo.spent)
 }
 
@@ -203,4 +290,55 @@ func TestDeleteUserData(t *testing.T) {
 	n, err := svc.DeleteUserData(context.Background(), user)
 	require.NoError(t, err)
 	require.Equal(t, 1, n)
+}
+
+type kinds struct{ got []string }
+
+func (k *kinds) Record(_ context.Context, _ uuid.UUID, kind string, _ audit.Subject, _ map[string]any) {
+	k.got = append(k.got, kind)
+}
+
+func TestCallsAreRecordedWithTokensAndFeature(t *testing.T) {
+	svc, repo, now := setup(t, 1_000_000)
+	user := uuid.NewV7()
+	ctx, _, err := svc.Begin(context.Background(), user)
+	require.NoError(t, err)
+
+	_, err = meter.Classifier(fakeClassifier{v: ai.Verdict{Model: "jev", InputTokens: 300}}, svc, "jev").Classify(ctx, ai.Classification{})
+	require.NoError(t, err)
+	_, err = meter.Agent(fakeAgent{out: ai.Outcome{Model: "claude-haiku-5-5", Usage: ai.Usage{InputTokens: 1000, OutputTokens: 200}}}, svc, "x").Run(ctx, ai.Task{})
+	require.NoError(t, err)
+
+	calls, err := svc.Calls(context.Background(), user, time.Time{}, 0)
+	require.NoError(t, err)
+	require.Len(t, calls, 2)
+	require.Equal(t, usecase.FeatureChat, calls[0].Feature)
+	require.Equal(t, 200, calls[0].OutputTokens)
+	require.Equal(t, usecase.FeatureJev, calls[1].Feature)
+
+	report, err := svc.Report(context.Background(), user, 7)
+	require.NoError(t, err)
+	require.Equal(t, int64(1_000_000), report.DailyLimit)
+	require.Equal(t, repo.spent[key{user, domain.Day(*now)}], report.Today)
+	require.Equal(t, domain.Tokens{Input: 1300, Output: 200}, report.Tokens)
+}
+
+func TestResetTodayClearsTheBudget(t *testing.T) {
+	svc, _, _ := setup(t, 100)
+	events := &kinds{}
+	svc.UseAudit(events)
+	user := uuid.NewV7()
+	ctx, _, err := svc.Begin(context.Background(), user)
+	require.NoError(t, err)
+	svc.Charge(ctx, "claude-haiku-5-5", 5000, 0)
+
+	_, ok, err := svc.Begin(context.Background(), user)
+	require.NoError(t, err)
+	require.False(t, ok)
+
+	require.NoError(t, svc.ResetToday(context.Background(), user))
+	_, ok, err = svc.Begin(context.Background(), user)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, []string{"ai_budget_reset"}, events.got)
 }

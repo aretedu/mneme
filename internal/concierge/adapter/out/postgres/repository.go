@@ -326,3 +326,56 @@ func (r *Repository) DeleteConversationsBefore(ctx context.Context, before time.
 
 	return int(n), nil
 }
+
+func (r *Repository) UserConversations(
+	ctx context.Context, userID uuid.UUID, limit int,
+) ([]domain.ConversationSummary, error) {
+	rows, err := r.queries.ListUserConversations(ctx, dbgen.ListUserConversationsParams{
+		UserID: userID, RowLimit: int32(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("select conversations: %w", err)
+	}
+
+	out := make([]domain.ConversationSummary, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, domain.ConversationSummary{
+			ID: row.ID, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Messages: int(row.Messages),
+		})
+	}
+
+	return out, nil
+}
+
+func (r *Repository) UserMessages(
+	ctx context.Context, userID uuid.UUID, conversationID *uuid.UUID, before time.Time, limit int,
+) ([]domain.LoggedMessage, error) {
+	rows, err := r.queries.ListUserMessages(ctx, dbgen.ListUserMessagesParams{
+		UserID: userID, ConversationID: conversationID, Before: before, RowLimit: int32(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("select user messages: %w", err)
+	}
+
+	out := make([]domain.LoggedMessage, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, domain.LoggedMessage{
+			Message: domain.Message{
+				ID: row.ID, ConversationID: row.ConversationID, UserID: userID, Role: domain.Role(row.Role),
+				Text: row.Text, CreatedAt: row.CreatedAt,
+			},
+			Route: domain.Route(row.Route),
+		})
+	}
+
+	return out, nil
+}
+
+func (r *Repository) UserReports(ctx context.Context, userID uuid.UUID, limit int) ([]domain.Report, error) {
+	rows, err := r.queries.ListUserReports(ctx, dbgen.ListUserReportsParams{UserID: userID, RowLimit: int32(limit)})
+	if err != nil {
+		return nil, fmt.Errorf("select user reports: %w", err)
+	}
+
+	return reports(rows)
+}

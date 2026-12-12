@@ -17,6 +17,7 @@ func environment(overrides map[string]string) map[string]string {
 		"MNEME_GRPC_ADDR":              ":9090",
 		"MNEME_CONCIERGE_DATABASE_URL": "postgres://assistant@db/assistant",
 		"MNEME_USAGE_DATABASE_URL":     "postgres://assistant@db/assistant",
+		"MNEME_AUDIT_DATABASE_URL":     "postgres://assistant@db/assistant",
 	}
 	for k, v := range overrides {
 		env[k] = v
@@ -40,18 +41,13 @@ func TestLoadConfigDefaults(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, 120*time.Second, cfg.HTTP.WriteTimeout)
 	require.Equal(t, "X-Agent-Scope", cfg.Agent.ScopeHeader)
+	require.Equal(t, "X-Agent-Token", cfg.Agent.TokenHeader)
+	require.Equal(t, "X-User-Role", cfg.Auth.RoleHeader)
+	require.Equal(t, 2160*time.Hour, cfg.Usage.KeepCalls)
 	require.Equal(t, "claude-haiku-5-5", cfg.Concierge.ClaudeModel)
 	require.Equal(t, "jev-1.14.0", cfg.Concierge.JevModel)
 	require.Equal(t, 0.70, cfg.Concierge.RouteMin)
 	require.Empty(t, cfg.Concierge.JevAPIKey)
-}
-
-func TestLoadConfigReadsDevelopers(t *testing.T) {
-	cfg, err := app.LoadConfig(environment(map[string]string{"MNEME_CONCIERGE_DEVELOPER_IDS": "0190c1c0-0000-7000-8000-000000000001, 0190c1c0-0000-7000-8000-000000000002"}))
-	require.NoError(t, err)
-	devs, err := cfg.Concierge.Developers()
-	require.NoError(t, err)
-	require.Len(t, devs, 2)
 }
 
 func TestLoadConfigRejectsInvalidValues(t *testing.T) {
@@ -63,7 +59,8 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 		"MNEME_USAGE_DATABASE_URL":      "",
 		"MNEME_CARDS_TIMEOUT":           "-1s",
 		"MNEME_AUTH_SCOPE_HEADER":       " ",
-		"MNEME_CONCIERGE_DEVELOPER_IDS": "admin",
+		"MNEME_AUDIT_DATABASE_URL":      "",
+		"MNEME_USAGE_KEEP_CALLS":        "1h",
 		"MNEME_CONCIERGE_ROUTE_MIN":     "1.5",
 		"MNEME_CONCIERGE_CLAUDE_EFFORT": "huge",
 		"MNEME_CONCIERGE_WEBHOOK_URL":   "ftp://x",

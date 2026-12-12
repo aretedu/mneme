@@ -12,6 +12,7 @@ import (
 	"github.com/aretedu/mneme-assistant/internal/usage/adapter/out/postgres"
 	"github.com/aretedu/mneme-assistant/internal/usage/config"
 	"github.com/aretedu/mneme-assistant/internal/usage/usecase"
+	"github.com/aretedu/mneme-kit/audit"
 )
 
 type Budget = usecase.Budget
@@ -20,6 +21,7 @@ type Module struct {
 	service *usecase.Service
 	rest    *rest.Handler
 	keep    time.Duration
+	calls   time.Duration
 	every   time.Duration
 }
 
@@ -40,7 +42,9 @@ func New(cfg config.Config, db postgres.Querier, budget Budget) (*Module, error)
 
 	service := usecase.NewService(postgres.NewRepository(db), prices, budget, time.Now)
 
-	return &Module{service: service, rest: rest.NewHandler(service), keep: cfg.Keep, every: cfg.CleanupEvery}, nil
+	return &Module{
+		service: service, rest: rest.NewHandler(service), keep: cfg.Keep, calls: cfg.KeepCalls, every: cfg.CleanupEvery,
+	}, nil
 }
 
 func (m *Module) Routes(mux rest.Router) {
@@ -59,6 +63,14 @@ func (m *Module) Agent(next ai.Agent, model string) ai.Agent {
 	return meter.Agent(next, m.service, model)
 }
 
+func (m *Module) UseAudit(recorder audit.Recorder) {
+	m.service.UseAudit(recorder)
+}
+
+func (m *Module) Service() *usecase.Service {
+	return m.service
+}
+
 func (m *Module) DeleteUserData(ctx context.Context, userID uuid.UUID) (int, error) {
 	return m.service.DeleteUserData(ctx, userID)
 }
@@ -68,7 +80,7 @@ func (m *Module) Run(ctx context.Context) error {
 	defer ticker.Stop()
 
 	for {
-		n, err := m.service.Cleanup(ctx, m.keep)
+		n, err := m.service.Cleanup(ctx, m.keep, m.calls)
 		if err != nil && ctx.Err() == nil {
 			slog.WarnContext(ctx, "ai usage cleanup failed", "err", err)
 		} else if n > 0 {

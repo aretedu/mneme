@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"uuid"
 )
 
 type Price struct {
@@ -120,4 +121,25 @@ func NewStatus(spent, budget int64, resetsAt time.Time) Status {
 func Day(t time.Time) time.Time {
 	t = t.UTC()
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+type Call struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	At           time.Time
+	Model        string
+	Feature      string
+	InputTokens  int
+	OutputTokens int
+	Micros       int64
+}
+
+type DayUsage struct {
+	Day    time.Time
+	Micros int64
+}
+
+type Tokens struct {
+	Input  int64
+	Output int64
 }

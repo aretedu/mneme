@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
@@ -18,6 +19,8 @@ import (
 	assistantv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/assistant/v1"
 	billingv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/billing/v1"
 	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
+	"github.com/aretedu/mneme-kit/audit"
+	"github.com/aretedu/mneme-kit/audit/auditgrpc"
 	"github.com/aretedu/mneme-kit/auth"
 	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/service"
@@ -77,6 +80,13 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		fallback: cfg.Usage.DailyMicros,
 	}
 
+	auditPool, err := rt.Postgres(ctx, "audit", cfg.Audit.DatabaseURL)
+	if err != nil {
+		return service.App{}, err
+	}
+
+	events := audit.NewStore(auditPool, "assistant")
+
 	usagePool, err := rt.Postgres(ctx, "usage", cfg.Usage.DatabaseURL)
 	if err != nil {
 		return service.App{}, err
@@ -87,11 +97,15 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		return service.App{}, fmt.Errorf("init usage module: %w", err)
 	}
 
+	usageModule.UseAudit(events)
+
 	cardsClient := cards.New(cardsv1.NewAgentServiceClient(cardsConn), cfg.Cards.Timeout)
 	toolsModule := tools.New(cardsClient, tools.Options{
 		Version:      version,
 		UserHeader:   cfg.Auth.UserIDHeader,
 		ScopeHeader:  cfg.Agent.ScopeHeader,
+		TokenHeader:  cfg.Agent.TokenHeader,
+		Audit:        events,
 		Instructions: instructions,
 		Skill:        skillModule.Markdown(),
 		Schema:       skillModule.Schema(),
@@ -109,6 +123,8 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		return service.App{}, fmt.Errorf("init concierge module: %w", err)
 	}
 
+	conciergeModule.UseAudit(events)
+
 	if cfg.Concierge.JevAPIKey == "" {
 		slog.WarnContext(ctx, "concierge disabled: no jev api key")
 	}
@@ -119,7 +135,10 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 
 	slog.InfoContext(ctx, "modules ready", "modules", []string{"skill", "tools", "concierge", "usage"})
 
-	signedIn := service.Router{Mux: http.NewServeMux(), Middleware: auth.TrustedHeader(cfg.Auth.UserIDHeader)}
+	trustedUser, trustedRole := auth.TrustedHeader(cfg.Auth.UserIDHeader), auth.TrustedRole(cfg.Auth.RoleHeader)
+	signedIn := service.Router{Mux: http.NewServeMux(), Middleware: func(next http.Handler) http.Handler {
+		return trustedUser(trustedRole(next))
+	}}
 	mux := signedIn.Mux
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	skillModule.Routes(mux)
@@ -127,14 +146,22 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	conciergeModule.Routes(signedIn)
 	usageModule.Routes(signedIn)
 
-	srv := grpcx.NewServer()
-	assistantv1.RegisterUserDataServiceServer(srv, userData{concierge: conciergeModule, usage: usageModule})
+	srv := grpcx.NewServer(grpc.ChainUnaryInterceptor(audit.UnaryActor))
+	assistantv1.RegisterUserDataServiceServer(srv, userData{
+		concierge: conciergeModule, usage: usageModule, events: events,
+	})
+	assistantv1.RegisterAdminServiceServer(srv, adminServer{
+		concierge: conciergeModule.Service(), usage: usageModule.Service(),
+	})
+	auditgrpc.Register(srv, events)
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 
 	return service.App{
 		HTTP:       service.Handler(mux),
 		GRPC:       srv,
 		GRPCConfig: cfg.GRPC,
-		Workers:    []func(context.Context) error{conciergeModule.Run, usageModule.Run},
+		Workers: []func(context.Context) error{
+			conciergeModule.Run, usageModule.Run, events.Janitor(cfg.Audit.Retention, cfg.Audit.PurgeEvery),
+		},
 	}, nil
 }

@@ -15,6 +15,7 @@ type Config struct {
 	UnknownPrice string        `env:"UNKNOWN_PRICE" envDefault:"2/10"`
 	DailyMicros  int64         `env:"DAILY_MICROS" envDefault:"10000"`
 	Keep         time.Duration `env:"KEEP" envDefault:"840h"`
+	KeepCalls    time.Duration `env:"KEEP_CALLS" envDefault:"2160h"`
 	CleanupEvery time.Duration `env:"CLEANUP_EVERY" envDefault:"1h"`
 }
 
@@ -38,6 +39,10 @@ func (c Config) Validate() error {
 
 	if c.Keep < 48*time.Hour {
 		errs = append(errs, errors.New("keep must be at least 48h"))
+	}
+
+	if c.KeepCalls < 24*time.Hour {
+		errs = append(errs, errors.New("keep calls must be at least 24h"))
 	}
 
 	if c.CleanupEvery <= 0 {

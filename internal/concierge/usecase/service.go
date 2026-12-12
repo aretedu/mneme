@@ -17,6 +17,8 @@ import (
 	"github.com/aretedu/mneme-assistant/internal/concierge/help"
 	"github.com/aretedu/mneme-assistant/internal/concierge/replies"
 	"github.com/aretedu/mneme-assistant/internal/textguard"
+	"github.com/aretedu/mneme-kit/audit"
+	"github.com/aretedu/mneme-kit/auth"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
 
@@ -44,7 +46,6 @@ type Settings struct {
 	ConversationTTL time.Duration
 	ActionTTL       time.Duration
 	Retention       time.Duration
-	Developers      map[uuid.UUID]bool
 	StrongRetry     bool
 }
 
@@ -59,6 +60,7 @@ type Service struct {
 	now        Clock
 	newID      IDs
 	settings   Settings
+	audit      audit.Recorder
 }
 
 func NewService(repo Repository, classifier Classifier, actor Actor, notifier Notifier, book *replies.Book, now Clock,
@@ -66,7 +68,13 @@ func NewService(repo Repository, classifier Classifier, actor Actor, notifier No
 ) *Service {
 	return &Service{
 		repo: repo, classifier: classifier, actor: actor, notifier: notifier, book: book, now: now,
-		newID: newID, settings: settings,
+		newID: newID, settings: settings, audit: audit.Discard,
+	}
+}
+
+func (s *Service) UseAudit(recorder audit.Recorder) {
+	if recorder != nil {
+		s.audit = recorder
 	}
 }
 
@@ -86,11 +94,11 @@ type Status struct {
 	Developer bool `json:"developer"`
 }
 
-func (s *Service) Status(_ context.Context, userID uuid.UUID) (Status, error) {
+func (s *Service) Status(ctx context.Context, _ uuid.UUID) (Status, error) {
 	return Status{
 		Enabled:   s.classifier != nil,
 		Actions:   s.actor != nil,
-		Developer: s.settings.Developers[userID],
+		Developer: auth.IsAdmin(ctx),
 	}, nil
 }
 
@@ -330,6 +338,11 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	}
 
 	decision := domain.Decide(scores, s.settings.Thresholds, clarified)
+	s.audit.Record(ctx, userID, "chat_message", audit.Subject{Type: "conversation", ID: conv.ID.String()},
+		map[string]any{
+			"messageId": userMsg.ID.String(), "route": string(decision.Route), "chars": utf8.RuneCountInString(text),
+		})
+
 	if err := s.repo.InsertClassification(ctx, domain.Classification{
 		MessageID: userMsg.ID, UserID: userID,
 		Scores: scores, Decision: decision, CreatedAt: s.now(),
@@ -510,6 +523,8 @@ func (s *Service) escalate(ctx context.Context, conv domain.Conversation, kind d
 	}
 
 	reports.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.kind", string(kind))))
+	s.audit.Record(ctx, conv.UserID, "report_filed", audit.Subject{Type: "report", ID: r.ID.String()},
+		map[string]any{"kind": string(kind), "title": r.Title})
 
 	if s.notifier != nil && info.DuplicateOf == nil {
 		if err := s.notifier.Notify(ctx, r); err != nil {
@@ -694,6 +709,11 @@ func (s *Service) settle(
 			break
 		}
 
+		s.audit.Record(ctx, conv.UserID, "action_executed", audit.Subject{Type: "deck", ID: a.DeckID},
+			map[string]any{
+				"kind": string(a.Kind), "deck": a.DeckName, "cards": len(a.CardIDs), "result": string(r.Kind),
+			})
+
 		info := domain.ReportContext{
 			Route:    domain.RouteRequest,
 			Messages: []string{fmt.Sprintf("confirmed %s in deck %s", a.Kind, a.DeckID)},
@@ -733,8 +753,8 @@ func (s *Service) History(ctx context.Context, userID uuid.UUID) (History, error
 	return History{ConversationID: &c.ID, Messages: ms}, nil
 }
 
-func (s *Service) Reports(ctx context.Context, userID uuid.UUID, status domain.ReportStatus) ([]domain.Report, error) {
-	if !s.settings.Developers[userID] {
+func (s *Service) Reports(ctx context.Context, _ uuid.UUID, status domain.ReportStatus) ([]domain.Report, error) {
+	if !auth.IsAdmin(ctx) {
 		return nil, domain.ErrForbidden
 	}
 
@@ -745,8 +765,8 @@ func (s *Service) Reports(ctx context.Context, userID uuid.UUID, status domain.R
 	return s.repo.ListReports(ctx, status, 200)
 }
 
-func (s *Service) SetReportStatus(ctx context.Context, userID, id uuid.UUID, status domain.ReportStatus) error {
-	if !s.settings.Developers[userID] {
+func (s *Service) SetReportStatus(ctx context.Context, _, id uuid.UUID, status domain.ReportStatus) error {
+	if !auth.IsAdmin(ctx) {
 		return domain.ErrForbidden
 	}
 
@@ -763,4 +783,37 @@ func (s *Service) DeleteUserData(ctx context.Context, userID uuid.UUID) (int, er
 
 func (s *Service) Cleanup(ctx context.Context) (int, error) {
 	return s.repo.DeleteConversationsBefore(ctx, s.now().Add(-s.settings.Retention))
+}
+
+const (
+	adminDefault = 50
+	adminMax     = 200
+)
+
+func adminLimit(limit int) int {
+	if limit <= 0 {
+		return adminDefault
+	}
+
+	return min(limit, adminMax)
+}
+
+func (s *Service) UserConversations(
+	ctx context.Context, userID uuid.UUID, limit int,
+) ([]domain.ConversationSummary, error) {
+	return s.repo.UserConversations(ctx, userID, adminLimit(limit))
+}
+
+func (s *Service) UserMessages(
+	ctx context.Context, userID uuid.UUID, conversationID *uuid.UUID, before time.Time, limit int,
+) ([]domain.LoggedMessage, error) {
+	if before.IsZero() {
+		before = s.now().Add(time.Minute)
+	}
+
+	return s.repo.UserMessages(ctx, userID, conversationID, before, adminLimit(limit))
+}
+
+func (s *Service) UserReports(ctx context.Context, userID uuid.UUID) ([]domain.Report, error) {
+	return s.repo.UserReports(ctx, userID, adminMax)
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/aretedu/mneme-assistant/internal/tools"
+	"github.com/aretedu/mneme-kit/audit"
 )
 
 var user = uuid.NewV7()
@@ -99,13 +100,36 @@ func (h headers) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
 	r.Header.Set("X-User-ID", user.String())
 	r.Header.Set("X-Agent-Scope", h.scope)
+	r.Header.Set("X-Agent-Token", token.String())
 
 	return h.base.RoundTrip(r)
 }
 
+var token = uuid.NewV7()
+
+type toolEvents struct {
+	mu     sync.Mutex
+	actors []audit.Actor
+	tools  []any
+}
+
+func (e *toolEvents) Record(ctx context.Context, _ uuid.UUID, _ string, _ audit.Subject, data map[string]any) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	e.actors = append(e.actors, audit.ActorFrom(ctx))
+	e.tools = append(e.tools, data["tool"])
+}
+
 func connect(t *testing.T, cards tools.Cards, scope string) *mcp.ClientSession {
 	t.Helper()
-	module := tools.New(cards, tools.Options{Version: "test", UserHeader: "X-User-ID", ScopeHeader: "X-Agent-Scope", Skill: "# guide", Schema: "{}", MaxBodyBytes: 1 << 20})
+
+	return connectWith(t, cards, scope, nil)
+}
+
+func connectWith(t *testing.T, cards tools.Cards, scope string, events audit.Recorder) *mcp.ClientSession {
+	t.Helper()
+	module := tools.New(cards, tools.Options{Version: "test", UserHeader: "X-User-ID", ScopeHeader: "X-Agent-Scope", TokenHeader: "X-Agent-Token", Audit: events, Skill: "# guide", Schema: "{}", MaxBodyBytes: 1 << 20})
 	mux := http.NewServeMux()
 	module.Routes(mux)
 	server := httptest.NewServer(mux)
@@ -277,4 +301,15 @@ func TestRequestsWithoutGatewayHeadersAreRejected(t *testing.T) {
 		mux.ServeHTTP(rec, req)
 		require.Equal(t, http.StatusUnauthorized, rec.Code)
 	}
+}
+
+func TestToolCallsAreAuditedAsTheToken(t *testing.T) {
+	events := &toolEvents{}
+	session := connectWith(t, newFake(), "read", events)
+	call(t, session, "list_decks", map[string]any{})
+
+	events.mu.Lock()
+	defer events.mu.Unlock()
+	require.Equal(t, []any{"list_decks"}, events.tools)
+	require.Equal(t, audit.Actor{Type: audit.ActorAgent, ID: token.String()}, events.actors[0])
 }
