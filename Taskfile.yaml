@@ -77,17 +77,6 @@ tasks:
       - docker compose run --rm assistant-concierge-migrate
       - docker compose run --rm assistant-usage-migrate
 
-  migrate:audio:
-    desc: Apply migrations of every audio module
-    cmds:
-      - docker compose run --rm audio-speech-migrate
-      - docker compose run --rm audio-lessons-migrate
-
-  psql:audio:
-    desc: Open psql in the audio database
-    cmds:
-      - docker compose exec postgres psql -U audio -d audio
-
   psql:poetry:
     desc: Open psql in the poetry database
     cmds:
