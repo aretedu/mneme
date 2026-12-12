@@ -17,7 +17,7 @@ Responsibility: everything a service needs that is not product logic. Entry poin
 `Runtime.Dial`, `Runtime.OnClose` closing in reverse order). Package table: `kit/README.md`.
 
 ## Depends on / used by
-- Used by every Go service (`users`, `cards`, `drive`, `audio`, `poetry`, `assistant`).
+- Used by every Go service (`users`, `cards`, `drive`, `assistant`, `billing`; also the shelved `audio` and `poetry`).
 - Resolved through `go.work` replace until published ([ADR-0001](../decisions/ADR-0001-polyrepo-with-go-work.md)).
 
 ## Invariants

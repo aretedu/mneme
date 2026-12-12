@@ -18,8 +18,8 @@ Feature docs: `docs/features/decks-and-folders`, `cards-and-plugins`.
 
 ## Wiring (`cards/internal/app`)
 - `bridge.go::reviewCards` implements review's `Cards` port with cards + decks modules.
-- `registry_bridge.go`, `transfer_bridge.go`, `deckcontent.go`, `agent.go`, `userdata.go` adapt
-  modules for registry, transfer, audio (`DeckContentService`), assistant (`AgentService`), users.
+- `registry_bridge.go`, `transfer_bridge.go`, `agent.go`, `userdata.go` adapt
+  modules for registry, transfer, assistant (`AgentService`), users.
 - Delete hooks (`app.go`): `decks.OnDelete(cards.DeleteByDeck)`, `decks.OnDelete(review.ForgetDeck)`,
   `cards.OnDelete(review.Forget)`.
 

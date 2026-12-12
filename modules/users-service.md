@@ -8,7 +8,7 @@ related: [adr-0006-google-only-sign-in, adr-0002-gateway-forward-auth, adr-0012-
 sources: [users/README.md, users/internal/app/app.go, users/internal/accounts, users/internal/identity, users/internal/agents]
 status: active
 confidence: verified
-last_verified: 2026-11-30@b19f610
+last_verified: 2026-12-12@1a50f48
 ---
 # users service
 
@@ -18,7 +18,7 @@ adapts accounts for identity). Routes, config and token lifetimes: `users/README
 
 ## Depends on / used by
 - Gateway calls `/auth/session` (cookie) and `/auth/agent` (bearer) on every protected request.
-- Calls billing, cards, poetry, assistant, drive `UserDataService` on account deletion ([account-deletion-flow](../architecture/account-deletion-flow.md)).
+- Calls billing, cards, assistant, drive `UserDataService` on account deletion ([account-deletion-flow](../architecture/account-deletion-flow.md)).
 - Serves `mneme.users.v1.UserService` (`GetUser`, `BatchGetUsers` ≤100) for registry author names.
 
 ## Invariants

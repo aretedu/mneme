@@ -12,8 +12,7 @@ last_verified: 2026-11-30@bb30b16
 ---
 # cards registry
 
-Responsibility: everything another user may see of a deck. Routes `/api/registry/*`; characters in the
-registry tab are served by audio (`/api/audio/registry/characters`). Docs: `docs/features/registry`.
+Responsibility: everything another user may see of a deck. Routes `/api/registry/*`. Docs: `docs/features/registry`.
 
 ## Invariants
 - Only `public` decks are listed; `shared` decks open only with the current token; private ones are 404.

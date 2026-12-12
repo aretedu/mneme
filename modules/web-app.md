@@ -17,7 +17,7 @@ Responsibility: the whole UI, in Ukrainian. Built into the gateway image; `task 
 
 ## Structure
 - `src/lib/route.ts`: hand-written router (`parseRoute`), pages home, decks, deck/<tab>, registry,
-  library, shared/<token>, poems/poem (hidden), agents, connect.
+  library, shared/<token>, agents, assistant, reports, billing, connect; no poem or audio pages since 2026-12-12.
 - `src/lib/api.ts`: every request goes through one `send` that adds `X-Timezone` and calls `onUnauthorized` on 401.
 - `src/lib/*.ts` hold pure logic with vitest tests next to them; `src/components/*.tsx` hold views.
 - `CodeEditor.tsx` mounts CodeMirror 6 inside a shadow root (CSP: no inline styles in the document).

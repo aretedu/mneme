@@ -8,7 +8,7 @@ related: [adr-0011-card-sides-as-block-documents, cards-app, deck-format-four-pl
 sources: [cards/internal/content/content.go, cards/internal/plugins/registry.go, cards/internal/plugins/builtin/builtin.go, cards/internal/plugins/domain/schema.go, web/src/components/DocView.tsx, web/src/components/SideEditor.tsx]
 status: active
 confidence: verified
-last_verified: 2026-11-30@bb30b16
+last_verified: 2026-12-12@cd472dd
 ---
 # cards content and plugins
 
@@ -20,7 +20,7 @@ built-ins and per-user installs (`user_plugins`).
 - `cards`, `transfer`, `registry`, `review` import `content` (allowed: pure package).
 - Web builds editors from `GET /api/plugins` (`PluginForm.tsx`) and renders with `DocView.tsx`
   (KaTeX and highlight.js loaded lazily as separate chunks).
-- `DeckContentService` uses the built-ins' spoken-text hook for audio lessons (math reads `speak`, code is skipped, cloze read in full).
+- Hooks are `Check` and `Plain` only; the spoken-text hook and `DeckContentService` were removed with audio ([ADR-0026](../decisions/ADR-0026-shelve-poetry-and-clean-audio-traces.md)). The math `speak` parameter stays for older decks and is unused.
 
 ## Invariants
 - Every plugin node carries `plugin` and `version`; unknown plugin, version or param is rejected, never dropped.

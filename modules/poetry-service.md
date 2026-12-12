@@ -4,13 +4,15 @@ type: module
 title: poetry service
 summary: Poems with inline stress marks, Ukrainian stress dictionary in Postgres, staged per-stanza learning with SM-2, line-anchored drawings, own recordings in drive. Hidden in the UI since 2026-11-29.
 tags: [module, poetry, learning]
-related: [adr-0017-poetry-scope-cuts, stress-dictionary-license, drive-service]
-sources: [poetry/README.md, poetry/internal/verse, web/src/components/PoemSpeech.tsx, poetry/internal/app/app.go, poetry/internal/learning/adapter/out/postgres/queries/progress.sql, poetry/internal/stress/adapter/out/postgres/queries/stress.sql]
-status: active
+related: [adr-0026-shelve-poetry-and-clean-audio-traces, adr-0017-poetry-scope-cuts, stress-dictionary-license, drive-service]
+sources: [poetry/README.md, poetry/internal/verse, poetry/internal/app/app.go, poetry/internal/learning/adapter/out/postgres/queries/progress.sql, poetry/internal/stress/adapter/out/postgres/queries/stress.sql]
+status: deprecated
 confidence: verified
 last_verified: 2026-11-30@6ed5349
 ---
 # poetry service
+
+Shelved on 2026-12-12: not in infra, not called by users, no web pages ([ADR-0026](../decisions/ADR-0026-shelve-poetry-and-clean-audio-traces.md)). The card below describes the repo as it was left.
 
 Responsibility: learning poems by heart. Modules `poems`, `stress`, `learning`, `associations`,
 `recordings`; pure package `verse` (normalization, stanza/line split, keys). One database `poetry`,

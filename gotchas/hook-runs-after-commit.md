@@ -5,7 +5,7 @@ title: Delete hooks run after the owner's change
 summary: Module hooks run after the owning delete or update is committed; a hook failure returns an error although the first change is saved; hooks must be idempotent and safe to retry.
 tags: [gotcha, modules, consistency]
 related: [ports-and-hooks, adr-0005-modules-never-import-each-other, account-deletion-flow]
-sources: [cards/internal/app/app.go, poetry/internal/app/app.go, docs/features/poetry/known-gotchas.md]
+sources: [cards/internal/app/app.go, poetry/internal/app/app.go]
 status: active
 confidence: verified
 last_verified: 2026-11-30@bb30b16

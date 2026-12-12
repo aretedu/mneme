@@ -4,7 +4,7 @@ type: module
 title: infra (local stack, gateway, CI templates)
 summary: Compose stack: Postgres per service, migrate job per module, Caddy gateway (forward_auth, CSP), mock OIDC, RustFS, Victoria stack, Grafana, seeds, reusable CI workflows and rulesets.
 tags: [module, infra, compose, caddy, ci]
-related: [adr-0025-shelve-audio-service, adr-0002-gateway-forward-auth, adr-0004-database-per-service, adr-0009-victoria-stack-otlp-direct, new-service-checklist, observability-gotchas]
+related: [adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, adr-0002-gateway-forward-auth, adr-0004-database-per-service, adr-0009-victoria-stack-otlp-direct, new-service-checklist, observability-gotchas]
 sources: [infra/README.md, infra/compose.yaml, infra/gateway/Caddyfile, infra/postgres/init/01-services.sql, infra/Taskfile.yaml, infra/.github/workflows, infra/github/rulesets]
 status: active
 confidence: verified
@@ -20,7 +20,7 @@ Responsibility: running everything locally and the CI building blocks. Services,
 - `postgres-provision` creates missing databases and roles on every start, so a new service works on
   an old volume; `postgres/init` runs only on an empty volume.
 - One `migrate/migrate` job per module, each with its own migrations table.
-- Services: users, cards, drive, poetry, assistant, billing; audio was removed on 2026-12-12 ([ADR-0025](../decisions/ADR-0025-shelve-audio-service.md)).
+- Services: users, cards, drive, assistant, billing; audio and poetry were removed on 2026-12-12 ([ADR-0025](../decisions/ADR-0025-shelve-audio-service.md), [ADR-0026](../decisions/ADR-0026-shelve-poetry-and-clean-audio-traces.md)).
 - Mock OIDC has a fixed IP (`172.30.0.10`) and users resolves `oidc.localhost` to it via `extra_hosts`,
   so browser and container see the same issuer URL.
 - `.env` is git-ignored; `.env.example` documents it. Never commit `.env`.

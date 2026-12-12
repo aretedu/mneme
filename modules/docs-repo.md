@@ -14,7 +14,7 @@ last_verified: 2026-11-30@ffb024c
 
 Responsibility: explain a feature end to end so it can be changed without reverse engineering.
 Features: auth, decks-and-folders, cards-and-plugins, review, deck-document, registry, library,
-audio, poetry, ai-agents.
+billing, ai-agents, assistant-chat. audio and poetry were deleted on 2026-12-12 ([ADR-0026](../decisions/ADR-0026-shelve-poetry-and-clean-audio-traces.md)).
 
 ## Rules (from `docs/README.md`)
 - English only; describe what exists, mark plans as plans; paths relative to the workspace root.
