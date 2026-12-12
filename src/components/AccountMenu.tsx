@@ -54,6 +54,11 @@ export function AccountMenu({ user, onSignOut }: Props) {
           <a className="link" role="menuitem" {...linkProps({ page: "billing", checkout: null })} onClickCapture={() => setOpen(false)}>
             підписка
           </a>
+          {user.role === "admin" && (
+            <a className="link" role="menuitem" {...linkProps({ page: "admin", q: "" })} onClickCapture={() => setOpen(false)}>
+              адмінка
+            </a>
+          )}
           <button className="link" role="menuitem" disabled={busy} onClick={() => void signOut()}>
             вийти
           </button>

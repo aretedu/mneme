@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ADMIN_TABS, type AdminTab } from "./admin";
 
 export type DeckTab = "cards" | "review" | "stats";
 export type RegistrySection = "decks" | "plugins";
@@ -16,7 +17,9 @@ export type Route =
   | { page: "reports"; id: string | null }
   | { page: "billing"; checkout: string | null }
   | { page: "fake-checkout"; checkout: string }
-  | { page: "connect"; request: string | null; error: string | null };
+  | { page: "connect"; request: string | null; error: string | null }
+  | { page: "admin"; q: string }
+  | { page: "admin-user"; user: string; tab: AdminTab };
 
 const ID = "[0-9a-fA-F-]{36}";
 
@@ -39,6 +42,11 @@ export function parseRoute(pathname: string, search = ""): Route {
   if (path === "/connect") {
     const params = new URLSearchParams(search);
     return { page: "connect", request: null, error: (params.get("error_description") || params.get("error") || "unknown").slice(0, 300) };
+  }
+  if (path === "/admin") return { page: "admin", q: (new URLSearchParams(search).get("q") ?? "").slice(0, 100) };
+  if ((m = new RegExp(`^/admin/u/(${ID})(?:/([a-z]+))?$`).exec(path))) {
+    const tab = (m[2] ?? "overview") as AdminTab;
+    if (ADMIN_TABS.includes(tab)) return { page: "admin-user", user: m[1]!.toLowerCase(), tab };
   }
   if (path === "/agents") return { page: "agents" };
   if (path === "/assistant") return { page: "assistant" };
@@ -83,6 +91,10 @@ export function formatRoute(route: Route): string {
       return `/billing/fake-checkout/${route.checkout}`;
     case "connect":
       return route.request ? `/connect/${encodeURIComponent(route.request)}` : `/connect?error=${encodeURIComponent(route.error ?? "")}`;
+    case "admin":
+      return route.q ? `/admin?q=${encodeURIComponent(route.q)}` : "/admin";
+    case "admin-user":
+      return route.tab === "overview" ? `/admin/u/${route.user}` : `/admin/u/${route.user}/${route.tab}`;
   }
 }
 

@@ -1,4 +1,20 @@
 import { readEvents } from "./sse";
+import type {
+  ActionInput,
+  AdminAction,
+  AiPart,
+  BillingPart,
+  ChatPart,
+  DeckPart,
+  EventsPage,
+  FilesPart,
+  Journal,
+  LibraryPart,
+  Overview,
+  ReviewsPart,
+  TokensPart,
+  UsersPage,
+} from "./admin";
 
 export type Visibility = "private" | "shared" | "public";
 
@@ -175,6 +191,7 @@ export type User = {
   displayName: string;
   avatarUrl: string;
   createdAt: string;
+  role?: "user" | "admin";
 };
 
 export type AuthStatus = {
@@ -703,6 +720,36 @@ export function createApi(
       },
       decide: (actionId: string, approve: boolean) => request<ChatReply>("POST", `/assistant/chat/actions/${id(actionId)}`, { approve }),
       recentFailures,
+    },
+    admin: {
+      users: (q: string, offset = 0, limit = 50) =>
+        request<UsersPage>("GET", `/admin/users?q=${id(q)}&offset=${offset}&limit=${limit}`),
+      overview: (userId: string) => request<Overview>("GET", `/admin/users/${id(userId)}`),
+      tokens: (userId: string) => request<TokensPart>("GET", `/admin/users/${id(userId)}/tokens`),
+      ai: (userId: string, before = "") =>
+        request<AiPart>("GET", `/admin/users/${id(userId)}/ai?days=30${before ? `&before=${id(before)}` : ""}`),
+      events: (userId: string, filter: { service?: string; kind?: string; before?: string; beforeId?: string } = {}) => {
+        const params = new URLSearchParams();
+        for (const [key, value] of Object.entries(filter)) if (value) params.set(key, value);
+        const query = params.toString();
+        return request<EventsPage>("GET", `/admin/users/${id(userId)}/events${query ? `?${query}` : ""}`);
+      },
+      library: (userId: string) => request<LibraryPart>("GET", `/admin/users/${id(userId)}/library`),
+      deck: (userId: string, deckId: string) => request<DeckPart>("GET", `/admin/users/${id(userId)}/decks/${id(deckId)}`),
+      reviews: (userId: string, before = "") =>
+        request<ReviewsPart>("GET", `/admin/users/${id(userId)}/reviews${before ? `?before=${id(before)}` : ""}`),
+      files: (userId: string, offset = 0) => request<FilesPart>("GET", `/admin/users/${id(userId)}/files?offset=${offset}`),
+      billing: (userId: string) => request<BillingPart>("GET", `/admin/users/${id(userId)}/billing`),
+      chat: (userId: string, conversation = "", before = "") => {
+        const params = new URLSearchParams();
+        if (conversation) params.set("conversation", conversation);
+        if (before) params.set("before", before);
+        const query = params.toString();
+        return request<ChatPart>("GET", `/admin/users/${id(userId)}/chat${query ? `?${query}` : ""}`);
+      },
+      journal: (userId: string) => request<Journal>("GET", `/admin/users/${id(userId)}/journal`),
+      act: (userId: string, action: AdminAction, input: ActionInput) =>
+        request<{ journalId: string; result: unknown }>("POST", `/admin/users/${id(userId)}/actions/${id(action)}`, input),
     },
     reports: {
       list: async (status: ReportStatus | "" = "") =>

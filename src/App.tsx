@@ -19,6 +19,8 @@ import { AssistantPage, ChatDock } from "./components/ChatPanel";
 import { ReportsPage } from "./components/ReportsPage";
 import { BillingPage } from "./components/BillingPage";
 import { FakeCheckoutPage } from "./components/FakeCheckoutPage";
+import { AdminPage } from "./components/AdminPage";
+import { AdminUserPage } from "./components/AdminUserPage";
 
 type Session = { state: "loading" } | { state: "signed-out" } | { state: "signed-in"; user: User };
 
@@ -214,6 +216,10 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
           <BillingPage api={api} checkout={route.checkout} />
         ) : route.page === "fake-checkout" ? (
           <FakeCheckoutPage api={api} checkout={route.checkout} />
+        ) : route.page === "admin" ? (
+          <AdminPage api={api} query={route.q} />
+        ) : route.page === "admin-user" ? (
+          <AdminUserPage key={route.user} api={api} userId={route.user} tab={route.tab} self={user.id} />
         ) : route.page === "reports" ? (
           <ReportsPage api={api} selected={route.id} />
         ) : route.page === "connect" ? (
