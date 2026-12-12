@@ -1,0 +1,143 @@
+syntax = "proto3";
+
+package mneme.cards.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1;cardsv1";
+
+service AdminService {
+  rpc GetLibrarySummary(GetLibrarySummaryRequest) returns (GetLibrarySummaryResponse);
+  rpc ListFolders(ListFoldersRequest) returns (ListFoldersResponse);
+  rpc ListUserDecks(ListUserDecksRequest) returns (ListUserDecksResponse);
+  rpc GetDeckCards(GetDeckCardsRequest) returns (GetDeckCardsResponse);
+  rpc ListReviewLog(ListReviewLogRequest) returns (ListReviewLogResponse);
+  rpc UnpublishDeck(UnpublishDeckRequest) returns (UnpublishDeckResponse);
+  rpc RemoveDeck(RemoveDeckRequest) returns (RemoveDeckResponse);
+}
+
+message DayCount {
+  string day = 1;
+  int64 count = 2;
+}
+
+message Folder {
+  string id = 1;
+  string parent_id = 2;
+  string name = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+message Deck {
+  string id = 1;
+  string folder_id = 2;
+  string name = 3;
+  string description = 4;
+  string visibility = 5;
+  bool ai_locked = 6;
+  int64 cards = 7;
+  string origin_deck_id = 8;
+  string origin_author_id = 9;
+  int64 copies = 10;
+  google.protobuf.Timestamp published_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+  string algorithm = 14;
+}
+
+message ReviewState {
+  google.protobuf.Timestamp due_at = 1;
+  google.protobuf.Timestamp reviewed_at = 2;
+  int32 reviews = 3;
+  int32 lapses = 4;
+  int32 streak = 5;
+  int32 interval_days = 6;
+  google.protobuf.Timestamp retired_at = 7;
+}
+
+message Card {
+  string id = 1;
+  string front_json = 2;
+  string back_json = 3;
+  string image_file_id = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+  ReviewState review = 7;
+}
+
+message ReviewEntry {
+  string id = 1;
+  string card_id = 2;
+  int32 grade = 3;
+  bool was_new = 4;
+  int32 interval_days = 5;
+  string algorithm = 6;
+  google.protobuf.Timestamp reviewed_at = 7;
+}
+
+message GetLibrarySummaryRequest {
+  string user_id = 1;
+}
+
+message GetLibrarySummaryResponse {
+  int64 folders = 1;
+  int64 decks = 2;
+  int64 cards = 3;
+  int64 public_decks = 4;
+  int64 shared_decks = 5;
+  int64 reviews_total = 6;
+  google.protobuf.Timestamp last_review_at = 7;
+  repeated DayCount daily_reviews = 8;
+  repeated string installed_plugins = 9;
+}
+
+message ListFoldersRequest {
+  string user_id = 1;
+}
+
+message ListFoldersResponse {
+  repeated Folder folders = 1;
+}
+
+message ListUserDecksRequest {
+  string user_id = 1;
+}
+
+message ListUserDecksResponse {
+  repeated Deck decks = 1;
+}
+
+message GetDeckCardsRequest {
+  string user_id = 1;
+  string deck_id = 2;
+}
+
+message GetDeckCardsResponse {
+  Deck deck = 1;
+  repeated Card cards = 2;
+}
+
+message ListReviewLogRequest {
+  string user_id = 1;
+  google.protobuf.Timestamp before = 2;
+  int32 limit = 3;
+}
+
+message ListReviewLogResponse {
+  repeated ReviewEntry entries = 1;
+}
+
+message UnpublishDeckRequest {
+  string user_id = 1;
+  string deck_id = 2;
+}
+
+message UnpublishDeckResponse {}
+
+message RemoveDeckRequest {
+  string user_id = 1;
+  string deck_id = 2;
+}
+
+message RemoveDeckResponse {}
