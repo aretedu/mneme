@@ -25,8 +25,6 @@ The modules never import each other; `internal/app` adapts accounts for
 identity and wires the delete hooks: an account deletion first ends the
 subscription and removes billing data (`mneme.billing.v1.UserDataService/DeleteUserData`),
 then the user's cards data (gRPC `mneme.cards.v1.UserDataService/DeleteUserData`),
-then poems, folders, learning progress, associations and recordings
-(`mneme.poetry.v1.UserDataService/DeleteUserData`),
 then assistant chats, reports and pending actions
 (`mneme.assistant.v1.UserDataService/DeleteUserData`),
 then their files (`mneme.drive.v1.UserDataService/DeleteUserData`), then the
@@ -91,8 +89,6 @@ Agent access in detail:
 | `MNEME_CARDS_TIMEOUT` | `10s` |
 | `MNEME_DRIVE_GRPC_TARGET` | required, e.g. `drive:9090` |
 | `MNEME_DRIVE_TIMEOUT` | `10s` |
-| `MNEME_POETRY_GRPC_TARGET` | required, e.g. `poetry:9090` |
-| `MNEME_POETRY_TIMEOUT` | `10s` |
 | `MNEME_ASSISTANT_GRPC_TARGET` | required, e.g. `assistant:9090` |
 | `MNEME_BILLING_GRPC_TARGET` | required, e.g. `billing:9090`; billing data is deleted first on account deletion |
 | `MNEME_ASSISTANT_TIMEOUT` | `10s` |
