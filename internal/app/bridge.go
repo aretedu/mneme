@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 	"uuid"
@@ -12,6 +13,7 @@ import (
 	drivev1 "github.com/aretedu/mneme-contracts/gen/go/mneme/drive/v1"
 	"github.com/aretedu/mneme-users/internal/accounts"
 	accountsdomain "github.com/aretedu/mneme-users/internal/accounts/domain"
+	identitydomain "github.com/aretedu/mneme-users/internal/identity/domain"
 	identityusecase "github.com/aretedu/mneme-users/internal/identity/usecase"
 )
 
@@ -31,11 +33,28 @@ func (a identityAccounts) SignIn(
 		Name:     profile.Name,
 		Picture:  profile.Picture,
 	})
+	if errors.Is(err, accountsdomain.ErrBlocked) {
+		return uuid.UUID{}, fmt.Errorf("%w: %w", identitydomain.ErrLoginRejected, err)
+	}
+
 	if err != nil {
 		return uuid.UUID{}, err
 	}
 
 	return user.ID, nil
+}
+
+func (a identityAccounts) Standing(ctx context.Context, userID uuid.UUID) (identityusecase.Standing, error) {
+	user, err := a.accounts.Get(ctx, userID)
+	if errors.Is(err, accountsdomain.ErrNotFound) {
+		return identityusecase.Standing{}, identitydomain.ErrNotFound
+	}
+
+	if err != nil {
+		return identityusecase.Standing{}, err
+	}
+
+	return identityusecase.Standing{Role: string(user.Role), Blocked: user.Blocked()}, nil
 }
 
 type cardsData struct {

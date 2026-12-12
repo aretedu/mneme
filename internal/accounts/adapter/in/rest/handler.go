@@ -41,6 +41,7 @@ type userResponse struct {
 	DisplayName string    `json:"displayName"`
 	AvatarURL   string    `json:"avatarUrl"`
 	CreatedAt   time.Time `json:"createdAt"`
+	Role        string    `json:"role"`
 }
 
 type renameRequest struct {
@@ -50,6 +51,7 @@ type renameRequest struct {
 func toResponse(user domain.User) userResponse {
 	return userResponse{
 		ID: user.ID, DisplayName: user.DisplayName, AvatarURL: user.AvatarURL, CreatedAt: user.CreatedAt,
+		Role: string(user.Role),
 	}
 }
 

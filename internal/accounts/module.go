@@ -8,6 +8,7 @@ import (
 	"google.golang.org/grpc"
 
 	usersv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/users/v1"
+	"github.com/aretedu/mneme-kit/audit"
 	grpcadapter "github.com/aretedu/mneme-users/internal/accounts/adapter/in/grpc"
 	"github.com/aretedu/mneme-users/internal/accounts/adapter/in/rest"
 	"github.com/aretedu/mneme-users/internal/accounts/adapter/out/postgres"
@@ -46,6 +47,18 @@ func (m *Module) RegisterGRPC(srv grpc.ServiceRegistrar) {
 
 func (m *Module) SignIn(ctx context.Context, profile domain.ExternalProfile) (domain.User, error) {
 	return m.service.SignIn(ctx, profile)
+}
+
+func (m *Module) Get(ctx context.Context, id uuid.UUID) (domain.User, error) {
+	return m.service.Get(ctx, id)
+}
+
+func (m *Module) UseAudit(recorder audit.Recorder) {
+	m.service.UseAudit(recorder)
+}
+
+func (m *Module) Service() *usecase.Service {
+	return m.service
 }
 
 func (m *Module) OnDelete(hook func(ctx context.Context, userID uuid.UUID) error) {

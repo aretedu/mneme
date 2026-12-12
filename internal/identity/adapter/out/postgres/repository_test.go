@@ -64,7 +64,9 @@ func TestRepositorySessions(t *testing.T) {
 	require.ErrorIs(t, repo.DeleteSession(ctx, s.TokenHash), domain.ErrNotFound)
 	require.ErrorIs(t, repo.TouchSession(ctx, s.TokenHash, base, base), domain.ErrNotFound)
 
-	require.NoError(t, repo.DeleteUserSessions(ctx, user))
+	n, err := repo.DeleteUserSessions(ctx, user)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, n)
 	_, err = repo.FindSession(ctx, other.TokenHash)
 	require.ErrorIs(t, err, domain.ErrNotFound)
 }

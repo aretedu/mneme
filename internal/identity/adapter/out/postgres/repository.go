@@ -131,9 +131,43 @@ func (r *Repository) DeleteSession(ctx context.Context, tokenHash []byte) error 
 	return nil
 }
 
-func (r *Repository) DeleteUserSessions(ctx context.Context, userID uuid.UUID) error {
-	if err := r.queries.DeleteUserSessions(ctx, userID); err != nil {
-		return fmt.Errorf("delete user sessions: %w", err)
+func (r *Repository) DeleteUserSessions(ctx context.Context, userID uuid.UUID) (int64, error) {
+	n, err := r.queries.DeleteUserSessions(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("delete user sessions: %w", err)
+	}
+
+	return n, nil
+}
+
+func (r *Repository) ListUserSessions(ctx context.Context, userID uuid.UUID) ([]domain.Session, error) {
+	rows, err := r.queries.ListUserSessions(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("select user sessions: %w", err)
+	}
+
+	sessions := make([]domain.Session, 0, len(rows))
+	for _, row := range rows {
+		sessions = append(sessions, domain.Session{
+			TokenHash:  row.TokenHash,
+			UserID:     row.UserID,
+			CreatedAt:  row.CreatedAt.UTC(),
+			ExpiresAt:  row.ExpiresAt.UTC(),
+			LastSeenAt: row.LastSeenAt.UTC(),
+		})
+	}
+
+	return sessions, nil
+}
+
+func (r *Repository) DeleteUserSession(ctx context.Context, userID uuid.UUID, idPrefix []byte) error {
+	affected, err := r.queries.DeleteUserSession(ctx, dbgen.DeleteUserSessionParams{UserID: userID, IDPrefix: idPrefix})
+	if err != nil {
+		return fmt.Errorf("delete user session: %w", err)
+	}
+
+	if affected == 0 {
+		return domain.ErrNotFound
 	}
 
 	return nil

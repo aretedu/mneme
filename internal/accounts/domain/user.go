@@ -2,6 +2,7 @@ package domain
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -14,12 +15,49 @@ const (
 	fallbackDisplayName = "mneme user"
 )
 
+type Role string
+
+const (
+	RoleUser  Role = "user"
+	RoleAdmin Role = "admin"
+)
+
+const MaxBlockReasonRunes = 500
+
 type User struct {
-	ID          uuid.UUID
-	DisplayName string
-	AvatarURL   string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID            uuid.UUID
+	DisplayName   string
+	AvatarURL     string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	Role          Role
+	BlockedAt     *time.Time
+	BlockedReason string
+}
+
+func (u User) Blocked() bool {
+	return u.BlockedAt != nil
+}
+
+func ParseRole(value string) (Role, error) {
+	switch Role(value) {
+	case RoleUser, RoleAdmin:
+		return Role(value), nil
+	}
+
+	return "", &ValidationError{Message: "unknown role " + strconv.Quote(value)}
+}
+
+func CleanBlockReason(reason string) (string, error) {
+	reason = strings.Join(strings.Fields(reason), " ")
+	switch {
+	case reason == "":
+		return "", &ValidationError{Message: "block reason is required"}
+	case utf8.RuneCountInString(reason) > MaxBlockReasonRunes:
+		return "", &ValidationError{Message: "block reason is too long"}
+	}
+
+	return reason, nil
 }
 
 type Identity struct {
@@ -57,6 +95,7 @@ func NewUser(id uuid.UUID, profile ExternalProfile, now time.Time) (User, Identi
 		AvatarURL:   safeAvatar(profile.Picture),
 		CreatedAt:   now,
 		UpdatedAt:   now,
+		Role:        RoleUser,
 	}
 	identity := Identity{
 		Provider:     provider,

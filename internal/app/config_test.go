@@ -21,6 +21,7 @@ func environment(overrides map[string]string) map[string]string {
 		"MNEME_DRIVE_GRPC_TARGET":             "drive:9090",
 		"MNEME_ASSISTANT_GRPC_TARGET":         "assistant:9090",
 		"MNEME_BILLING_GRPC_TARGET":           "billing:9090",
+		"MNEME_AUDIT_DATABASE_URL":            "postgres://users:secret@localhost/users",
 	}
 	for k, v := range overrides {
 		env[k] = v

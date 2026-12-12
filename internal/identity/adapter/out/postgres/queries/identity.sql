@@ -33,6 +33,16 @@ WHERE token_hash = $1;
 DELETE FROM sessions
 WHERE token_hash = $1;
 
--- name: DeleteUserSessions :exec
+-- name: DeleteUserSessions :execrows
 DELETE FROM sessions
 WHERE user_id = $1;
+
+-- name: ListUserSessions :many
+SELECT token_hash, user_id, created_at, expires_at, last_seen_at
+FROM sessions
+WHERE user_id = $1 AND expires_at > now()
+ORDER BY last_seen_at DESC;
+
+-- name: DeleteUserSession :execrows
+DELETE FROM sessions
+WHERE user_id = sqlc.arg(user_id) AND substring(token_hash FROM 1 FOR 8) = sqlc.arg(id_prefix)::bytea;

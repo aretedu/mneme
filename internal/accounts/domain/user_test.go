@@ -23,7 +23,7 @@ func TestNewUser(t *testing.T) {
 	user, identity, err := domain.NewUser(id, profile(), now)
 
 	require.NoError(t, err)
-	require.Equal(t, domain.User{ID: id, DisplayName: "Ada Lovelace", AvatarURL: "https://lh3.googleusercontent.com/a/x", CreatedAt: now, UpdatedAt: now}, user)
+	require.Equal(t, domain.User{ID: id, DisplayName: "Ada Lovelace", AvatarURL: "https://lh3.googleusercontent.com/a/x", CreatedAt: now, UpdatedAt: now, Role: domain.RoleUser}, user)
 	require.Equal(t, domain.Identity{Provider: "google", Subject: "1234", UserID: id, Email: "ada@example.com", CreatedAt: now, LastSignInAt: now}, identity)
 }
 

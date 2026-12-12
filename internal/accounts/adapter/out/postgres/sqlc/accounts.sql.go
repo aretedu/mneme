@@ -12,6 +12,22 @@ import (
 	"uuid"
 )
 
+const countSearchUsers = `-- name: CountSearchUsers :one
+SELECT count(*)
+FROM users u
+WHERE $1::text = ''
+   OR u.id::text = lower($1::text)
+   OR u.display_name ILIKE '%' || $1::text || '%'
+   OR EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.email ILIKE '%' || $1::text || '%')
+`
+
+func (q *Queries) CountSearchUsers(ctx context.Context, query string) (int64, error) {
+	row := q.db.QueryRow(ctx, countSearchUsers, query)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteUser = `-- name: DeleteUser :execrows
 DELETE FROM users
 WHERE id = $1
@@ -26,7 +42,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) (int64, error) {
 }
 
 const findUserByIdentity = `-- name: FindUserByIdentity :one
-SELECT u.id, u.display_name, u.avatar_url, u.created_at, u.updated_at
+SELECT u.id, u.display_name, u.avatar_url, u.created_at, u.updated_at, u.role, u.blocked_at, u.blocked_reason
 FROM identities i
 JOIN users u ON u.id = i.user_id
 WHERE i.provider = $1 AND i.subject = $2
@@ -46,12 +62,41 @@ func (q *Queries) FindUserByIdentity(ctx context.Context, arg FindUserByIdentity
 		&i.AvatarUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Role,
+		&i.BlockedAt,
+		&i.BlockedReason,
 	)
 	return i, err
 }
 
+const findUserIDsByEmail = `-- name: FindUserIDsByEmail :many
+SELECT DISTINCT user_id
+FROM identities
+WHERE lower(email) = lower($1::text)
+`
+
+func (q *Queries) FindUserIDsByEmail(ctx context.Context, email string) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, findUserIDsByEmail, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getUser = `-- name: GetUser :one
-SELECT id, display_name, avatar_url, created_at, updated_at
+SELECT id, display_name, avatar_url, created_at, updated_at, role, blocked_at, blocked_reason
 FROM users
 WHERE id = $1
 `
@@ -65,6 +110,9 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.AvatarUrl,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Role,
+		&i.BlockedAt,
+		&i.BlockedReason,
 	)
 	return i, err
 }
@@ -119,8 +167,42 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 	return err
 }
 
+const listIdentities = `-- name: ListIdentities :many
+SELECT provider, subject, user_id, email, created_at, last_sign_in_at
+FROM identities
+WHERE user_id = ANY($1::uuid[])
+ORDER BY user_id, created_at
+`
+
+func (q *Queries) ListIdentities(ctx context.Context, userIds []uuid.UUID) ([]Identity, error) {
+	rows, err := q.db.Query(ctx, listIdentities, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Identity{}
+	for rows.Next() {
+		var i Identity
+		if err := rows.Scan(
+			&i.Provider,
+			&i.Subject,
+			&i.UserID,
+			&i.Email,
+			&i.CreatedAt,
+			&i.LastSignInAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUsers = `-- name: ListUsers :many
-SELECT id, display_name, avatar_url, created_at, updated_at
+SELECT id, display_name, avatar_url, created_at, updated_at, role, blocked_at, blocked_reason
 FROM users
 WHERE id = ANY($1::uuid[])
 ORDER BY id
@@ -141,6 +223,9 @@ func (q *Queries) ListUsers(ctx context.Context, ids []uuid.UUID) ([]User, error
 			&i.AvatarUrl,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Role,
+			&i.BlockedAt,
+			&i.BlockedReason,
 		); err != nil {
 			return nil, err
 		}
@@ -150,6 +235,98 @@ func (q *Queries) ListUsers(ctx context.Context, ids []uuid.UUID) ([]User, error
 		return nil, err
 	}
 	return items, nil
+}
+
+const searchUsers = `-- name: SearchUsers :many
+SELECT u.id, u.display_name, u.avatar_url, u.created_at, u.updated_at, u.role, u.blocked_at, u.blocked_reason
+FROM users u
+WHERE $1::text = ''
+   OR u.id::text = lower($1::text)
+   OR u.display_name ILIKE '%' || $1::text || '%'
+   OR EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.email ILIKE '%' || $1::text || '%')
+ORDER BY u.created_at DESC, u.id DESC
+LIMIT $3 OFFSET $2
+`
+
+type SearchUsersParams struct {
+	Query     string
+	RowOffset int32
+	RowLimit  int32
+}
+
+func (q *Queries) SearchUsers(ctx context.Context, arg SearchUsersParams) ([]User, error) {
+	rows, err := q.db.Query(ctx, searchUsers, arg.Query, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []User{}
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Role,
+			&i.BlockedAt,
+			&i.BlockedReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setUserBlocked = `-- name: SetUserBlocked :execrows
+UPDATE users
+SET blocked_at = $2, blocked_reason = $3, updated_at = $4
+WHERE id = $1
+`
+
+type SetUserBlockedParams struct {
+	ID            uuid.UUID
+	BlockedAt     *time.Time
+	BlockedReason string
+	UpdatedAt     time.Time
+}
+
+func (q *Queries) SetUserBlocked(ctx context.Context, arg SetUserBlockedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUserBlocked,
+		arg.ID,
+		arg.BlockedAt,
+		arg.BlockedReason,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setUserRole = `-- name: SetUserRole :execrows
+UPDATE users
+SET role = $2, updated_at = $3
+WHERE id = $1
+`
+
+type SetUserRoleParams struct {
+	ID        uuid.UUID
+	Role      string
+	UpdatedAt time.Time
+}
+
+func (q *Queries) SetUserRole(ctx context.Context, arg SetUserRoleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUserRole, arg.ID, arg.Role, arg.UpdatedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const touchIdentity = `-- name: TouchIdentity :execrows

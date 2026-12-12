@@ -11,6 +11,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-kit/telemetry"
 	"github.com/aretedu/mneme-users/internal/identity/domain"
 )
@@ -31,6 +32,7 @@ var (
 )
 
 type Service struct {
+	audit    audit.Recorder
 	repo     Repository
 	provider Provider
 	accounts Accounts
@@ -43,8 +45,13 @@ func NewService(
 	repo Repository, provider Provider, accounts Accounts, clock Clock, secret Secrets, settings Settings,
 ) *Service {
 	return &Service{
-		repo: repo, provider: provider, accounts: accounts, clock: clock, secret: secret, settings: settings,
+		audit: audit.Discard, repo: repo, provider: provider, accounts: accounts,
+		clock: clock, secret: secret, settings: settings,
 	}
+}
+
+func (s *Service) UseAudit(recorder audit.Recorder) {
+	s.audit = recorder
 }
 
 func (s *Service) now() time.Time {
@@ -134,11 +141,22 @@ func (s *Service) Complete(ctx context.Context, state, code string) (_ Completed
 	}
 
 	slog.InfoContext(ctx, "signed in", "user_id", userID.String(), "provider", s.provider.Name())
+	s.audit.Record(ctx, userID, "signed_in", audit.Subject{Type: "session", ID: domain.SessionID(session.TokenHash)},
+		map[string]any{"provider": s.provider.Name()})
 
 	return Completed{Token: token, UserID: userID, ExpiresAt: session.ExpiresAt, ReturnTo: attempt.ReturnTo}, nil
 }
 
-func (s *Service) Authenticate(ctx context.Context, token string) (_ uuid.UUID, _ time.Time, err error) {
+func (s *Service) Authenticate(ctx context.Context, token string) (uuid.UUID, time.Time, error) {
+	principal, err := s.Authorize(ctx, token)
+	if err != nil {
+		return uuid.UUID{}, time.Time{}, err
+	}
+
+	return principal.UserID, principal.ExpiresAt, nil
+}
+
+func (s *Service) Authorize(ctx context.Context, token string) (_ Principal, err error) {
 	defer func() {
 		outcome := "ok"
 
@@ -152,34 +170,56 @@ func (s *Service) Authenticate(ctx context.Context, token string) (_ uuid.UUID, 
 		authOutcomes.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.outcome", outcome)))
 	}()
 
+	session, err := s.activeSession(ctx, token)
+	if err != nil {
+		return Principal{}, err
+	}
+
+	standing, err := s.accounts.Standing(ctx, session.UserID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return Principal{}, domain.ErrUnauthenticated
+	}
+
+	if err != nil {
+		return Principal{}, fmt.Errorf("check account: %w", err)
+	}
+
+	if standing.Blocked {
+		return Principal{}, domain.ErrUnauthenticated
+	}
+
+	return Principal{UserID: session.UserID, Role: standing.Role, ExpiresAt: session.ExpiresAt}, nil
+}
+
+func (s *Service) activeSession(ctx context.Context, token string) (domain.Session, error) {
 	if token == "" {
-		return uuid.UUID{}, time.Time{}, domain.ErrUnauthenticated
+		return domain.Session{}, domain.ErrUnauthenticated
 	}
 
 	hash := domain.HashToken(token)
 
 	session, err := s.repo.FindSession(ctx, hash)
 	if errors.Is(err, domain.ErrNotFound) {
-		return uuid.UUID{}, time.Time{}, domain.ErrUnauthenticated
+		return domain.Session{}, domain.ErrUnauthenticated
 	}
 
 	if err != nil {
-		return uuid.UUID{}, time.Time{}, fmt.Errorf("find session: %w", err)
+		return domain.Session{}, fmt.Errorf("find session: %w", err)
 	}
 
 	now := s.now()
 	if !session.Active(now) {
-		return uuid.UUID{}, time.Time{}, domain.ErrUnauthenticated
+		return domain.Session{}, domain.ErrUnauthenticated
 	}
 
 	if session.NeedsRenewal(now, s.settings.RenewAfter) {
 		session.ExpiresAt = now.Add(s.settings.SessionTTL)
 		if err := s.repo.TouchSession(ctx, hash, now, session.ExpiresAt); err != nil {
-			return uuid.UUID{}, time.Time{}, fmt.Errorf("renew session: %w", err)
+			return domain.Session{}, fmt.Errorf("renew session: %w", err)
 		}
 	}
 
-	return session.UserID, session.ExpiresAt, nil
+	return session, nil
 }
 
 func (s *Service) Logout(ctx context.Context, token string) error {
@@ -187,7 +227,11 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 		return nil
 	}
 
-	err := s.repo.DeleteSession(ctx, domain.HashToken(token))
+	hash := domain.HashToken(token)
+
+	session, findErr := s.repo.FindSession(ctx, hash)
+
+	err := s.repo.DeleteSession(ctx, hash)
 	if errors.Is(err, domain.ErrNotFound) {
 		return nil
 	}
@@ -198,12 +242,56 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 
 	sessionsClosed.Add(ctx, 1)
 
+	if findErr == nil {
+		s.audit.Record(ctx, session.UserID, "signed_out",
+			audit.Subject{Type: "session", ID: domain.SessionID(hash)}, nil)
+	}
+
 	return nil
 }
 
 func (s *Service) Forget(ctx context.Context, userID uuid.UUID) error {
-	if err := s.repo.DeleteUserSessions(ctx, userID); err != nil {
-		return fmt.Errorf("delete sessions of user %s: %w", userID, err)
+	_, err := s.RevokeAll(ctx, userID)
+
+	return err
+}
+
+func (s *Service) RevokeAll(ctx context.Context, userID uuid.UUID) (int64, error) {
+	n, err := s.repo.DeleteUserSessions(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("delete sessions of user %s: %w", userID, err)
+	}
+
+	return n, nil
+}
+
+func (s *Service) Sessions(ctx context.Context, userID uuid.UUID) ([]SessionInfo, error) {
+	sessions, err := s.repo.ListUserSessions(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list sessions of user %s: %w", userID, err)
+	}
+
+	out := make([]SessionInfo, 0, len(sessions))
+	for _, session := range sessions {
+		out = append(out, SessionInfo{
+			ID:         domain.SessionID(session.TokenHash),
+			CreatedAt:  session.CreatedAt,
+			LastSeenAt: session.LastSeenAt,
+			ExpiresAt:  session.ExpiresAt,
+		})
+	}
+
+	return out, nil
+}
+
+func (s *Service) RevokeSession(ctx context.Context, userID uuid.UUID, id string) error {
+	prefix, err := domain.ParseSessionID(id)
+	if err != nil {
+		return err
+	}
+
+	if err := s.repo.DeleteUserSession(ctx, userID, prefix); err != nil {
+		return fmt.Errorf("revoke session of user %s: %w", userID, err)
 	}
 
 	return nil

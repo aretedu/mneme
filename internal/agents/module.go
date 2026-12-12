@@ -8,6 +8,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-users/internal/agents/adapter/in/rest"
 	"github.com/aretedu/mneme-users/internal/agents/adapter/out/postgres"
 	"github.com/aretedu/mneme-users/internal/agents/config"
@@ -64,6 +65,14 @@ func (m *Module) PublicRoutes(mux *http.ServeMux) {
 
 func (m *Module) Routes(mux rest.Router) {
 	m.rest.Routes(mux)
+}
+
+func (m *Module) UseAudit(recorder audit.Recorder) {
+	m.service.UseAudit(recorder)
+}
+
+func (m *Module) Service() *usecase.Service {
+	return m.service
 }
 
 func (m *Module) Forget(ctx context.Context, userID uuid.UUID) error {

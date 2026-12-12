@@ -7,6 +7,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-users/internal/identity/adapter/in/rest"
 	"github.com/aretedu/mneme-users/internal/identity/adapter/out/oidc"
 	"github.com/aretedu/mneme-users/internal/identity/adapter/out/postgres"
@@ -21,7 +22,12 @@ type Module struct {
 	rest    *rest.Handler
 }
 
-func New(cfg config.Config, db postgres.Querier, accounts usecase.Accounts, userHeader string) (*Module, error) {
+type Headers struct {
+	User string
+	Role string
+}
+
+func New(cfg config.Config, db postgres.Querier, accounts usecase.Accounts, headers Headers) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -34,12 +40,12 @@ func New(cfg config.Config, db postgres.Querier, accounts usecase.Accounts, user
 		RedirectURL:  cfg.RedirectURL(),
 	})
 
-	return NewWith(cfg, postgres.NewRepository(db), provider, accounts, userHeader, time.Now, rand.Text), nil
+	return NewWith(cfg, postgres.NewRepository(db), provider, accounts, headers, time.Now, rand.Text), nil
 }
 
 func NewWith(
 	cfg config.Config, repo usecase.Repository, provider usecase.Provider, accounts usecase.Accounts,
-	userHeader string, clock usecase.Clock, secret usecase.Secrets,
+	headers Headers, clock usecase.Clock, secret usecase.Secrets,
 ) *Module {
 	service := usecase.NewService(repo, provider, accounts, clock, secret, usecase.Settings{
 		SessionTTL: cfg.SessionTTL,
@@ -51,7 +57,8 @@ func NewWith(
 		PublicOrigin: cfg.PublicOrigin,
 		CookieName:   cfg.CookieName,
 		CookieSecure: cfg.CookieSecure,
-		UserHeader:   userHeader,
+		UserHeader:   headers.User,
+		RoleHeader:   headers.Role,
 	})
 
 	return &Module{service: service, rest: handler}
@@ -59,6 +66,14 @@ func NewWith(
 
 func (m *Module) Routes(mux *http.ServeMux) {
 	m.rest.Routes(mux)
+}
+
+func (m *Module) UseAudit(recorder audit.Recorder) {
+	m.service.UseAudit(recorder)
+}
+
+func (m *Module) Service() *usecase.Service {
+	return m.service
 }
 
 func (m *Module) Forget(ctx context.Context, userID uuid.UUID) error {

@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/service"
 	accountsconfig "github.com/aretedu/mneme-users/internal/accounts/config"
@@ -23,6 +24,7 @@ type Config struct {
 	Accounts  accountsconfig.Config `envPrefix:"ACCOUNTS_"`
 	Identity  identityconfig.Config `envPrefix:"IDENTITY_"`
 	Agents    agentsconfig.Config   `envPrefix:"AGENTS_"`
+	Audit     audit.Config          `envPrefix:"AUDIT_"`
 }
 
 func LoadConfig(environment map[string]string) (Config, error) {
@@ -40,5 +42,6 @@ func (c Config) Validate() error {
 		c.Accounts.Validate(),
 		c.Identity.Validate(),
 		c.Agents.Validate(),
+		c.Audit.Validate(),
 	)
 }

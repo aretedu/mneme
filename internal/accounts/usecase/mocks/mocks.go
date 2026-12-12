@@ -612,6 +612,74 @@ func (_c *MockRepository_FindByIdentity_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// FindIDsByEmail provides a mock function for the type MockRepository
+func (_mock *MockRepository) FindIDsByEmail(ctx context.Context, email string) ([]uuid.UUID, error) {
+	ret := _mock.Called(ctx, email)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FindIDsByEmail")
+	}
+
+	var r0 []uuid.UUID
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]uuid.UUID, error)); ok {
+		return returnFunc(ctx, email)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []uuid.UUID); ok {
+		r0 = returnFunc(ctx, email)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]uuid.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, email)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_FindIDsByEmail_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindIDsByEmail'
+type MockRepository_FindIDsByEmail_Call struct {
+	*mock.Call
+}
+
+// FindIDsByEmail is a helper method to define mock.On call
+//   - ctx context.Context
+//   - email string
+func (_e *MockRepository_Expecter) FindIDsByEmail(ctx any, email any) *MockRepository_FindIDsByEmail_Call {
+	return &MockRepository_FindIDsByEmail_Call{Call: _e.mock.On("FindIDsByEmail", ctx, email)}
+}
+
+func (_c *MockRepository_FindIDsByEmail_Call) Run(run func(ctx context.Context, email string)) *MockRepository_FindIDsByEmail_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_FindIDsByEmail_Call) Return(uUIDs []uuid.UUID, err error) *MockRepository_FindIDsByEmail_Call {
+	_c.Call.Return(uUIDs, err)
+	return _c
+}
+
+func (_c *MockRepository_FindIDsByEmail_Call) RunAndReturn(run func(ctx context.Context, email string) ([]uuid.UUID, error)) *MockRepository_FindIDsByEmail_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Get provides a mock function for the type MockRepository
 func (_mock *MockRepository) Get(ctx context.Context, id uuid.UUID) (domain.User, error) {
 	ret := _mock.Called(ctx, id)
@@ -674,6 +742,74 @@ func (_c *MockRepository_Get_Call) Return(user domain.User, err error) *MockRepo
 }
 
 func (_c *MockRepository_Get_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID) (domain.User, error)) *MockRepository_Get_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Identities provides a mock function for the type MockRepository
+func (_mock *MockRepository) Identities(ctx context.Context, userIDs []uuid.UUID) ([]domain.Identity, error) {
+	ret := _mock.Called(ctx, userIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Identities")
+	}
+
+	var r0 []domain.Identity
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) ([]domain.Identity, error)); ok {
+		return returnFunc(ctx, userIDs)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []uuid.UUID) []domain.Identity); ok {
+		r0 = returnFunc(ctx, userIDs)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.Identity)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userIDs)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_Identities_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Identities'
+type MockRepository_Identities_Call struct {
+	*mock.Call
+}
+
+// Identities is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userIDs []uuid.UUID
+func (_e *MockRepository_Expecter) Identities(ctx any, userIDs any) *MockRepository_Identities_Call {
+	return &MockRepository_Identities_Call{Call: _e.mock.On("Identities", ctx, userIDs)}
+}
+
+func (_c *MockRepository_Identities_Call) Run(run func(ctx context.Context, userIDs []uuid.UUID)) *MockRepository_Identities_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].([]uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_Identities_Call) Return(identitys []domain.Identity, err error) *MockRepository_Identities_Call {
+	_c.Call.Return(identitys, err)
+	return _c
+}
+
+func (_c *MockRepository_Identities_Call) RunAndReturn(run func(ctx context.Context, userIDs []uuid.UUID) ([]domain.Identity, error)) *MockRepository_Identities_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -742,6 +878,236 @@ func (_c *MockRepository_List_Call) Return(users []domain.User, err error) *Mock
 }
 
 func (_c *MockRepository_List_Call) RunAndReturn(run func(ctx context.Context, ids []uuid.UUID) ([]domain.User, error)) *MockRepository_List_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Search provides a mock function for the type MockRepository
+func (_mock *MockRepository) Search(ctx context.Context, query string, limit int, offset int) ([]domain.User, int64, error) {
+	ret := _mock.Called(ctx, query, limit, offset)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Search")
+	}
+
+	var r0 []domain.User
+	var r1 int64
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) ([]domain.User, int64, error)); ok {
+		return returnFunc(ctx, query, limit, offset)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int, int) []domain.User); ok {
+		r0 = returnFunc(ctx, query, limit, offset)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.User)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, int, int) int64); ok {
+		r1 = returnFunc(ctx, query, limit, offset)
+	} else {
+		r1 = ret.Get(1).(int64)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, string, int, int) error); ok {
+		r2 = returnFunc(ctx, query, limit, offset)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockRepository_Search_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Search'
+type MockRepository_Search_Call struct {
+	*mock.Call
+}
+
+// Search is a helper method to define mock.On call
+//   - ctx context.Context
+//   - query string
+//   - limit int
+//   - offset int
+func (_e *MockRepository_Expecter) Search(ctx any, query any, limit any, offset any) *MockRepository_Search_Call {
+	return &MockRepository_Search_Call{Call: _e.mock.On("Search", ctx, query, limit, offset)}
+}
+
+func (_c *MockRepository_Search_Call) Run(run func(ctx context.Context, query string, limit int, offset int)) *MockRepository_Search_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int
+		if args[2] != nil {
+			arg2 = args[2].(int)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_Search_Call) Return(users []domain.User, n int64, err error) *MockRepository_Search_Call {
+	_c.Call.Return(users, n, err)
+	return _c
+}
+
+func (_c *MockRepository_Search_Call) RunAndReturn(run func(ctx context.Context, query string, limit int, offset int) ([]domain.User, int64, error)) *MockRepository_Search_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetBlocked provides a mock function for the type MockRepository
+func (_mock *MockRepository) SetBlocked(ctx context.Context, id uuid.UUID, blockedAt *time.Time, reason string, at time.Time) error {
+	ret := _mock.Called(ctx, id, blockedAt, reason, at)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetBlocked")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *time.Time, string, time.Time) error); ok {
+		r0 = returnFunc(ctx, id, blockedAt, reason, at)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_SetBlocked_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetBlocked'
+type MockRepository_SetBlocked_Call struct {
+	*mock.Call
+}
+
+// SetBlocked is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - blockedAt *time.Time
+//   - reason string
+//   - at time.Time
+func (_e *MockRepository_Expecter) SetBlocked(ctx any, id any, blockedAt any, reason any, at any) *MockRepository_SetBlocked_Call {
+	return &MockRepository_SetBlocked_Call{Call: _e.mock.On("SetBlocked", ctx, id, blockedAt, reason, at)}
+}
+
+func (_c *MockRepository_SetBlocked_Call) Run(run func(ctx context.Context, id uuid.UUID, blockedAt *time.Time, reason string, at time.Time)) *MockRepository_SetBlocked_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 *time.Time
+		if args[2] != nil {
+			arg2 = args[2].(*time.Time)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		var arg4 time.Time
+		if args[4] != nil {
+			arg4 = args[4].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_SetBlocked_Call) Return(err error) *MockRepository_SetBlocked_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_SetBlocked_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, blockedAt *time.Time, reason string, at time.Time) error) *MockRepository_SetBlocked_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetRole provides a mock function for the type MockRepository
+func (_mock *MockRepository) SetRole(ctx context.Context, id uuid.UUID, role domain.Role, at time.Time) error {
+	ret := _mock.Called(ctx, id, role, at)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetRole")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, domain.Role, time.Time) error); ok {
+		r0 = returnFunc(ctx, id, role, at)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_SetRole_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetRole'
+type MockRepository_SetRole_Call struct {
+	*mock.Call
+}
+
+// SetRole is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id uuid.UUID
+//   - role domain.Role
+//   - at time.Time
+func (_e *MockRepository_Expecter) SetRole(ctx any, id any, role any, at any) *MockRepository_SetRole_Call {
+	return &MockRepository_SetRole_Call{Call: _e.mock.On("SetRole", ctx, id, role, at)}
+}
+
+func (_c *MockRepository_SetRole_Call) Run(run func(ctx context.Context, id uuid.UUID, role domain.Role, at time.Time)) *MockRepository_SetRole_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 domain.Role
+		if args[2] != nil {
+			arg2 = args[2].(domain.Role)
+		}
+		var arg3 time.Time
+		if args[3] != nil {
+			arg3 = args[3].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_SetRole_Call) Return(err error) *MockRepository_SetRole_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_SetRole_Call) RunAndReturn(run func(ctx context.Context, id uuid.UUID, role domain.Role, at time.Time) error) *MockRepository_SetRole_Call {
 	_c.Call.Return(run)
 	return _c
 }

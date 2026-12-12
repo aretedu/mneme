@@ -2,6 +2,7 @@ package domain
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"time"
 	"unicode"
@@ -24,6 +25,25 @@ type LoginAttempt struct {
 	Verifier  string
 	ReturnTo  string
 	ExpiresAt time.Time
+}
+
+const sessionIDBytes = 8
+
+func SessionID(tokenHash []byte) string {
+	if len(tokenHash) < sessionIDBytes {
+		return ""
+	}
+
+	return hex.EncodeToString(tokenHash[:sessionIDBytes])
+}
+
+func ParseSessionID(id string) ([]byte, error) {
+	prefix, err := hex.DecodeString(id)
+	if err != nil || len(prefix) != sessionIDBytes {
+		return nil, ErrNotFound
+	}
+
+	return prefix, nil
 }
 
 func HashToken(token string) []byte {

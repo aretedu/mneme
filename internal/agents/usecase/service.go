@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-kit/telemetry"
 	"github.com/aretedu/mneme-users/internal/agents/domain"
 )
@@ -68,10 +69,24 @@ type Service struct {
 	now      Clock
 	secret   Secrets
 	settings Settings
+	audit    audit.Recorder
 }
 
 func NewService(repo Repository, now Clock, secret Secrets, settings Settings) *Service {
-	return &Service{repo: repo, now: now, secret: secret, settings: settings}
+	return &Service{repo: repo, now: now, secret: secret, settings: settings, audit: audit.Discard}
+}
+
+func (s *Service) UseAudit(recorder audit.Recorder) {
+	s.audit = recorder
+}
+
+func (s *Service) ClientName(ctx context.Context, id string) (string, error) {
+	client, err := s.repo.GetClient(ctx, id)
+	if err != nil {
+		return "", err
+	}
+
+	return client.Name, nil
 }
 
 func (s *Service) Settings() Settings {
@@ -217,6 +232,8 @@ func (s *Service) Decide(
 	}
 
 	slog.InfoContext(ctx, "oauth access granted", "client_id", request.ClientID, "scope", string(scope))
+	s.audit.Record(ctx, userID, "oauth_authorized", audit.Subject{Type: "oauth_client", ID: request.ClientID},
+		map[string]any{"scope": string(scope)})
 
 	values := url.Values{"code": {code}, "iss": {s.settings.Issuer}}
 	if request.State != "" {
@@ -297,6 +314,8 @@ func (s *Service) exchangeCode(ctx context.Context, req TokenRequest) (Issued, e
 		attribute.String("mneme.kind", "oauth"), attribute.String("mneme.grant", "authorization_code"),
 	))
 	slog.InfoContext(ctx, "oauth token issued", "client_id", client.ID, "token_id", token.ID.String())
+	s.audit.Record(ctx, code.UserID, "token_created", audit.Subject{Type: "agent_token", ID: token.ID.String()},
+		map[string]any{"kind": "oauth", "name": token.Name, "scope": string(token.Scope)})
 
 	return Issued{
 		AccessToken: access, RefreshToken: refresh, ExpiresIn: int(s.settings.AccessTTL.Seconds()), Scope: token.Scope,
@@ -436,6 +455,8 @@ func (s *Service) CreatePersonal(
 		attribute.String("mneme.kind", "personal"), attribute.String("mneme.grant", "manual"),
 	))
 	slog.InfoContext(ctx, "personal access token created", "token_id", token.ID.String(), "scope", string(scope))
+	s.audit.Record(ctx, userID, "token_created", audit.Subject{Type: "agent_token", ID: token.ID.String()},
+		map[string]any{"kind": "personal", "name": token.Name, "scope": string(scope)})
 
 	return CreatedToken{Secret: secret, Token: token}, nil
 }
@@ -450,6 +471,7 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	}
 
 	slog.InfoContext(ctx, "agent token deleted", "token_id", id.String())
+	s.audit.Record(ctx, userID, "token_revoked", audit.Subject{Type: "agent_token", ID: id.String()}, nil)
 
 	return nil
 }

@@ -28,6 +28,7 @@ type fakeSessions struct {
 	completeErr   error
 	authToken     string
 	authErr       error
+	role          string
 	loggedOut     string
 }
 
@@ -53,6 +54,20 @@ func (f *fakeSessions) Authenticate(_ context.Context, token string) (uuid.UUID,
 	return testUser, testExpires, nil
 }
 
+func (f *fakeSessions) Authorize(ctx context.Context, token string) (usecase.Principal, error) {
+	userID, expires, err := f.Authenticate(ctx, token)
+	if err != nil {
+		return usecase.Principal{}, err
+	}
+
+	role := f.role
+	if role == "" {
+		role = "user"
+	}
+
+	return usecase.Principal{UserID: userID, Role: role, ExpiresAt: expires}, nil
+}
+
 func (f *fakeSessions) Logout(_ context.Context, token string) error {
 	f.loggedOut = token
 	return nil
@@ -67,6 +82,7 @@ func serve(t *testing.T, f *fakeSessions, req *http.Request) *httptest.ResponseR
 		CookieName:   "mneme_session",
 		CookieSecure: true,
 		UserHeader:   "X-User-ID",
+		RoleHeader:   "X-User-Role",
 	}).Routes(mux)
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
@@ -192,6 +208,7 @@ func TestSessionForwardAuth(t *testing.T) {
 
 		require.Equal(t, http.StatusNoContent, rec.Code)
 		require.Equal(t, testUser.String(), rec.Header().Get("X-User-ID"))
+		require.Equal(t, "user", rec.Header().Get("X-User-Role"))
 	})
 
 	t.Run("no session", func(t *testing.T) {
@@ -220,5 +237,32 @@ func TestSessionForwardAuth(t *testing.T) {
 		rec := serve(t, &fakeSessions{authErr: errors.New("db down")}, forwarded(http.MethodGet, ""))
 
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
+	})
+}
+
+func TestAdminForwardAuth(t *testing.T) {
+	request := func() *http.Request {
+		return withCookie(httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/auth/admin", http.NoBody), "tok")
+	}
+
+	t.Run("admin passes with role", func(t *testing.T) {
+		rec := serve(t, &fakeSessions{role: "admin"}, request())
+
+		require.Equal(t, http.StatusNoContent, rec.Code)
+		require.Equal(t, testUser.String(), rec.Header().Get("X-User-ID"))
+		require.Equal(t, "admin", rec.Header().Get("X-User-Role"))
+	})
+
+	t.Run("ordinary user is forbidden", func(t *testing.T) {
+		rec := serve(t, &fakeSessions{}, request())
+
+		require.Equal(t, http.StatusForbidden, rec.Code)
+		require.Empty(t, rec.Header().Get("X-User-ID"))
+	})
+
+	t.Run("no session", func(t *testing.T) {
+		rec := serve(t, &fakeSessions{}, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/auth/admin", http.NoBody))
+
+		require.Equal(t, http.StatusUnauthorized, rec.Code)
 	})
 }

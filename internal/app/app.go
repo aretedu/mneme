@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"uuid"
 
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
@@ -13,6 +15,9 @@ import (
 	billingv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/billing/v1"
 	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
 	drivev1 "github.com/aretedu/mneme-contracts/gen/go/mneme/drive/v1"
+	usersv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/users/v1"
+	"github.com/aretedu/mneme-kit/audit"
+	"github.com/aretedu/mneme-kit/audit/auditgrpc"
 	"github.com/aretedu/mneme-kit/auth"
 	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/service"
@@ -62,6 +67,13 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		return service.App{}, err
 	}
 
+	auditPool, err := rt.Postgres(ctx, "audit", cfg.Audit.DatabaseURL)
+	if err != nil {
+		return service.App{}, err
+	}
+
+	events := audit.NewStore(auditPool, "users")
+
 	cardsConn, err := rt.Dial("cards", cfg.Cards.GRPCTarget)
 	if err != nil {
 		return service.App{}, err
@@ -88,7 +100,8 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	}
 
 	identityModule, err := identity.New(
-		cfg.Identity, identityPool, identityAccounts{accounts: accountsModule}, cfg.Auth.UserIDHeader,
+		cfg.Identity, identityPool, identityAccounts{accounts: accountsModule},
+		identity.Headers{User: cfg.Auth.UserIDHeader, Role: cfg.Auth.RoleHeader},
 	)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init identity module: %w", err)
@@ -114,6 +127,14 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 
 	accountsModule.OnDelete(identityModule.Forget)
 	accountsModule.OnDelete(agentsModule.Forget)
+	accountsModule.OnDelete(func(ctx context.Context, userID uuid.UUID) error {
+		_, err := events.DeleteUser(ctx, userID)
+		return err
+	})
+
+	accountsModule.UseAudit(events)
+	identityModule.UseAudit(events)
+	agentsModule.UseAudit(events)
 	slog.InfoContext(ctx, "modules ready", "modules", []string{"accounts", "identity", "agents"})
 
 	mux := http.NewServeMux()
@@ -123,9 +144,16 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	accountsModule.Routes(signedIn)
 	agentsModule.Routes(signedIn)
 
-	srv := grpcx.NewServer()
+	srv := grpcx.NewServer(grpc.ChainUnaryInterceptor(audit.UnaryActor))
 	accountsModule.RegisterGRPC(srv)
+	usersv1.RegisterAdminServiceServer(srv, adminServer{
+		accounts: accountsModule.Service(), sessions: identityModule.Service(), agents: agentsModule.Service(),
+	})
+	auditgrpc.Register(srv, events)
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 
-	return service.App{HTTP: service.Handler(mux), GRPC: srv, GRPCConfig: cfg.GRPC}, nil
+	return service.App{
+		HTTP: service.Handler(mux), GRPC: srv, GRPCConfig: cfg.GRPC,
+		Workers: []func(context.Context) error{events.Janitor(cfg.Audit.Retention, cfg.Audit.PurgeEvery)},
+	}, nil
 }

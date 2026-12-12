@@ -55,7 +55,7 @@ func do(mux http.Handler, method, body string, user bool) *httptest.ResponseReco
 }
 
 func user() domain.User {
-	return domain.User{ID: testUser, DisplayName: "Ada", AvatarURL: "https://x/a.png", CreatedAt: created, UpdatedAt: created}
+	return domain.User{ID: testUser, DisplayName: "Ada", AvatarURL: "https://x/a.png", CreatedAt: created, UpdatedAt: created, Role: domain.RoleAdmin}
 }
 
 func TestMe(t *testing.T) {
@@ -65,7 +65,7 @@ func TestMe(t *testing.T) {
 	rec := do(mux, http.MethodGet, "", true)
 
 	require.Equal(t, http.StatusOK, rec.Code)
-	require.JSONEq(t, fmt.Sprintf(`{"id":%q,"displayName":"Ada","avatarUrl":"https://x/a.png","createdAt":"2026-11-11T12:00:00Z"}`, testUser), rec.Body.String())
+	require.JSONEq(t, fmt.Sprintf(`{"id":%q,"displayName":"Ada","avatarUrl":"https://x/a.png","createdAt":"2026-11-11T12:00:00Z","role":"admin"}`, testUser), rec.Body.String())
 }
 
 func TestRename(t *testing.T) {

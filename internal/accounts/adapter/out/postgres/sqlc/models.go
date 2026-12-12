@@ -20,9 +20,12 @@ type Identity struct {
 }
 
 type User struct {
-	ID          uuid.UUID
-	DisplayName string
-	AvatarUrl   string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID            uuid.UUID
+	DisplayName   string
+	AvatarUrl     string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	Role          string
+	BlockedAt     *time.Time
+	BlockedReason string
 }

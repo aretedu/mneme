@@ -181,6 +181,7 @@ func TestAuthenticate(t *testing.T) {
 		f := newFixture(t)
 		s := session(testTime.Add(-time.Minute), testTime.Add(time.Hour))
 		f.repo.EXPECT().FindSession(mock.Anything, domain.HashToken("token")).Return(s, nil).Once()
+		f.accounts.EXPECT().Standing(mock.Anything, s.UserID).Return(usecase.Standing{Role: "user"}, nil).Once()
 
 		userID, expires, err := f.svc.Authenticate(ctx, "token")
 
@@ -194,6 +195,7 @@ func TestAuthenticate(t *testing.T) {
 		s := session(testTime.Add(-2*time.Hour), testTime.Add(time.Hour))
 		f.repo.EXPECT().FindSession(mock.Anything, mock.Anything).Return(s, nil).Once()
 		f.repo.EXPECT().TouchSession(mock.Anything, domain.HashToken("token"), testTime, testTime.Add(settings.SessionTTL)).Return(nil).Once()
+		f.accounts.EXPECT().Standing(mock.Anything, s.UserID).Return(usecase.Standing{Role: "user"}, nil).Once()
 
 		_, expires, err := f.svc.Authenticate(ctx, "token")
 
@@ -238,11 +240,88 @@ func TestAuthenticate(t *testing.T) {
 	})
 }
 
+func TestAuthorize(t *testing.T) {
+	ctx := context.Background()
+	s := session(testTime.Add(-time.Minute), testTime.Add(time.Hour))
+
+	t.Run("role comes from the account", func(t *testing.T) {
+		f := newFixture(t)
+		f.repo.EXPECT().FindSession(mock.Anything, mock.Anything).Return(s, nil).Once()
+		f.accounts.EXPECT().Standing(mock.Anything, s.UserID).Return(usecase.Standing{Role: "admin"}, nil).Once()
+
+		principal, err := f.svc.Authorize(ctx, "token")
+
+		require.NoError(t, err)
+		require.Equal(t, usecase.Principal{UserID: s.UserID, Role: "admin", ExpiresAt: s.ExpiresAt}, principal)
+	})
+
+	t.Run("blocked account is rejected", func(t *testing.T) {
+		f := newFixture(t)
+		f.repo.EXPECT().FindSession(mock.Anything, mock.Anything).Return(s, nil).Once()
+		f.accounts.EXPECT().Standing(mock.Anything, s.UserID).Return(usecase.Standing{Role: "admin", Blocked: true}, nil).Once()
+
+		_, err := f.svc.Authorize(ctx, "token")
+
+		require.ErrorIs(t, err, domain.ErrUnauthenticated)
+	})
+
+	t.Run("deleted account is rejected", func(t *testing.T) {
+		f := newFixture(t)
+		f.repo.EXPECT().FindSession(mock.Anything, mock.Anything).Return(s, nil).Once()
+		f.accounts.EXPECT().Standing(mock.Anything, s.UserID).Return(usecase.Standing{}, domain.ErrNotFound).Once()
+
+		_, err := f.svc.Authorize(ctx, "token")
+
+		require.ErrorIs(t, err, domain.ErrUnauthenticated)
+	})
+
+	t.Run("account lookup failure is not a rejection", func(t *testing.T) {
+		f := newFixture(t)
+		f.repo.EXPECT().FindSession(mock.Anything, mock.Anything).Return(s, nil).Once()
+		f.accounts.EXPECT().Standing(mock.Anything, s.UserID).Return(usecase.Standing{}, errBoom).Once()
+
+		_, err := f.svc.Authorize(ctx, "token")
+
+		require.ErrorIs(t, err, errBoom)
+		require.NotErrorIs(t, err, domain.ErrUnauthenticated)
+	})
+}
+
+func TestSessionsAndRevoke(t *testing.T) {
+	ctx := context.Background()
+	user := uuid.New()
+	s := session(testTime, testTime.Add(time.Hour))
+
+	t.Run("sessions are listed by short id", func(t *testing.T) {
+		f := newFixture(t)
+		f.repo.EXPECT().ListUserSessions(mock.Anything, user).Return([]domain.Session{s}, nil).Once()
+
+		got, err := f.svc.Sessions(ctx, user)
+
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		require.Equal(t, domain.SessionID(s.TokenHash), got[0].ID)
+		require.Len(t, got[0].ID, 16)
+	})
+
+	t.Run("revoke by id", func(t *testing.T) {
+		f := newFixture(t)
+		f.repo.EXPECT().DeleteUserSession(mock.Anything, user, s.TokenHash[:8]).Return(nil).Once()
+
+		require.NoError(t, f.svc.RevokeSession(ctx, user, domain.SessionID(s.TokenHash)))
+	})
+
+	t.Run("malformed id is not found", func(t *testing.T) {
+		require.ErrorIs(t, newFixture(t).svc.RevokeSession(ctx, user, "zz"), domain.ErrNotFound)
+	})
+}
+
 func TestLogoutAndForget(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("logout", func(t *testing.T) {
 		f := newFixture(t)
+		f.repo.EXPECT().FindSession(mock.Anything, domain.HashToken("token")).Return(session(testTime, testTime.Add(time.Hour)), nil).Once()
 		f.repo.EXPECT().DeleteSession(mock.Anything, domain.HashToken("token")).Return(nil).Once()
 
 		require.NoError(t, f.svc.Logout(ctx, "token"))
@@ -250,6 +329,7 @@ func TestLogoutAndForget(t *testing.T) {
 
 	t.Run("logout of unknown session is fine", func(t *testing.T) {
 		f := newFixture(t)
+		f.repo.EXPECT().FindSession(mock.Anything, mock.Anything).Return(domain.Session{}, domain.ErrNotFound).Once()
 		f.repo.EXPECT().DeleteSession(mock.Anything, mock.Anything).Return(domain.ErrNotFound).Once()
 
 		require.NoError(t, f.svc.Logout(ctx, "token"))
@@ -262,7 +342,7 @@ func TestLogoutAndForget(t *testing.T) {
 	t.Run("forget", func(t *testing.T) {
 		f := newFixture(t)
 		id := uuid.New()
-		f.repo.EXPECT().DeleteUserSessions(mock.Anything, id).Return(errBoom).Once()
+		f.repo.EXPECT().DeleteUserSessions(mock.Anything, id).Return(int64(0), errBoom).Once()
 
 		require.ErrorIs(t, f.svc.Forget(ctx, id), errBoom)
 	})

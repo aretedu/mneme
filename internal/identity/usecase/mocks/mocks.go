@@ -360,6 +360,72 @@ func (_c *MockAccounts_SignIn_Call) RunAndReturn(run func(ctx context.Context, p
 	return _c
 }
 
+// Standing provides a mock function for the type MockAccounts
+func (_mock *MockAccounts) Standing(ctx context.Context, userID uuid.UUID) (usecase.Standing, error) {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Standing")
+	}
+
+	var r0 usecase.Standing
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (usecase.Standing, error)); ok {
+		return returnFunc(ctx, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) usecase.Standing); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		r0 = ret.Get(0).(usecase.Standing)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockAccounts_Standing_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Standing'
+type MockAccounts_Standing_Call struct {
+	*mock.Call
+}
+
+// Standing is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+func (_e *MockAccounts_Expecter) Standing(ctx any, userID any) *MockAccounts_Standing_Call {
+	return &MockAccounts_Standing_Call{Call: _e.mock.On("Standing", ctx, userID)}
+}
+
+func (_c *MockAccounts_Standing_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockAccounts_Standing_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAccounts_Standing_Call) Return(standing usecase.Standing, err error) *MockAccounts_Standing_Call {
+	_c.Call.Return(standing, err)
+	return _c
+}
+
+func (_c *MockAccounts_Standing_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) (usecase.Standing, error)) *MockAccounts_Standing_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // NewMockRepository creates a new instance of MockRepository. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
 // The first argument is typically a *testing.T value.
 func NewMockRepository(t interface {
@@ -567,21 +633,93 @@ func (_c *MockRepository_DeleteSession_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// DeleteUserSession provides a mock function for the type MockRepository
+func (_mock *MockRepository) DeleteUserSession(ctx context.Context, userID uuid.UUID, idPrefix []byte) error {
+	ret := _mock.Called(ctx, userID, idPrefix)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteUserSession")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, []byte) error); ok {
+		r0 = returnFunc(ctx, userID, idPrefix)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_DeleteUserSession_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteUserSession'
+type MockRepository_DeleteUserSession_Call struct {
+	*mock.Call
+}
+
+// DeleteUserSession is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - idPrefix []byte
+func (_e *MockRepository_Expecter) DeleteUserSession(ctx any, userID any, idPrefix any) *MockRepository_DeleteUserSession_Call {
+	return &MockRepository_DeleteUserSession_Call{Call: _e.mock.On("DeleteUserSession", ctx, userID, idPrefix)}
+}
+
+func (_c *MockRepository_DeleteUserSession_Call) Run(run func(ctx context.Context, userID uuid.UUID, idPrefix []byte)) *MockRepository_DeleteUserSession_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 []byte
+		if args[2] != nil {
+			arg2 = args[2].([]byte)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_DeleteUserSession_Call) Return(err error) *MockRepository_DeleteUserSession_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_DeleteUserSession_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, idPrefix []byte) error) *MockRepository_DeleteUserSession_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteUserSessions provides a mock function for the type MockRepository
-func (_mock *MockRepository) DeleteUserSessions(ctx context.Context, userID uuid.UUID) error {
+func (_mock *MockRepository) DeleteUserSessions(ctx context.Context, userID uuid.UUID) (int64, error) {
 	ret := _mock.Called(ctx, userID)
 
 	if len(ret) == 0 {
 		panic("no return value specified for DeleteUserSessions")
 	}
 
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) error); ok {
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (int64, error)); ok {
+		return returnFunc(ctx, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) int64); ok {
 		r0 = returnFunc(ctx, userID)
 	} else {
-		r0 = ret.Error(0)
+		r0 = ret.Get(0).(int64)
 	}
-	return r0
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
 }
 
 // MockRepository_DeleteUserSessions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteUserSessions'
@@ -614,12 +752,12 @@ func (_c *MockRepository_DeleteUserSessions_Call) Run(run func(ctx context.Conte
 	return _c
 }
 
-func (_c *MockRepository_DeleteUserSessions_Call) Return(err error) *MockRepository_DeleteUserSessions_Call {
-	_c.Call.Return(err)
+func (_c *MockRepository_DeleteUserSessions_Call) Return(n int64, err error) *MockRepository_DeleteUserSessions_Call {
+	_c.Call.Return(n, err)
 	return _c
 }
 
-func (_c *MockRepository_DeleteUserSessions_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) error) *MockRepository_DeleteUserSessions_Call {
+func (_c *MockRepository_DeleteUserSessions_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) (int64, error)) *MockRepository_DeleteUserSessions_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -686,6 +824,74 @@ func (_c *MockRepository_FindSession_Call) Return(session domain.Session, err er
 }
 
 func (_c *MockRepository_FindSession_Call) RunAndReturn(run func(ctx context.Context, tokenHash []byte) (domain.Session, error)) *MockRepository_FindSession_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// ListUserSessions provides a mock function for the type MockRepository
+func (_mock *MockRepository) ListUserSessions(ctx context.Context, userID uuid.UUID) ([]domain.Session, error) {
+	ret := _mock.Called(ctx, userID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ListUserSessions")
+	}
+
+	var r0 []domain.Session
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) ([]domain.Session, error)); ok {
+		return returnFunc(ctx, userID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) []domain.Session); ok {
+		r0 = returnFunc(ctx, userID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.Session)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, userID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_ListUserSessions_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ListUserSessions'
+type MockRepository_ListUserSessions_Call struct {
+	*mock.Call
+}
+
+// ListUserSessions is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+func (_e *MockRepository_Expecter) ListUserSessions(ctx any, userID any) *MockRepository_ListUserSessions_Call {
+	return &MockRepository_ListUserSessions_Call{Call: _e.mock.On("ListUserSessions", ctx, userID)}
+}
+
+func (_c *MockRepository_ListUserSessions_Call) Run(run func(ctx context.Context, userID uuid.UUID)) *MockRepository_ListUserSessions_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_ListUserSessions_Call) Return(sessions []domain.Session, err error) *MockRepository_ListUserSessions_Call {
+	_c.Call.Return(sessions, err)
+	return _c
+}
+
+func (_c *MockRepository_ListUserSessions_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) ([]domain.Session, error)) *MockRepository_ListUserSessions_Call {
 	_c.Call.Return(run)
 	return _c
 }

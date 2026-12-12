@@ -95,3 +95,58 @@ func TestRepositoryGetListUpdateDelete(t *testing.T) {
 	require.ErrorIs(t, repo.Delete(ctx, a.ID), domain.ErrNotFound)
 	require.ErrorIs(t, repo.Update(ctx, a), domain.ErrNotFound)
 }
+
+func TestRepositorySearchRoleAndBlock(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	ada, adaIdentity := newUser(t, "ada")
+	bob, bobIdentity := newUser(t, "bob_x")
+	bob.CreatedAt = base.Add(time.Minute)
+
+	require.NoError(t, repo.Create(ctx, ada, adaIdentity))
+	require.NoError(t, repo.Create(ctx, bob, bobIdentity))
+
+	all, total, err := repo.Search(ctx, "", 10, 0)
+	require.NoError(t, err)
+	require.EqualValues(t, 2, total)
+	require.Equal(t, bob.ID, all[0].ID)
+
+	byEmail, total, err := repo.Search(ctx, "ADA@example", 10, 0)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, total)
+	require.Equal(t, ada.ID, byEmail[0].ID)
+
+	byID, _, err := repo.Search(ctx, bob.ID.String(), 10, 0)
+	require.NoError(t, err)
+	require.Len(t, byID, 1)
+
+	wildcard, total, err := repo.Search(ctx, "_", 10, 0)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, total)
+	require.Equal(t, bob.ID, wildcard[0].ID)
+
+	ids, err := repo.FindIDsByEmail(ctx, "Ada@Example.com")
+	require.NoError(t, err)
+	require.Equal(t, []uuid.UUID{ada.ID}, ids)
+
+	identities, err := repo.Identities(ctx, []uuid.UUID{ada.ID, bob.ID})
+	require.NoError(t, err)
+	require.Len(t, identities, 2)
+
+	require.NoError(t, repo.SetRole(ctx, ada.ID, domain.RoleAdmin, base.Add(time.Hour)))
+	blockedAt := base.Add(2 * time.Hour)
+	require.NoError(t, repo.SetBlocked(ctx, ada.ID, &blockedAt, "spam", blockedAt))
+
+	got, err := repo.Get(ctx, ada.ID)
+	require.NoError(t, err)
+	require.Equal(t, domain.RoleAdmin, got.Role)
+	require.True(t, got.Blocked())
+	require.Equal(t, "spam", got.BlockedReason)
+
+	require.NoError(t, repo.SetBlocked(ctx, ada.ID, nil, "", base.Add(3*time.Hour)))
+	got, err = repo.Get(ctx, ada.ID)
+	require.NoError(t, err)
+	require.False(t, got.Blocked())
+
+	require.ErrorIs(t, repo.SetRole(ctx, uuid.New(), domain.RoleAdmin, base), domain.ErrNotFound)
+}

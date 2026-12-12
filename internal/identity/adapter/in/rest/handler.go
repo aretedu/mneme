@@ -19,6 +19,7 @@ type Sessions interface {
 	Begin(ctx context.Context, returnTo string) (string, error)
 	Complete(ctx context.Context, state, code string) (usecase.Completed, error)
 	Authenticate(ctx context.Context, token string) (uuid.UUID, time.Time, error)
+	Authorize(ctx context.Context, token string) (usecase.Principal, error)
 	Logout(ctx context.Context, token string) error
 }
 
@@ -28,6 +29,7 @@ type Options struct {
 	CookieName   string
 	CookieSecure bool
 	UserHeader   string
+	RoleHeader   string
 }
 
 type Handler struct {
@@ -46,7 +48,10 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("POST /auth/logout", handle(h.logout))
 	mux.Handle("GET /auth/status", handle(h.status))
 	mux.Handle("GET /auth/session", handle(h.session))
+	mux.Handle("GET /auth/admin", handle(h.admin))
 }
+
+const adminRole = "admin"
 
 func handle(fn httpx.HandlerFunc) http.Handler {
 	return httpx.Handle(fn, mapError)
@@ -132,6 +137,32 @@ func (h *Handler) status(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *Handler) session(w http.ResponseWriter, r *http.Request) error {
+	principal, err := h.authorize(r)
+	if err != nil {
+		return err
+	}
+
+	h.writePrincipal(w, principal)
+
+	return nil
+}
+
+func (h *Handler) admin(w http.ResponseWriter, r *http.Request) error {
+	principal, err := h.authorize(r)
+	if err != nil {
+		return err
+	}
+
+	if principal.Role != adminRole {
+		return httpx.NewError(http.StatusForbidden, "admin role required")
+	}
+
+	h.writePrincipal(w, principal)
+
+	return nil
+}
+
+func (h *Handler) authorize(r *http.Request) (usecase.Principal, error) {
 	method := r.Header.Get("X-Forwarded-Method")
 	if method == "" {
 		method = r.Method
@@ -139,19 +170,21 @@ func (h *Handler) session(w http.ResponseWriter, r *http.Request) error {
 
 	if !safeMethod(method) {
 		if origin := r.Header.Get("Origin"); origin != "" && origin != h.opts.PublicOrigin {
-			return httpx.NewError(http.StatusForbidden, "origin not allowed")
+			return usecase.Principal{}, httpx.NewError(http.StatusForbidden, "origin not allowed")
 		}
 	}
 
-	userID, _, err := h.sessions.Authenticate(r.Context(), h.token(r))
-	if err != nil {
-		return err
+	return h.sessions.Authorize(r.Context(), h.token(r))
+}
+
+func (h *Handler) writePrincipal(w http.ResponseWriter, principal usecase.Principal) {
+	w.Header().Set(h.opts.UserHeader, principal.UserID.String())
+
+	if h.opts.RoleHeader != "" {
+		w.Header().Set(h.opts.RoleHeader, principal.Role)
 	}
 
-	w.Header().Set(h.opts.UserHeader, userID.String())
 	httpx.NoContent(w)
-
-	return nil
 }
 
 func (h *Handler) token(r *http.Request) string {

@@ -210,3 +210,86 @@ func TestDeleteUnknownUser(t *testing.T) {
 
 	require.ErrorIs(t, svc.Delete(context.Background(), id), domain.ErrNotFound)
 }
+
+func TestSignInRefusesBlockedUser(t *testing.T) {
+	svc, repo := newService(t)
+	user := existingUser()
+	blockedAt := testTime
+	user.BlockedAt = &blockedAt
+	repo.EXPECT().FindByIdentity(mock.Anything, "google", "sub-1").Return(user, true, nil).Once()
+
+	_, err := svc.SignIn(context.Background(), googleProfile())
+
+	require.ErrorIs(t, err, domain.ErrBlocked)
+	repo.AssertNotCalled(t, "TouchIdentity", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestBlockNeedsReason(t *testing.T) {
+	svc, _ := newService(t)
+
+	require.ErrorIs(t, svc.Block(context.Background(), uuid.New(), "  "), domain.ErrInvalid)
+}
+
+func TestBlockAndUnblock(t *testing.T) {
+	svc, repo := newService(t)
+	id := uuid.New()
+	repo.EXPECT().SetBlocked(mock.Anything, id, &testTime, "spam bot", testTime).Return(nil).Once()
+	repo.EXPECT().SetBlocked(mock.Anything, id, (*time.Time)(nil), "", testTime).Return(nil).Once()
+
+	require.NoError(t, svc.Block(context.Background(), id, " spam   bot "))
+	require.NoError(t, svc.Unblock(context.Background(), id))
+}
+
+func TestSetRoleRejectsUnknownRole(t *testing.T) {
+	svc, _ := newService(t)
+
+	require.ErrorIs(t, svc.SetRole(context.Background(), uuid.New(), "root"), domain.ErrInvalid)
+}
+
+func TestResolveByEmail(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("one match", func(t *testing.T) {
+		svc, repo := newService(t)
+		user := existingUser()
+		repo.EXPECT().FindIDsByEmail(mock.Anything, "ada@example.com").Return([]uuid.UUID{user.ID}, nil).Once()
+		repo.EXPECT().Get(mock.Anything, user.ID).Return(user, nil).Once()
+
+		got, err := svc.Resolve(ctx, " ada@example.com ")
+
+		require.NoError(t, err)
+		require.Equal(t, user, got)
+	})
+
+	t.Run("no match", func(t *testing.T) {
+		svc, repo := newService(t)
+		repo.EXPECT().FindIDsByEmail(mock.Anything, "x@example.com").Return([]uuid.UUID{}, nil).Once()
+
+		_, err := svc.Resolve(ctx, "x@example.com")
+
+		require.ErrorIs(t, err, domain.ErrNotFound)
+	})
+
+	t.Run("ambiguous", func(t *testing.T) {
+		svc, repo := newService(t)
+		repo.EXPECT().FindIDsByEmail(mock.Anything, "x@example.com").Return([]uuid.UUID{uuid.New(), uuid.New()}, nil).Once()
+
+		_, err := svc.Resolve(ctx, "x@example.com")
+
+		require.ErrorIs(t, err, domain.ErrInvalid)
+	})
+}
+
+func TestSearchClampsLimit(t *testing.T) {
+	svc, repo := newService(t)
+	user := existingUser()
+	repo.EXPECT().Search(mock.Anything, "ada", usecase.MaxSearchLimit, 0).Return([]domain.User{user}, int64(1), nil).Once()
+	repo.EXPECT().Identities(mock.Anything, []uuid.UUID{user.ID}).
+		Return([]domain.Identity{{UserID: user.ID, Email: "ada@example.com"}}, nil).Once()
+
+	page, err := svc.Search(context.Background(), " ada ", 1000, -5)
+
+	require.NoError(t, err)
+	require.EqualValues(t, 1, page.Total)
+	require.Len(t, page.Identities[user.ID], 1)
+}

@@ -23,6 +23,25 @@ type Provider interface {
 
 type Accounts interface {
 	SignIn(ctx context.Context, provider string, profile Profile) (uuid.UUID, error)
+	Standing(ctx context.Context, userID uuid.UUID) (Standing, error)
+}
+
+type Standing struct {
+	Role    string
+	Blocked bool
+}
+
+type Principal struct {
+	UserID    uuid.UUID
+	Role      string
+	ExpiresAt time.Time
+}
+
+type SessionInfo struct {
+	ID         string
+	CreatedAt  time.Time
+	LastSeenAt time.Time
+	ExpiresAt  time.Time
 }
 
 type Repository interface {
@@ -33,7 +52,9 @@ type Repository interface {
 	FindSession(ctx context.Context, tokenHash []byte) (domain.Session, error)
 	TouchSession(ctx context.Context, tokenHash []byte, lastSeenAt, expiresAt time.Time) error
 	DeleteSession(ctx context.Context, tokenHash []byte) error
-	DeleteUserSessions(ctx context.Context, userID uuid.UUID) error
+	DeleteUserSessions(ctx context.Context, userID uuid.UUID) (int64, error)
+	ListUserSessions(ctx context.Context, userID uuid.UUID) ([]domain.Session, error)
+	DeleteUserSession(ctx context.Context, userID uuid.UUID, idPrefix []byte) error
 }
 
 type Settings struct {
