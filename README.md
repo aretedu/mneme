@@ -14,7 +14,7 @@ task test
 task build
 ```
 
-Sign-in goes through Google (the mock provider locally): the app asks
+Sign-in goes through Google: the app asks
 `/auth/status` on load, shows the sign-in screen when there is no session, and
 returns to it whenever the API answers 401. The avatar menu signs out.
 
