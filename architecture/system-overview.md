@@ -30,7 +30,7 @@ UI language is Ukrainian; code, commits and docs are English.
 | `assistant` | service | MCP server, public SKILL.md, assistant chat (triage, deck work, reports) |
 | `ai` | Go library | model clients behind interfaces: Jev, Claude, Gemini, test fakes |
 | `web` | React + Vite | the whole UI, built into the gateway image |
-| `infra` | compose | Postgres, Caddy gateway, mock OIDC, RustFS, Victoria stack, Grafana, seed, CI templates |
+| `infra` | compose | Postgres, Caddy gateway, RustFS, Victoria stack, Grafana, seed, CI templates |
 | `docs` | markdown | feature docs `docs/features/<feature>/` (10 files each) |
 | `kb` | markdown | this knowledge base |
 
