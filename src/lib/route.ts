@@ -88,13 +88,19 @@ export function formatRoute(route: Route): string {
 
 const listeners = new Set<() => void>();
 
+let resetScroll = () => window.scrollTo({ top: 0 });
+
+export function setScrollReset(reset: () => void) {
+  resetScroll = reset;
+}
+
 export function navigate(route: Route, replace = false) {
   const url = formatRoute(route);
   if (url === window.location.pathname + window.location.search) return;
   if (replace) window.history.replaceState(null, "", url);
   else window.history.pushState(null, "", url);
   listeners.forEach((l) => l());
-  if (!replace) window.scrollTo({ top: 0 });
+  if (!replace) resetScroll();
 }
 
 export function useRoute(): Route {

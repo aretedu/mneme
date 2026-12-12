@@ -24,6 +24,7 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts"],
+    css: { include: [/src\/styles\.css/] },
   },
   server: { port: 5173, proxy },
   preview: { proxy },

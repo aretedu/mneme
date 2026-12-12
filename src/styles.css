@@ -709,7 +709,7 @@ div.empty p { margin: 0; max-width: 46ch; text-wrap: pretty; }
   }
 }
 
-body { background: var(--sky-mid); }
+body { background: var(--sky-mid); min-height: 100dvh; }
 body::after { display: none; }
 
 .sky {
