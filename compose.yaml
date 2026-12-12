@@ -103,6 +103,42 @@ services:
     volumes:
       - ../assistant/internal/usage/adapter/out/postgres/migrations:/migrations:ro
 
+  users-audit-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://users:users@postgres:5432/users?sslmode=disable&x-migrations-table=audit_schema_migrations", "up"]
+    volumes:
+      - ../kit/audit/migrations:/migrations:ro
+
+  cards-audit-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://cards:cards@postgres:5432/cards?sslmode=disable&x-migrations-table=audit_schema_migrations", "up"]
+    volumes:
+      - ../kit/audit/migrations:/migrations:ro
+
+  drive-audit-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://drive:drive@postgres:5432/drive?sslmode=disable&x-migrations-table=audit_schema_migrations", "up"]
+    volumes:
+      - ../kit/audit/migrations:/migrations:ro
+
+  billing-audit-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://billing:billing@postgres:5432/billing?sslmode=disable&x-migrations-table=audit_schema_migrations", "up"]
+    volumes:
+      - ../kit/audit/migrations:/migrations:ro
+
+  assistant-audit-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://assistant:assistant@postgres:5432/assistant?sslmode=disable&x-migrations-table=audit_schema_migrations", "up"]
+    volumes:
+      - ../kit/audit/migrations:/migrations:ro
+
+  admin-journal-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://admin:admin@postgres:5432/admin?sslmode=disable&x-migrations-table=journal_schema_migrations", "up"]
+    volumes:
+      - ../admin/internal/journal/adapter/out/postgres/migrations:/migrations:ro
+
   users:
     build:
       context: ..
@@ -112,6 +148,7 @@ services:
       MNEME_ACCOUNTS_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
       MNEME_IDENTITY_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
       MNEME_AGENTS_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
+      MNEME_AUDIT_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
       MNEME_IDENTITY_PUBLIC_ORIGIN: ${MNEME_PUBLIC_ORIGIN:-http://localhost}
       MNEME_IDENTITY_GOOGLE_ISSUER: ${MNEME_GOOGLE_ISSUER:-https://accounts.google.com}
       MNEME_IDENTITY_GOOGLE_CLIENT_ID: ${MNEME_GOOGLE_CLIENT_ID?set MNEME_GOOGLE_CLIENT_ID in .env}
@@ -131,6 +168,8 @@ services:
       users-identity-migrate:
         condition: service_completed_successfully
       users-agents-migrate:
+        condition: service_completed_successfully
+      users-audit-migrate:
         condition: service_completed_successfully
       cards:
         condition: service_started
@@ -163,6 +202,7 @@ services:
       MNEME_DECKS_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
       MNEME_REVIEW_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
       MNEME_PLUGINS_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
+      MNEME_AUDIT_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
       MNEME_DRIVE_GRPC_TARGET: drive:9090
       MNEME_USERS_GRPC_TARGET: users:9090
       MNEME_LOG_LEVEL: debug
@@ -178,6 +218,8 @@ services:
       cards-review-migrate:
         condition: service_completed_successfully
       cards-plugins-migrate:
+        condition: service_completed_successfully
+      cards-audit-migrate:
         condition: service_completed_successfully
       drive:
         condition: service_started
@@ -206,9 +248,9 @@ services:
       MNEME_CONCIERGE_DATABASE_URL: postgres://assistant:assistant@postgres:5432/assistant?sslmode=disable
       MNEME_CONCIERGE_JEV_API_KEY: ${MNEME_JEV_API_KEY:-}
       MNEME_CONCIERGE_ANTHROPIC_API_KEY: ${MNEME_ANTHROPIC_API_KEY:-}
-      MNEME_CONCIERGE_DEVELOPER_IDS: ${MNEME_CONCIERGE_DEVELOPER_IDS:-}
       MNEME_CONCIERGE_WEBHOOK_URL: ${MNEME_CONCIERGE_WEBHOOK_URL:-}
       MNEME_USAGE_DATABASE_URL: postgres://assistant:assistant@postgres:5432/assistant?sslmode=disable
+      MNEME_AUDIT_DATABASE_URL: postgres://assistant:assistant@postgres:5432/assistant?sslmode=disable
       MNEME_LOG_LEVEL: debug
       MNEME_TELEMETRY_SERVICE_NAME: mneme-assistant
       MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
@@ -218,6 +260,8 @@ services:
       assistant-concierge-migrate:
         condition: service_completed_successfully
       assistant-usage-migrate:
+        condition: service_completed_successfully
+      assistant-audit-migrate:
         condition: service_completed_successfully
       cards:
         condition: service_started
@@ -241,6 +285,7 @@ services:
     image: mneme-drive:local
     environment:
       MNEME_FILES_DATABASE_URL: postgres://drive:drive@postgres:5432/drive?sslmode=disable
+      MNEME_AUDIT_DATABASE_URL: postgres://drive:drive@postgres:5432/drive?sslmode=disable
       MNEME_FILES_DEFAULT_QUOTA_BYTES: ${MNEME_DRIVE_DEFAULT_QUOTA_BYTES:-134217728}
       MNEME_STORAGE_ENDPOINT: rustfs:9000
       MNEME_STORAGE_ACCESS_KEY: ${MNEME_STORAGE_ACCESS_KEY:-mneme-local}
@@ -255,6 +300,8 @@ services:
       MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
     depends_on:
       drive-files-migrate:
+        condition: service_completed_successfully
+      drive-audit-migrate:
         condition: service_completed_successfully
       rustfs:
         condition: service_started
@@ -278,6 +325,7 @@ services:
     image: mneme-billing:local
     environment:
       MNEME_SUBSCRIPTIONS_DATABASE_URL: postgres://billing:billing@postgres:5432/billing?sslmode=disable
+      MNEME_AUDIT_DATABASE_URL: postgres://billing:billing@postgres:5432/billing?sslmode=disable
       MNEME_SUBSCRIPTIONS_PROVIDER: fake
       MNEME_SUBSCRIPTIONS_FAKE_SECRET: ${MNEME_BILLING_FAKE_SECRET:-mneme-local-fake-payments}
       MNEME_SUBSCRIPTIONS_RETURN_URL: ${MNEME_PUBLIC_ORIGIN:-http://localhost}/billing
@@ -290,6 +338,43 @@ services:
     depends_on:
       billing-subscriptions-migrate:
         condition: service_completed_successfully
+      billing-audit-migrate:
+        condition: service_completed_successfully
+      victoria-metrics:
+        condition: service_started
+      victoria-logs:
+        condition: service_started
+      victoria-traces:
+        condition: service_started
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  admin:
+    build:
+      context: ..
+      dockerfile: admin/Dockerfile
+    image: mneme-admin:local
+    environment:
+      MNEME_JOURNAL_DATABASE_URL: postgres://admin:admin@postgres:5432/admin?sslmode=disable
+      MNEME_USERS_GRPC_TARGET: users:9090
+      MNEME_CARDS_GRPC_TARGET: cards:9090
+      MNEME_DRIVE_GRPC_TARGET: drive:9090
+      MNEME_BILLING_GRPC_TARGET: billing:9090
+      MNEME_ASSISTANT_GRPC_TARGET: assistant:9090
+      MNEME_LOG_LEVEL: debug
+      MNEME_TELEMETRY_SERVICE_NAME: mneme-admin
+      MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+      MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
+      MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
+    depends_on:
+      admin-journal-migrate:
+        condition: service_completed_successfully
+      users:
+        condition: service_started
       victoria-metrics:
         condition: service_started
       victoria-logs:
@@ -350,6 +435,7 @@ services:
     volumes:
       - caddydata:/data
     depends_on:
+      - admin
       - assistant
       - cards
       - drive

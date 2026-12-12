@@ -12,6 +12,7 @@ mneme/
   drive/       drive service (files, quotas, the only S3 client)
   assistant/   MCP server for AI agents, SKILL.md, assistant chat
   billing/     billing service (plans, subscriptions, test payments, entitlements)
+  admin/       admin console backend (reads every service over gRPC, admin journal)
   web/         UI
   go.work      local workspace, outside every repo
 ```
@@ -20,7 +21,8 @@ mneme/
 task up         # build and start everything
 task down
 task logs -- users gateway
-task psql:cards / task psql:users / task psql:drive / task psql:billing
+task psql:cards / task psql:users / task psql:drive / task psql:billing / task psql:admin
+task admin:grant -- you@example.com   # make an account an admin (admin:revoke takes it away)
 task down:volumes
 task seed       # demo decks in the registry, author "mneme"
 ```
@@ -30,7 +32,7 @@ Then open http://localhost: the gateway serves the built UI and the API on one o
 | service | address | notes |
 | --- | --- | --- |
 | gateway (Caddy) | http://localhost | the UI (built from `../web` into the gateway image) and the only entry to the services |
-| postgres | localhost:5432 | one database and role per service (`cards`, `users`, `drive`, `assistant`, `billing`, password = name), superuser `postgres`; `postgres-provision` creates missing ones on every start, so a new service works on an old volume |
+| postgres | localhost:5432 | one database and role per service (`cards`, `users`, `drive`, `assistant`, `billing`, `admin`, password = name); each service database except `admin` also holds the shared `audit_events` table from `../kit/audit/migrations` (migration table `audit_schema_migrations`), superuser `postgres`; `postgres-provision` creates missing ones on every start, so a new service works on an old volume |
 | VictoriaMetrics | http://localhost:8428/vmui | OTLP metrics from services, scrapes the gateway and the Victoria backends |
 | VictoriaLogs | http://localhost:9428/select/vmui | OTLP logs |
 | VictoriaTraces | http://localhost:10428 | OTLP traces from services and the gateway, read through Grafana |
@@ -45,7 +47,10 @@ Then open http://localhost: the gateway serves the built UI and the API on one o
   `/api/billing/*` → billing, all behind
   `forward_auth` to users' `/auth/session`: the session cookie is checked,
   writes from a foreign `Origin` are refused, and the user id is passed on as
-  `X-User-ID`; a client-sent `X-User-ID` is always stripped first
+  `X-User-ID` and the account role as `X-User-Role`; client-sent `X-User-ID`
+  and `X-User-Role` are always stripped first
+- `/api/admin/*` → admin behind `forward_auth` to users' `/auth/admin`: like
+  `/auth/session`, but anyone whose role is not `admin` gets `403`
 - `/.well-known/oauth-*`, `/oauth/{register,authorize,token,revoke}` → users,
   public (the OAuth server for MCP clients)
 - `/mcp` → assistant behind `forward_auth` to users' `/auth/agent`: the bearer
@@ -78,7 +83,6 @@ Settings come from `.env` (ignored by git, see `.env.example`):
 | `MNEME_GOOGLE_CLIENT_ID`, `MNEME_GOOGLE_CLIENT_SECRET` | required: the Google OAuth client |
 | `MNEME_JEV_API_KEY` | empty: the assistant chat is off; a TypeSafe AI key turns on message classification |
 | `MNEME_ANTHROPIC_API_KEY` | empty: the chat still triages and escalates but cannot act on decks; an Anthropic key lets it create and edit decks and cards |
-| `MNEME_CONCIERGE_DEVELOPER_IDS` | comma-separated user ids that see the «Звернення» inbox |
 | `MNEME_CONCIERGE_WEBHOOK_URL` | optional; posts a link to each new report, never the user's text |
 | `MNEME_BILLING_FAKE_SECRET` | `mneme-local-fake-payments`: HMAC key of the fake payment provider's webhooks |
 | `MNEME_BILLING_MONTH_LENGTH` | `0s` (calendar month); e.g. `5m` makes billing periods short to test renewals |

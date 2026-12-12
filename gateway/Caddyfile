@@ -6,7 +6,14 @@
 (signed_in) {
 	forward_auth users:8080 {
 		uri /auth/session
-		copy_headers X-User-ID
+		copy_headers X-User-ID X-User-Role
+	}
+}
+
+(admin_only) {
+	forward_auth users:8080 {
+		uri /auth/admin
+		copy_headers X-User-ID X-User-Role
 	}
 }
 
@@ -24,6 +31,7 @@
 	}
 
 	request_header -X-User-ID
+	request_header -X-User-Role
 	request_header -X-Agent-Scope
 	request_header -X-Agent-Token
 
@@ -83,6 +91,12 @@
 	handle @billing {
 		import signed_in
 		reverse_proxy billing:8080
+	}
+
+	@admin path /api/admin/*
+	handle @admin {
+		import admin_only
+		reverse_proxy admin:8080
 	}
 
 	handle /api/* {

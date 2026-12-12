@@ -54,28 +54,58 @@ tasks:
       - docker compose run --rm cards-cards-migrate
       - docker compose run --rm cards-review-migrate
       - docker compose run --rm cards-plugins-migrate
+      - docker compose run --rm cards-audit-migrate
 
   migrate:users:
     desc: Apply migrations of every users module
     cmds:
       - docker compose run --rm users-accounts-migrate
       - docker compose run --rm users-identity-migrate
+      - docker compose run --rm users-agents-migrate
+      - docker compose run --rm users-audit-migrate
 
   migrate:drive:
     desc: Apply migrations of drive
     cmds:
       - docker compose run --rm drive-files-migrate
+      - docker compose run --rm drive-audit-migrate
 
   migrate:billing:
     desc: Apply migrations of billing
     cmds:
       - docker compose run --rm billing-subscriptions-migrate
+      - docker compose run --rm billing-audit-migrate
 
   migrate:assistant:
     desc: Apply migrations of every assistant module
     cmds:
       - docker compose run --rm assistant-concierge-migrate
       - docker compose run --rm assistant-usage-migrate
+      - docker compose run --rm assistant-audit-migrate
+
+  migrate:admin:
+    desc: Apply migrations of admin
+    cmds:
+      - docker compose run --rm admin-journal-migrate
+
+  admin:grant:
+    desc: 'Make an account an admin, e.g. task admin:grant -- you@example.com (or a user id)'
+    requires:
+      vars: [CLI_ARGS]
+    cmds:
+      - docker compose exec users /mneme-users admin grant {{.CLI_ARGS}}
+
+  admin:revoke:
+    desc: 'Take the admin role away, e.g. task admin:revoke -- you@example.com (or a user id)'
+    requires:
+      vars: [CLI_ARGS]
+    cmds:
+      - docker compose exec users /mneme-users admin revoke {{.CLI_ARGS}}
+
+  psql:admin:
+    desc: Open psql in the admin database
+    cmds:
+      - docker compose exec postgres psql -U admin -d admin
 
   psql:billing:
     desc: Open psql in the billing database
