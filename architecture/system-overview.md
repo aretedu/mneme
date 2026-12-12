@@ -2,9 +2,9 @@
 id: system-overview
 type: architecture
 title: mneme system overview
-summary: Ten repos, one Caddy gateway, six Go services with a database each, gRPC between them, React UI; where each piece lives and how a request flows.
+summary: Eleven repos, one Caddy gateway, seven Go services with a database each, gRPC between them, React UI; where each piece lives and how a request flows.
 tags: [architecture, overview, polyrepo]
-related: [adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, invariants, adr-0001-polyrepo-with-go-work, adr-0002-gateway-forward-auth, adr-0003-grpc-between-services, adr-0004-database-per-service]
+related: [adr-0027-admin-console-and-role, adr-0028-audit-events-in-kit, adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, invariants, adr-0001-polyrepo-with-go-work, adr-0002-gateway-forward-auth, adr-0003-grpc-between-services, adr-0004-database-per-service]
 sources: [infra/README.md, infra/gateway/Caddyfile, infra/compose.yaml, go.work, docs/README.md]
 status: active
 confidence: verified
@@ -28,6 +28,7 @@ UI language is Ukrainian; code, commits and docs are English.
 | `poetry` | service, shelved | poems and their learning; out of the stack since 2026-12-12 ([ADR-0026](../decisions/ADR-0026-shelve-poetry-and-clean-audio-traces.md)) |
 | `billing` | service | plans, subscriptions, test payments (fake provider), renewals, entitlements |
 | `assistant` | service | MCP server, public SKILL.md, assistant chat (triage, deck work, reports) |
+| `admin` | service | admin console backend `/api/admin/*`: aggregates every service's `AdminService`, journal of admin actions |
 | `ai` | Go library | model clients behind interfaces: Jev, Claude, Gemini, test fakes |
 | `web` | React + Vite | the whole UI, built into the gateway image |
 | `infra` | compose | Postgres, Caddy gateway, RustFS, Victoria stack, Grafana, seed, CI templates |
@@ -41,10 +42,12 @@ UI language is Ukrainian; code, commits and docs are English.
 
 1. Browser → Caddy on `http://localhost` (one origin for UI and API, no CORS).
 2. `/api/*` routes go through `forward_auth` to `users:8080/auth/session`: the cookie is checked,
-   writes from a foreign `Origin` get 403, and the user id comes back as `X-User-ID`.
-   Client-sent `X-User-ID`, `X-Agent-Scope`, `X-Agent-Token` are stripped first.
+   writes from a foreign `Origin` get 403, and the user id and role come back as `X-User-ID` and
+   `X-User-Role`. Client-sent `X-User-ID`, `X-User-Role`, `X-Agent-Scope`, `X-Agent-Token` are stripped first.
+   `/api/admin/*` asks `users:8080/auth/admin` instead (403 unless the role is `admin`).
 3. Caddy proxies to the service by prefix: `/api/users` users, `/api/{cards,decks,review,registry,folders,plugins}` cards,
-   `/api/drive` drive, `/api/billing` billing (its `/webhooks/*` public), `/api/assistant` assistant.
+   `/api/drive` drive, `/api/billing` billing (its `/webhooks/*` public), `/api/assistant` assistant,
+   `/api/admin` admin.
 4. `/mcp` goes through `forward_auth` to `users:8080/auth/agent` (bearer token) and then to assistant.
 5. Services trust `X-User-ID` (kit `auth` middleware) and publish no ports in compose.
 6. Every other path is the SPA: hashed `/assets/*` cached for a year, everything else `index.html` with a strict CSP.
@@ -57,13 +60,16 @@ UI language is Ukrainian; code, commits and docs are English.
 - drive → cards: `FileOwnerService/ReleaseFiles` before a library delete.
 - cards → users: `UserService/BatchGetUsers` for author names in the registry.
 - assistant → cards: `AgentService` for MCP tools and the chat (refuses writes to AI-locked decks).
+- admin → users, cards, drive, billing, assistant: `AdminService` and `audit.v1.AuditService/ListEvents`,
+  with `x-audit-actor: admin:<id>` metadata ([ADR-0027](../decisions/ADR-0027-admin-console-and-role.md)).
 - Services never call each other over HTTP.
 
 ## Data
 
-One Postgres, one database and role per service (`cards`, `users`, `drive`, `assistant`, `billing`),
+One Postgres, one database and role per service (`cards`, `users`, `drive`, `assistant`, `billing`, `admin`),
 and inside a service one migrations table per module (`<module>_schema_migrations`), one compose
-migrate job per module. No foreign keys across modules. Files live in RustFS bucket `mneme-drive`.
+migrate job per module. Every service database except `admin` also holds `audit_events` from
+`kit/audit/migrations` ([ADR-0028](../decisions/ADR-0028-audit-events-in-kit.md)). No foreign keys across modules. Files live in RustFS bucket `mneme-drive`.
 
 ## Observability
 

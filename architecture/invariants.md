@@ -4,7 +4,7 @@ type: architecture
 title: Cross-service invariants
 summary: Rules every change must keep across repos: trust boundary, ownership, module isolation, deletion cascades, quotas, hostile input, no code comments.
 tags: [architecture, invariants, security]
-related: [system-overview, adr-0002-gateway-forward-auth, adr-0005-modules-never-import-each-other, account-deletion-flow, hostile-input]
+related: [adr-0027-admin-console-and-role, adr-0028-audit-events-in-kit, system-overview, adr-0002-gateway-forward-auth, adr-0005-modules-never-import-each-other, account-deletion-flow, hostile-input]
 sources: [infra/gateway/Caddyfile, kit/auth, users/internal/app/app.go, drive/internal/files/adapter/out/postgres/queries/files.sql, cards/internal/app/bridge.go]
 status: active
 confidence: verified
@@ -16,10 +16,14 @@ Each line is a rule, where it is enforced, and how to check it.
 
 ## Trust boundary
 
-1. Only the gateway sets `X-User-ID`; Caddy strips any client-sent `X-User-ID`, `X-Agent-Scope`,
-   `X-Agent-Token` before routing (`infra/gateway/Caddyfile`, `request_header -X-User-ID`).
+1. Only the gateway sets `X-User-ID` and `X-User-Role`; Caddy strips any client-sent `X-User-ID`,
+   `X-User-Role`, `X-Agent-Scope`, `X-Agent-Token` before routing (`infra/gateway/Caddyfile`,
+   `request_header -X-User-ID`). Checked on 2026-12-13: forged headers without a cookie get 401.
    Services must never publish ports outside the compose network.
 2. Services never see cookies or bearer tokens; users validates them in `/auth/session` and `/auth/agent`.
+2a. `/api/admin/*` passes `(admin_only)` (`/auth/admin`, 403 for non-admins) and the admin service
+   checks `X-User-Role` again (`kit/auth.RequireAdmin`). The role is set only by the users CLI;
+   blocked accounts are refused by `/auth/session`, `/auth/agent` and the Google callback.
 3. Writes from a foreign `Origin` are refused by `/auth/session` (403). `MNEME_IDENTITY_PUBLIC_ORIGIN`
    is the only allowed origin.
 
@@ -45,6 +49,8 @@ Each line is a rule, where it is enforced, and how to check it.
 8. Deleting a deck deletes its cards, their review states, review log and review settings
    (hooks in `cards/internal/app/app.go`). Deleting an account runs hooks in a fixed order; see
    [account-deletion-flow](account-deletion-flow.md).
+8a. Each `DeleteUserData` also erases the user's `audit_events`; the assistant deletes `ai_calls`.
+   The admin journal (database `admin`) keeps its entries with a name snapshot.
 9. Drive asks the owning service to release a file (`FileOwnerService/ReleaseFiles`) before deleting
    it, so no service keeps a reference to a missing file.
 

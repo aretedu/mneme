@@ -4,7 +4,7 @@ type: module
 title: assistant service
 summary: MCP server for agents over cards AgentService, public SKILL.md and the assistant chat (Jev triage, Claude deck work, reports).
 tags: [module, assistant, mcp, jev, claude]
-related: [adr-0012-mcp-agents-and-ai-lock, adr-0024-remove-editor-assistant, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, ai-library, deck-format-four-places, account-deletion-flow]
+related: [adr-0027-admin-console-and-role, adr-0028-audit-events-in-kit, adr-0012-mcp-agents-and-ai-lock, adr-0024-remove-editor-assistant, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, ai-library, deck-format-four-places, account-deletion-flow]
 sources: [assistant/README.md, assistant/internal/tools, assistant/internal/skill/files/SKILL.md, assistant/internal/concierge, assistant/internal/deckops/deckops.go, assistant/internal/usage]
 status: active
 confidence: verified
@@ -13,7 +13,7 @@ last_verified: 2026-12-06@02209ee
 # assistant service
 
 Responsibility: AI around decks. Modules `skill` (embedded static files), `tools` (MCP), `concierge` (assistant chat, database `assistant`), `usage` (daily AI budget in model cost,
-table `ai_usage`); shared package `deckops` for deck
+table `ai_usage`, and every model call with its tokens, model and feature in `ai_calls`, kept `MNEME_USAGE_KEEP_CALLS`, 90 days); shared package `deckops` for deck
 operations used by `tools` and `concierge`. Model clients come from [ai-library](ai-library.md).
 Tools, routes, limits, config: `assistant/README.md`; docs `ai-agents`, `assistant-chat`. The editor assistant was removed on 2026-12-07
 ([ADR-0024](../decisions/ADR-0024-remove-editor-assistant.md)).
@@ -28,6 +28,9 @@ Tools, routes, limits, config: `assistant/README.md`; docs `ai-agents`, `assista
   `concierge/domain/policy_test.go`, eval `task eval`).
 - Chat deletions are pending actions confirmed by the user; the agent tool never deletes directly
   (`concierge/adapter/out/agent/agent_test.go`).
+- Reports are visible to `X-User-Role: admin`; the env list of developer ids is gone (2026-12-13).
+- MCP tool calls are recorded as `mcp_tool_called` with the agent token id as actor
+  (`X-Agent-Token` from the gateway; `tools/server_test.go::TestToolCallsAreAuditedAsTheToken`).
 - Chat data and AI usage rows are deleted by `mneme.assistant.v1.UserDataService/DeleteUserData` on account deletion.
 - Every Jev and Claude client is wrapped by the `usage` meter, and the chat calls
   `Begin` before work; a model client added without the meter is free for people

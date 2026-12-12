@@ -17,7 +17,8 @@ The owner's `infra/.env` points at real Google, so the mock sign-in is not avail
 
 ## How
 1. Build the web (`task build` in web) and copy `infra/gateway/Caddyfile` to a scratch folder.
-2. Replace the `(signed_in)` snippet with `request_header X-User-ID <test uuid>`; stub `/auth/status` to answer
+2. Replace the `(signed_in)` snippet with `request_header X-User-ID <test uuid>` (for admin pages also
+   `request_header X-User-Role admin`, and the same body for `(admin_only)`); stub `/auth/status` to answer
    `{"authenticated":true,"userId":"<test uuid>"}`.
 3. Run Caddy on `:8088` in network `mneme_default` with `web/dist` mounted.
 4. Insert the test user row into the users database (`task psql:users`).

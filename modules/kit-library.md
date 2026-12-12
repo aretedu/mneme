@@ -4,7 +4,7 @@ type: module
 title: kit (mneme-kit)
 summary: Shared Go infrastructure for all services: bootstrap (service.Run), http, grpc, auth header, logging, postgres, telemetry, images, safe fetch, S3, pgtest. No product logic.
 tags: [module, kit, go, infrastructure]
-related: [system-overview, adr-0008-s3-via-aws-sdk, adr-0009-victoria-stack-otlp-direct, hostile-input, hexagonal-module-layout]
+related: [adr-0028-audit-events-in-kit, system-overview, adr-0008-s3-via-aws-sdk, adr-0009-victoria-stack-otlp-direct, hostile-input, hexagonal-module-layout]
 sources: [kit/README.md, kit/service/run.go, kit/service/config.go, kit/fetch/fetch.go, kit/pgtest/pgtest.go]
 status: active
 confidence: verified
@@ -28,6 +28,10 @@ Responsibility: everything a service needs that is not product logic. Entry poin
 - `images` re-encodes every image (EXIF orientation applied, metadata dropped, size and pixel limits).
 - `logging` never duplicates record keys with context attributes (fix 16d5e25).
 - `pgtest` gives each test a throwaway schema with the package's migrations; skipped when the test DB variable is unset.
+- `audit` records user events best-effort in each service database (shared migrations, actor from
+  `x-audit-actor` metadata), serves `ListEvents` (`auditgrpc`) and purges after `MNEME_AUDIT_RETENTION`
+  ([ADR-0028](../decisions/ADR-0028-audit-events-in-kit.md), `kit/audit/audit_test.go`).
+- `auth` also exposes the gateway role header (`X-User-Role`): `IsAdmin`, `RequireAdmin`.
 - `objectstore` is still in kit (since 10cf909) and used only by drive.
 
 ## Decisions (cheap to reverse)
