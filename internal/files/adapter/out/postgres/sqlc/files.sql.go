@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -138,6 +139,19 @@ func (q *Queries) GetFile(ctx context.Context, arg GetFileParams) (File, error) 
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const getQuotaOverride = `-- name: GetQuotaOverride :one
+SELECT quota_bytes
+FROM quotas
+WHERE owner_id = $1
+`
+
+func (q *Queries) GetQuotaOverride(ctx context.Context, ownerID uuid.UUID) (pgtype.Int8, error) {
+	row := q.db.QueryRow(ctx, getQuotaOverride, ownerID)
+	var quota_bytes pgtype.Int8
+	err := row.Scan(&quota_bytes)
+	return quota_bytes, err
 }
 
 const getUsage = `-- name: GetUsage :one
@@ -332,4 +346,22 @@ func (q *Queries) ReserveSpace(ctx context.Context, arg ReserveSpaceParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setQuotaOverride = `-- name: SetQuotaOverride :exec
+INSERT INTO quotas (owner_id, used_bytes, file_count, quota_bytes, updated_at)
+VALUES ($1, 0, 0, $2, $3)
+ON CONFLICT (owner_id) DO UPDATE
+SET quota_bytes = EXCLUDED.quota_bytes, updated_at = EXCLUDED.updated_at
+`
+
+type SetQuotaOverrideParams struct {
+	OwnerID    uuid.UUID
+	QuotaBytes pgtype.Int8
+	UpdatedAt  time.Time
+}
+
+func (q *Queries) SetQuotaOverride(ctx context.Context, arg SetQuotaOverrideParams) error {
+	_, err := q.db.Exec(ctx, setQuotaOverride, arg.OwnerID, arg.QuotaBytes, arg.UpdatedAt)
+	return err
 }

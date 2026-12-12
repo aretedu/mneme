@@ -49,6 +49,11 @@ server stream, 256 KiB chunks, `CopyFile`, `DeleteFiles`) and
 are `RESOURCE_EXHAUSTED`. Each owning service implements
 `mneme.drive.v1.FileOwnerService`.
 
+`mneme.drive.v1.AdminService` for the admin service: `GetStorage` (used, files, quota, override),
+`ListStoredFiles`, `SetQuotaOverride` (or `clear`), `DeleteStoredFile` (through the usual release).
+
+Audit: user actions are recorded in `audit_events` of this service's database (shared migrations from `mneme-kit/audit`, applied by the infra `<service>-audit-migrate` job), served by `mneme.audit.v1.AuditService/ListEvents` and erased by `DeleteUserData`.
+
 ## config
 
 | env | default |
@@ -63,6 +68,8 @@ are `RESOURCE_EXHAUSTED`. Each owning service implements
 | `MNEME_OWNERS_TIMEOUT` | `5s` |
 | `MNEME_STORAGE_ENDPOINT` / `_ACCESS_KEY` / `_SECRET_KEY` / `_BUCKET` / `_REGION` / `_USE_TLS` | any S3-compatible store through `mneme-kit/objectstore`; endpoint is `host:port` |
 | `MNEME_AUTH_USER_ID_HEADER` | `X-User-ID` |
+| `MNEME_AUDIT_DATABASE_URL` | required; this service's own database |
+| `MNEME_AUDIT_RETENTION` / `_PURGE_EVERY` | `8760h` / `24h` |
 | `MNEME_LOG_*`, `MNEME_HTTP_*`, `MNEME_TELEMETRY_*` | as in mneme-cards (service name `mneme-drive`) |
 
 ## development

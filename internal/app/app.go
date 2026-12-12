@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
@@ -16,6 +17,8 @@ import (
 	"github.com/aretedu/mneme-drive/internal/files/adapter/out/billing"
 	"github.com/aretedu/mneme-drive/internal/files/adapter/out/objectstore"
 	"github.com/aretedu/mneme-drive/internal/files/adapter/out/owners"
+	"github.com/aretedu/mneme-kit/audit"
+	"github.com/aretedu/mneme-kit/audit/auditgrpc"
 	"github.com/aretedu/mneme-kit/auth"
 	"github.com/aretedu/mneme-kit/grpcx"
 	kitstore "github.com/aretedu/mneme-kit/objectstore"
@@ -56,6 +59,13 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		return service.App{}, err
 	}
 
+	auditPool, err := rt.Postgres(ctx, "audit", cfg.Audit.DatabaseURL)
+	if err != nil {
+		return service.App{}, err
+	}
+
+	events := audit.NewStore(auditPool, "drive")
+
 	store, err := kitstore.New(cfg.Storage)
 	if err != nil {
 		return service.App{}, fmt.Errorf("init object store: %w", err)
@@ -92,15 +102,21 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		return service.App{}, fmt.Errorf("init files module: %w", err)
 	}
 
+	filesModule.UseAudit(events)
 	slog.InfoContext(ctx, "modules ready", "modules", []string{"files"})
 
 	mux := http.NewServeMux()
 	filesModule.Routes(mux)
-	srv := grpcx.NewServer()
+	srv := grpcx.NewServer(grpc.ChainUnaryInterceptor(audit.UnaryActor), grpc.ChainStreamInterceptor(audit.StreamActor))
 	filesModule.RegisterGRPC(srv)
+	drivev1.RegisterAdminServiceServer(srv, adminServer{files: filesModule.Service()})
+	auditgrpc.Register(srv, events)
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 
-	return service.App{HTTP: Handler(*cfg, mux), GRPC: srv, GRPCConfig: cfg.GRPC}, nil
+	return service.App{
+		HTTP: Handler(*cfg, mux), GRPC: srv, GRPCConfig: cfg.GRPC,
+		Workers: []func(context.Context) error{events.Janitor(cfg.Audit.Retention, cfg.Audit.PurgeEvery)},
+	}, nil
 }
 
 func Handler(cfg Config, routes *http.ServeMux) http.Handler {

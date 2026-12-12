@@ -16,6 +16,7 @@ import (
 
 	"github.com/aretedu/mneme-drive/internal/files/config"
 	"github.com/aretedu/mneme-drive/internal/files/domain"
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
 
@@ -40,6 +41,7 @@ type Service struct {
 	services map[string]bool
 	cfg      config.Config
 	clock    Clock
+	audit    audit.Recorder
 }
 
 var _ Files = (*Service)(nil)
@@ -52,7 +54,20 @@ func NewService(
 		allowed[s] = true
 	}
 
-	return &Service{repo: repo, store: store, owners: owners, plans: plans, services: allowed, cfg: cfg, clock: clock}
+	return &Service{
+		repo: repo, store: store, owners: owners, plans: plans, services: allowed, cfg: cfg, clock: clock,
+		audit: audit.Discard,
+	}
+}
+
+func (s *Service) UseAudit(recorder audit.Recorder) {
+	s.audit = recorder
+}
+
+func (s *Service) recordFile(ctx context.Context, kind string, file domain.File) {
+	s.audit.Record(ctx, file.OwnerID, kind, audit.Subject{Type: "file", ID: file.ID.String()}, map[string]any{
+		"name": file.Name, "service": file.Service, "bytes": file.Size,
+	})
 }
 
 func (s *Service) Services() []string {
@@ -100,6 +115,7 @@ func (s *Service) Upload(ctx context.Context, header domain.Header, content io.R
 		attribute.String("mneme.service", file.Service), attribute.String("mneme.source", "upload"),
 	))
 	slog.InfoContext(ctx, "file stored", "file_id", file.ID.String(), "service", file.Service, "bytes", file.Size)
+	s.recordFile(ctx, "file_uploaded", file)
 
 	return file, nil
 }
@@ -137,6 +153,7 @@ func (s *Service) Copy(
 	storedBytes.Add(ctx, file.Size, metric.WithAttributes(
 		attribute.String("mneme.service", file.Service), attribute.String("mneme.source", "copy"),
 	))
+	s.recordFile(ctx, "file_copied", file)
 
 	return file, nil
 }
@@ -165,6 +182,10 @@ func (s *Service) Delete(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.
 		return Deleted{}, err
 	}
 
+	for _, file := range files {
+		s.recordFile(ctx, "file_deleted", file)
+	}
+
 	return s.drop(ctx, files, "service"), nil
 }
 
@@ -186,6 +207,10 @@ func (s *Service) Remove(ctx context.Context, ownerID, fileID uuid.UUID) (_ Dele
 		return Deleted{}, err
 	}
 
+	for _, file := range files {
+		s.recordFile(ctx, "file_deleted", file)
+	}
+
 	return s.drop(ctx, files, "user"), nil
 }
 
@@ -193,6 +218,14 @@ func (s *Service) DeleteUserData(ctx context.Context, ownerID uuid.UUID) (Delete
 	files, err := s.repo.DeleteOwner(ctx, ownerID)
 	if err != nil {
 		return Deleted{}, err
+	}
+
+	if eraser, ok := s.audit.(interface {
+		DeleteUser(ctx context.Context, userID uuid.UUID) (int64, error)
+	}); ok {
+		if _, err := eraser.DeleteUser(ctx, ownerID); err != nil {
+			return Deleted{}, err
+		}
 	}
 
 	deleted := s.drop(ctx, files, "account")
@@ -331,6 +364,45 @@ func (e *exactReader) finish() error {
 	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return err
 	}
+
+	return nil
+}
+
+type Storage struct {
+	Usage    domain.Usage
+	Override *int64
+}
+
+func (s *Service) Storage(ctx context.Context, ownerID uuid.UUID) (Storage, error) {
+	usage, err := s.Usage(ctx, ownerID)
+	if err != nil {
+		return Storage{}, err
+	}
+
+	override, err := s.repo.QuotaOverride(ctx, ownerID)
+	if err != nil {
+		return Storage{}, err
+	}
+
+	return Storage{Usage: usage, Override: override}, nil
+}
+
+func (s *Service) SetQuotaOverride(ctx context.Context, ownerID uuid.UUID, quota *int64) error {
+	if quota != nil && *quota < 0 {
+		return &domain.ValidationError{Message: "quota must not be negative"}
+	}
+
+	if err := s.repo.SetQuotaOverride(ctx, ownerID, quota, s.now()); err != nil {
+		return err
+	}
+
+	data := map[string]any{"override": nil}
+	if quota != nil {
+		data["override"] = *quota
+	}
+
+	s.audit.Record(ctx, ownerID, "quota_changed", audit.Subject{Type: "quota", ID: ownerID.String()}, data)
+	slog.InfoContext(ctx, "quota override changed", "owner_id", ownerID.String(), "override", data["override"])
 
 	return nil
 }

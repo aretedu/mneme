@@ -45,6 +45,8 @@ type Repository interface {
 	Usage(ctx context.Context, ownerID uuid.UUID, planQuota int64) (domain.Usage, error)
 	Delete(ctx context.Context, ownerID uuid.UUID, fileIDs []uuid.UUID, at time.Time) ([]domain.File, error)
 	DeleteOwner(ctx context.Context, ownerID uuid.UUID) ([]domain.File, error)
+	QuotaOverride(ctx context.Context, ownerID uuid.UUID) (*int64, error)
+	SetQuotaOverride(ctx context.Context, ownerID uuid.UUID, quota *int64, at time.Time) error
 }
 
 type Store interface {

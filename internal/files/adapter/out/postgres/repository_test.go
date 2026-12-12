@@ -150,3 +150,37 @@ func TestDeleteOwner(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, keep, got)
 }
+
+func TestQuotaOverride(t *testing.T) {
+	repo, _ := newRepository(t)
+	ctx := context.Background()
+	owner := uuid.NewV7()
+
+	override, err := repo.QuotaOverride(ctx, owner)
+	require.NoError(t, err)
+	require.Nil(t, override)
+
+	big := int64(1000)
+	require.NoError(t, repo.SetQuotaOverride(ctx, owner, &big, base))
+
+	override, err = repo.QuotaOverride(ctx, owner)
+	require.NoError(t, err)
+	require.Equal(t, &big, override)
+
+	usage, err := repo.Usage(ctx, owner, quota)
+	require.NoError(t, err)
+	require.EqualValues(t, 1000, usage.QuotaBytes)
+
+	require.NoError(t, repo.Insert(ctx, newFile(owner, 500, base), quota))
+
+	require.NoError(t, repo.SetQuotaOverride(ctx, owner, nil, base.Add(time.Minute)))
+
+	override, err = repo.QuotaOverride(ctx, owner)
+	require.NoError(t, err)
+	require.Nil(t, override)
+
+	usage, err = repo.Usage(ctx, owner, quota)
+	require.NoError(t, err)
+	require.EqualValues(t, 500, usage.UsedBytes)
+	require.EqualValues(t, quota, usage.QuotaBytes)
+}

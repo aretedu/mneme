@@ -59,3 +59,14 @@ RETURNING id, owner_id, service, name, content_type, size_bytes, object_key, cre
 -- name: DeleteQuota :exec
 DELETE FROM quotas
 WHERE owner_id = $1;
+
+-- name: GetQuotaOverride :one
+SELECT quota_bytes
+FROM quotas
+WHERE owner_id = $1;
+
+-- name: SetQuotaOverride :exec
+INSERT INTO quotas (owner_id, used_bytes, file_count, quota_bytes, updated_at)
+VALUES (sqlc.arg(owner_id), 0, 0, sqlc.narg(quota_bytes), sqlc.arg(updated_at))
+ON CONFLICT (owner_id) DO UPDATE
+SET quota_bytes = EXCLUDED.quota_bytes, updated_at = EXCLUDED.updated_at;

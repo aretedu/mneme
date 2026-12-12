@@ -1030,6 +1030,143 @@ func (_c *MockRepository_List_Call) RunAndReturn(run func(ctx context.Context, o
 	return _c
 }
 
+// QuotaOverride provides a mock function for the type MockRepository
+func (_mock *MockRepository) QuotaOverride(ctx context.Context, ownerID uuid.UUID) (*int64, error) {
+	ret := _mock.Called(ctx, ownerID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for QuotaOverride")
+	}
+
+	var r0 *int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) (*int64, error)); ok {
+		return returnFunc(ctx, ownerID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID) *int64); ok {
+		r0 = returnFunc(ctx, ownerID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*int64)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, ownerID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_QuotaOverride_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'QuotaOverride'
+type MockRepository_QuotaOverride_Call struct {
+	*mock.Call
+}
+
+// QuotaOverride is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ownerID uuid.UUID
+func (_e *MockRepository_Expecter) QuotaOverride(ctx any, ownerID any) *MockRepository_QuotaOverride_Call {
+	return &MockRepository_QuotaOverride_Call{Call: _e.mock.On("QuotaOverride", ctx, ownerID)}
+}
+
+func (_c *MockRepository_QuotaOverride_Call) Run(run func(ctx context.Context, ownerID uuid.UUID)) *MockRepository_QuotaOverride_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_QuotaOverride_Call) Return(n *int64, err error) *MockRepository_QuotaOverride_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockRepository_QuotaOverride_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID) (*int64, error)) *MockRepository_QuotaOverride_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SetQuotaOverride provides a mock function for the type MockRepository
+func (_mock *MockRepository) SetQuotaOverride(ctx context.Context, ownerID uuid.UUID, quota *int64, at time.Time) error {
+	ret := _mock.Called(ctx, ownerID, quota, at)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SetQuotaOverride")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, *int64, time.Time) error); ok {
+		r0 = returnFunc(ctx, ownerID, quota, at)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_SetQuotaOverride_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SetQuotaOverride'
+type MockRepository_SetQuotaOverride_Call struct {
+	*mock.Call
+}
+
+// SetQuotaOverride is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ownerID uuid.UUID
+//   - quota *int64
+//   - at time.Time
+func (_e *MockRepository_Expecter) SetQuotaOverride(ctx any, ownerID any, quota any, at any) *MockRepository_SetQuotaOverride_Call {
+	return &MockRepository_SetQuotaOverride_Call{Call: _e.mock.On("SetQuotaOverride", ctx, ownerID, quota, at)}
+}
+
+func (_c *MockRepository_SetQuotaOverride_Call) Run(run func(ctx context.Context, ownerID uuid.UUID, quota *int64, at time.Time)) *MockRepository_SetQuotaOverride_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 *int64
+		if args[2] != nil {
+			arg2 = args[2].(*int64)
+		}
+		var arg3 time.Time
+		if args[3] != nil {
+			arg3 = args[3].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_SetQuotaOverride_Call) Return(err error) *MockRepository_SetQuotaOverride_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_SetQuotaOverride_Call) RunAndReturn(run func(ctx context.Context, ownerID uuid.UUID, quota *int64, at time.Time) error) *MockRepository_SetQuotaOverride_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Usage provides a mock function for the type MockRepository
 func (_mock *MockRepository) Usage(ctx context.Context, ownerID uuid.UUID, planQuota int64) (domain.Usage, error) {
 	ret := _mock.Called(ctx, ownerID, planQuota)

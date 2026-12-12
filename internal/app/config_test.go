@@ -11,6 +11,7 @@ import (
 func environment() map[string]string {
 	return map[string]string{
 		"MNEME_FILES_DATABASE_URL":        "postgres://drive@localhost/drive",
+		"MNEME_AUDIT_DATABASE_URL":        "postgres://drive@localhost/drive",
 		"MNEME_STORAGE_ENDPOINT":          "rustfs:9000",
 		"MNEME_STORAGE_ACCESS_KEY":        "a",
 		"MNEME_STORAGE_SECRET_KEY":        "b",

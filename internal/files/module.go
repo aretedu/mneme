@@ -14,6 +14,7 @@ import (
 	"github.com/aretedu/mneme-drive/internal/files/adapter/out/postgres"
 	"github.com/aretedu/mneme-drive/internal/files/config"
 	"github.com/aretedu/mneme-drive/internal/files/usecase"
+	"github.com/aretedu/mneme-kit/audit"
 )
 
 type Module struct {
@@ -48,6 +49,14 @@ func (m *Module) Routes(mux *http.ServeMux) {
 func (m *Module) RegisterGRPC(srv grpc.ServiceRegistrar) {
 	drivev1.RegisterFileServiceServer(srv, grpcadapter.NewServer(m.service))
 	drivev1.RegisterUserDataServiceServer(srv, grpcadapter.NewUserData(m.service))
+}
+
+func (m *Module) UseAudit(recorder audit.Recorder) {
+	m.service.UseAudit(recorder)
+}
+
+func (m *Module) Service() *usecase.Service {
+	return m.service
 }
 
 func (m *Module) DeleteUserData(ctx context.Context, ownerID uuid.UUID) (usecase.Deleted, error) {

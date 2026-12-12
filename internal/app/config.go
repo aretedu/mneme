@@ -10,6 +10,7 @@ import (
 
 	filesconfig "github.com/aretedu/mneme-drive/internal/files/config"
 	"github.com/aretedu/mneme-drive/internal/files/domain"
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/objectstore"
 	"github.com/aretedu/mneme-kit/service"
@@ -27,6 +28,7 @@ type Config struct {
 	Owners  OwnersConfig       `envPrefix:"OWNERS_"`
 	Billing service.Client     `envPrefix:"BILLING_"`
 	Files   filesconfig.Config `envPrefix:"FILES_"`
+	Audit   audit.Config       `envPrefix:"AUDIT_"`
 }
 
 type OwnersConfig struct {
@@ -46,6 +48,7 @@ func (c Config) Validate() error {
 		c.Owners.Validate(),
 		c.Billing.Validate("billing"),
 		c.Files.Validate(),
+		c.Audit.Validate(),
 	)
 }
 

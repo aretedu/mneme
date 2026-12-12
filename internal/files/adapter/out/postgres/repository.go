@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	dbgen "github.com/aretedu/mneme-drive/internal/files/adapter/out/postgres/sqlc"
 	"github.com/aretedu/mneme-drive/internal/files/domain"
@@ -215,4 +216,36 @@ func toDomain(row dbgen.File) domain.File {
 		ObjectKey:   row.ObjectKey,
 		CreatedAt:   row.CreatedAt.UTC(),
 	}
+}
+
+func (r *Repository) QuotaOverride(ctx context.Context, ownerID uuid.UUID) (*int64, error) {
+	value, err := r.queries.GetQuotaOverride(ctx, ownerID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("select quota override: %w", err)
+	}
+
+	if !value.Valid {
+		return nil, nil
+	}
+
+	return &value.Int64, nil
+}
+
+func (r *Repository) SetQuotaOverride(ctx context.Context, ownerID uuid.UUID, quota *int64, at time.Time) error {
+	value := pgtype.Int8{}
+	if quota != nil {
+		value = pgtype.Int8{Int64: *quota, Valid: true}
+	}
+
+	if err := r.queries.SetQuotaOverride(ctx, dbgen.SetQuotaOverrideParams{
+		OwnerID: ownerID, QuotaBytes: value, UpdatedAt: at,
+	}); err != nil {
+		return fmt.Errorf("update quota override: %w", err)
+	}
+
+	return nil
 }
