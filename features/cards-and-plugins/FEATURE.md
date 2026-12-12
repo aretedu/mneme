@@ -14,8 +14,7 @@ renders it. A card may carry one photo.
 - card photos (stored in the library)
 
 Not here: review ([review](../review/FEATURE.md)), JSON editing of a whole deck
-([deck-document](../deck-document/FEATURE.md)), audio lessons
-([audio](../audio/FEATURE.md)). There is no per-card speech since 2026-11-29.
+([deck-document](../deck-document/FEATURE.md)). There is no speech of any kind.
 
 ## Status
 

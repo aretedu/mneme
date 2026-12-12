@@ -88,5 +88,5 @@
 ## Account deletion
 
 mneme-users calls `mneme.assistant.v1.UserDataService/DeleteUserData` after
-poetry and before drive; it removes reports, classifications, conversations
+cards and before drive; it removes reports, classifications, conversations
 with their messages and pending actions.

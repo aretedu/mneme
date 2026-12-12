@@ -24,5 +24,5 @@ other.
 
 `kit/service` loads config, starts HTTP and gRPC, opens the `accounts`,
 `identity` and `agents` pools (one `users` database, separate migration
-tables) and registers delete hooks in this order: cards, audio, drive,
-identity, agents.
+tables) and registers delete hooks in this order: billing, cards, assistant,
+drive, identity, agents.

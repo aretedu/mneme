@@ -8,6 +8,6 @@
   badge on locked decks.
 - `DeckPage.tsx`: breadcrumbs, title, `Segmented` tabs, settings modal with
   sections general (name, description, AI lock, folder, delete), access,
-  import and export, audio, json.
+  import and export, json.
 - `HomePage.tsx`: greeting, stats, recent decks, links to library, registry
   and AI agents.

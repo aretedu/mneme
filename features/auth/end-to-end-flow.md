@@ -28,6 +28,6 @@
 ## Delete the account
 
 1. `DELETE /api/users/me` → accounts runs delete hooks in order:
-   cards `UserDataService/DeleteUserData`, audio, drive, identity sessions,
-   agents tokens, then deletes the user.
+   billing, cards, assistant and drive `UserDataService/DeleteUserData`,
+   identity sessions, agents tokens, then deletes the user.
 2. The web app signs out and shows the sign-in page.

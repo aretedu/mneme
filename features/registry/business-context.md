@@ -8,7 +8,6 @@
   (photo files are copied into their library and count against their quota).
   Review progress is never copied.
 - Credit follows the original: a copy of a copy still names the first author.
-- Characters (voice presets) can be published and copied the same way; plugins
-  are installed, not copied.
-- The demo author "mneme" (seed) owns example public decks and characters so a
+- Plugins are installed, not copied.
+- The demo author "mneme" (seed) owns example public decks so a
   new user sees something in the registry.

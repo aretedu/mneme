@@ -11,5 +11,5 @@
   the CSRF protection.
 - `return_to` after sign-in accepts only same-site paths, so sign-in cannot be
   used as an open redirect.
-- Deleting the account is final: cards, audio, files, sessions and agent tokens
-  are deleted before the user row.
+- Deleting the account is final: the subscription and billing data, cards,
+  assistant chats, files, sessions and agent tokens are deleted before the user row.

@@ -1,6 +1,6 @@
 # Library
 
-Every file a user stores in mneme (card photos, audio lessons)
+Every file a user stores in mneme (card photos today)
 lives in one personal library with a quota. The library page shows how much
 space is used, lists files with their source, plays or previews them and lets
 the user delete them. The drive service is the only part of mneme that talks
@@ -11,10 +11,9 @@ to object storage.
 - quotas (from the plan in billing, 128 MiB free), usage, file list, preview, deletion
 - the gRPC file API other services use (upload, download, copy, delete)
 - releasing references in the owning service before a file is deleted
-- the library page sections: files, characters, plugins
+- the library page sections: files, plugins
 
-Not here: what creates the files ([cards-and-plugins](../cards-and-plugins/FEATURE.md),
-[audio](../audio/FEATURE.md)).
+Not here: what creates the files ([cards-and-plugins](../cards-and-plugins/FEATURE.md)).
 
 ## Status
 

@@ -11,4 +11,3 @@
 | `GET /api/registry/{decks/{id},shared/{token}}/cards/{card}/image` | cards registry | photos of registry decks |
 | `GET /api/registry/authors?id=` | cards registry | display names (≤ 50) |
 | `GET /api/registry/plugins?q=` | cards plugins | plugins with install state |
-| `GET /api/audio/registry/characters`, `POST .../{id}/copy` | audio | characters |

@@ -33,11 +33,9 @@ features/
 | [cards-and-plugins](features/cards-and-plugins/FEATURE.md) | cards as block documents, plugins (math, code, cloze), photos |
 | [review](features/review/FEATURE.md) | spaced repetition (FSRS, SM-2, Leitner), retiring learned cards, statistics |
 | [deck-document](features/deck-document/FEATURE.md) | the mneme-deck JSON: import, export, the JSON editor |
-| [registry](features/registry/FEATURE.md) | sharing and publishing decks, plugins and characters, copies |
+| [registry](features/registry/FEATURE.md) | sharing and publishing decks, listing plugins, copies |
 | [library](features/library/FEATURE.md) | personal file storage, quotas, the library page |
 | [billing](features/billing/FEATURE.md) | plans, subscriptions, test payments, limits for storage and AI |
-| [audio](features/audio/FEATURE.md) | audio lessons, voice characters |
-| [poetry](features/poetry/FEATURE.md) | poems, stress marks, staged learning, drawn associations, own recordings (hidden in the UI) |
 | [ai-agents](features/ai-agents/FEATURE.md) | MCP server, OAuth and personal tokens, AI lock, SKILL.md |
 | [assistant-chat](features/assistant-chat/FEATURE.md) | one chat that does deck work on request and triages reports for developers |
 
@@ -51,11 +49,13 @@ features/
 | `users` | accounts, sign-in, sessions, agent access (OAuth, tokens) |
 | `cards` | decks, folders, cards, plugins, review, registry, import/export |
 | `drive` | files and quotas, the only S3 client |
-| `audio` | speech synthesis for lessons and previews, characters, audio jobs |
-| `poetry` | poems, stress dictionary, learning, associations, recordings |
 | `assistant` | MCP server, SKILL.md, assistant chat |
 | `web` | the React app |
 | `infra` | compose stack, Caddy gateway, observability, seed data |
+
+The `audio` (lessons, voice characters) and `poetry` (poems, learning) repos
+are shelved since 2026-12-12: not deployed, not called, not documented here.
+Their feature docs are in git history before that date.
 
 All HTTP traffic enters through the Caddy gateway in `infra`. The gateway
 authenticates the session (or an agent token for `/mcp`) with `users` and

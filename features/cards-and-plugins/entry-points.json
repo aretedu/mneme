@@ -1,7 +1,7 @@
 {
   "feature": "cards-and-plugins",
   "entries": [
-    { "repo": "cards", "path": "cards/internal/cards/module.go", "symbol": "New", "kind": "module", "description": "cards module and its API for review, registry, transfer and audio" },
+    { "repo": "cards", "path": "cards/internal/cards/module.go", "symbol": "New", "kind": "module", "description": "cards module and its API for review, registry and transfer" },
     { "repo": "cards", "path": "cards/internal/cards/adapter/in/rest", "symbol": "Routes", "kind": "http", "description": "/api/cards and /api/cards/{id}/image" },
     { "repo": "cards", "path": "cards/internal/cards/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "create, update, delete, photos, CreateMany, ApplyDeck" },
     { "repo": "cards", "path": "cards/internal/content/content.go", "symbol": "Normalize", "kind": "usecase", "description": "block document model and its limits" },

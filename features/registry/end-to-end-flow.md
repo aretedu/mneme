@@ -21,9 +21,6 @@
 1. `/shared/<token>` → `DeckPreview` → `GET /api/registry/shared/{token}`.
 2. Copy with `POST /api/registry/shared/{token}/copy`.
 
-## Characters and plugins
+## Plugins
 
-- `GET /api/audio/registry/characters?q=` → copy with
-  `POST /api/audio/registry/characters/{id}/copy`; publish with
-  `PUT /api/audio/characters/{id}/public`.
 - `GET /api/registry/plugins?q=` → `PUT /api/plugins/{id}/installed`.

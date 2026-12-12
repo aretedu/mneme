@@ -9,5 +9,5 @@
 - The S3 client uses unsigned payloads and checksums only when required, which
   RustFS and other S3-compatible stores accept over plain HTTP; switch on TLS
   (`MNEME_STORAGE_USE_TLS`) outside the local network.
-- `drive/client` lives in the drive module, so cards and audio build images
+- `drive/client` lives in the drive module, so services that store files build images
   with `drive/go.mod` and `drive/client` in their Docker context.

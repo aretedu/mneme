@@ -9,7 +9,4 @@ Columns on `cards.decks`:
 - `copies int ≥ 0`
 - index `decks_public_published_idx (published_at desc, id) where public`
 
-Columns on `audio.characters`: `public`, `published_at`, `copies`,
-`origin_character_id`, `origin_author_id` with the same rules.
-
 `cards.user_plugins(user_id, plugin_id, installed)` holds plugin installs.

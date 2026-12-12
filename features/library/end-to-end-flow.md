@@ -1,6 +1,6 @@
 # End-to-end flow
 
-## Store a file (from cards or audio)
+## Store a file (from cards)
 
 1. The service calls `drive/client` `Store(owner, name, contentType, data)`:
    gRPC `UploadFile` stream, header then 256 KiB chunks.
@@ -17,6 +17,6 @@
 1. `/library` → `GET /api/drive/usage` and `GET /api/drive/files?sort=`.
 2. Preview: `GET /api/drive/files/{id}/content` (images inline, audio player).
 3. Delete: `DELETE /api/drive/files/{id}` → drive calls the owner's
-   `FileOwnerService/ReleaseFiles` (cards removes the photo from the card,
-   audio forgets the lesson file) → deletes the row, releases space →
+   `FileOwnerService/ReleaseFiles` (cards removes the photo from the card)
+   → deletes the row, releases space →
    deletes the object; returns the freed bytes and new usage.
