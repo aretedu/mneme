@@ -2,13 +2,13 @@
 id: account-deletion-flow
 type: architecture
 title: Account deletion across services
-summary: DELETE /api/users/me runs delete hooks in order cards, audio, poetry, assistant, drive, sessions, agent tokens, then the user row; hooks are idempotent, a failure leaves the account for retry.
+summary: DELETE /api/users/me runs delete hooks in order billing, cards, poetry, assistant, drive, sessions, agent tokens, then the user row; hooks are idempotent, a failure leaves the account for retry.
 tags: [architecture, users, deletion, grpc]
-related: [invariants, users-service, new-service-checklist]
+related: [adr-0025-shelve-audio-service, invariants, users-service, new-service-checklist]
 sources: [users/internal/app/app.go, users/README.md, docs/features/auth/known-gotchas.md, cards/internal/app/userdata.go, assistant/internal/app/userdata.go]
 status: active
 confidence: verified
-last_verified: 2026-12-01@b19f610
+last_verified: 2026-12-12@d952079
 ---
 # Account deletion across services
 
@@ -20,15 +20,14 @@ Order (as registered):
 0. billing `mneme.billing.v1.UserDataService/DeleteUserData` — subscription, saved method,
    checkouts, payments (since 2026-12-02); first, so no renewal is charged later.
 1. cards `mneme.cards.v1.UserDataService/DeleteUserData` — decks with the usual cascade.
-2. audio `mneme.audio.v1.UserDataService/DeleteUserData` — characters and jobs.
-3. poetry `mneme.poetry.v1.UserDataService/DeleteUserData` — poems, folders, progress, drawings, recordings.
-4. assistant `mneme.assistant.v1.UserDataService/DeleteUserData` — chat conversations, messages,
+2. poetry `mneme.poetry.v1.UserDataService/DeleteUserData` — poems, folders, progress, drawings, recordings.
+3. assistant `mneme.assistant.v1.UserDataService/DeleteUserData` — chat conversations, messages,
    classifications, reports, pending actions (since 2026-12-01).
-5. drive `mneme.drive.v1.UserDataService/DeleteUserData` — files and objects. Runs after the
+4. drive `mneme.drive.v1.UserDataService/DeleteUserData` — files and objects. Runs after the
    services that reference files, so they never point at a deleted file.
-6. identity `Forget` — sessions.
-7. agents `Forget` — OAuth clients' tokens, pending codes, personal tokens.
-8. the user row.
+5. identity `Forget` — sessions.
+6. agents `Forget` — OAuth clients' tokens, pending codes, personal tokens.
+7. the user row. The audio hook was removed on 2026-12-12 ([ADR-0025](../decisions/ADR-0025-shelve-audio-service.md)).
 
 Properties:
 

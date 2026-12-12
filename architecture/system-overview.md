@@ -2,17 +2,17 @@
 id: system-overview
 type: architecture
 title: mneme system overview
-summary: Ten repos, one Caddy gateway, eight Go services with a database each, gRPC between them, React UI; where each piece lives and how a request flows.
+summary: Ten repos, one Caddy gateway, seven Go services with a database each, gRPC between them, React UI; where each piece lives and how a request flows.
 tags: [architecture, overview, polyrepo]
-related: [invariants, adr-0001-polyrepo-with-go-work, adr-0002-gateway-forward-auth, adr-0003-grpc-between-services, adr-0004-database-per-service]
+related: [adr-0025-shelve-audio-service, invariants, adr-0001-polyrepo-with-go-work, adr-0002-gateway-forward-auth, adr-0003-grpc-between-services, adr-0004-database-per-service]
 sources: [infra/README.md, infra/gateway/Caddyfile, infra/compose.yaml, go.work, docs/README.md]
 status: active
 confidence: verified
-last_verified: 2026-11-30@967e78e
+last_verified: 2026-12-12@e70723f
 ---
 # mneme system overview
 
-mneme is a learning platform: flash cards with spaced repetition, audio lessons, learning poems by
+mneme is a learning platform: flash cards with spaced repetition, learning poems by
 heart, AI agents that edit decks. GitHub org `aretedu`, Go module paths `github.com/aretedu/mneme-<repo>`.
 UI language is Ukrainian; code, commits and docs are English.
 
@@ -25,7 +25,7 @@ UI language is Ukrainian; code, commits and docs are English.
 | `users` | service | accounts, Google sign-in + sessions, agent access (OAuth 2.1 server, personal tokens) |
 | `cards` | service | decks, folders, cards, plugins, review, registry, transfer (JSON import/export, deck document) |
 | `drive` | service | files and quotas; the only S3 client |
-| `audio` | service | CPU speech synthesis, characters, audio lesson jobs |
+| `audio` | service, shelved | CPU speech synthesis and audio lessons; out of the stack since 2026-12-12 ([ADR-0025](../decisions/ADR-0025-shelve-audio-service.md)) |
 | `poetry` | service | poems, stress dictionary, staged learning, drawings, recordings (hidden in UI since 2026-11-29) |
 | `billing` | service | plans, subscriptions, test payments (fake provider), renewals, entitlements |
 | `assistant` | service | MCP server, public SKILL.md, assistant chat (triage, deck work, reports) |
@@ -45,25 +45,24 @@ UI language is Ukrainian; code, commits and docs are English.
    writes from a foreign `Origin` get 403, and the user id comes back as `X-User-ID`.
    Client-sent `X-User-ID`, `X-Agent-Scope`, `X-Agent-Token` are stripped first.
 3. Caddy proxies to the service by prefix: `/api/users` users, `/api/{cards,decks,review,registry,folders,plugins}` cards,
-   `/api/drive` drive, `/api/billing` billing (its `/webhooks/*` public), `/api/audio` audio, `/api/poetry` poetry, `/api/assistant` assistant.
+   `/api/drive` drive, `/api/billing` billing (its `/webhooks/*` public), `/api/poetry` poetry, `/api/assistant` assistant.
 4. `/mcp` goes through `forward_auth` to `users:8080/auth/agent` (bearer token) and then to assistant.
 5. Services trust `X-User-ID` (kit `auth` middleware) and publish no ports in compose.
 6. Every other path is the SPA: hashed `/assets/*` cached for a year, everything else `index.html` with a strict CSP.
 
 ## Service-to-service (gRPC, port 9090)
 
-- users → billing, cards, audio, poetry, assistant, drive: `UserDataService/DeleteUserData` on account deletion.
+- users → billing, cards, poetry, assistant, drive: `UserDataService/DeleteUserData` on account deletion.
 - drive, assistant → billing: `EntitlementService/GetEntitlements` for plan limits.
-- cards, audio, poetry → drive: `FileService` (upload stream, download, copy, delete).
-- drive → cards, audio, poetry: `FileOwnerService/ReleaseFiles` before a library delete.
+- cards, poetry → drive: `FileService` (upload stream, download, copy, delete).
+- drive → cards, poetry: `FileOwnerService/ReleaseFiles` before a library delete.
 - cards → users: `UserService/BatchGetUsers` for author names in the registry.
-- audio → cards: `DeckContentService` for the spoken text of a deck.
 - assistant → cards: `AgentService` for MCP tools and the chat (refuses writes to AI-locked decks).
-- The web app calls audio directly for poem speech; services never call each other over HTTP.
+- Services never call each other over HTTP.
 
 ## Data
 
-One Postgres, one database and role per service (`cards`, `users`, `drive`, `audio`, `poetry`, `assistant`, `billing`),
+One Postgres, one database and role per service (`cards`, `users`, `drive`, `poetry`, `assistant`, `billing`),
 and inside a service one migrations table per module (`<module>_schema_migrations`), one compose
 migrate job per module. No foreign keys across modules. Files live in RustFS bucket `mneme-drive`.
 

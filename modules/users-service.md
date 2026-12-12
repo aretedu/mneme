@@ -18,7 +18,7 @@ adapts accounts for identity). Routes, config and token lifetimes: `users/README
 
 ## Depends on / used by
 - Gateway calls `/auth/session` (cookie) and `/auth/agent` (bearer) on every protected request.
-- Calls cards, audio, poetry, drive `UserDataService` on account deletion ([account-deletion-flow](../architecture/account-deletion-flow.md)).
+- Calls billing, cards, poetry, assistant, drive `UserDataService` on account deletion ([account-deletion-flow](../architecture/account-deletion-flow.md)).
 - Serves `mneme.users.v1.UserService` (`GetUser`, `BatchGetUsers` ≤100) for registry author names.
 
 ## Invariants

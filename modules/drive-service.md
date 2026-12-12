@@ -16,7 +16,7 @@ Responsibility: bytes of every user file and the quota. Module `files`. Routes a
 Docs: `docs/features/library`.
 
 ## Depends on / used by
-- cards (photos), audio (lessons), poetry (recordings) store files through `drive/client`.
+- cards (photos) and poetry (recordings) store files through `drive/client`.
 - Calls `FileOwnerService/ReleaseFiles` on the owner listed in `MNEME_OWNERS_GRPC_TARGETS` before a library delete.
 - users calls `UserDataService` on account deletion (last of the data services).
 

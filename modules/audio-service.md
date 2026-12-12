@@ -4,13 +4,15 @@ type: module
 title: audio service
 summary: CPU speech synthesis (Piper via sherpa-onnx, espeak-ng for English IPA, ffmpeg Opus), voice characters, previews and audio lesson jobs stored in drive. Lessons only.
 tags: [module, audio, tts, jobs]
-related: [adr-0015-audio-lessons-only, adr-0016-cpu-tts-piper-sherpa, adr-0019-mixed-language-speech-and-chunk-cache, background-jobs, drive-service]
+related: [adr-0025-shelve-audio-service, adr-0015-audio-lessons-only, adr-0016-cpu-tts-piper-sherpa, adr-0019-mixed-language-speech-and-chunk-cache, background-jobs, drive-service]
 sources: [audio/README.md, audio/internal/lessons/usecase/service.go, audio/internal/speech/adapter/out/sherpa/engine.go, audio/internal/speech, audio/internal/lessons, audio/internal/lessons/adapter/out/postgres/queries/jobs.sql, audio/internal/speech/catalog/voices.json]
-status: active
+status: deprecated
 confidence: verified
 last_verified: 2026-12-01@d4a249d
 ---
 # audio service
+
+Shelved on 2026-12-12: not in infra, not called by users ([ADR-0025](../decisions/ADR-0025-shelve-audio-service.md)). The card below describes the repo as it was left.
 
 Responsibility: turning text into speech for lessons and previews. Modules `speech` (voices,
 characters, synthesis) and `lessons` (scripts, jobs). Voices, licenses, routes, config: `audio/README.md`.
