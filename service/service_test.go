@@ -36,6 +36,7 @@ func TestLoadAppliesDefaultsAndOverrides(t *testing.T) {
 	require.Equal(t, 90*time.Second, cfg.HTTP.WriteTimeout)
 	require.Equal(t, ":8080", cfg.HTTP.Addr)
 	require.Equal(t, "X-User-ID", cfg.Auth.UserIDHeader)
+	require.Equal(t, "X-User-Role", cfg.Auth.RoleHeader)
 	require.Equal(t, 10*time.Second, cfg.Cards.Timeout)
 	require.Equal(t, "env", cfg.Flag)
 }

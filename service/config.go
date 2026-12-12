@@ -50,11 +50,16 @@ func (h HTTP) Server() httpserver.Config {
 
 type Auth struct {
 	UserIDHeader string `env:"USER_ID_HEADER" envDefault:"X-User-ID"`
+	RoleHeader   string `env:"ROLE_HEADER" envDefault:"X-User-Role"`
 }
 
 func (a Auth) Validate() error {
 	if strings.TrimSpace(a.UserIDHeader) == "" {
 		return errors.New("auth config: user id header is required")
+	}
+
+	if strings.TrimSpace(a.RoleHeader) == "" {
+		return errors.New("auth config: role header is required")
 	}
 
 	return nil
