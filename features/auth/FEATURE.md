@@ -18,8 +18,7 @@ Not here: agent tokens and the OAuth server for MCP clients
 
 ## Status
 
-Shipped. Google is the only provider; a mock OIDC server stands in for Google
-locally.
+Shipped. Google is the only provider, locally too: there is no mock server.
 
 ## Read next
 

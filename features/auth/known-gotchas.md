@@ -3,8 +3,8 @@
 - `MNEME_IDENTITY_PUBLIC_ORIGIN` must match the address in the browser: it is
   the OAuth redirect base and the only `Origin` allowed to write. With Vite on
   :5173 set it to `http://localhost:5173`.
-- Locally the "Google" issuer is the mock at `http://oidc.localhost:8090/google`;
-  the container resolves `oidc.localhost` through `extra_hosts`.
+- There is no mock provider: local sign-in uses the real Google client from
+  `infra/.env`, and compose refuses to start without its id and secret.
 - `/auth/status` is not behind `forward_auth`; it reads the cookie itself and
   clears it when the session is gone.
 - Delete hooks run one by one before the user row is deleted. A failing hook
