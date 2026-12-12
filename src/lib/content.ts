@@ -30,17 +30,6 @@ export function pluginPlain(plugin: string, params: Params): string {
   }
 }
 
-export function pluginSpoken(plugin: string, params: Params): string {
-  switch (plugin) {
-    case "math":
-      return str(params, "speak");
-    case "cloze":
-      return str(params, "answer");
-    default:
-      return "";
-  }
-}
-
 function inlineText(content: InlineNode[], pick: (plugin: string, params: Params) => string): string {
   return content.map((n) => (n.type === "text" ? n.text : pick(n.plugin, n.params))).join("");
 }
@@ -55,15 +44,6 @@ export function plainText(doc: Doc): string {
     }
   }
   return lines.join("\n");
-}
-
-export function spokenText(doc: Doc): string {
-  const parts: string[] = [];
-  for (const b of doc.blocks) {
-    const text = b.type === "paragraph" ? inlineText(b.content, pluginSpoken) : pluginSpoken(b.plugin, b.params);
-    if (text.trim()) parts.push(text.trim());
-  }
-  return parts.join("\n");
 }
 
 export function isPlainDoc(doc: Doc): boolean {

@@ -1,5 +1,4 @@
 import { readEvents } from "./sse";
-import type { Drawing } from "./poetry";
 
 export type Visibility = "private" | "shared" | "public";
 
@@ -70,69 +69,6 @@ export type PluginManifest = {
   placements: Placement[];
   fields?: PluginField[];
   installed?: boolean;
-};
-
-export type Voice = {
-  id: string;
-  name: string;
-  language: string;
-  gender: string;
-  license: string;
-  attribution?: string;
-  source: string;
-};
-
-export type VoiceParams = {
-  speed: number;
-  pitch: number;
-  pause: number;
-  expressiveness: number;
-};
-
-export type Character = {
-  id: string;
-  name: string;
-  voice: string;
-  params: VoiceParams;
-  public: boolean;
-  publishedAt: string | null;
-  copies: number;
-  origin: { characterId: string; authorId: string } | null;
-  authorId?: string;
-  createdAt: string;
-  updatedAt: string;
-};
-
-export type LessonStep = { say?: "front" | "back"; pause?: number; voice?: string; repeat?: number };
-
-export type LessonScript = {
-  title: string;
-  order: "deck" | "shuffle" | "reverse";
-  limit: number;
-  repeat: number;
-  gap: number;
-  front?: string;
-  back?: string;
-  steps: LessonStep[];
-  cards?: string[];
-};
-
-export type LessonCard = { id: string; front: string };
-
-export type AudioJob = {
-  id: string;
-  kind: "lesson";
-  deckId: string;
-  title: string;
-  status: "queued" | "running" | "done" | "failed" | "canceled";
-  progress: number;
-  fileId: string | null;
-  url?: string;
-  durationMs: number;
-  error?: string;
-  cards: LessonCard[];
-  createdAt: string;
-  finishedAt: string | null;
 };
 
 export type CardImage = {
@@ -441,91 +377,6 @@ export type DocumentApplied = {
   document: DeckDocument;
 };
 
-export type Authorship = "own" | "other";
-
-export type PoemSummary = {
-  id: string;
-  folderId: string | null;
-  title: string;
-  author: string;
-  authorship: Authorship;
-  language: "uk" | "en";
-  source: string;
-  voice: string;
-  firstLine: string;
-  stanzas: number;
-  lines: number;
-  version: number;
-  createdAt: string;
-  updatedAt: string;
-};
-
-export type Poem = PoemSummary & { text: string; stanzaKeys: string[] };
-
-export type PoemInput = {
-  title: string;
-  author: string;
-  authorship: Authorship;
-  language: "uk" | "en" | "";
-  source: string;
-  text: string;
-  voice: string;
-};
-
-export type StressFinding = {
-  line: number;
-  start: number;
-  end: number;
-  word: string;
-  options: string[];
-  status: "ambiguous" | "unknown";
-};
-
-export type StressAnalysis = { text: string; findings: StressFinding[] };
-
-export type StressStatus = { ready: boolean; words: number; loadedAt: string | null };
-
-export type LearningStanza = {
-  index: number;
-  key: string;
-  stage: string;
-  started: boolean;
-  hasImages: boolean;
-  dueAt: string | null;
-  repetitions: number;
-  lapses: number;
-  intervalDays: number;
-};
-
-export type LearningStep = { stanza: number; stanzaKey: string; mode: string; stanzas: number[] };
-
-export type Lesson = { stanzas: LearningStanza[]; next: LearningStep | null; nextDueAt: string | null };
-
-export type LearningOverview = { poemId: string; started: number; learned: number; due: number; nextDueAt: string | null };
-
-export type Association = {
-  id: string;
-  poemId: string;
-  lineStart: number;
-  lineEnd: number;
-  detached: boolean;
-  drawing: Drawing;
-  createdAt: string;
-  updatedAt: string;
-};
-
-export type Recording = {
-  id: string;
-  poemId: string;
-  stanzaKey: string | null;
-  fileId: string;
-  url: string;
-  contentType: string;
-  size: number;
-  durationMs: number;
-  createdAt: string;
-};
-
 export type PlanId = "free" | "plus" | "pro";
 export type BillingPeriod = "month" | "year";
 
@@ -777,72 +628,12 @@ export function createApi(
         request<Folder>("PUT", `/folders/${id(folderId)}`, { name, parentId }),
       remove: (folderId: string) => request<void>("DELETE", `/folders/${id(folderId)}`),
     },
-    poetry: {
-      poems: async () => (await request<{ poems: PoemSummary[] }>("GET", "/poetry/poems")).poems,
-      poem: (poemId: string) => request<Poem>("GET", `/poetry/poems/${id(poemId)}`),
-      create: (input: PoemInput & { folderId: string | null; autoStress: boolean }) => request<Poem>("POST", "/poetry/poems", input),
-      update: (poemId: string, input: PoemInput & { version: number; autoStress: boolean }) => request<Poem>("PUT", `/poetry/poems/${id(poemId)}`, input),
-      remove: (poemId: string) => request<void>("DELETE", `/poetry/poems/${id(poemId)}`),
-      move: (poemId: string, folderId: string | null) => request<PoemSummary>("PUT", `/poetry/poems/${id(poemId)}/folder`, { folderId }),
-      folders: async () => (await request<{ folders: Folder[] }>("GET", "/poetry/folders")).folders,
-      createFolder: (name: string, parentId: string | null) => request<Folder>("POST", "/poetry/folders", { name, parentId }),
-      updateFolder: (folderId: string, name: string, parentId: string | null) =>
-        request<Folder>("PUT", `/poetry/folders/${id(folderId)}`, { name, parentId }),
-      removeFolder: (folderId: string) => request<void>("DELETE", `/poetry/folders/${id(folderId)}`),
-      stressStatus: () => request<StressStatus>("GET", "/poetry/stress/status"),
-      analyze: (language: "uk" | "en", text: string) => request<StressAnalysis>("POST", "/poetry/stress/analyze", { language, text }),
-      lookup: async (list: string[]) => (await request<{ words: Record<string, number[][]> }>("POST", "/poetry/stress/lookup", { words: list })).words,
-      lesson: (poemId: string) => request<Lesson>("GET", `/poetry/poems/${id(poemId)}/learning`),
-      answer: (poemId: string, stanzaKey: string, mode: string, grade: Grade) =>
-        request<Lesson>("POST", `/poetry/poems/${id(poemId)}/learning/answers`, { stanzaKey, mode, grade }),
-      resetLearning: (poemId: string) => request<void>("DELETE", `/poetry/poems/${id(poemId)}/learning`),
-      overview: async () => (await request<{ poems: LearningOverview[] }>("GET", "/poetry/learning")).poems,
-      associations: async (poemId: string) =>
-        (await request<{ associations: Association[] }>("GET", `/poetry/poems/${id(poemId)}/associations`)).associations,
-      createAssociation: (poemId: string, lineStart: number, lineEnd: number, drawing: Drawing) =>
-        request<Association>("POST", `/poetry/poems/${id(poemId)}/associations`, { lineStart, lineEnd, drawing }),
-      updateAssociation: (associationId: string, patch: { lineStart?: number; lineEnd?: number; drawing?: Drawing }) =>
-        request<Association>("PUT", `/poetry/associations/${id(associationId)}`, patch),
-      removeAssociation: (associationId: string) => request<void>("DELETE", `/poetry/associations/${id(associationId)}`),
-      recordings: async (poemId: string) => (await request<{ recordings: Recording[] }>("GET", `/poetry/poems/${id(poemId)}/recordings`)).recordings,
-      upload: (poemId: string, audio: Blob, durationMs: number, stanzaKey: string | null) => {
-        const params = new URLSearchParams({ durationMs: String(Math.max(0, Math.round(durationMs))) });
-        if (stanzaKey) params.set("stanzaKey", stanzaKey);
-        return send<Recording>("POST", `/api/poetry/poems/${id(poemId)}/recordings?${params}`, undefined, { data: audio, type: audio.type.split(";")[0] || "audio/webm" });
-      },
-      removeRecording: (recordingId: string) => request<void>("DELETE", `/poetry/recordings/${id(recordingId)}`),
-    },
     plugins: {
       list: async () => (await request<{ plugins: PluginManifest[] }>("GET", "/plugins")).plugins,
       published: async (query = "") =>
         (await request<{ plugins: PluginManifest[] }>("GET", `/registry/plugins?q=${encodeURIComponent(query)}`)).plugins,
       setInstalled: (pluginId: string, installed: boolean) =>
         request<void>("PUT", `/plugins/${id(pluginId)}/installed`, { installed }),
-    },
-    audio: {
-      voices: () => request<{ voices: Voice[]; defaults: Record<string, string> }>("GET", "/audio/voices"),
-      characters: async () => (await request<{ characters: Character[] }>("GET", "/audio/characters")).characters,
-      createCharacter: (input: { name: string; voice: string; params: VoiceParams }) =>
-        request<Character>("POST", "/audio/characters", input),
-      updateCharacter: (characterId: string, input: { name: string; voice: string; params: VoiceParams }) =>
-        request<Character>("PUT", `/audio/characters/${id(characterId)}`, input),
-      removeCharacter: (characterId: string) => request<void>("DELETE", `/audio/characters/${id(characterId)}`),
-      publishCharacter: (characterId: string, isPublic: boolean) =>
-        request<Character>("PUT", `/audio/characters/${id(characterId)}/public`, { public: isPublic }),
-      publicCharacters: async (query: string, limit: number, offset: number) => {
-        const params = new URLSearchParams({ q: query, limit: String(limit), offset: String(offset) });
-        return (await request<{ characters: Character[] }>("GET", `/audio/registry/characters?${params}`)).characters;
-      },
-      copyCharacter: (characterId: string) => request<Character>("POST", `/audio/registry/characters/${id(characterId)}/copy`),
-      preview: async (input: { text: string; voice?: string; params?: Partial<VoiceParams> }) => {
-        const res = await exchange("POST", "/api/audio/preview", input);
-        return res.blob();
-      },
-      jobs: async () => (await request<{ jobs: AudioJob[] }>("GET", "/audio/jobs")).jobs,
-      job: (jobId: string) => request<AudioJob>("GET", `/audio/jobs/${id(jobId)}`),
-      removeJob: (jobId: string) => request<void>("DELETE", `/audio/jobs/${id(jobId)}`),
-      lesson: (deckId: string, script: LessonScript) => request<AudioJob>("POST", "/audio/lessons", { deckId, script }),
-      rebuild: (jobId: string, exclude: string[]) => request<AudioJob>("POST", `/audio/lessons/${id(jobId)}/rebuild`, { exclude }),
     },
     review: {
       queue: (deckId: string, limit: number, mode: QueueMode = "due") =>

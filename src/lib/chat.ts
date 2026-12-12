@@ -9,8 +9,6 @@ export function chatPage(route: Route): ChatPage {
       return { route: `registry/${route.section}` };
     case "library":
       return { route: `library/${route.section}` };
-    case "poem":
-      return { route: `poem/${route.tab}` };
     case "decks":
       return { route: route.folder ? "decks/folder" : "decks" };
     default:

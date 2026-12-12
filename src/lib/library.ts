@@ -29,7 +29,6 @@ export function usageLevel(used: number, quota: number): UsageLevel {
 
 const SERVICES: Record<string, string> = {
   cards: "картки",
-  audio: "озвучка",
 };
 
 export function serviceLabel(service: string): string {

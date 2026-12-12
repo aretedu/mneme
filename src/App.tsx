@@ -220,7 +220,7 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
           <ConnectPage api={api} request={route.request} error={route.error} />
         ) : loading ? (
           <p className="empty">завантаження…</p>
-        ) : route.page === "home" || route.page === "poems" || route.page === "poem" || route.page === "poem-new" || route.page === "poem-edit" ? (
+        ) : route.page === "home" ? (
           <HomePage api={api} user={user} decks={decks} />
         ) : route.page === "deck" ? (
           deck ? (

@@ -89,7 +89,7 @@ export function LibraryView({ api, onChanged }: Props) {
       ) : files.length === 0 ? (
         <div className="empty">
           <p className="empty-title">Файлів ще немає</p>
-          <p>Тут з'являться фото карток, озвучка й записи віршів.</p>
+          <p>Тут з'являться фото карток.</p>
         </div>
       ) : (
         <ul className="files">

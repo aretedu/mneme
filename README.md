@@ -26,23 +26,22 @@ Routing is hand-written in `src/lib/route.ts`; every page has its own URL.
 | --- | --- |
 | `/` | home: the entry to the services (the top section switch is hidden here) |
 | `/decks`, `/decks/f/<folder>` | «картки»: folders and decks (sets, «набори») as tiles with breadcrumbs and drag and drop |
-| `/deck/<id>[/review\|/stats]` | a deck: cards, review (due or «давно не бачені»), statistics; ⚙ opens the settings: загальне, повторення, доступ, імпорт і експорт, аудіо, json |
-| `/registry` | «реєстр»: public decks, plugins and voice characters to copy or install |
-| `/library` | «бібліотека»: own files with the quota, own characters and plugins |
+| `/deck/<id>[/review\|/stats]` | a deck: cards, review (due or «давно не бачені»), statistics; ⚙ opens the settings: загальне, повторення, доступ, імпорт і експорт, json |
+| `/registry` | «реєстр»: public decks and plugins to copy or install |
+| `/library` | «бібліотека»: own files with the quota and installed plugins |
 | `/shared/<token>` | a deck shared by link |
 | `/agents`, `/connect/<id>` | «ШІ»: personal tokens, connected apps, the OAuth consent screen |
 | `/assistant` | «асистент»: the chat that does deck work on request and passes problems to developers; the same chat opens from the round button in the bottom-right corner of every page |
 | `/reports[?id=<id>]` | «Звернення»: reports from the chat, only for developers listed in the assistant config |
 
-Poems (`/poems`, `/poem/<id>`) are hidden: the home page shows «Вірші» as
-«незабаром» and those routes go home; the code stays.
+Poems and audio lessons are shelved with their services: the home page shows
+«Вірші» as «незабаром», and old `/poems` links go home.
 
 Cards are block documents edited in `SideEditor` with plugins (math, code, cloze)
 and rendered by `DocView` (KaTeX and highlight.js load on demand). A card can
 carry one photo. Import and export use only the `mneme-deck` JSON document; the
 json section edits the whole deck in CodeMirror (in a shadow root, for the CSP)
-with a plan before applying and the optional Gemini assistant. Audio lessons and
-characters live in the аудіо section; there is no per-card speech. Copied decks
+with a plan before applying. Copied decks
 credit the original author. Design notes: [DESIGN.md](DESIGN.md).
 
 The chat sends the page it was opened on (page kind and deck id only) and the

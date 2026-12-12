@@ -2,7 +2,6 @@ import { useState } from "react";
 import type { Api, Author, Deck, Folder } from "../lib/api";
 import { folderPath } from "../lib/decks";
 import { navigate, type DeckTab } from "../lib/route";
-import { AudioPanel } from "./AudioPanel";
 import { CardsView } from "./CardsView";
 import { Breadcrumbs, ConfirmDialog, MoveDialog } from "./DeckBrowser";
 import { FilesPanel, SharePanel } from "./DeckTools";
@@ -13,14 +12,13 @@ import { ReviewView } from "./ReviewView";
 import { Segmented } from "./Segmented";
 import { StatsView } from "./StatsView";
 
-type Section = "general" | "review" | "access" | "files" | "audio" | "json";
+type Section = "general" | "review" | "access" | "files" | "json";
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "general", label: "загальне" },
   { id: "review", label: "повторення" },
   { id: "access", label: "доступ" },
   { id: "files", label: "імпорт і експорт" },
-  { id: "audio", label: "аудіо" },
   { id: "json", label: "json" },
 ];
 
@@ -145,7 +143,6 @@ function DeckSettings({ api, deck, folders, section, onSection, onClose, onDeckC
               }}
             />
           )}
-          {section === "audio" && <AudioPanel api={api} deck={deck} embedded />}
           {section === "json" && (
             <DocumentEditor
               api={api}

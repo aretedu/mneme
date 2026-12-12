@@ -28,7 +28,6 @@ describe("library helpers", () => {
 
   it("names services and kinds", () => {
     expect(serviceLabel("cards")).toBe("картки");
-    expect(serviceLabel("audio")).toBe("озвучка");
     expect(serviceLabel("maps")).toBe("maps");
     expect(kindOf("image/jpeg")).toBe("image");
     expect(kindOf("audio/wav")).toBe("audio");

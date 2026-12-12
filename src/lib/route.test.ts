@@ -11,7 +11,8 @@ describe("routes", () => {
     [`/deck/${DECK}`, "", { page: "deck", deck: DECK, tab: "cards" }],
     [`/deck/${DECK}/review`, "", { page: "deck", deck: DECK, tab: "review" }],
     ["/registry", "?q=%D0%BC%D0%B0", { page: "registry", section: "decks", q: "ма" }],
-    ["/registry/characters", "", { page: "registry", section: "characters", q: "" }],
+    ["/registry/characters", "", { page: "home" }],
+    ["/poems", "", { page: "home" }],
     ["/library/plugins", "", { page: "library", section: "plugins" }],
     ["/shared/abcdefghijklmnopqrstu", "", { page: "shared", token: "abcdefghijklmnopqrstu" }],
     ["/deck/not-an-id", "", { page: "home" }],
@@ -41,7 +42,7 @@ describe("routes", () => {
       { page: "deck", deck: DECK, tab: "stats" },
       { page: "registry", section: "plugins", q: "формула & код" },
       { page: "library", section: "files" },
-      { page: "library", section: "characters" },
+      { page: "library", section: "plugins" },
       { page: "agents" },
       { page: "assistant" },
       { page: "reports", id: null },
@@ -55,30 +56,5 @@ describe("routes", () => {
       const url = new URL(formatRoute(route), "http://x");
       expect(parseRoute(url.pathname, url.search)).toEqual(route);
     }
-  });
-});
-
-describe("poem routes", () => {
-  const id = "0190aaaa-0000-7000-8000-000000000001";
-  it("round-trips poem pages", () => {
-    const routes = [
-      { page: "poems", folder: null },
-      { page: "poems", folder: id },
-      { page: "poem", poem: id, tab: "text" },
-      { page: "poem", poem: id, tab: "learn" },
-      { page: "poem", poem: id, tab: "pictures" },
-      { page: "poem", poem: id, tab: "audio" },
-      { page: "poem-new", folder: null },
-      { page: "poem-new", folder: id },
-      { page: "poem-edit", poem: id },
-    ] as const;
-    for (const route of routes) {
-      const url = new URL(formatRoute(route), "http://x");
-      expect(parseRoute(url.pathname, url.search)).toEqual(route);
-    }
-  });
-
-  it("ignores a bad folder in the new poem link", () => {
-    expect(parseRoute("/poems/new", "?folder=../x")).toEqual({ page: "poem-new", folder: null });
   });
 });

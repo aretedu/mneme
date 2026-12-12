@@ -64,7 +64,7 @@ export function HomePage({ api, user, decks }: Props) {
             </span>
             <div>
               <h2>Картки</h2>
-              <p className="muted small">Інтервальні повторення з формулами, кодом і аудіоуроками.</p>
+              <p className="muted small">Інтервальні повторення з формулами, кодом і пропусками.</p>
             </div>
           </div>
           <dl className="home-stats">
@@ -104,7 +104,7 @@ export function HomePage({ api, user, decks }: Props) {
           </span>
           <span className="home-link-text">
             <span className="home-link-title">Бібліотека</span>
-            <span className="muted small">{usage ? `${formatBytes(usage.usedBytes)} з ${formatBytes(usage.quotaBytes)}` : "Фото, озвучка, персонажі й плагіни"}</span>
+            <span className="muted small">{usage ? `${formatBytes(usage.usedBytes)} з ${formatBytes(usage.quotaBytes)}` : "Фото й плагіни"}</span>
             {usage && (
               <span className="usage-track">
                 <span className="usage-fill" style={{ width: `${Math.max(usageShare(usage.usedBytes, usage.quotaBytes) * 100, usage.usedBytes > 0 ? 1 : 0)}%` }} />
@@ -119,7 +119,7 @@ export function HomePage({ api, user, decks }: Props) {
           </span>
           <span className="home-link-text">
             <span className="home-link-title">Реєстр</span>
-            <span className="muted small">Готові набори, плагіни й персонажі від інших</span>
+            <span className="muted small">Готові набори й плагіни від інших</span>
           </span>
           <Icon name="chevron" size={16} />
         </a>

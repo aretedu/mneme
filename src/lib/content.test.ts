@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Doc } from "./api";
-import { cleanInline, hasVisible, isPlainDoc, moveBlock, plainText, spokenText, textDoc, uses } from "./content";
+import { cleanInline, hasVisible, isPlainDoc, moveBlock, plainText, textDoc, uses } from "./content";
 
 const rich: Doc = {
   blocks: [
@@ -29,9 +29,8 @@ describe("content", () => {
     expect(isPlainDoc(rich)).toBe(false);
   });
 
-  it("projects plain and spoken text like the server", () => {
+  it("projects plain text like the server", () => {
     expect(plainText(rich)).toBe("Площа: $\\pi r^2$, столиця — Київ\nx := 1");
-    expect(spokenText(rich)).toBe("Площа: пі ер квадрат, столиця — Київ");
     expect([...uses(rich)].sort()).toEqual(["cloze", "code", "math"]);
     expect(hasVisible(textDoc(" "))).toBe(false);
   });
