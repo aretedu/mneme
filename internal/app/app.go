@@ -167,7 +167,6 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	srv := grpcx.NewServer()
 	cardsv1.RegisterUserDataServiceServer(srv, userData{decks: decksModule, cards: cardsModule, plugins: pluginsModule})
 	cardsModule.RegisterGRPC(srv)
-	cardsv1.RegisterDeckContentServiceServer(srv, deckContent{decks: decksModule, cards: cardsModule})
 	cardsv1.RegisterAgentServiceServer(srv, agentServer{
 		decks: decksModule, cards: cardsModule, transfer: transferModule,
 	})

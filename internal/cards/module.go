@@ -112,16 +112,6 @@ func (m *Module) RegisterGRPC(srv grpc.ServiceRegistrar) {
 	drivev1.RegisterFileOwnerServiceServer(srv, grpcadapter.NewFileOwner(m.service))
 }
 
-type SpokenSide struct {
-	Text     string
-	Language string
-}
-
-func (m *Module) Spoken(card domain.Card) (SpokenSide, SpokenSide) {
-	return SpokenSide{Text: content.Spoken(card.Front, m.plugins)},
-		SpokenSide{Text: content.Spoken(card.Back, m.plugins)}
-}
-
 func (m *Module) OnDelete(hook func(ctx context.Context, userID uuid.UUID, cardIDs []uuid.UUID) error) {
 	m.service.OnDelete(hook)
 }

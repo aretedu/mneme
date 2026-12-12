@@ -72,7 +72,6 @@ type Document struct {
 type Plugins interface {
 	Check(plugin string, version int, placement Placement, params Params) (Params, error)
 	Plain(plugin string, params Params) string
-	Spoken(plugin string, params Params) string
 }
 
 type Limits struct {
@@ -285,34 +284,6 @@ func Plain(doc Document, plugins Plugins) string {
 	}
 
 	return strings.Join(lines, "\n")
-}
-
-func Spoken(doc Document, plugins Plugins) string {
-	parts := make([]string, 0, len(doc.Blocks))
-	for _, b := range doc.Blocks {
-		switch b.Type {
-		case BlockParagraph:
-			var sb strings.Builder
-
-			for _, n := range b.Content {
-				if n.Type == NodeText {
-					sb.WriteString(n.Text)
-				} else {
-					sb.WriteString(plugins.Spoken(n.Plugin, n.Params))
-				}
-			}
-
-			if s := strings.TrimSpace(sb.String()); s != "" {
-				parts = append(parts, s)
-			}
-		case BlockPlugin:
-			if s := strings.TrimSpace(plugins.Spoken(b.Plugin, b.Params)); s != "" {
-				parts = append(parts, s)
-			}
-		}
-	}
-
-	return strings.Join(parts, "\n")
 }
 
 func Uses(doc Document) map[string]bool {

@@ -105,7 +105,6 @@ so the URLs may point to one database or to separate ones.
 | `PUT` | `/api/decks/{id}/document` | `If-Match` + edited document → applies it, returns the plan and the new document |
 
 gRPC on `MNEME_GRPC_ADDR`: `mneme.cards.v1.UserDataService` (account deletion),
-`mneme.cards.v1.DeckContentService` (spoken text for audio),
 `mneme.drive.v1.FileOwnerService` (drive asks to drop references to photos a user
 deletes in the library) and `mneme.cards.v1.AgentService` for the MCP server of
 mneme-assistant: list decks with card counts and folder paths, read a deck as
@@ -129,8 +128,8 @@ author, where it may be placed (inline, block) and a parameter schema
 (`string`, `text`, `integer`, `number`, `boolean`, `enum`, with required,
 default, length, range, enum values and pattern). The server validates every
 node against its schema and rejects unknown parameters, so clients build
-their editors from `GET /api/plugins`. Built-in plugins add server hooks for
-plain text and spoken text; rendering happens on the client as a pure
+their editors from `GET /api/plugins`. Built-in plugins add a server hook for
+plain text; rendering happens on the client as a pure
 function of the parameters, which is the contract a future user-written
 plugin language will target. Built-ins:
 
@@ -143,10 +142,10 @@ plugin language will target. Built-ins:
 `GET /api/registry/plugins?q=` lists published plugins with the caller's
 install state; installs live in the plugins module (`user_plugins`). The editor
 offers installed plugins only, while documents are validated against every
-available plugin, so copied decks keep working. `mneme.cards.v1.DeckContentService`
-gives audio the spoken text of every side (math is read by its `speak`
-text, code is skipped, cloze is read in full) for audio lessons. The former `voice` plugin is gone:
-migrations drop its blocks from cards and its install rows.
+available plugin, so copied decks keep working. The math `speak` parameter
+is kept so existing decks stay valid; nothing reads it while audio is shelved.
+The former `voice` plugin is gone: migrations drop its blocks from cards and
+its install rows.
 
 ## photos
 

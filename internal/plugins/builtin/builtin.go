@@ -57,8 +57,7 @@ func math() domain.Manifest {
 
 				return nil
 			},
-			Plain:  func(p content.Params) string { return "$" + domain.String(p, "latex") + "$" },
-			Spoken: func(p content.Params) string { return domain.String(p, "speak") },
+			Plain: func(p content.Params) string { return "$" + domain.String(p, "latex") + "$" },
 		},
 	}
 }
@@ -83,8 +82,7 @@ func code() domain.Manifest {
 			},
 		},
 		Hooks: domain.Hooks{
-			Plain:  func(p content.Params) string { return strings.TrimRight(domain.String(p, "code"), "\n") },
-			Spoken: func(content.Params) string { return "" },
+			Plain: func(p content.Params) string { return strings.TrimRight(domain.String(p, "code"), "\n") },
 		},
 	}
 }
@@ -106,8 +104,7 @@ func cloze() domain.Manifest {
 			},
 		},
 		Hooks: domain.Hooks{
-			Plain:  func(p content.Params) string { return domain.String(p, "answer") },
-			Spoken: func(p content.Params) string { return domain.String(p, "answer") },
+			Plain: func(p content.Params) string { return domain.String(p, "answer") },
 		},
 	}
 }

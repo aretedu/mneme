@@ -54,9 +54,8 @@ type Manifest struct {
 }
 
 type Hooks struct {
-	Check  func(params content.Params) error
-	Plain  func(params content.Params) string
-	Spoken func(params content.Params) string
+	Check func(params content.Params) error
+	Plain func(params content.Params) string
 }
 
 func Float(v float64) *float64 {

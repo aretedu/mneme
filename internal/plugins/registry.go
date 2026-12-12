@@ -171,14 +171,6 @@ func (m *Module) Plain(plugin string, params content.Params) string {
 	return ""
 }
 
-func (m *Module) Spoken(plugin string, params content.Params) string {
-	if manifest, ok := m.find(plugin); ok && manifest.Hooks.Spoken != nil {
-		return manifest.Hooks.Spoken(params)
-	}
-
-	return ""
-}
-
 func (m *Module) find(plugin string) (domain.Manifest, bool) {
 	manifest, ok := m.byKey[keyOf(plugin, m.latest[plugin])]
 	return manifest, ok

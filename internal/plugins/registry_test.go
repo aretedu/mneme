@@ -103,7 +103,6 @@ func TestDocumentWithPlugins(t *testing.T) {
 	require.Equal(t, "Площа круга: ", out.Blocks[0].Content[0].Text)
 	require.Len(t, out.Blocks[0].Content, 4)
 	require.Equal(t, "Площа круга: $\\pi r^2$, столиця — Київ\nx := 1", content.Plain(out, m))
-	require.Equal(t, "Площа круга: пі ер квадрат, столиця — Київ", content.Spoken(out, m))
 	require.False(t, content.IsPlain(out))
 	require.Equal(t, map[string]bool{"math": true, "cloze": true, "code": true}, content.Uses(out))
 }
