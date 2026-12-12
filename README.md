@@ -30,7 +30,6 @@ Then open http://localhost: the gateway serves the built UI and the API on one o
 | service | address | notes |
 | --- | --- | --- |
 | gateway (Caddy) | http://localhost | the UI (built from `../web` into the gateway image) and the only entry to the services |
-| mock OIDC | http://oidc.localhost:8090 | stands in for Google: any user name, claims as JSON |
 | postgres | localhost:5432 | one database and role per service (`cards`, `users`, `drive`, `assistant`, `billing`, password = name), superuser `postgres`; `postgres-provision` creates missing ones on every start, so a new service works on an old volume |
 | VictoriaMetrics | http://localhost:8428/vmui | OTLP metrics from services, scrapes the gateway and the Victoria backends |
 | VictoriaLogs | http://localhost:9428/select/vmui | OTLP logs |
@@ -65,20 +64,18 @@ Then open http://localhost: the gateway serves the built UI and the API on one o
 
 ## sign-in locally
 
-Users is configured with the mock provider as its "Google" issuer
-(`http://oidc.localhost:8090/google`). Browsers resolve `*.localhost` to the
-loopback, and inside the compose network `oidc.localhost` points at the mock's
-fixed address, so the browser and the users container see the same issuer URL.
-The sign-in page of the mock accepts any user name; put `sub`, `email`, `name`,
-`picture` into the claims field to choose who you are.
+Sign-in always goes through real Google; there is no mock provider. `task up`
+refuses to start until `MNEME_GOOGLE_CLIENT_ID` and `MNEME_GOOGLE_CLIENT_SECRET`
+exist in `.env`. To check the UI without Google, run a temporary gateway that
+sets a fixed `X-User-ID` (kb pattern `browser-testing-without-google`).
 
 Settings come from `.env` (ignored by git, see `.env.example`):
 
 | variable | default |
 | --- | --- |
 | `MNEME_PUBLIC_ORIGIN` | `http://localhost` |
-| `MNEME_GOOGLE_ISSUER` | the mock provider |
-| `MNEME_GOOGLE_CLIENT_ID`, `MNEME_GOOGLE_CLIENT_SECRET` | the mock's dummy client |
+| `MNEME_GOOGLE_ISSUER` | `https://accounts.google.com` |
+| `MNEME_GOOGLE_CLIENT_ID`, `MNEME_GOOGLE_CLIENT_SECRET` | required: the Google OAuth client |
 | `MNEME_JEV_API_KEY` | empty: the assistant chat is off; a TypeSafe AI key turns on message classification |
 | `MNEME_ANTHROPIC_API_KEY` | empty: the chat still triages and escalates but cannot act on decks; an Anthropic key lets it create and edit decks and cards |
 | `MNEME_CONCIERGE_DEVELOPER_IDS` | comma-separated user ids that see the «Звернення» inbox |
@@ -86,10 +83,9 @@ Settings come from `.env` (ignored by git, see `.env.example`):
 | `MNEME_BILLING_FAKE_SECRET` | `mneme-local-fake-payments`: HMAC key of the fake payment provider's webhooks |
 | `MNEME_BILLING_MONTH_LENGTH` | `0s` (calendar month); e.g. `5m` makes billing periods short to test renewals |
 
-Real Google: in Google Cloud Console configure the OAuth consent screen, create
+Google client: in Google Cloud Console configure the OAuth consent screen, create
 an OAuth client of type "Web application" with the redirect URI
-`<MNEME_PUBLIC_ORIGIN>/auth/google/callback`, then put
-`MNEME_GOOGLE_ISSUER=https://accounts.google.com` and the client id and secret
+`<MNEME_PUBLIC_ORIGIN>/auth/google/callback`, then put the client id and secret
 into `.env` and `task up`.
 
 Working on the UI with hot reload: `task dev` in `../web` proxies to the gateway;

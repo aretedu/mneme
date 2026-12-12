@@ -103,20 +103,6 @@ services:
     volumes:
       - ../assistant/internal/usage/adapter/out/postgres/migrations:/migrations:ro
 
-  oidc:
-    image: ghcr.io/navikt/mock-oauth2-server:3.0.1
-    environment:
-      SERVER_PORT: "8090"
-      JSON_CONFIG_PATH: /config/config.json
-    volumes:
-      - ./oidc/config.json:/config/config.json:ro
-    ports:
-      - "127.0.0.1:8090:8090"
-    networks:
-      default:
-        ipv4_address: 172.30.0.10
-    restart: unless-stopped
-
   users:
     build:
       context: ..
@@ -127,9 +113,9 @@ services:
       MNEME_IDENTITY_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
       MNEME_AGENTS_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
       MNEME_IDENTITY_PUBLIC_ORIGIN: ${MNEME_PUBLIC_ORIGIN:-http://localhost}
-      MNEME_IDENTITY_GOOGLE_ISSUER: ${MNEME_GOOGLE_ISSUER:-http://oidc.localhost:8090/google}
-      MNEME_IDENTITY_GOOGLE_CLIENT_ID: ${MNEME_GOOGLE_CLIENT_ID:-mneme-local}
-      MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: ${MNEME_GOOGLE_CLIENT_SECRET:-mneme-local-secret}
+      MNEME_IDENTITY_GOOGLE_ISSUER: ${MNEME_GOOGLE_ISSUER:-https://accounts.google.com}
+      MNEME_IDENTITY_GOOGLE_CLIENT_ID: ${MNEME_GOOGLE_CLIENT_ID?set MNEME_GOOGLE_CLIENT_ID in .env}
+      MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: ${MNEME_GOOGLE_CLIENT_SECRET?set MNEME_GOOGLE_CLIENT_SECRET in .env}
       MNEME_CARDS_GRPC_TARGET: cards:9090
       MNEME_DRIVE_GRPC_TARGET: drive:9090
       MNEME_ASSISTANT_GRPC_TARGET: assistant:9090
@@ -139,8 +125,6 @@ services:
       MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
       MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
       MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
-    extra_hosts:
-      - "oidc.localhost:172.30.0.10"
     depends_on:
       users-accounts-migrate:
         condition: service_completed_successfully
@@ -148,8 +132,6 @@ services:
         condition: service_completed_successfully
       users-agents-migrate:
         condition: service_completed_successfully
-      oidc:
-        condition: service_started
       cards:
         condition: service_started
       drive:
@@ -432,12 +414,6 @@ services:
       - victoria-logs
       - victoria-traces
     restart: unless-stopped
-
-networks:
-  default:
-    ipam:
-      config:
-        - subnet: 172.30.0.0/24
 
 volumes:
   rustfsdata:
