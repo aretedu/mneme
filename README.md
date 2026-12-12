@@ -105,9 +105,9 @@ Agent access in detail:
 task test / task test:race / task lint
 task generate           # sqlc + mockery
 task test:integration   # against the infra postgres
-task run                # needs the infra stack (postgres, mock OIDC, cards gRPC)
+task run                # needs the infra postgres, the other services and a Google client
 task docker:build       # context is the parent folder until kit and contracts are published
 ```
 
-Locally the stack runs a mock OIDC provider instead of Google (see mneme-infra),
-so sign-in works without a Google client.
+Sign-in needs a real Google OAuth client locally too: pass
+`MNEME_IDENTITY_GOOGLE_CLIENT_ID` and `_SECRET` to `task run`.

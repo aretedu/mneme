@@ -10,7 +10,7 @@ tasks:
       - task --list
 
   run:
-    desc: Run the service locally against the infra postgres and the mock OIDC provider
+    desc: Run the service locally against the infra postgres and Google sign-in
     env:
       MNEME_HTTP_ADDR: '{{.MNEME_HTTP_ADDR | default "127.0.0.1:8082"}}'
       MNEME_GRPC_ADDR: '{{.MNEME_GRPC_ADDR | default "127.0.0.1:9092"}}'
@@ -18,9 +18,9 @@ tasks:
       MNEME_IDENTITY_DATABASE_URL: '{{.MNEME_IDENTITY_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
       MNEME_AGENTS_DATABASE_URL: '{{.MNEME_AGENTS_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
       MNEME_IDENTITY_PUBLIC_ORIGIN: '{{.MNEME_IDENTITY_PUBLIC_ORIGIN | default "http://localhost:5173"}}'
-      MNEME_IDENTITY_GOOGLE_ISSUER: '{{.MNEME_IDENTITY_GOOGLE_ISSUER | default "http://oidc.localhost:8090/google"}}'
-      MNEME_IDENTITY_GOOGLE_CLIENT_ID: '{{.MNEME_IDENTITY_GOOGLE_CLIENT_ID | default "mneme-local"}}'
-      MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: '{{.MNEME_IDENTITY_GOOGLE_CLIENT_SECRET | default "mneme-local-secret"}}'
+      MNEME_IDENTITY_GOOGLE_ISSUER: '{{.MNEME_IDENTITY_GOOGLE_ISSUER | default "https://accounts.google.com"}}'
+      MNEME_IDENTITY_GOOGLE_CLIENT_ID: '{{.MNEME_IDENTITY_GOOGLE_CLIENT_ID}}'
+      MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: '{{.MNEME_IDENTITY_GOOGLE_CLIENT_SECRET}}'
       MNEME_CARDS_GRPC_TARGET: '{{.MNEME_CARDS_GRPC_TARGET | default "127.0.0.1:9091"}}'
       MNEME_DRIVE_GRPC_TARGET: '{{.MNEME_DRIVE_GRPC_TARGET | default "127.0.0.1:9093"}}'
       MNEME_ASSISTANT_GRPC_TARGET: '{{.MNEME_ASSISTANT_GRPC_TARGET | default "127.0.0.1:9096"}}'
