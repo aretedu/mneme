@@ -1,0 +1,13 @@
+**
+!kit/go.mod
+!kit/go.sum
+!kit/**/*.go
+!contracts/go.mod
+!contracts/go.sum
+!contracts/gen/**
+!admin/go.mod
+!admin/go.sum
+!admin/cmd/**
+!admin/internal/**
+**/*_test.go
+**/mocks
