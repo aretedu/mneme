@@ -67,12 +67,11 @@ needs a formula, code or a gap. A side is a document of blocks:
 
 | plugin | where | params |
 | --- | --- | --- |
-| `math` | inline or block | `latex` (required, up to 2000 chars, KaTeX syntax; `\href`, `\url`, `\def`, `\newcommand` and similar are refused), `speak` (optional, how to read it aloud) |
+| `math` | inline or block | `latex` (required, up to 2000 chars, KaTeX syntax; `\href`, `\url`, `\def`, `\newcommand` and similar are refused), `speak` (optional, kept for older decks, unused) |
 | `code` | block | `code` (required, up to 4000 chars, spaces kept), `language`: `plain`, `go`, `javascript`, `typescript`, `python`, `java`, `kotlin`, `swift`, `c`, `cpp`, `csharp`, `rust`, `php`, `ruby`, `sql`, `bash`, `json`, `yaml`, `xml`, `css`, `markdown` |
 | `cloze` | inline | `answer` (required, up to 300 chars, hidden until the card is turned), `hint` (optional, up to 100) |
 
-There is no voice or audio plugin: speech is made only as audio lessons from a
-whole deck, outside the deck JSON.
+There is no voice or audio plugin.
 
 Inside JSON strings backslashes must be doubled: LaTeX `\frac{a}{b}` is
 written `"\\frac{a}{b}"`.
