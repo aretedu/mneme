@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	subscriptionsconfig "github.com/aretedu/mneme-billing/internal/subscriptions/config"
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-kit/grpcx"
 	"github.com/aretedu/mneme-kit/service"
 )
@@ -28,6 +29,7 @@ type Config struct {
 
 	GRPC          grpcx.ServerConfig         `envPrefix:"GRPC_"`
 	Subscriptions subscriptionsconfig.Config `envPrefix:"SUBSCRIPTIONS_"`
+	Audit         audit.Config               `envPrefix:"AUDIT_"`
 }
 
 func LoadConfig(environment map[string]string) (Config, error) {
@@ -35,5 +37,5 @@ func LoadConfig(environment map[string]string) (Config, error) {
 }
 
 func (c Config) Validate() error {
-	return errors.Join(c.Base.Validate(), c.GRPC.Validate(), c.Subscriptions.Validate())
+	return errors.Join(c.Base.Validate(), c.GRPC.Validate(), c.Subscriptions.Validate(), c.Audit.Validate())
 }

@@ -61,6 +61,10 @@ declined, `4000000000009995` and `4000000000000002` are declined.
 - `mneme.billing.v1.EntitlementService/GetEntitlements` — plan and limits; drive and assistant
   call it and fall back to their own defaults when billing is down.
 - `mneme.billing.v1.UserDataService/DeleteUserData` — first hook of account deletion.
+- `mneme.billing.v1.AdminService` — `GetBillingAccount` (plan, subscription, 50 payments and
+  checkouts), `BatchGetPlans` (up to 500 ids), `GrantPlan` (plus or pro until a future date, no
+  charge, does not renew), `CancelSubscription`, `EndSubscriptionNow`.
+- Audit: user actions are recorded in `audit_events` of this service's database (shared migrations from `mneme-kit/audit`, applied by the infra `<service>-audit-migrate` job), served by `mneme.audit.v1.AuditService/ListEvents` and erased by `DeleteUserData`.
 
 ## Adding a real provider
 
@@ -74,6 +78,8 @@ Nothing else changes.
 | env | default |
 |---|---|
 | `MNEME_SUBSCRIPTIONS_DATABASE_URL` | required |
+| `MNEME_AUDIT_DATABASE_URL` | required; this service's own database |
+| `MNEME_AUDIT_RETENTION` / `_PURGE_EVERY` | `8760h` / `24h` |
 | `MNEME_SUBSCRIPTIONS_PROVIDER` | `fake` |
 | `MNEME_SUBSCRIPTIONS_FAKE_SECRET` | required for fake, ≥16 chars (webhook HMAC) |
 | `MNEME_SUBSCRIPTIONS_RETURN_URL` | `http://localhost/billing` |

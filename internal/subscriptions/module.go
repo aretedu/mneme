@@ -17,6 +17,7 @@ import (
 	"github.com/aretedu/mneme-billing/internal/subscriptions/domain"
 	"github.com/aretedu/mneme-billing/internal/subscriptions/usecase"
 	billingv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/billing/v1"
+	"github.com/aretedu/mneme-kit/audit"
 )
 
 type Module struct {
@@ -82,6 +83,14 @@ func (m *Module) PublicRoutes(mux *http.ServeMux) {
 func (m *Module) RegisterGRPC(srv grpc.ServiceRegistrar) {
 	billingv1.RegisterEntitlementServiceServer(srv, grpcadapter.NewEntitlements(m.service))
 	billingv1.RegisterUserDataServiceServer(srv, grpcadapter.NewUserData(m.service))
+}
+
+func (m *Module) UseAudit(recorder audit.Recorder) {
+	m.service.UseAudit(recorder)
+}
+
+func (m *Module) Service() *usecase.Service {
+	return m.service
 }
 
 func (m *Module) Run(ctx context.Context) error {

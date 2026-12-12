@@ -48,6 +48,21 @@ func TestSubscriptionRoundTrip(t *testing.T) {
 	assert.Equal(t, paymentID, *got.RenewingPaymentID)
 }
 
+func TestSubscriptionsByUsers(t *testing.T) {
+	r := repo(t)
+	ctx := context.Background()
+	with, without := uuid.NewV7(), uuid.NewV7()
+
+	s := domain.Activate(nil, with, domain.Pro, domain.Month, domain.Calendar{}, now)
+	require.NoError(t, r.InTx(ctx, func(tx usecase.Tx) error { return tx.SaveSubscription(ctx, s) }))
+
+	got, err := r.Subscriptions(ctx, []uuid.UUID{with, without})
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, with, got[0].UserID)
+	assert.Equal(t, domain.Pro, got[0].Plan)
+}
+
 func TestClaimDueSkipsLockedRows(t *testing.T) {
 	r := repo(t)
 	ctx := context.Background()
@@ -131,6 +146,11 @@ func TestCheckoutsPaymentsAndDelete(t *testing.T) {
 
 		return tx.SaveMethod(ctx, domain.Method{UserID: user, Provider: "fake", Token: "fake_pm_4242_x", Label: "Visa •••• 4242", CreatedAt: now})
 	}))
+
+	listed, err := r.Checkouts(ctx, user, 10)
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	assert.Equal(t, c.ID, listed[0].ID)
 
 	got, err := r.Checkout(ctx, user, c.ID)
 	require.NoError(t, err)

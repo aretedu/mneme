@@ -98,3 +98,13 @@ DELETE FROM payment_methods WHERE user_id = $1;
 
 -- name: DeleteUserSubscription :execrows
 DELETE FROM subscriptions WHERE user_id = $1;
+
+-- name: ListCheckouts :many
+SELECT * FROM checkouts
+WHERE user_id = $1
+ORDER BY created_at DESC, id DESC
+LIMIT $2;
+
+-- name: ListSubscriptionsByUsers :many
+SELECT * FROM subscriptions
+WHERE user_id = ANY(sqlc.arg(user_ids)::uuid[]);

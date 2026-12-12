@@ -16,6 +16,7 @@ import (
 	"github.com/aretedu/mneme-billing/internal/subscriptions/adapter/out/fakepay"
 	"github.com/aretedu/mneme-billing/internal/subscriptions/domain"
 	"github.com/aretedu/mneme-billing/internal/subscriptions/usecase"
+	"github.com/aretedu/mneme-kit/audit"
 )
 
 type memory struct {
@@ -106,6 +107,38 @@ func (m *memory) Payments(_ context.Context, userID uuid.UUID, limit int) ([]dom
 	sort.Slice(out, func(i, j int) bool { return out[i].ID.String() > out[j].ID.String() })
 
 	return out[:min(limit, len(out))], nil
+}
+
+func (m *memory) Checkouts(_ context.Context, userID uuid.UUID, limit int) ([]domain.Checkout, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var out []domain.Checkout
+
+	for _, c := range m.checkouts {
+		if c.UserID == userID {
+			out = append(out, c)
+		}
+	}
+
+	sort.Slice(out, func(i, j int) bool { return out[i].ID.String() > out[j].ID.String() })
+
+	return out[:min(limit, len(out))], nil
+}
+
+func (m *memory) Subscriptions(_ context.Context, userIDs []uuid.UUID) ([]domain.Subscription, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var out []domain.Subscription
+
+	for _, id := range userIDs {
+		if sub, ok := m.subs[id]; ok {
+			out = append(out, sub)
+		}
+	}
+
+	return out, nil
 }
 
 func (m *memory) LastPaid(_ context.Context, userID uuid.UUID) (*domain.Payment, error) {
@@ -540,4 +573,71 @@ func TestOverviewShowsLastSucceededPayment(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, o.LastPayment)
 	assert.Equal(t, domain.PaymentRenewal, o.LastPayment.Kind)
+}
+
+type recorded struct {
+	mu    sync.Mutex
+	kinds []string
+}
+
+func (r *recorded) Record(_ context.Context, _ uuid.UUID, kind string, _ audit.Subject, _ map[string]any) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.kinds = append(r.kinds, kind)
+}
+
+func TestGrantPlanEndsWithoutCharge(t *testing.T) {
+	h := setup(t)
+	events := &recorded{}
+	h.svc.UseAudit(events)
+	ctx := context.Background()
+	until := h.clock.now.Add(10 * 24 * time.Hour)
+
+	require.NoError(t, h.svc.GrantPlan(ctx, h.user, domain.Pro, until))
+
+	e, err := h.svc.Entitlements(ctx, h.user)
+	require.NoError(t, err)
+	assert.Equal(t, domain.Pro, e.Plan)
+
+	plans, err := h.svc.Plans(ctx, []uuid.UUID{h.user, uuid.NewV7()})
+	require.NoError(t, err)
+	assert.Equal(t, domain.Pro, plans[h.user])
+	assert.Len(t, plans, 2)
+
+	h.clock.now = until.Add(time.Minute)
+	_, err = h.svc.RenewDue(ctx)
+	require.NoError(t, err)
+
+	e, err = h.svc.Entitlements(ctx, h.user)
+	require.NoError(t, err)
+	assert.Equal(t, domain.Free, e.Plan)
+
+	payments, err := h.svc.Payments(ctx, h.user, 10)
+	require.NoError(t, err)
+	assert.Empty(t, payments)
+	assert.Equal(t, []string{"plan_granted"}, events.kinds)
+}
+
+func TestGrantPlanRejectsBadInput(t *testing.T) {
+	h := setup(t)
+	ctx := context.Background()
+
+	require.ErrorIs(t, h.svc.GrantPlan(ctx, h.user, domain.Free, h.clock.now.Add(time.Hour)), domain.ErrInvalid)
+	require.ErrorIs(t, h.svc.GrantPlan(ctx, h.user, domain.Plus, h.clock.now.Add(-time.Hour)), domain.ErrInvalid)
+}
+
+func TestCheckoutIsAudited(t *testing.T) {
+	h := setup(t)
+	events := &recorded{}
+	h.svc.UseAudit(events)
+
+	h.pay(t, domain.Plus, domain.Month, "4242424242424242")
+	require.NoError(t, h.svc.Cancel(context.Background(), h.user))
+
+	list, err := h.svc.Checkouts(context.Background(), h.user, 10)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	assert.Equal(t, domain.CheckoutPaid, list[0].Status)
+	assert.Equal(t, []string{"checkout_started", "checkout_paid", "cancelled"}, events.kinds)
 }

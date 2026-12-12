@@ -84,6 +84,8 @@ type Repository interface {
 	LastPaid(ctx context.Context, userID uuid.UUID) (*domain.Payment, error)
 	StalePayments(ctx context.Context, before time.Time, limit int) ([]domain.Payment, error)
 	DeleteUser(ctx context.Context, userID uuid.UUID) (int64, error)
+	Checkouts(ctx context.Context, userID uuid.UUID, limit int) ([]domain.Checkout, error)
+	Subscriptions(ctx context.Context, userIDs []uuid.UUID) ([]domain.Subscription, error)
 }
 
 type Tx interface {

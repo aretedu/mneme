@@ -107,6 +107,34 @@ func (r *Repository) Payments(ctx context.Context, userID uuid.UUID, limit int) 
 	return toPayments(rows), nil
 }
 
+func (r *Repository) Checkouts(ctx context.Context, userID uuid.UUID, limit int) ([]domain.Checkout, error) {
+	rows, err := r.queries.ListCheckouts(ctx, dbgen.ListCheckoutsParams{UserID: userID, Limit: int32(limit)})
+	if err != nil {
+		return nil, fmt.Errorf("select checkouts: %w", err)
+	}
+
+	out := make([]domain.Checkout, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toCheckout(row))
+	}
+
+	return out, nil
+}
+
+func (r *Repository) Subscriptions(ctx context.Context, userIDs []uuid.UUID) ([]domain.Subscription, error) {
+	rows, err := r.queries.ListSubscriptionsByUsers(ctx, userIDs)
+	if err != nil {
+		return nil, fmt.Errorf("select subscriptions: %w", err)
+	}
+
+	out := make([]domain.Subscription, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toSubscription(row))
+	}
+
+	return out, nil
+}
+
 func (r *Repository) LastPaid(ctx context.Context, userID uuid.UUID) (*domain.Payment, error) {
 	row, err := r.queries.LastPaidPayment(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {

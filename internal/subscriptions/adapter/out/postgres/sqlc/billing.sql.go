@@ -305,6 +305,55 @@ func (q *Queries) LastPaidPayment(ctx context.Context, userID uuid.UUID) (Paymen
 	return i, err
 }
 
+const listCheckouts = `-- name: ListCheckouts :many
+SELECT id, user_id, plan, period, price, credit, amount, currency, status, provider, provider_ref, url, failure, created_at, expires_at, completed_at FROM checkouts
+WHERE user_id = $1
+ORDER BY created_at DESC, id DESC
+LIMIT $2
+`
+
+type ListCheckoutsParams struct {
+	UserID uuid.UUID
+	Limit  int32
+}
+
+func (q *Queries) ListCheckouts(ctx context.Context, arg ListCheckoutsParams) ([]Checkout, error) {
+	rows, err := q.db.Query(ctx, listCheckouts, arg.UserID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Checkout{}
+	for rows.Next() {
+		var i Checkout
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Plan,
+			&i.Period,
+			&i.Price,
+			&i.Credit,
+			&i.Amount,
+			&i.Currency,
+			&i.Status,
+			&i.Provider,
+			&i.ProviderRef,
+			&i.Url,
+			&i.Failure,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.CompletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPayments = `-- name: ListPayments :many
 SELECT id, user_id, kind, plan, period, amount, currency, status, provider, provider_ref, failure, checkout_id, created_at, settled_at FROM payments
 WHERE user_id = $1
@@ -341,6 +390,46 @@ func (q *Queries) ListPayments(ctx context.Context, arg ListPaymentsParams) ([]P
 			&i.CheckoutID,
 			&i.CreatedAt,
 			&i.SettledAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSubscriptionsByUsers = `-- name: ListSubscriptionsByUsers :many
+SELECT user_id, plan, period, status, period_start, period_end, cancel_at_period_end, next_plan, next_period, retries, next_attempt_at, renewing_payment_id, created_at, updated_at FROM subscriptions
+WHERE user_id = ANY($1::uuid[])
+`
+
+func (q *Queries) ListSubscriptionsByUsers(ctx context.Context, userIds []uuid.UUID) ([]Subscription, error) {
+	rows, err := q.db.Query(ctx, listSubscriptionsByUsers, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Subscription{}
+	for rows.Next() {
+		var i Subscription
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Plan,
+			&i.Period,
+			&i.Status,
+			&i.PeriodStart,
+			&i.PeriodEnd,
+			&i.CancelAtPeriodEnd,
+			&i.NextPlan,
+			&i.NextPeriod,
+			&i.Retries,
+			&i.NextAttemptAt,
+			&i.RenewingPaymentID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}

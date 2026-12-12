@@ -14,6 +14,7 @@ func base() map[string]string {
 	return map[string]string{
 		"MNEME_SUBSCRIPTIONS_DATABASE_URL": "postgres://billing:billing@localhost:5432/billing",
 		"MNEME_SUBSCRIPTIONS_FAKE_SECRET":  "local-fake-secret-123",
+		"MNEME_AUDIT_DATABASE_URL":         "postgres://billing:billing@localhost:5432/billing",
 	}
 }
 

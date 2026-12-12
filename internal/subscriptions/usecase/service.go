@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/aretedu/mneme-billing/internal/subscriptions/domain"
+	"github.com/aretedu/mneme-kit/audit"
 	"github.com/aretedu/mneme-kit/telemetry"
 )
 
@@ -40,10 +41,21 @@ type Service struct {
 	repo     Repository
 	provider Provider
 	now      Clock
+	audit    audit.Recorder
 }
 
 func NewService(settings Settings, repo Repository, provider Provider, now Clock) *Service {
-	return &Service{settings: settings, repo: repo, provider: provider, now: now}
+	return &Service{settings: settings, repo: repo, provider: provider, now: now, audit: audit.Discard}
+}
+
+func (s *Service) UseAudit(recorder audit.Recorder) {
+	if recorder != nil {
+		s.audit = recorder
+	}
+}
+
+func subscriptionSubject(userID uuid.UUID) audit.Subject {
+	return audit.Subject{Type: "subscription", ID: userID.String()}
 }
 
 func (s *Service) Catalog() domain.Catalog {
@@ -163,6 +175,9 @@ func (s *Service) StartCheckout(
 	checkouts.Add(ctx, 1, metric.WithAttributes(
 		attribute.String("plan", string(plan)), attribute.String("outcome", "started"),
 	))
+	s.audit.Record(ctx, userID, "checkout_started", audit.Subject{Type: "checkout", ID: c.ID.String()}, map[string]any{
+		"plan": string(plan), "period": string(period), "amount": c.Amount.Amount, "currency": c.Amount.Currency,
+	})
 
 	return c, nil
 }
@@ -183,17 +198,108 @@ func (s *Service) Payments(ctx context.Context, userID uuid.UUID, limit int) ([]
 }
 
 func (s *Service) Cancel(ctx context.Context, userID uuid.UUID) error {
-	return s.change(ctx, userID, func(sub *domain.Subscription, now time.Time) error { return sub.Cancel(now) })
+	err := s.change(ctx, userID, func(sub *domain.Subscription, now time.Time) error { return sub.Cancel(now) })
+	if err == nil {
+		s.audit.Record(ctx, userID, "cancelled", subscriptionSubject(userID), nil)
+	}
+
+	return err
 }
 
 func (s *Service) Resume(ctx context.Context, userID uuid.UUID) error {
-	return s.change(ctx, userID, func(sub *domain.Subscription, now time.Time) error { return sub.Resume(now) })
+	err := s.change(ctx, userID, func(sub *domain.Subscription, now time.Time) error { return sub.Resume(now) })
+	if err == nil {
+		s.audit.Record(ctx, userID, "resumed", subscriptionSubject(userID), nil)
+	}
+
+	return err
 }
 
 func (s *Service) Schedule(ctx context.Context, userID uuid.UUID, plan domain.PlanID, period domain.Period) error {
-	return s.change(ctx, userID, func(sub *domain.Subscription, now time.Time) error {
+	err := s.change(ctx, userID, func(sub *domain.Subscription, now time.Time) error {
 		return sub.Schedule(s.settings.Catalog, plan, period, now)
 	})
+	if err == nil {
+		s.audit.Record(ctx, userID, "plan_scheduled", subscriptionSubject(userID), map[string]any{
+			"plan": string(plan), "period": string(period),
+		})
+	}
+
+	return err
+}
+
+func (s *Service) GrantPlan(ctx context.Context, userID uuid.UUID, plan domain.PlanID, until time.Time) error {
+	if _, ok := s.settings.Catalog.Plan(plan); !ok || plan == domain.Free {
+		return fmt.Errorf("%w: plan %q cannot be granted", domain.ErrInvalid, plan)
+	}
+
+	now := s.now()
+	if !until.After(now) {
+		return fmt.Errorf("%w: grant must end in the future", domain.ErrInvalid)
+	}
+
+	err := s.repo.InTx(ctx, func(tx Tx) error {
+		prev, err := tx.LockSubscription(ctx, userID)
+		if err != nil {
+			return err
+		}
+
+		if prev != nil && prev.RenewingPaymentID != nil {
+			return fmt.Errorf("%w: a renewal is in flight, try again later", domain.ErrInvalid)
+		}
+
+		period := domain.Month
+		if prev.Current() && prev.Period != "" {
+			period = prev.Period
+		}
+
+		granted := domain.Activate(prev, userID, plan, period, s.settings.Calendar, now)
+		granted.PeriodEnd, granted.NextAttemptAt = until, until
+		granted.CancelAtPeriodEnd = true
+
+		return tx.SaveSubscription(ctx, granted)
+	})
+	if err != nil {
+		return err
+	}
+
+	s.audit.Record(ctx, userID, "plan_granted", subscriptionSubject(userID), map[string]any{
+		"plan": string(plan), "until": until.UTC().Format(time.RFC3339),
+	})
+
+	return nil
+}
+
+func (s *Service) Checkouts(ctx context.Context, userID uuid.UUID, limit int) ([]domain.Checkout, error) {
+	list, err := s.repo.Checkouts(ctx, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+
+	now := s.now()
+	for i := range list {
+		list[i].Status = list[i].EffectiveStatus(now)
+	}
+
+	return list, nil
+}
+
+func (s *Service) Plans(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]domain.PlanID, error) {
+	subs, err := s.repo.Subscriptions(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make(map[uuid.UUID]domain.PlanID, len(userIDs))
+	for _, id := range userIDs {
+		out[id] = domain.Free
+	}
+
+	for i := range subs {
+		out[subs[i].UserID] = domain.EffectivePlan(&subs[i])
+	}
+
+	return out, nil
 }
 
 func (s *Service) change(ctx context.Context, userID uuid.UUID, fn func(*domain.Subscription, time.Time) error) error {
@@ -246,7 +352,10 @@ func (s *Service) HandleEvent(ctx context.Context, event Event) error {
 }
 
 func (s *Service) checkoutPaid(ctx context.Context, event Event) error {
-	var plan domain.PlanID
+	var (
+		plan domain.PlanID
+		paid domain.Checkout
+	)
 
 	err := s.repo.InTx(ctx, func(tx Tx) error {
 		c, err := tx.LockCheckout(ctx, event.CheckoutID)
@@ -308,7 +417,7 @@ func (s *Service) checkoutPaid(ctx context.Context, event Event) error {
 			c.ProviderRef = event.Ref
 		}
 
-		plan = c.Plan
+		plan, paid = c.Plan, c
 
 		return tx.SaveCheckout(ctx, c)
 	})
@@ -316,13 +425,20 @@ func (s *Service) checkoutPaid(ctx context.Context, event Event) error {
 		checkouts.Add(ctx, 1, metric.WithAttributes(
 			attribute.String("plan", string(plan)), attribute.String("outcome", "paid"),
 		))
+		s.audit.Record(ctx, paid.UserID, "checkout_paid", audit.Subject{Type: "checkout", ID: paid.ID.String()},
+			map[string]any{
+				"plan": string(paid.Plan), "period": string(paid.Period),
+				"amount": paid.Amount.Amount, "currency": paid.Amount.Currency,
+			})
 	}
 
 	return err
 }
 
 func (s *Service) checkoutFailed(ctx context.Context, event Event) error {
-	return s.repo.InTx(ctx, func(tx Tx) error {
+	var failed *domain.Checkout
+
+	err := s.repo.InTx(ctx, func(tx Tx) error {
 		c, err := tx.LockCheckout(ctx, event.CheckoutID)
 		if err != nil {
 			return err
@@ -338,8 +454,16 @@ func (s *Service) checkoutFailed(ctx context.Context, event Event) error {
 			attribute.String("plan", string(c.Plan)), attribute.String("outcome", "failed"),
 		))
 
+		failed = &c
+
 		return tx.SaveCheckout(ctx, c)
 	})
+	if err == nil && failed != nil {
+		s.audit.Record(ctx, failed.UserID, "checkout_failed", audit.Subject{Type: "checkout", ID: failed.ID.String()},
+			map[string]any{"plan": string(failed.Plan), "failure": failed.Failure})
+	}
+
+	return err
 }
 
 type renewal struct {
@@ -476,7 +600,9 @@ func (s *Service) settle(ctx context.Context, paymentID uuid.UUID, result Charge
 		return nil
 	}
 
-	return s.repo.InTx(ctx, func(tx Tx) error {
+	var settled *domain.Payment
+
+	err := s.repo.InTx(ctx, func(tx Tx) error {
 		p, err := tx.LockPayment(ctx, paymentID)
 		if err != nil {
 			return err
@@ -505,6 +631,8 @@ func (s *Service) settle(ctx context.Context, paymentID uuid.UUID, result Charge
 
 		renewals.Add(ctx, 1, metric.WithAttributes(attribute.String("outcome", string(p.Status))))
 
+		settled = &p
+
 		sub, err := tx.LockSubscription(ctx, p.UserID)
 		if err != nil {
 			return err
@@ -527,6 +655,20 @@ func (s *Service) settle(ctx context.Context, paymentID uuid.UUID, result Charge
 
 		return tx.SaveSubscription(ctx, *sub)
 	})
+	if err == nil && settled != nil {
+		kind := "renewal_charged"
+		if settled.Status != domain.PaymentSucceeded {
+			kind = "renewal_failed"
+		}
+
+		subject := audit.Subject{Type: "payment", ID: settled.ID.String()}
+		s.audit.Record(ctx, settled.UserID, kind, subject, map[string]any{
+			"plan": string(settled.Plan), "amount": settled.Amount.Amount, "currency": settled.Amount.Currency,
+			"failure": settled.Failure,
+		})
+	}
+
+	return err
 }
 
 func (s *Service) Run(ctx context.Context) error {
@@ -577,6 +719,8 @@ func (s *Service) EndPeriodNow(ctx context.Context, userID uuid.UUID) error {
 		return err
 	}
 
+	s.audit.Record(ctx, userID, "period_ended", subscriptionSubject(userID), nil)
+
 	_, err = s.RenewDue(ctx)
 
 	return err
@@ -594,7 +738,20 @@ func (s *Service) DeleteUserData(ctx context.Context, userID uuid.UUID) (int64, 
 		}
 	}
 
-	return s.repo.DeleteUser(ctx, userID)
+	n, err := s.repo.DeleteUser(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+
+	if eraser, ok := s.audit.(interface {
+		DeleteUser(ctx context.Context, userID uuid.UUID) (int64, error)
+	}); ok {
+		if _, err := eraser.DeleteUser(ctx, userID); err != nil {
+			return 0, err
+		}
+	}
+
+	return n, nil
 }
 
 func description(plan domain.PlanID, period domain.Period) string {
