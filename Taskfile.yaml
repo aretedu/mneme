@@ -77,11 +77,6 @@ tasks:
       - docker compose run --rm assistant-concierge-migrate
       - docker compose run --rm assistant-usage-migrate
 
-  psql:poetry:
-    desc: Open psql in the poetry database
-    cmds:
-      - docker compose exec postgres psql -U poetry -d poetry
-
   psql:billing:
     desc: Open psql in the billing database
     cmds:

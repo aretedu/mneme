@@ -10,7 +10,6 @@ mneme/
   cards/       cards service
   users/       users service (accounts, sign-in, sessions, agent access)
   drive/       drive service (files, quotas, the only S3 client)
-  poetry/      poetry service (poems, stress marks, learning, drawings, recordings)
   assistant/   MCP server for AI agents, SKILL.md, assistant chat
   billing/     billing service (plans, subscriptions, test payments, entitlements)
   web/         UI
@@ -21,7 +20,7 @@ mneme/
 task up         # build and start everything
 task down
 task logs -- users gateway
-task psql:cards / task psql:users / task psql:drive / task psql:poetry / task psql:billing
+task psql:cards / task psql:users / task psql:drive / task psql:billing
 task down:volumes
 task seed       # demo decks in the registry, author "mneme"
 ```
@@ -32,7 +31,7 @@ Then open http://localhost: the gateway serves the built UI and the API on one o
 | --- | --- | --- |
 | gateway (Caddy) | http://localhost | the UI (built from `../web` into the gateway image) and the only entry to the services |
 | mock OIDC | http://oidc.localhost:8090 | stands in for Google: any user name, claims as JSON |
-| postgres | localhost:5432 | one database and role per service (`cards`, `users`, `drive`, `poetry`, `assistant`, `billing`, password = name), superuser `postgres`; `postgres-provision` creates missing ones on every start, so a new service works on an old volume |
+| postgres | localhost:5432 | one database and role per service (`cards`, `users`, `drive`, `assistant`, `billing`, password = name), superuser `postgres`; `postgres-provision` creates missing ones on every start, so a new service works on an old volume |
 | VictoriaMetrics | http://localhost:8428/vmui | OTLP metrics from services, scrapes the gateway and the Victoria backends |
 | VictoriaLogs | http://localhost:9428/select/vmui | OTLP logs |
 | VictoriaTraces | http://localhost:10428 | OTLP traces from services and the gateway, read through Grafana |
@@ -43,7 +42,7 @@ Then open http://localhost: the gateway serves the built UI and the API on one o
 
 - `/auth/google/{login,callback}`, `/auth/logout`, `/auth/status` → users, public
 - `/api/users/*` → users, `/api/{cards,decks,review,registry}*` → cards,
-  `/api/drive/*` → drive, `/api/poetry/*` → poetry,
+  `/api/drive/*` → drive,
   `/api/billing/*` → billing, all behind
   `forward_auth` to users' `/auth/session`: the session cookie is checked,
   writes from a foreign `Origin` are refused, and the user id is passed on as
