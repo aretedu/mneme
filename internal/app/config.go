@@ -18,7 +18,6 @@ type Config struct {
 	GRPC      grpcx.ServerConfig    `envPrefix:"GRPC_"`
 	Cards     service.Client        `envPrefix:"CARDS_"`
 	Drive     service.Client        `envPrefix:"DRIVE_"`
-	Audio     service.Client        `envPrefix:"AUDIO_"`
 	Poetry    service.Client        `envPrefix:"POETRY_"`
 	Assistant service.Client        `envPrefix:"ASSISTANT_"`
 	Billing   service.Client        `envPrefix:"BILLING_"`
@@ -37,7 +36,6 @@ func (c Config) Validate() error {
 		c.GRPC.Validate(),
 		c.Cards.Validate("cards"),
 		c.Drive.Validate("drive"),
-		c.Audio.Validate("audio"),
 		c.Poetry.Validate("poetry"),
 		c.Assistant.Validate("assistant"),
 		c.Billing.Validate("billing"),

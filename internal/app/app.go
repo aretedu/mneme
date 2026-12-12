@@ -10,7 +10,6 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	assistantv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/assistant/v1"
-	audiov1 "github.com/aretedu/mneme-contracts/gen/go/mneme/audio/v1"
 	billingv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/billing/v1"
 	cardsv1 "github.com/aretedu/mneme-contracts/gen/go/mneme/cards/v1"
 	drivev1 "github.com/aretedu/mneme-contracts/gen/go/mneme/drive/v1"
@@ -43,7 +42,6 @@ func summary(cfg *Config) []any {
 		"google_issuer", cfg.Identity.GoogleIssuer,
 		"cards_grpc", cfg.Cards.GRPCTarget,
 		"drive_grpc", cfg.Drive.GRPCTarget,
-		"audio_grpc", cfg.Audio.GRPCTarget,
 		"poetry_grpc", cfg.Poetry.GRPCTarget,
 		"assistant_grpc", cfg.Assistant.GRPCTarget,
 		"billing_grpc", cfg.Billing.GRPCTarget,
@@ -72,11 +70,6 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	}
 
 	driveConn, err := rt.Dial("drive", cfg.Drive.GRPCTarget)
-	if err != nil {
-		return service.App{}, err
-	}
-
-	audioConn, err := rt.Dial("audio", cfg.Audio.GRPCTarget)
 	if err != nil {
 		return service.App{}, err
 	}
@@ -113,9 +106,6 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 	}.Delete)
 	accountsModule.OnDelete(cardsData{
 		client: cardsv1.NewUserDataServiceClient(cardsConn), timeout: cfg.Cards.Timeout,
-	}.Delete)
-	accountsModule.OnDelete(audioData{
-		client: audiov1.NewUserDataServiceClient(audioConn), timeout: cfg.Audio.Timeout,
 	}.Delete)
 	accountsModule.OnDelete(poetryData{
 		client: poetryv1.NewUserDataServiceClient(poetryConn), timeout: cfg.Poetry.Timeout,
