@@ -29,6 +29,7 @@ export function App() {
     <>
       <Sky />
       <Screens />
+      {import.meta.env.DEV && <FontPicker />}
     </>
   );
 }
@@ -159,31 +160,32 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
         <a className="brand" {...linkProps({ page: "home" })}>
           mneme
         </a>
-        <Segmented
-          label="розділи"
-          items={[
-            { id: "decks", label: "картки" },
-            { id: "registry", label: "реєстр" },
-            { id: "library", label: "бібліотека" },
-            { id: "ai", label: "ШІ" },
-            { id: "assistant", label: "асистент" },
-          ]}
-          active={top}
-          onSelect={(next) =>
-            navigate(
-              next === "decks"
-                ? { page: "decks", folder: null }
-                : next === "registry"
-                  ? { page: "registry", section: "decks", q: "" }
-                  : next === "ai"
-                    ? { page: "agents" }
-                    : next === "assistant"
-                      ? { page: "assistant" }
-                      : { page: "library", section: "files" },
-            )
-          }
-        />
-        <FontPicker />
+        {route.page !== "home" && (
+          <Segmented
+            label="розділи"
+            items={[
+              { id: "decks", label: "картки" },
+              { id: "registry", label: "реєстр" },
+              { id: "library", label: "бібліотека" },
+              { id: "ai", label: "ШІ" },
+              { id: "assistant", label: "асистент" },
+            ]}
+            active={top}
+            onSelect={(next) =>
+              navigate(
+                next === "decks"
+                  ? { page: "decks", folder: null }
+                  : next === "registry"
+                    ? { page: "registry", section: "decks", q: "" }
+                    : next === "ai"
+                      ? { page: "agents" }
+                      : next === "assistant"
+                        ? { page: "assistant" }
+                        : { page: "library", section: "files" },
+              )
+            }
+          />
+        )}
         <AccountMenu user={user} onSignOut={onSignOut} />
       </header>
 
