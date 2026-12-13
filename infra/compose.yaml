@@ -49,7 +49,8 @@ services:
     image: mneme:local
     environment:
       MNEME_DATABASE_URL: postgres://mneme:mneme@postgres:5432/mneme?sslmode=disable
-      MNEME_IDENTITY_PUBLIC_ORIGIN: ${MNEME_PUBLIC_ORIGIN:-http://localhost}
+#      MNEME_IDENTITY_PUBLIC_ORIGIN: ${MNEME_PUBLIC_ORIGIN:-http://localhost}
+      MNEME_IDENTITY_PUBLIC_ORIGIN: ${MNEME_PUBLIC_ORIGIN:-https://mneme.handziur.com}
       MNEME_IDENTITY_GOOGLE_ISSUER: ${MNEME_GOOGLE_ISSUER:-https://accounts.google.com}
       MNEME_IDENTITY_GOOGLE_CLIENT_ID: ${MNEME_GOOGLE_CLIENT_ID?set MNEME_GOOGLE_CLIENT_ID in .env}
       MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: ${MNEME_GOOGLE_CLIENT_SECRET?set MNEME_GOOGLE_CLIENT_SECRET in .env}
