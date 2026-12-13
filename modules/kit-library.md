@@ -2,13 +2,13 @@
 id: kit-library
 type: module
 title: kit (mneme-kit)
-summary: Shared Go infrastructure for all services: bootstrap (service.Run), http, grpc, auth header, logging, postgres, telemetry, images, safe fetch, S3, pgtest. No product logic.
+summary: Shared Go infrastructure for all services: bootstrap (service.Run), http, grpc, auth header, logging, postgres, telemetry, images, safe fetch, S3, pgtest, AI model clients. No product logic.
 tags: [module, kit, go, infrastructure]
-related: [adr-0028-audit-events-in-kit, system-overview, adr-0008-s3-via-aws-sdk, adr-0009-victoria-stack-otlp-direct, hostile-input, hexagonal-module-layout]
+related: [adr-0029-ai-clients-in-kit, ai-library, adr-0028-audit-events-in-kit, system-overview, adr-0008-s3-via-aws-sdk, adr-0009-victoria-stack-otlp-direct, hostile-input, hexagonal-module-layout]
 sources: [kit/README.md, kit/service/run.go, kit/service/config.go, kit/fetch/fetch.go, kit/pgtest/pgtest.go]
 status: active
 confidence: verified
-last_verified: 2026-11-30@10cf909
+last_verified: 2026-12-13@0000000
 ---
 # kit (mneme-kit)
 
@@ -32,6 +32,7 @@ Responsibility: everything a service needs that is not product logic. Entry poin
   `x-audit-actor` metadata), serves `ListEvents` (`auditgrpc`) and purges after `MNEME_AUDIT_RETENTION`
   ([ADR-0028](../decisions/ADR-0028-audit-events-in-kit.md), `kit/audit/audit_test.go`).
 - `auth` also exposes the gateway role header (`X-User-Role`): `IsAdmin`, `RequireAdmin`.
+- `ai` holds the model clients ([ai-library](ai-library.md), [ADR-0029](../decisions/ADR-0029-ai-clients-in-kit.md)); only assistant imports it today.
 - `objectstore` is still in kit (since 10cf909) and used only by drive.
 
 ## Decisions (cheap to reverse)

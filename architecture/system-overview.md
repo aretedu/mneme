@@ -4,11 +4,11 @@ type: architecture
 title: mneme system overview
 summary: Eleven repos, one Caddy gateway, seven Go services with a database each, gRPC between them, React UI; where each piece lives and how a request flows.
 tags: [architecture, overview, polyrepo]
-related: [adr-0027-admin-console-and-role, adr-0028-audit-events-in-kit, adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, invariants, adr-0001-polyrepo-with-go-work, adr-0002-gateway-forward-auth, adr-0003-grpc-between-services, adr-0004-database-per-service]
+related: [adr-0029-ai-clients-in-kit, adr-0027-admin-console-and-role, adr-0028-audit-events-in-kit, adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, invariants, adr-0001-polyrepo-with-go-work, adr-0002-gateway-forward-auth, adr-0003-grpc-between-services, adr-0004-database-per-service]
 sources: [infra/README.md, infra/gateway/Caddyfile, infra/compose.yaml, go.work, docs/README.md]
 status: active
 confidence: verified
-last_verified: 2026-12-12@e70723f
+last_verified: 2026-12-13@0000000
 ---
 # mneme system overview
 
@@ -19,7 +19,7 @@ UI language is Ukrainian; code, commits and docs are English.
 
 | repo | kind | what |
 |---|---|---|
-| `kit` | Go library | infrastructure only: service bootstrap, http, grpc, postgres, telemetry, images, safe fetch, S3 |
+| `kit` | Go library | infrastructure only: service bootstrap, http, grpc, postgres, telemetry, images, safe fetch, S3, AI model clients (`kit/ai`) |
 | `contracts` | proto + generated Go | every gRPC API between services (buf v2, `gen/go` committed) |
 | `users` | service | accounts, Google sign-in + sessions, agent access (OAuth 2.1 server, personal tokens) |
 | `cards` | service | decks, folders, cards, plugins, review, registry, transfer (JSON import/export, deck document) |
@@ -29,14 +29,13 @@ UI language is Ukrainian; code, commits and docs are English.
 | `billing` | service | plans, subscriptions, test payments (fake provider), renewals, entitlements |
 | `assistant` | service | MCP server, public SKILL.md, assistant chat (triage, deck work, reports) |
 | `admin` | service | admin console backend `/api/admin/*`: aggregates every service's `AdminService`, journal of admin actions |
-| `ai` | Go library | model clients behind interfaces: Jev, Claude, Gemini, test fakes |
 | `web` | React + Vite | the whole UI, built into the gateway image |
 | `infra` | compose | Postgres, Caddy gateway, RustFS, Victoria stack, Grafana, seed, CI templates |
 | `docs` | markdown | feature docs `docs/features/<feature>/` (10 files each) |
 | `kb` | markdown | this knowledge base |
 
 `go.work` in the workspace root (outside every repo) points the services at local `kit`,
-`contracts`, `drive` and `ai` until they are published; see [ADR-0001](../decisions/ADR-0001-polyrepo-with-go-work.md).
+`contracts` and `drive` until they are published; see [ADR-0001](../decisions/ADR-0001-polyrepo-with-go-work.md).
 
 ## Request flow
 

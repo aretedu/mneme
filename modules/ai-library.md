@@ -1,23 +1,23 @@
 ---
 id: ai-library
 type: module
-title: ai library (mneme-ai)
+title: ai library (kit/ai)
 summary: Reusable model clients behind small interfaces: Jev classifier, Claude tool agent and JSON generator, Gemini JSON generator, and fakes for tests. No product rules.
 tags: [module, ai, library]
-related: [adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, assistant-service, kit-library, jev-first-option-bias]
-sources: [ai/ai.go, ai/jev/jev.go, ai/claude/claude.go, ai/gemini/gemini.go, ai/aitest/aitest.go, ai/README.md]
+related: [adr-0029-ai-clients-in-kit, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, assistant-service, kit-library, jev-first-option-bias]
+sources: [kit/ai/ai.go, kit/ai/jev/jev.go, kit/ai/claude/claude.go, kit/ai/gemini/gemini.go, kit/ai/aitest/aitest.go, kit/README.md]
 status: active
 confidence: verified
-last_verified: 2026-12-06@77d8046
+last_verified: 2026-12-13@0000000
 ---
-# ai library (mneme-ai)
+# ai library (kit/ai)
 
 Responsibility: talk to AI providers behind `ai.Classifier`, `ai.Agent`, `ai.Generator`.
-Module `github.com/aretedu/mneme-ai`, repo `ai`, wired through `go.work` like kit.
+Packages `github.com/aretedu/mneme-kit/ai/...` in repo `kit` since 2026-12-13 ([ADR-0029](../decisions/ADR-0029-ai-clients-in-kit.md)); the former repo `ai` is retired.
 
 ## Depends on / used by
 - Used by assistant: `concierge` (Jev, Claude agent). `claude.Generate` and `gemini` have no user since the editor assistant was removed on 2026-12-07.
-- Depends on the Anthropic Go SDK v2 and otelhttp only; never on kit or contracts.
+- Depends on the Anthropic Go SDK v2 and otelhttp only; never on other kit packages or contracts.
 
 ## Invariants
 - Provider errors map to `ErrBusy` (429, 529, 503, timeouts), `ErrRefused`, `ErrUnusable`,
@@ -30,8 +30,7 @@ Module `github.com/aretedu/mneme-ai`, repo `ai`, wired through `go.work` like ki
 ## Decisions (cheap to reverse)
 - Manual tool loop instead of the SDK runner — control over step limits and stop reasons — 2026-12-01.
 - Gemini moved here from `assistant/internal/editor/gemini` — 2026-12-01.
+- Moved from repo `ai` into `kit/ai` — 2026-12-13.
 
 ## Status
-Built 2026-12-01, not yet committed or published; `go mod tidy` in consumers needs the
-temporary replace from [go-mod-tidy-ignores-go-work](../gotchas/go-mod-tidy-ignores-go-work.md).
-Docker builds copy `ai` like kit (assistant Dockerfile).
+Built 2026-12-01, moved into kit 2026-12-13; published with kit. Docker builds get it with kit.
