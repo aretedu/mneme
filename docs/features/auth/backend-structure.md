@@ -1,6 +1,6 @@
 # Backend structure
 
-users has three modules wired in `users/internal/app`; they never import each
+users has three modules wired in `internal/mneme/`; they never import each
 other.
 
 ## identity
@@ -18,11 +18,12 @@ other.
 
 - `SignIn(profile)`, `Get`, `Rename`, `Delete` with `OnDelete` hooks
 - HTTP (behind the gateway): `GET/PATCH/DELETE /api/users/me`
-- gRPC `mneme.users.v1.UserService`: `GetUser`, `BatchGetUsers` (≤ 100)
+- `Accounts().BatchGet` for registry author names and the admin console (≤ 100)
 
 ## Bootstrap
 
-`kit/service` loads config, starts HTTP and gRPC, opens the `accounts`,
-`identity` and `agents` pools (one `users` database, separate migration
-tables) and registers delete hooks in this order: billing, cards, assistant,
-drive, identity, agents.
+`internal/users/users.go::New` builds the `accounts`, `identity` and `agents`
+modules on one pool (schema `users`, separate migration tables) and registers
+delete hooks in this order: the `UserData` hook (billing, cards, assistant,
+drive through `internal/mneme/bridges.go::userData`), identity, agents, users
+audit events. `internal/mneme` runs it inside the one app.

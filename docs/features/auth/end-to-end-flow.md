@@ -22,12 +22,12 @@
 3. identity looks up the session hash, refuses non-safe methods from a foreign
    `Origin` (403), renews the expiry if older than an hour and answers 204 with
    `X-User-ID`.
-4. Caddy copies `X-User-ID` to the upstream request; the service trusts it via
+4. Caddy copies `X-User-ID` to the upstream request; the app trusts it via
    `kit/auth.TrustedHeader`.
 
 ## Delete the account
 
 1. `DELETE /api/users/me` → accounts runs delete hooks in order:
-   billing, cards, assistant and drive `UserDataService/DeleteUserData`,
-   identity sessions, agents tokens, then deletes the user.
+   billing, cards, assistant and drive `DeleteUserData` (the `UserData` hook),
+   identity sessions, agents tokens, users audit events, then deletes the user.
 2. The web app signs out and shows the sign-in page.

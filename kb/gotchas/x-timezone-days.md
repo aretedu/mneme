@@ -5,7 +5,7 @@ title: Review days depend on X-Timezone
 summary: Scripts and tests without the X-Timezone header see UTC days in review stats and new-card limits; an unknown zone name is a 400.
 tags: [gotcha, review, http]
 related: [cards-review]
-sources: [web/src/lib/api.ts, cards/README.md, docs/features/review/known-gotchas.md]
+sources: [web/src/lib/api.ts, internal/cards/README.md, docs/features/review/known-gotchas.md]
 status: active
 confidence: verified
 last_verified: 2026-11-30@bb30b16

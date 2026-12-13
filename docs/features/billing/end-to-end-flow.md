@@ -11,7 +11,7 @@
 4. `checkout.paid` → one transaction: checkout paid, payment row, saved method, subscription
    active from now. Repeated webhooks change nothing.
 5. The page returns to `/billing?checkout={id}`, polls the checkout and shows the result.
-6. drive and assistant ask `EntitlementService` on each upload or AI request, so limits change at once.
+6. drive and assistant read the entitlements on each upload or AI request, so limits change at once.
 7. At period end the renewal worker charges the saved method. Failure → past due with retries
    (1d, 3d, 5d) and a «оплатити зараз» button; after the last failure the plan ends.
 8. Cancel keeps the plan until the period end; a scheduled downgrade is applied at renewal.

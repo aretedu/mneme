@@ -4,8 +4,8 @@ type: adr
 title: Google-only sign-in, cookie sessions
 summary: No own passwords: Google OIDC (PKCE, state, nonce) creates the account; sessions are random tokens in an HttpOnly cookie, only SHA-256 stored; identity and accounts are separate modules.
 tags: [decision, auth, users]
-related: [users-service, adr-0002-gateway-forward-auth]
-sources: [users/README.md, users/internal/identity, users/internal/accounts]
+related: [users-group, adr-0002-gateway-forward-auth]
+sources: [internal/users/README.md, internal/users/identity, internal/users/accounts]
 status: active
 confidence: verified
 last_verified: 2026-11-30@b19f610

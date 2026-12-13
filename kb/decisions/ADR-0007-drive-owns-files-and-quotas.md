@@ -4,8 +4,8 @@ type: adr
 title: Drive owns all files and quotas
 summary: drive is the only S3 client; services store files over gRPC, every file counts against the owner's quota (128 MiB free plan), and users can delete any file from the library.
 tags: [decision, drive, storage, quota]
-related: [drive-service, file-storing-service, adr-0008-s3-via-aws-sdk]
-sources: [drive/README.md, drive/client, contracts/proto/mneme/drive/v1]
+related: [drive-group, file-storing-group, adr-0008-s3-via-aws-sdk]
+sources: [internal/drive/README.md, internal/drive/client, internal/drive/client/client.go]
 status: active
 confidence: verified
 last_verified: 2026-11-30@bebe53b

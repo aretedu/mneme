@@ -5,7 +5,7 @@ title: Mixed-language speech from voice pairs, loudness normalization and a chun
 summary: Sentences are split by script and each run is said by a voice of its language (catalog partners); chunks are normalized to -18 LUFS and cached per user, so re-assembly skips the model.
 tags: [decision, audio, tts, cache]
 related: [audio-service, adr-0015-audio-lessons-only, adr-0016-cpu-tts-piper-sherpa]
-sources: [audio/internal/speech/text/segments.go, audio/internal/speech/usecase/chunks.go, audio/internal/speech/sound/sound.go, audio/internal/speech/adapter/out/postgres/chunks.go, audio/internal/speech/catalog/voices.json, audio/README.md]
+sources: [attic/audio/internal/speech/text/segments.go, attic/audio/internal/speech/usecase/chunks.go, attic/audio/internal/speech/sound/sound.go, attic/audio/internal/speech/adapter/out/postgres/chunks.go, attic/audio/internal/speech/catalog/voices.json, attic/audio/README.md]
 status: active
 confidence: verified
 last_verified: 2026-12-01@d4a249d

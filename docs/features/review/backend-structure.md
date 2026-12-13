@@ -1,6 +1,6 @@
 # Backend structure
 
-Module `cards/internal/review`.
+Module `internal/cards/review`.
 
 | endpoint | what |
 | --- | --- |

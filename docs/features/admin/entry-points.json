@@ -1,16 +1,16 @@
 {
   "feature": "admin",
   "entries": [
-    { "repo": "admin", "path": "admin/internal/console/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "sections gathered from all services" },
-    { "repo": "admin", "path": "admin/internal/console/usecase/actions.go", "symbol": "Service.Act", "kind": "usecase", "description": "admin actions with reason and journal" },
-    { "repo": "admin", "path": "admin/internal/console/usecase/events.go", "symbol": "Service.Events", "kind": "usecase", "description": "merged audit timeline" },
-    { "repo": "admin", "path": "admin/internal/journal/module.go", "symbol": "New", "kind": "module", "description": "journal of admin actions and views" },
-    { "repo": "kit", "path": "kit/audit/audit.go", "symbol": "Store", "kind": "library", "description": "audit events store" },
-    { "repo": "kit", "path": "kit/audit/actor.go", "symbol": "UnaryActor", "kind": "library", "description": "actor from gRPC metadata" },
-    { "repo": "users", "path": "users/cmd/users/main.go", "symbol": "main", "kind": "cli", "description": "admin grant and revoke" },
-    { "repo": "users", "path": "users/internal/app/admin.go", "symbol": "adminServer", "kind": "grpc", "description": "account reads and actions" },
-    { "repo": "contracts", "path": "contracts/proto/mneme/users/v1/admin.proto", "symbol": "AdminService", "kind": "grpc", "description": "users admin API; one per service" },
-    { "repo": "web", "path": "web/src/components/AdminUserPage.tsx", "symbol": "AdminUserPage", "kind": "page", "description": "user detail with tabs" },
-    { "repo": "web", "path": "web/src/components/AdminPage.tsx", "symbol": "AdminPage", "kind": "page", "description": "account list" }
+    { "area": "admin", "path": "internal/admin/console/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "sections gathered from all groups" },
+    { "area": "admin", "path": "internal/admin/console/usecase/actions.go", "symbol": "Service.Act", "kind": "usecase", "description": "admin actions with reason and journal" },
+    { "area": "admin", "path": "internal/admin/console/usecase/events.go", "symbol": "Service.Events", "kind": "usecase", "description": "merged audit timeline" },
+    { "area": "admin", "path": "internal/admin/journal/module.go", "symbol": "New", "kind": "module", "description": "journal of admin actions and views" },
+    { "area": "kit", "path": "kit/audit/audit.go", "symbol": "Store", "kind": "library", "description": "audit events store" },
+    { "area": "kit", "path": "kit/audit/actor.go", "symbol": "AsAdmin", "kind": "library", "description": "marks console calls with the admin actor" },
+    { "area": "users", "path": "cmd/mneme/main.go", "symbol": "main", "kind": "cli", "description": "admin grant and revoke" },
+    { "area": "mneme", "path": "internal/mneme/adminusers.go", "symbol": "adminUsers", "kind": "adapter", "description": "account reads and actions" },
+    { "area": "admin", "path": "internal/admin/console/usecase/ports.go", "symbol": "Sources", "kind": "usecase", "description": "Go ports every group implements for the console" },
+    { "area": "web", "path": "web/src/components/AdminUserPage.tsx", "symbol": "AdminUserPage", "kind": "page", "description": "user detail with tabs" },
+    { "area": "web", "path": "web/src/components/AdminPage.tsx", "symbol": "AdminPage", "kind": "page", "description": "account list" }
   ]
 }

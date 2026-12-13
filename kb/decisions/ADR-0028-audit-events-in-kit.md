@@ -4,8 +4,8 @@ type: adr
 title: Audit events in each service database through kit/audit
 summary: One shared audit_events table in every service database, written best-effort after a successful action with the actor from context; the admin console merges them; deleted with the account.
 tags: [decision, audit, kit, admin, privacy]
-related: [adr-0027-admin-console-and-role, kit-library, admin-service, account-deletion-flow]
-sources: [kit/audit/audit.go, kit/audit/actor.go, kit/audit/migrations, kit/audit/auditgrpc, admin/internal/console/usecase/events.go, infra/compose.yaml]
+related: [adr-0027-admin-console-and-role, kit-library, admin-group, account-deletion-flow]
+sources: [kit/audit/audit.go, kit/audit/actor.go, kit/audit/migrations, internal/mneme/adminevents.go, internal/admin/console/usecase/events.go, infra/compose.yaml]
 status: active
 confidence: verified
 last_verified: 2026-12-13@0000000

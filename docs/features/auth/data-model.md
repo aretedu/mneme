@@ -15,4 +15,4 @@ Database `users`.
 - `sessions(token_hash bytea pk (32 bytes), user_id, created_at, expires_at, last_seen_at)`
 
 Invariants: the session token itself is never stored; a user id appears in
-other services only as an opaque owner id (no foreign keys across databases).
+other services only as an opaque owner id (no foreign keys across schemas).

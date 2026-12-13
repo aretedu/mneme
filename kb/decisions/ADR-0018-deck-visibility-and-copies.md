@@ -5,7 +5,7 @@ title: Deck visibility and copies with credit
 summary: Decks are private, shared by revocable link, or public in the registry; others get independent copies that credit the original author; the registry stays a cards module.
 tags: [decision, cards, registry]
 related: [cards-registry, adr-0007-drive-owns-files-and-quotas]
-sources: [cards/internal/registry, cards/README.md]
+sources: [internal/cards/registry, internal/cards/README.md]
 status: active
 confidence: verified
 last_verified: 2026-11-30@bb30b16

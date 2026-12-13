@@ -2,36 +2,39 @@
 id: infra-stack
 type: module
 title: infra (local stack, gateway, CI templates)
-summary: Compose stack: Postgres per service, migrate job per module, Caddy gateway (forward_auth, CSP), RustFS, Victoria stack, Grafana, seeds, reusable CI workflows and rulesets.
+summary: Compose stack: one Postgres database with a schema per group, one migrate job, the mneme app, Caddy gateway (forward_auth, CSP), RustFS, Victoria stack, Grafana, seeds, rulesets.
 tags: [module, infra, compose, caddy, ci]
-related: [adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, adr-0002-gateway-forward-auth, adr-0004-database-per-service, adr-0009-victoria-stack-otlp-direct, new-service-checklist, observability-gotchas]
-sources: [infra/README.md, infra/compose.yaml, infra/gateway/Caddyfile, infra/postgres/init/01-services.sql, infra/Taskfile.yaml, infra/.github/workflows, infra/github/rulesets]
+related: [adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, adr-0002-gateway-forward-auth, adr-0032-one-database-schema-per-group, adr-0009-victoria-stack-otlp-direct, new-group-checklist, observability-gotchas]
+sources: [infra/README.md, infra/compose.yaml, infra/gateway/Caddyfile, infra/postgres/provision.sql, infra/Taskfile.yaml, .github/workflows/ci.yml, infra/github/rulesets]
 status: active
 confidence: verified
-last_verified: 2026-12-12@e70723f
+last_verified: 2026-12-13@fb32ebb
 ---
-# infra (local stack, gateway, CI templates)
+# infra (local stack, gateway)
 
-Responsibility: running everything locally and the CI building blocks. Services, ports and tasks:
+Responsibility: running everything locally. Services, ports and tasks:
 `infra/README.md`.
 
 ## Invariants
-- Gateway is the only published entry (`127.0.0.1:80`); services publish no ports.
-- `postgres-provision` creates missing databases and roles on every start, so a new service works on
-  an old volume; `postgres/init` runs only on an empty volume.
-- One `migrate/migrate` job per module, each with its own migrations table.
-- Services: users, cards, drive, assistant, billing; audio and poetry were removed on 2026-12-12 ([ADR-0025](../decisions/ADR-0025-shelve-audio-service.md), [ADR-0026](../decisions/ADR-0026-shelve-poetry-and-clean-audio-traces.md)).
+- Gateway is the only published entry for the app (`127.0.0.1:80`); `mneme` publishes no port.
+  Postgres (5432) and RustFS (9000, console 9001) are published on loopback for `task run`.
+- `postgres-provision` creates the `mneme` role, database and group schemas if missing on every
+  start (`postgres/provision.sql`), so it works on old volumes too.
+- One `migrate` job runs `postgres/migrate.sh`: every module into its group schema with its own
+  `<module>_schema_migrations` table ([ADR-0032](../decisions/ADR-0032-one-database-schema-per-group.md)).
+- Old volumes from before 2026-12-13 still hold the per-service databases (`users`, `cards`, …);
+  their data was copied into the schemas and they are no longer read.
+- App: one `mneme` service built from the root `Dockerfile`; audio and poetry were removed on 2026-12-12 ([ADR-0025](../decisions/ADR-0025-shelve-audio-service.md), [ADR-0026](../decisions/ADR-0026-shelve-poetry-and-clean-audio-traces.md)).
 - No mock OIDC since 2026-12-12: users signs in with the real Google client from `.env`; compose fails
   fast without `MNEME_GOOGLE_CLIENT_ID`/`_SECRET`. UI checks without Google use the temporary-gateway pattern.
 - `.env` is git-ignored; `.env.example` documents it. Never commit `.env`.
 - Seeds: `task seed` (demo registry author "mneme", user 01900000-0000-7000-8000-00000000d3e0) and
-  `task seed:test USER_ID=<uuid>` (decks from `cards/test/*.json`, idempotent by name).
+  `task seed:test USER_ID=<uuid>` (decks from `test/decks/*.json`, idempotent by name).
 
 ## CI (not active yet)
-Reusable `go.yml`, `proto.yml`, `web.yml` and `actions/go-setup` pinned to the moving tag `ci-v1`;
-rulesets as code in `github/`. Templates assume published kit/contracts and a `GO_PRIVATE_TOKEN` org
-secret; callers (`ci.yml` per repo) are not written. Committed 2026-11-13 (df3ea97, b0e79c1), not pushed.
+One workflow at the repo root, `.github/workflows/ci.yml` (lint, test, integration, image, web, infra),
+since 2026-12-13; rulesets as code in `infra/github/` for the one repo `aretedu/mneme`. Not pushed, so never run.
 
 ## Status
-Uncommitted on 2026-11-30: CSP for Google Fonts in the Caddyfile and an owner's commented line in
-`compose.yaml` (not to be committed with other hunks).
+Uncommitted owner edits (2026-12-13): CSP for Google Fonts in the Caddyfile and a public origin
+override with the old line commented in `compose.yaml`; never commit them with other hunks.

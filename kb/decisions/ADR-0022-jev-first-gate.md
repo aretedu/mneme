@@ -4,8 +4,8 @@ type: adr
 title: Jev is the first gate for injection and intent everywhere
 summary: Text that reaches a generative model or triggers an action is first checked by Jev for prompt injection and intent; classification-shaped work goes to Jev, generation stays with Claude or Gemini.
 tags: [decision, ai, jev, security, prompt-injection]
-related: [adr-0020-assistant-chat-triage, adr-0013-editor-assistant-proposes-only, adr-0012-mcp-agents-and-ai-lock, ai-library, assistant-service, jev-first-option-bias]
-sources: [ai/jev/jev.go, assistant/internal/concierge/adapter/out/classifier/classifier.go, https://docs.typesafe.ai/cookbooks/llm_guardrails.md, https://docs.typesafe.ai/model-jaggedness.md]
+related: [adr-0020-assistant-chat-triage, adr-0013-editor-assistant-proposes-only, adr-0012-mcp-agents-and-ai-lock, ai-library, assistant-group, jev-first-option-bias]
+sources: [kit/ai/jev/jev.go, internal/assistant/concierge/adapter/out/classifier/classifier.go, https://docs.typesafe.ai/cookbooks/llm_guardrails.md, https://docs.typesafe.ai/model-jaggedness.md]
 status: active
 confidence: verified
 last_verified: 2026-12-06@77d8046

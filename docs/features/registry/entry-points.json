@@ -1,14 +1,14 @@
 {
   "feature": "registry",
   "entries": [
-    { "repo": "cards", "path": "cards/internal/registry/module.go", "symbol": "New", "kind": "module", "description": "public and shared decks, copies" },
-    { "repo": "cards", "path": "cards/internal/registry/adapter/in/rest/handler.go", "symbol": "Routes", "kind": "http", "description": "/api/registry/* endpoints" },
-    { "repo": "cards", "path": "cards/internal/registry/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "browse, preview, copy" },
-    { "repo": "cards", "path": "cards/internal/app/registry_bridge.go", "symbol": "", "kind": "adapter", "description": "registry ports over decks, cards, plugins and users gRPC" },
-    { "repo": "cards", "path": "cards/internal/decks/domain/visibility.go", "symbol": "", "kind": "usecase", "description": "visibility rules and share tokens" },
-    { "repo": "web", "path": "web/src/components/RegistryPage.tsx", "symbol": "RegistryPage", "kind": "page", "description": "sections, search, plugins" },
-    { "repo": "web", "path": "web/src/components/RegistryView.tsx", "symbol": "RegistryView", "kind": "component", "description": "deck list, preview, copy; DeckPreview for shared links" },
-    { "repo": "web", "path": "web/src/components/DeckTools.tsx", "symbol": "SharePanel", "kind": "component", "description": "visibility and share link in deck settings" },
-    { "repo": "infra", "path": "infra/seed/seed.sh", "symbol": "", "kind": "config", "description": "demo author and public decks" }
+    { "area": "cards", "path": "internal/cards/registry/module.go", "symbol": "New", "kind": "module", "description": "public and shared decks, copies" },
+    { "area": "cards", "path": "internal/cards/registry/adapter/in/rest/handler.go", "symbol": "Routes", "kind": "http", "description": "/api/registry/* endpoints" },
+    { "area": "cards", "path": "internal/cards/registry/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "browse, preview, copy" },
+    { "area": "cards", "path": "internal/cards/registry_bridge.go", "symbol": "", "kind": "adapter", "description": "registry ports over decks, cards, plugins and the authors port" },
+    { "area": "cards", "path": "internal/cards/decks/domain/visibility.go", "symbol": "", "kind": "usecase", "description": "visibility rules and share tokens" },
+    { "area": "web", "path": "web/src/components/RegistryPage.tsx", "symbol": "RegistryPage", "kind": "page", "description": "sections, search, plugins" },
+    { "area": "web", "path": "web/src/components/RegistryView.tsx", "symbol": "RegistryView", "kind": "component", "description": "deck list, preview, copy; DeckPreview for shared links" },
+    { "area": "web", "path": "web/src/components/DeckTools.tsx", "symbol": "SharePanel", "kind": "component", "description": "visibility and share link in deck settings" },
+    { "area": "infra", "path": "infra/seed/seed.sh", "symbol": "", "kind": "config", "description": "demo author and public decks" }
   ]
 }

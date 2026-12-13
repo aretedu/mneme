@@ -4,12 +4,12 @@ type: adr
 title: gRPC between services, events later
 summary: Services call each other synchronously over gRPC with contracts in mneme-contracts; NATS events are deferred until a real need such as cleanup on deletion.
 tags: [decision, grpc, contracts]
-related: [system-overview, contracts, account-deletion-flow]
-sources: [contracts/README.md, contracts/buf.yaml, kit/grpcx]
-status: active
+related: [system-overview, account-deletion-flow, adr-0031-modular-monolith]
+sources: [kb/decisions/ADR-0031-modular-monolith.md, fb32ebb]
+status: superseded
 confidence: verified
-last_verified: 2026-11-30@04e950f
-decision: accepted
+last_verified: 2026-12-13@fb32ebb
+decision: superseded
 ---
 # ADR-0003: gRPC between services, events later
 

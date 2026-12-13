@@ -4,8 +4,8 @@ type: module
 title: poetry service
 summary: Poems with inline stress marks, Ukrainian stress dictionary in Postgres, staged per-stanza learning with SM-2, line-anchored drawings, own recordings in drive. Hidden in the UI since 2026-11-29.
 tags: [module, poetry, learning]
-related: [adr-0026-shelve-poetry-and-clean-audio-traces, adr-0017-poetry-scope-cuts, stress-dictionary-license, drive-service]
-sources: [poetry/README.md, poetry/internal/verse, poetry/internal/app/app.go, poetry/internal/learning/adapter/out/postgres/queries/progress.sql, poetry/internal/stress/adapter/out/postgres/queries/stress.sql]
+related: [adr-0026-shelve-poetry-and-clean-audio-traces, adr-0017-poetry-scope-cuts, stress-dictionary-license, drive-group]
+sources: [attic/poetry/README.md, attic/poetry/internal/verse, attic/poetry/internal/app/app.go, attic/poetry/internal/learning/adapter/out/postgres/queries/progress.sql, attic/poetry/internal/stress/adapter/out/postgres/queries/stress.sql]
 status: deprecated
 confidence: verified
 last_verified: 2026-11-30@6ed5349
@@ -16,7 +16,7 @@ Shelved on 2026-12-12: not in infra, not called by users, no web pages ([ADR-002
 
 Responsibility: learning poems by heart. Modules `poems`, `stress`, `learning`, `associations`,
 `recordings`; pure package `verse` (normalization, stanza/line split, keys). One database `poetry`,
-one migrations table per module. Details: `poetry/README.md`, `docs/features/poetry`.
+one migrations table per module. Details: `attic/poetry/README.md`, `docs/features/poetry`.
 
 ## Invariants
 - Text is normalized; stress is U+0301 inside the text (typed as `+` before a vowel), no separate table.

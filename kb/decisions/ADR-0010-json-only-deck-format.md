@@ -5,7 +5,7 @@ title: JSON is the only deck exchange format
 summary: Import, export, the JSON editor and MCP all use the mneme-deck JSON document; CSV, TSV, YAML and ZIP were dropped on 2026-11-17. Input is hostile.
 tags: [decision, cards, transfer, format]
 related: [cards-transfer, hostile-input, deck-format-four-places]
-sources: [cards/internal/transfer/format, cards/README.md, assistant/internal/skill/files/schema.json]
+sources: [internal/cards/transfer/format, internal/cards/README.md, internal/assistant/skill/files/schema.json]
 status: active
 confidence: verified
 last_verified: 2026-11-30@bb30b16

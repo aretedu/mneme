@@ -4,8 +4,8 @@ type: adr
 title: MCP for agents with OAuth, tokens and an AI lock
 summary: Agents edit decks through an MCP server in assistant; users is an OAuth 2.1 server and issues personal tokens; a per-deck AI lock blocks agent writes and only people set it.
 tags: [decision, ai, mcp, security]
-related: [assistant-service, users-service, adr-0013-editor-assistant-proposes-only]
-sources: [assistant/README.md, users/README.md, contracts/proto/mneme/cards/v1, cards/internal/app/agent.go]
+related: [assistant-group, users-group, adr-0013-editor-assistant-proposes-only]
+sources: [internal/assistant/README.md, internal/users/README.md, internal/assistant/deckops/deckops.go, internal/mneme/agent.go]
 status: active
 confidence: verified
 last_verified: 2026-11-30@cdea5ca

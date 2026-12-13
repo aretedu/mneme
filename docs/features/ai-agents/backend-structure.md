@@ -21,9 +21,10 @@ Stateless Streamable HTTP with JSON responses; tools `list_decks`, `get_deck`,
 `delete_cards`, `update_deck` (with `dry_run`), `delete_deck` (write);
 resources `mneme://skill/SKILL.md`, `mneme://skill/schema.json`.
 
-## cards `AgentService`
+## Deck port `deckops.Cards`
 
-`ListDecks`, `GetDeckDocument`, `ImportDeck`, `ApplyDeckDocument` (`dry_run`),
-`DeleteDeck`; codes `NOT_FOUND`, `FAILED_PRECONDITION` (locked),
-`INVALID_ARGUMENT` (format problems), `ABORTED` (stale version),
-`RESOURCE_EXHAUSTED` (busy, library full).
+`ListDecks`, `GetDocument`, `Import`, `Apply` (`dryRun`), `DeleteDeck`, implemented
+by `internal/mneme/agent.go::agentDecks` over the cards group. Not found, a locked
+deck (`RefusalError.Locked`), format problems and a stale version
+(`RefusalError.Stale`) come back as refusals with a message the agent can act on;
+anything else is logged and generic.

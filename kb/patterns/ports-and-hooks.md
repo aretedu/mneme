@@ -1,32 +1,37 @@
 ---
 id: ports-and-hooks
 type: pattern
-title: Connect modules through ports and hooks
-summary: A module needing another declares a consumer-side port in its usecase package; internal/app implements it; deletions propagate through OnDelete hooks registered in internal/app.
+title: Connect modules and groups through ports and hooks
+summary: A module needing another declares a consumer-side port in its usecase package; the group package (or internal/mneme across groups) implements it; deletions propagate through OnDelete hooks.
 tags: [pattern, modules, wiring]
-related: [adr-0005-modules-never-import-each-other, cards-app, hexagonal-module-layout]
-sources: [cards/internal/app/bridge.go, cards/internal/app/app.go, users/internal/app/app.go, poetry/internal/app/app.go]
+related: [adr-0005-modules-never-import-each-other, adr-0031-modular-monolith, cards-group, hexagonal-module-layout]
+sources: [internal/cards/bridge.go, internal/cards/cards.go, internal/users/users.go, internal/mneme/bridges.go, internal/mneme/mneme.go]
 status: active
 confidence: verified
-last_verified: 2026-11-30@bb30b16
+last_verified: 2026-12-13@fb32ebb
 ---
-# Connect modules through ports and hooks
+# Connect modules and groups through ports and hooks
 
 ## When
-Module A needs data or an action of module B in the same service, or must react to B's deletes.
+Module A needs data or an action of module B, or must react to B's deletes.
 
 ## How
 1. In `A/usecase/ports.go` declare the narrow interface A needs, in A's types (`review/usecase.Cards`).
-2. In `internal/app` write an adapter over B's `module.go` API that maps B's errors to A's
-   (`bridge.go::reviewCards` maps `cardsdomain.ErrNotFound` → `reviewdomain.ErrCardNotFound`).
-3. For deletion, B exposes `OnDelete(func)`; register A's cleanup in `internal/app/app.go`
-   (`decksModule.OnDelete(cardsModule.DeleteByDeck)`). Hooks must be idempotent.
-4. Across services the same shape uses gRPC: `UserDataService` for account deletion, `FileOwnerService` for files.
+2. Same group: write the adapter in the group package over B's `module.go` API, mapping B's errors to
+   A's (`internal/cards/bridge.go::reviewCards` maps `cardsdomain.ErrNotFound` → `reviewdomain.ErrCardNotFound`).
+3. Different groups: the group takes the port in its `Deps` (or a hook interface such as
+   `users.UserData`), and `internal/mneme` implements it over the other group's getters
+   (`bridges.go::storagePlans`, `fileOwners`, `authors`, `agent.go::agentDecks`).
+4. For deletion, B exposes `OnDelete(func)`; register A's cleanup where both are built
+   (`decksModule.OnDelete(cardsModule.DeleteByDeck)` in `cards.go`). Hooks must be idempotent.
+5. A cycle between groups (drive needs cards to release files, cards needs drive to store them) is
+   broken with a pointer adapter filled after both exist (`fileOwners.cards`, `userData.cards`).
 
 ## Why
-Direct imports would weld modules together and block splitting them into services.
+Direct imports would weld modules together; narrow ports keep a group extractable later.
 
 ## Check
-No module imports another (pure `content` and `verse` excepted):
-`for s in cards users poetry audio drive; do for m in $(ls $s/internal | grep -v app); do rg -o --no-filename "mneme-$s/internal/[a-z]+" $s/internal/$m | sort -u | grep -v "/$m\$"; done; done`
-run from the workspace root; on 2026-11-30 it prints only `content`, `verse` and test-only `plugins`.
+No module imports another module (pure `content`, `deckops`, `textguard` excepted), and no group imports another group:
+`for g in users cards drive billing assistant admin; do for m in $(ls -d internal/$g/*/ | xargs -n1 basename); do rg -o --no-filename "mneme/internal/[a-z]+/[a-z]+" internal/$g/$m | sort -u | grep -v "/$g/$m\$"; done; done | sort -u`
+run from the repo root; on 2026-12-13 it prints `assistant/deckops`, `assistant/textguard`, `cards/content`,
+`drive/client` (cards' drive adapter), `drive/files` (from `drive/client`, same group) and test-only `cards/plugins`.

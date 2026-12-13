@@ -4,8 +4,8 @@ type: adr
 title: Assistant chat triages with Jev and acts with Claude
 summary: One chat classifies each message with Jev, decides in plain code, escalates bugs to developers and lets Claude Haiku do deck work via cards AgentService; model clients live in the ai repo.
 tags: [decision, ai, assistant, jev, claude]
-related: [assistant-service, ai-library, adr-0012-mcp-agents-and-ai-lock, adr-0013-editor-assistant-proposes-only, jev-first-option-bias, account-deletion-flow]
-sources: [assistant/internal/concierge, assistant/internal/concierge/domain/policy.go::Decide, assistant/internal/deckops/deckops.go, ai/ai.go, docs/features/assistant-chat/FEATURE.md]
+related: [assistant-group, ai-library, adr-0012-mcp-agents-and-ai-lock, adr-0013-editor-assistant-proposes-only, jev-first-option-bias, account-deletion-flow]
+sources: [internal/assistant/concierge, internal/assistant/concierge/domain/policy.go::Decide, internal/assistant/deckops/deckops.go, kit/ai/ai.go, docs/features/assistant-chat/FEATURE.md]
 status: active
 confidence: verified
 last_verified: 2026-12-01@cdea5ca

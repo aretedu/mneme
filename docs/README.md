@@ -2,9 +2,9 @@
 
 Business and code context for mneme, written so that a person or an AI agent
 can change a feature without first reverse-engineering it. Code-level details
-that belong to one repository stay in that repository's README; this repo
-explains what a feature is for, how it flows across services and where it
-lives in code.
+that belong to one group stay in that group's README (`internal/<group>/README.md`);
+these docs explain what a feature is for, how it flows across groups and where
+it lives in code.
 
 ## Layout
 
@@ -40,32 +40,40 @@ features/
 | [ai-agents](features/ai-agents/FEATURE.md) | MCP server, OAuth and personal tokens, AI lock, SKILL.md |
 | [assistant-chat](features/assistant-chat/FEATURE.md) | one chat that does deck work on request and triages reports for developers |
 
-## Repositories
+## Code layout
 
-| repo | what |
+One repository, one Go module (`github.com/aretedu/mneme`) and one binary,
+`cmd/mneme`: a modular monolith. Each product area is a group under
+`internal/<group>/` with its modules under `internal/<group>/<module>/`.
+
+| folder | what |
 | --- | --- |
-| `kit` | shared Go infrastructure: service bootstrap, HTTP, gRPC, Postgres, telemetry, S3, safe fetch |
-| `ai` | model clients behind small interfaces: Jev, Claude, Gemini, test fakes |
-| `contracts` | gRPC APIs between services |
-| `users` | accounts, sign-in, sessions, agent access (OAuth, tokens) |
-| `cards` | decks, folders, cards, plugins, review, registry, import/export |
-| `drive` | files and quotas, the only S3 client |
-| `assistant` | MCP server, SKILL.md, assistant chat |
+| `cmd/mneme` | the binary: runs the app, or `mneme admin grant\|revoke` |
+| `internal/mneme` | root config, one pool per schema, cross-group adapters, root router |
+| `internal/users` | accounts, sign-in, sessions, agent access (OAuth, tokens) |
+| `internal/cards` | decks, folders, cards, plugins, review, registry, import/export |
+| `internal/drive` | files and quotas, the only S3 client |
+| `internal/billing` | plans, subscriptions, payments, entitlements |
+| `internal/assistant` | MCP server, SKILL.md, assistant chat, AI usage |
+| `internal/admin` | admin console and its journal |
+| `kit` | shared Go infrastructure: bootstrap, HTTP, Postgres, telemetry, S3, audit, safe fetch, AI clients |
 | `web` | the React app |
-| `infra` | compose stack, Caddy gateway, observability, seed data |
+| `infra` | compose stack, Caddy gateway, Postgres provisioning and migrations, observability, seed data |
+| `attic` | `audio` and `poetry`, shelved since 2026-12-12: not built, not deployed, not documented here |
 
-The `audio` (lessons, voice characters) and `poetry` (poems, learning) repos
-are shelved since 2026-12-12: not deployed, not called, not documented here.
-Their feature docs are in git history before that date.
+Groups never import each other: a group declares the ports it needs and
+`internal/mneme` implements them over the other groups. One Postgres database
+`mneme` holds a schema per group.
 
 All HTTP traffic enters through the Caddy gateway in `infra`. The gateway
-authenticates the session (or an agent token for `/mcp`) with `users` and
-passes `X-User-ID` to the services; services never see cookies or tokens.
+authenticates the session (or an agent token for `/mcp`) at the users group's
+`/auth/*` endpoints and passes `X-User-ID` to the app; group handlers never see
+cookies or tokens.
 
 ## Writing rules
 
 - English only, plain sentences, no marketing.
 - Describe behaviour that exists in code; mark plans as plans.
-- Paths are relative to the workspace root (`cards/internal/...`).
+- Paths are relative to the repo root (`internal/cards/...`).
 - When a feature changes, update its folder in the same batch of commits.
 - `entry-points.json` follows the schema in `features/_template/entry-points.json`.

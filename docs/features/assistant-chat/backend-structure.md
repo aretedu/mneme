@@ -1,6 +1,6 @@
 # Backend structure
 
-`assistant/internal/concierge`:
+`internal/assistant/concierge`:
 
 - `domain`: routes (`small_talk` is decided in code, the rest by Jev),
   tones, social kinds, intents, confirm answers, scores, conversations,
@@ -49,8 +49,7 @@
 | `POST /api/assistant/chat/actions/{id}` | 200, 404 unknown or not yours |
 | `GET /api/assistant/reports` | 200, 404 for non-admins |
 | `PATCH /api/assistant/reports/{id}` | 204, 404, 422 |
-| gRPC `UserDataService/DeleteUserData` | OK, InvalidArgument |
 
-`kit/ai` (repo `kit`): `Classifier`, `Agent`, `Generator` interfaces;
+`kit/ai`: `Classifier`, `Agent`, `Generator` interfaces;
 `jev`, `claude`, `gemini` clients; `aitest` fakes. Errors `ErrBusy`,
 `ErrRefused`, `ErrUnusable`, `ErrRequest`.

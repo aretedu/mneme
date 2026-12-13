@@ -5,10 +5,10 @@ title: mneme glossary
 summary: Terms used in code and UI (Ukrainian UI words with their code names): deck/набір, registry, library, plugin node, AI lock.
 tags: [glossary]
 related: [system-overview]
-sources: [cards/README.md, drive/README.md, web/src/lib/route.ts]
+sources: [internal/cards/README.md, internal/drive/README.md, web/src/lib/route.ts]
 status: active
 confidence: verified
-last_verified: 2026-12-12@cd472dd
+last_verified: 2026-12-13@fb32ebb
 ---
 # Glossary
 
@@ -27,6 +27,7 @@ last_verified: 2026-12-12@cd472dd
 | AI lock (`ai_locked`) | «Не змінюється ШІ» | blocks MCP writes to a deck; only people toggle it |
 | retire | вивчена | a card leaves the due queue after `retireAfter` good answers in a row |
 | stale queue | давно не бачені | reviewed cards ordered by oldest review |
-| owner service | — | service that stores files in drive and implements `FileOwnerService` |
+| group | — | a package `internal/<group>` with its modules, one schema and one handler; the monolith runs six |
+| owning group | — | group that stores files in drive and releases them on request (`cards` today) |
 | line key | — | words of a line lowercased without stress or punctuation; anchors drawings |
 | PAT | персональний токен | personal access token for agents (`mneme_pat_...`), scope read or write |

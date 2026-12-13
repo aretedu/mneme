@@ -2,10 +2,10 @@
   "feature": "<feature>",
   "entries": [
     {
-      "repo": "cards",
-      "path": "cards/internal/<module>/module.go",
+      "area": "cards",
+      "path": "internal/cards/<module>/module.go",
       "symbol": "New",
-      "kind": "module | http | grpc | usecase | adapter | page | component | client | migration | config",
+      "kind": "module | http | usecase | adapter | page | component | client | migration | config",
       "description": "why someone would open this file"
     }
   ]

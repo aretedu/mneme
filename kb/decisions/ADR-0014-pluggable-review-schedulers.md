@@ -5,7 +5,7 @@ title: Pluggable review schedulers per deck
 summary: Review supports FSRS-5 (default), SM-2 and Leitner chosen per deck; cards can retire after N good answers; every answer is logged with the state in one transaction.
 tags: [decision, review, cards]
 related: [cards-review]
-sources: [cards/internal/review/domain, cards/internal/review/adapter/out/postgres/repository.go, cards/README.md]
+sources: [internal/cards/review/domain, internal/cards/review/adapter/out/postgres/repository.go, internal/cards/README.md]
 status: active
 confidence: verified
 last_verified: 2026-11-30@bb30b16

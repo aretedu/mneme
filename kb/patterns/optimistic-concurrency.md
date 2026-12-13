@@ -4,8 +4,8 @@ type: pattern
 title: Optimistic concurrency for whole-document edits
 summary: Edits of whole documents carry a version: deck document ETag/If-Match (412), poems version (409), poetry answers name their stage (409); agents retry once.
 tags: [pattern, concurrency, http]
-related: [cards-transfer, poetry-service, assistant-service]
-sources: [cards/internal/transfer/usecase/document.go, web/src/lib/api.ts, poetry/README.md, assistant/README.md]
+related: [cards-transfer, poetry-service, assistant-group]
+sources: [internal/cards/transfer/usecase/document.go, web/src/lib/api.ts, attic/poetry/README.md, internal/assistant/README.md]
 status: active
 confidence: verified
 last_verified: 2026-11-30@bb30b16
@@ -25,4 +25,4 @@ A client reads a whole object, edits it and writes it back (deck JSON editor, MC
 Prevents silently overwriting edits made in another tab, by an agent, or by a double submit.
 
 ## Check
-`cards/internal/transfer/usecase/document_test.go`; poetry learning tests for 409.
+`internal/cards/transfer/usecase/document_test.go`; poetry learning tests for 409.

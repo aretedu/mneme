@@ -5,7 +5,7 @@ title: Modules never import each other
 summary: Inside a service, modules talk only through consumer-side ports and delete hooks wired in internal/app; shared code is limited to pure packages like content and verse.
 tags: [decision, architecture, modules]
 related: [invariants, ports-and-hooks, hexagonal-module-layout]
-sources: [cards/internal/app/bridge.go, cards/internal/app/app.go, poetry/internal/app/app.go]
+sources: [internal/cards/bridge.go, internal/cards/cards.go, attic/poetry/internal/app/app.go]
 status: active
 confidence: verified
 last_verified: 2026-11-30@bb30b16

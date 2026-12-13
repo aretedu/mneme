@@ -7,4 +7,4 @@
 | users `agents` | clients, requests, codes, tokens, verification, consent decisions | know about decks |
 | assistant `tools` | MCP protocol, tools, read/write servers, read-modify-write with retries | write to cards without the version or the lock check |
 | assistant `skill` | public guide, schema, examples, zip | — |
-| cards | `AgentService`, lock enforcement, all validation | trust the agent's document |
+| cards | the agent deck port (in `internal/mneme`), lock enforcement, all validation | trust the agent's document |

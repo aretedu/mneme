@@ -2,13 +2,13 @@
 id: cards-registry
 type: module
 title: cards registry
-summary: Public and link-shared decks, previews, copies with origin credit; also lists plugins; author names from users over gRPC.
+summary: Public and link-shared decks, previews, copies with origin credit; also lists plugins; author names from the users group through internal/mneme.
 tags: [module, cards, registry, sharing]
-related: [adr-0018-deck-visibility-and-copies, cards-app, drive-service]
-sources: [cards/internal/registry, cards/internal/app/registry_bridge.go, cards/internal/decks/domain/visibility.go, web/src/components/RegistryPage.tsx]
+related: [adr-0018-deck-visibility-and-copies, cards-group, drive-group]
+sources: [internal/cards/registry, internal/cards/registry_bridge.go, internal/cards/decks/domain/visibility.go, web/src/components/RegistryPage.tsx]
 status: active
 confidence: verified
-last_verified: 2026-11-30@bb30b16
+last_verified: 2026-12-13@fb32ebb
 ---
 # cards registry
 

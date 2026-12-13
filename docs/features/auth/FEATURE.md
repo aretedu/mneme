@@ -1,15 +1,15 @@
 # Auth
 
-People sign in to mneme with their Google account. The users service keeps the
+People sign in to mneme with their Google account. The users group keeps the
 account (display name, avatar, linked identities) and a server-side session;
 the gateway checks the session on every API call and passes the user id to the
-other services. Deleting the account deletes the user's data in every service.
+other groups. Deleting the account deletes the user's data in every group.
 
 ## Scope
 
 - Google sign-in (OpenID Connect, authorization code with PKCE), sessions,
   sign-out, `/auth/status` for the web app
-- accounts: profile, rename, delete with cascading deletion across services
+- accounts: profile, rename, delete with cascading deletion across groups
 - the gateway check (`forward_auth` to `/auth/session`) used by every `/api/*`
   route
 

@@ -55,15 +55,13 @@ Size limits: module and architecture ≤120 lines, pattern ≤80, gotcha ≤30.
 From the `kb` skill: `kb-lint.sh` (format, limits, ids, sources, links) and `kb-index.sh`
 (regenerates INDEX.md). Run both after every change.
 
-## This kb (mneme polyrepo)
+## This kb (mneme)
 
-- The kb is its own repo at `~/dev/prj/mneme/kb`; the workspace `~/dev/prj/mneme` is not a repo.
-- Paths in `sources` are relative to the workspace root (`cards/internal/...`), like in `docs`.
-- `last_verified` carries the short HEAD sha of the repo that holds the entry's main source
-  (for example `cards` HEAD for a cards module card).
-- Run the tooling with the workspace as root:
-  `KB_ROOT=~/dev/prj/mneme KB_DIR=kb ~/.claude/skills/kb/scripts/kb-lint.sh` and the same for `kb-index.sh`
-  (or `task lint` / `task index` here).
-- Split of work with `docs`: `docs/features/<feature>/` explains a feature end to end; repo READMEs
-  hold API tables and config. The kb holds decisions, invariants, cross-repo patterns and gotchas,
-  and points at the READMEs and docs instead of repeating them.
+- The kb is the folder `kb/` of the one mneme repo at `~/dev/prj/mneme` (since 2026-12-13).
+- Paths in `sources` are relative to the repo root (`internal/cards/...`), like in `docs`.
+- `last_verified` carries the short sha of the repo HEAD the entry was checked against.
+- Run the tooling from `kb/`: `task check` (lint + index), or
+  `KB_ROOT=~/dev/prj/mneme KB_DIR=kb ~/.claude/skills/kb/scripts/kb-lint.sh` and the same for `kb-index.sh`.
+- Split of work with `docs`: `docs/features/<feature>/` explains a feature end to end; group READMEs
+  (`internal/<group>/README.md`) hold API tables and config. The kb holds decisions, invariants,
+  patterns and gotchas, and points at the READMEs and docs instead of repeating them.

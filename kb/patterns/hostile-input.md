@@ -5,7 +5,7 @@ title: Treat user and agent input as hostile
 summary: Check size and count limits before parsing, reject unknown JSON fields, fetch links only via kit/fetch, re-encode images via kit/images, report problems per item.
 tags: [pattern, security, input]
 related: [kit-library, cards-transfer, adr-0010-json-only-deck-format]
-sources: [kit/fetch/fetch.go, kit/images, cards/internal/transfer/format/format.go, cards/README.md]
+sources: [kit/fetch/fetch.go, kit/images, internal/cards/transfer/format/format.go, internal/cards/README.md]
 status: active
 confidence: verified
 last_verified: 2026-11-30@bb30b16
@@ -28,4 +28,4 @@ Any endpoint taking documents, files or links: import, deck document, MCP tools,
 The owner set this as a hard requirement on 2026-11-11 (RCE, zip bombs, zip slip, formula injection, YAML alias bombs, SSRF).
 
 ## Check
-Tests next to the parsers: `cards/internal/transfer/format/*_test.go`, `kit/fetch/fetch_test.go`, `kit/images/*_test.go`.
+Tests next to the parsers: `internal/cards/transfer/format/*_test.go`, `kit/fetch/fetch_test.go`, `kit/images/*_test.go`.

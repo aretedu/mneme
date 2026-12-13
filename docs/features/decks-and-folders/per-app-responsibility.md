@@ -6,4 +6,4 @@
 | gateway | routes `/api/decks*`, `/api/folders*` to cards behind the session | — |
 | cards `decks` | decks, folders, placement rules, AI lock, delete hooks | know about cards or reviews directly |
 | cards `cards`, `review` | delete a deck's cards and progress through hooks | — |
-| cards app (`AgentService`) | refuses agent writes when `ai_locked` | let agents change `ai_locked` |
+| cards group (agent deck port) | refuses agent writes when `ai_locked` | let agents change `ai_locked` |

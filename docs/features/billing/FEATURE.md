@@ -2,7 +2,7 @@
 
 Paid plans for more library space and more AI requests a day. Users pick Plus or Pro, monthly or
 yearly, pay on a checkout page and get the new limits at once. Renewals, failed payments,
-upgrades, downgrades and cancellation are handled by the billing service. Payments are simulated
+upgrades, downgrades and cancellation are handled by the billing group. Payments are simulated
 by a fake provider until a real one is chosen.
 
 ## Scope

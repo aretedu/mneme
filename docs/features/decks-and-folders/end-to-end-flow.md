@@ -19,7 +19,7 @@ Importing a JSON file creates the deck directly in the folder instead
 ## Move a folder
 
 1. `MoveDialog` shows `folderTree` without the folder and its descendants.
-2. `PUT /api/folders/{id} {name, parentId}` → decks service
+2. `PUT /api/folders/{id} {name, parentId}` → decks usecase
    `UpdateFolder` → `domain.CheckPlacement` rejects cycles and depth > 6.
 
 ## Delete a deck

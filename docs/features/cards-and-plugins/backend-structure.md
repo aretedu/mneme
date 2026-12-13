@@ -1,11 +1,11 @@
 # Backend structure
 
-- `cards/internal/content`: `Document{Blocks}`, `BlockNode`, `Node`,
+- `internal/cards/content`: `Document{Blocks}`, `BlockNode`, `Node`,
   `Normalize(doc, plugins, limits)`; unknown JSON fields are rejected.
-- `cards/internal/plugins`: `Registry` with `Check(plugin, version, placement,
+- `internal/cards/plugins`: `Registry` with `Check(plugin, version, placement,
   params)` and `Plain`; built-ins in `builtin`; installs in
   `user_plugins`.
-- `cards/internal/cards`: `Service` with `Create`, `Update`, `Delete`,
+- `internal/cards/cards`: `Service` with `Create`, `Update`, `Delete`,
   `SetImage`, `RemoveImage`, `OpenImage`, `CreateMany` (import), `ApplyDeck`
   (document editor, including photos), `CopyDeck` (registry); delete hooks to
   review.

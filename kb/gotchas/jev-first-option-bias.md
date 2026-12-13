@@ -5,7 +5,7 @@ title: Jev leans to the first choice option
 summary: A Jev choice question favours the option listed first; ask the route twice in reversed order and average, and keep both questions when trimming tokens.
 tags: [gotcha, ai, jev]
 related: [adr-0020-assistant-chat-triage, ai-library]
-sources: [assistant/internal/concierge/adapter/out/classifier/classifier.go::Questions, assistant/internal/concierge/adapter/out/classifier/classifier.go::FromVerdict, https://docs.typesafe.ai]
+sources: [internal/assistant/concierge/adapter/out/classifier/classifier.go::Questions, internal/assistant/concierge/adapter/out/classifier/classifier.go::FromVerdict, https://docs.typesafe.ai]
 status: active
 confidence: inferred
 last_verified: 2026-12-01@cdea5ca

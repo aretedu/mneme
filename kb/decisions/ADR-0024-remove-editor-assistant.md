@@ -4,8 +4,8 @@ type: adr
 title: The JSON editor has no AI assistant; deck work with AI goes through the chat
 summary: The in-editor assistant (ADR-0013) is removed: the chat already creates and changes decks without JSON, so the editor stays a manual tool.
 tags: [decision, ai, assistant, editor]
-related: [adr-0013-editor-assistant-proposes-only, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, assistant-service]
-sources: [assistant/internal/app/app.go, assistant/README.md, web/src/components/DocumentEditor.tsx, web/src/components/ImportDialog.tsx]
+related: [adr-0013-editor-assistant-proposes-only, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, assistant-group]
+sources: [internal/assistant/assistant.go, internal/assistant/README.md, web/src/components/DocumentEditor.tsx, web/src/components/ImportDialog.tsx]
 status: active
 confidence: verified
 last_verified: 2026-12-07@9da93d9

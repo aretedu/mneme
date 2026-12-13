@@ -5,7 +5,7 @@ title: Poetry scope cuts
 summary: Poetry has no public registry, no microphone check and no intonation sheets; learning trusts self-grading; drawings anchor to lines, not words.
 tags: [decision, poetry, product]
 related: [poetry-service, stress-dictionary-license]
-sources: [poetry/README.md, poetry/internal/verse]
+sources: [attic/poetry/README.md, attic/poetry/internal/verse]
 status: active
 confidence: verified
 last_verified: 2026-11-30@6ed5349

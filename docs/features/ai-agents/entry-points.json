@@ -1,19 +1,19 @@
 {
   "feature": "ai-agents",
   "entries": [
-    { "repo": "users", "path": "users/internal/agents/module.go", "symbol": "New", "kind": "module", "description": "agent access module: OAuth server, tokens, gateway check" },
-    { "repo": "users", "path": "users/internal/agents/adapter/in/rest/oauth.go", "symbol": "Routes", "kind": "http", "description": "metadata, register, authorize, token, revoke, /auth/agent" },
-    { "repo": "users", "path": "users/internal/agents/adapter/in/rest/handler.go", "symbol": "Routes", "kind": "http", "description": "consent API and personal tokens API" },
-    { "repo": "users", "path": "users/internal/agents/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "OAuth flows, PKCE, rotation, verification" },
-    { "repo": "users", "path": "users/internal/agents/domain/domain.go", "symbol": "ValidateRedirectURI", "kind": "usecase", "description": "scopes, redirect URI rules, PKCE" },
-    { "repo": "assistant", "path": "assistant/internal/tools/server.go", "symbol": "New", "kind": "module", "description": "MCP server and tools" },
-    { "repo": "assistant", "path": "assistant/internal/tools/cards/client.go", "symbol": "Client", "kind": "adapter", "description": "AgentService client and error mapping" },
-    { "repo": "assistant", "path": "assistant/internal/skill/skill.go", "symbol": "New", "kind": "module", "description": "SKILL.md, schema, examples, zip" },
-    { "repo": "assistant", "path": "assistant/internal/skill/files/SKILL.md", "symbol": "", "kind": "config", "description": "the deck format guide for AI" },
-    { "repo": "cards", "path": "cards/internal/app/agent.go", "symbol": "agentServer", "kind": "grpc", "description": "AgentService with AI lock checks" },
-    { "repo": "contracts", "path": "contracts/proto/mneme/cards/v1/agent.proto", "symbol": "AgentService", "kind": "grpc", "description": "agent API contract" },
-    { "repo": "infra", "path": "infra/gateway/Caddyfile", "symbol": "agent", "kind": "config", "description": "/mcp forward_auth and OAuth routes" },
-    { "repo": "web", "path": "web/src/components/AgentsPage.tsx", "symbol": "AgentsPage", "kind": "page", "description": "MCP address, instructions, skill download, tokens" },
-    { "repo": "web", "path": "web/src/components/ConnectPage.tsx", "symbol": "ConnectPage", "kind": "page", "description": "OAuth consent" }
+    { "area": "users", "path": "internal/users/agents/module.go", "symbol": "New", "kind": "module", "description": "agent access module: OAuth server, tokens, gateway check" },
+    { "area": "users", "path": "internal/users/agents/adapter/in/rest/oauth.go", "symbol": "Routes", "kind": "http", "description": "metadata, register, authorize, token, revoke, /auth/agent" },
+    { "area": "users", "path": "internal/users/agents/adapter/in/rest/handler.go", "symbol": "Routes", "kind": "http", "description": "consent API and personal tokens API" },
+    { "area": "users", "path": "internal/users/agents/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "OAuth flows, PKCE, rotation, verification" },
+    { "area": "users", "path": "internal/users/agents/domain/domain.go", "symbol": "ValidateRedirectURI", "kind": "usecase", "description": "scopes, redirect URI rules, PKCE" },
+    { "area": "assistant", "path": "internal/assistant/tools/server.go", "symbol": "New", "kind": "module", "description": "MCP server and tools" },
+    { "area": "assistant", "path": "internal/assistant/actor.go", "symbol": "actingAsAssistant", "kind": "adapter", "description": "marks every deck call as made by the assistant actor" },
+    { "area": "assistant", "path": "internal/assistant/skill/skill.go", "symbol": "New", "kind": "module", "description": "SKILL.md, schema, examples, zip" },
+    { "area": "assistant", "path": "internal/assistant/skill/files/SKILL.md", "symbol": "", "kind": "config", "description": "the deck format guide for AI" },
+    { "area": "mneme", "path": "internal/mneme/agent.go", "symbol": "agentDecks", "kind": "adapter", "description": "deck operations with AI lock checks" },
+    { "area": "mneme", "path": "internal/mneme/agent.go", "symbol": "agentDecks", "kind": "adapter", "description": "deck operations for MCP and chat over the cards group, AI lock enforced" },
+    { "area": "infra", "path": "infra/gateway/Caddyfile", "symbol": "agent", "kind": "config", "description": "/mcp forward_auth and OAuth routes" },
+    { "area": "web", "path": "web/src/components/AgentsPage.tsx", "symbol": "AgentsPage", "kind": "page", "description": "MCP address, instructions, skill download, tokens" },
+    { "area": "web", "path": "web/src/components/ConnectPage.tsx", "symbol": "ConnectPage", "kind": "page", "description": "OAuth consent" }
   ]
 }

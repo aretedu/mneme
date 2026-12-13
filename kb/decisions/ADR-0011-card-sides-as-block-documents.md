@@ -5,7 +5,7 @@ title: Card sides are block documents with plugins
 summary: Each card side is a document of paragraphs and plugin nodes validated server-side against plugin manifests; rendering is a pure client function of params.
 tags: [decision, cards, plugins, content]
 related: [cards-content-and-plugins, cards-transfer]
-sources: [cards/internal/content/content.go, cards/internal/plugins, web/src/components/DocView.tsx]
+sources: [internal/cards/content/content.go, internal/cards/plugins, web/src/components/DocView.tsx]
 status: active
 confidence: verified
 last_verified: 2026-11-30@bb30b16

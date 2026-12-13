@@ -1,6 +1,6 @@
 # Backend structure
 
-Module `cards/internal/decks` (hexagonal: `domain`, `usecase`, `adapter/in/rest`,
+Module `internal/cards/decks` (hexagonal: `domain`, `usecase`, `adapter/in/rest`,
 `adapter/out/postgres`, `config`).
 
 | endpoint | what |
@@ -14,4 +14,4 @@ Module `cards/internal/decks` (hexagonal: `domain`, `usecase`, `adapter/in/rest`
 
 Validation errors are 422, missing or foreign ids 404. `Module.OnDelete`
 lets the app wire cards deletion; `Module.List`, `Folders`, `Move`, `Get`
-are used by the agent gRPC server and by transfer.
+are used by the agent deck port in `internal/mneme` and by transfer.

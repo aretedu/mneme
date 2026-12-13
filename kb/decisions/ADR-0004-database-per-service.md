@@ -4,12 +4,12 @@ type: adr
 title: Database per service, migrations per module
 summary: Each service has its own Postgres database and role; each module owns its tables and its own migrations table, with no foreign keys across modules.
 tags: [decision, postgres, data]
-related: [system-overview, invariants, adr-0005-modules-never-import-each-other]
-sources: [infra/postgres/init/01-services.sql, infra/compose.yaml, cards/README.md]
-status: active
+related: [system-overview, invariants, adr-0005-modules-never-import-each-other, adr-0032-one-database-schema-per-group]
+sources: [kb/decisions/ADR-0032-one-database-schema-per-group.md, fb32ebb]
+status: superseded
 confidence: verified
-last_verified: 2026-11-30@967e78e
-decision: accepted
+last_verified: 2026-12-13@fb32ebb
+decision: superseded
 ---
 # ADR-0004: Database per service, migrations per module
 

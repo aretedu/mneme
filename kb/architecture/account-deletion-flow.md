@@ -1,43 +1,45 @@
 ---
 id: account-deletion-flow
 type: architecture
-title: Account deletion across services
-summary: DELETE /api/users/me runs delete hooks in order billing, cards, assistant, drive, sessions, agent tokens, then the user row; hooks are idempotent, a failure leaves the account for retry.
-tags: [architecture, users, deletion, grpc]
-related: [adr-0028-audit-events-in-kit, adr-0027-admin-console-and-role, adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, invariants, users-service, new-service-checklist]
-sources: [users/internal/app/app.go, users/README.md, docs/features/auth/known-gotchas.md, cards/internal/app/userdata.go, assistant/internal/app/userdata.go]
+title: Account deletion across groups
+summary: DELETE /api/users/me runs in-process hooks: billing, cards, assistant, drive, sessions, agent tokens, users audit, then the user row; idempotent, a failure leaves the account for retry.
+tags: [architecture, users, deletion]
+related: [adr-0031-modular-monolith, adr-0028-audit-events-in-kit, adr-0027-admin-console-and-role, adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, invariants, users-group, new-group-checklist]
+sources: [internal/users/users.go::New, internal/mneme/bridges.go::userData, internal/billing/billing.go, internal/cards/cards.go, internal/assistant/assistant.go, internal/drive/drive.go, docs/features/auth/known-gotchas.md]
 status: active
 confidence: verified
-last_verified: 2026-12-12@1a50f48
+last_verified: 2026-12-13@fb32ebb
 ---
-# Account deletion across services
+# Account deletion across groups
 
-Entry: `DELETE /api/users/me` in users → accounts usecase runs `OnDelete` hooks registered in
-`users/internal/app/app.go` (lines with `accountsModule.OnDelete`), then deletes the user row.
+Entry: `DELETE /api/users/me` → accounts usecase runs the `OnDelete` hooks registered in
+`internal/users/users.go::New`, then deletes the user row. All hooks run in the same process
+([ADR-0031](../decisions/ADR-0031-modular-monolith.md)).
 
 Order (as registered):
 
-0. billing `mneme.billing.v1.UserDataService/DeleteUserData` — subscription, saved method,
-   checkouts, payments (since 2026-12-02); first, so no renewal is charged later.
-1. cards `mneme.cards.v1.UserDataService/DeleteUserData` — decks with the usual cascade.
-2. assistant `mneme.assistant.v1.UserDataService/DeleteUserData` — chat conversations, messages,
-   classifications, reports, pending actions (since 2026-12-01).
-3. drive `mneme.drive.v1.UserDataService/DeleteUserData` — files and objects. Runs after the
-   services that reference files, so they never point at a deleted file.
-4. identity `Forget` — sessions.
-5. agents `Forget` — OAuth clients' tokens, pending codes, personal tokens.
-6. the user row. The audio and poetry hooks were removed on 2026-12-12 ([ADR-0025](../decisions/ADR-0025-shelve-audio-service.md), [ADR-0026](../decisions/ADR-0026-shelve-poetry-and-clean-audio-traces.md)).
+1. `others.DeleteUserData`, which is `internal/mneme/bridges.go::userData`, calling each group's
+   `DeleteUserData` in turn:
+   1. billing — subscription, saved method, checkouts, payments, its `audit_events`; first, so no
+      renewal is charged later.
+   2. cards — decks with the usual cascade, its `audit_events`.
+   3. assistant — conversations, messages, classifications, reports, pending actions, `ai_calls`,
+      `ai_usage`, its `audit_events`.
+   4. drive — files and objects, its `audit_events`. Runs after the groups that reference files, so
+      they never point at a deleted file.
+2. identity `Forget` — sessions.
+3. agents `Forget` — OAuth clients' tokens, pending codes, personal tokens.
+4. users `audit_events`.
+5. the user row. Audio and poetry hooks were removed on 2026-12-12 ([ADR-0025](../decisions/ADR-0025-shelve-audio-service.md), [ADR-0026](../decisions/ADR-0026-shelve-poetry-and-clean-audio-traces.md)).
 
-Each service hook also erases that service's `audit_events` rows; the assistant hook deletes
-`ai_calls` and `ai_usage` too. An admin can start the same flow with the `delete_account` action
-(confirm = user id); the admin journal keeps the action with the target's name. Verified on
-2026-12-13 with a test account: zero audit rows left in all five databases.
+Until 2026-12-13 the billing and drive gRPC hooks did not erase their audit events; the group
+`DeleteUserData` methods do. An admin can start the same flow with the `delete_account` action
+(confirm = user id); the admin journal keeps the action with the target's name.
 
 Properties:
-
 - Hooks run one by one; a failing hook aborts with the account still present while earlier hooks
   have already deleted their data. Every hook is idempotent, so the user just retries.
-- Each gRPC call has its own timeout (`MNEME_<SERVICE>_TIMEOUT`, default 10s).
-- A new service that stores user data must add a `UserDataService` in contracts, implement it, and
-  register a hook here before the drive hook. See [new-service-checklist](../patterns/new-service-checklist.md).
+- There are no per-call timeouts any more; the request context bounds the whole chain.
+- A new group that stores user data adds `DeleteUserData` and joins `userData` before drive. See
+  [new-group-checklist](../patterns/new-group-checklist.md).
 - The web app removed the delete-account button on 2026-11-29; the endpoint stays.

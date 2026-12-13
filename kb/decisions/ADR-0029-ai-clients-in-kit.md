@@ -5,7 +5,7 @@ title: AI model clients live in kit/ai
 summary: The Jev, Claude and Gemini clients and their fakes moved from the separate ai repo into kit/ai; a one-consumer library repo cost more than it gave, and kit is reusable outside mneme anyway.
 tags: [decision, ai, kit, polyrepo]
 related: [adr-0020-assistant-chat-triage, adr-0001-polyrepo-with-go-work, ai-library, kit-library]
-sources: [kit/ai/ai.go, kit/go.mod, assistant/go.mod, assistant/Dockerfile, go.work]
+sources: [kit/ai/ai.go, kit/ai, go.mod, Dockerfile]
 status: active
 confidence: verified
 last_verified: 2026-12-13@0000000

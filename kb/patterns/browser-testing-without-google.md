@@ -8,7 +8,7 @@ related: [adr-0002-gateway-forward-auth, test-proxy-hides-gateway-routes, web-ap
 sources: [infra/gateway/Caddyfile, docs/features/auth/known-gotchas.md]
 status: active
 confidence: inferred
-last_verified: 2026-11-30@967e78e
+last_verified: 2026-12-13@fb32ebb
 ---
 # Browser testing without real Google
 
@@ -21,7 +21,7 @@ The owner's `infra/.env` points at real Google, so the mock sign-in is not avail
    `request_header X-User-Role admin`, and the same body for `(admin_only)`); stub `/auth/status` to answer
    `{"authenticated":true,"userId":"<test uuid>"}`.
 3. Run Caddy on `:8088` in network `mneme_default` with `web/dist` mounted.
-4. Insert the test user row into the users database (`task psql:users`).
+4. Insert the test user row into `users.users` (`task infra:psql:mneme`).
 5. Afterwards call `DELETE /api/users/me` through the temp gateway (removes all the user's data) and remove the container.
 
 ## Why

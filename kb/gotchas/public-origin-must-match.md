@@ -4,8 +4,8 @@ type: gotcha
 title: Public origin must match the browser address
 summary: MNEME_PUBLIC_ORIGIN is the OAuth redirect base, the only origin allowed to write, the OAuth issuer and the MCP URL in SKILL.md; a mismatch breaks sign-in, writes or agents.
 tags: [gotcha, auth, config]
-related: [users-service, assistant-service, web-app]
-sources: [infra/compose.yaml, users/README.md, docs/features/auth/known-gotchas.md, docs/features/ai-agents/known-gotchas.md]
+related: [users-group, assistant-group, web-app]
+sources: [infra/compose.yaml, internal/users/README.md, docs/features/auth/known-gotchas.md, docs/features/ai-agents/known-gotchas.md]
 status: active
 confidence: verified
 last_verified: 2026-11-30@967e78e

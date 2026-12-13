@@ -9,7 +9,7 @@ renders it. A card may carry one photo.
 ## Scope
 
 - cards CRUD inside a deck, the card modal editor, the cards list
-- the block document model (`cards/internal/content`)
+- the block document model (`internal/cards/content`)
 - plugins: built-in `math`, `code`, `cloze`, install state per user
 - card photos (stored in the library)
 

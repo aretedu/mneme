@@ -5,7 +5,7 @@ title: cards transfer (import, export, deck document)
 summary: JSON-only import/export and the editable deck document with plan/apply under If-Match; hostile-input limits; links downloaded through kit/fetch into the library.
 tags: [module, cards, transfer, json]
 related: [adr-0010-json-only-deck-format, hostile-input, deck-format-four-places, optimistic-concurrency]
-sources: [cards/internal/transfer/format/format.go, cards/internal/transfer/format/edit.go, cards/internal/transfer/usecase/document.go, cards/internal/transfer/usecase/service.go, web/src/components/DocumentEditor.tsx]
+sources: [internal/cards/transfer/format/format.go, internal/cards/transfer/format/edit.go, internal/cards/transfer/usecase/document.go, internal/cards/transfer/usecase/service.go, web/src/components/DocumentEditor.tsx]
 status: active
 confidence: verified
 last_verified: 2026-11-30@bb30b16
@@ -13,7 +13,7 @@ last_verified: 2026-11-30@bb30b16
 # cards transfer (import, export, deck document)
 
 Responsibility: moving decks in and out as the `mneme-deck` JSON document and editing a whole deck
-as JSON. Format and limits: `cards/README.md` ("deck document", "import and export"),
+as JSON. Format and limits: `internal/cards/README.md` ("deck document", "import and export"),
 `docs/features/deck-document`.
 
 ## Invariants

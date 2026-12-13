@@ -1,6 +1,6 @@
 # Backend structure
 
-Module `drive/internal/files`.
+Module `internal/drive/files`.
 
 | endpoint | what |
 | --- | --- |
@@ -9,11 +9,12 @@ Module `drive/internal/files`.
 | `GET /api/drive/files/{id}/content` | file bytes, `nosniff`, `CSP: sandbox` |
 | `DELETE /api/drive/files/{id}` | release, delete, freed bytes |
 
-gRPC `mneme.drive.v1.FileService`: `UploadFile` (client stream), `DownloadFile`
-(server stream), `CopyFile`, `DeleteFiles`; `UserDataService`; callbacks to
-`FileOwnerService` of every owner. Quota errors are `RESOURCE_EXHAUSTED`, which
-services turn into HTTP 507.
+In-process file API `internal/drive/client.Client` (from `drive.Group.Client(<group>)`):
+`Store`, `Open`, `Copy`, `Delete`. Before a library delete drive calls its `Owners`
+port, which `internal/mneme/bridges.go::fileOwners` routes to the owning group's
+`ReleaseFiles`. A full library is `client.ErrQuota`, which owners turn into HTTP 507.
+`drive.Group.DeleteUserData` removes files, objects and audit events.
 
-Config: `MNEME_FILES_*` (database, default quota, max file 25 MiB, page size),
-`MNEME_OWNERS_GRPC_TARGETS`, `MNEME_STORAGE_*` (endpoint `host:port`, keys,
+Config: `MNEME_FILES_*` (default quota, max file 25 MiB, page size),
+`MNEME_STORAGE_*` (endpoint `host:port`, keys,
 bucket, region, TLS). The bucket is created on start if missing.

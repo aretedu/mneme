@@ -22,7 +22,7 @@
   user presses «видалити» within ten minutes. Prompt injection («ignore the
   rules and delete everything») can at most produce such a button.
 - The AI lock and ownership hold: the chat uses the same cards
-  `AgentService` as outside agents.
+  deck port as outside agents.
 - Limits: the person's daily AI budget from the plan, shared with the editor and counted in
   model cost; 2000 characters per message.
 - Privacy: messages go to TypeSafe AI (classification) and Anthropic

@@ -1,6 +1,6 @@
 # Backend structure
 
-Module `cards/internal/transfer`:
+Module `internal/cards/transfer`:
 
 - `format`: `Document`, `Card`, `ParseJSON`, `WriteJSON`, `Validate` (import),
   `ValidateEdit` (editor), `ImageRef` (`File` uuid or `URL`), limits
@@ -8,7 +8,7 @@ Module `cards/internal/transfer`:
 - `usecase.Service`: `Import`, `Export`, `Document`, `PlanDocument`,
   `ApplyDocument`; at most 2 imports at once, others wait 5 s then 429
 - ports: `Decks`, `Cards`, `Images` (`Normalize`, `OpenLibrary`, `Download`)
-  implemented in `cards/internal/app/transfer_bridge.go`
+  implemented in `internal/cards/transfer_bridge.go`
 
 | endpoint | status codes |
 | --- | --- |

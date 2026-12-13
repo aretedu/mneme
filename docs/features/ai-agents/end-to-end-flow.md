@@ -24,8 +24,8 @@
    `X-User-ID`, `X-Agent-Scope`, `X-Agent-Token`.
 2. assistant `tools` picks the read or write MCP server by scope; read-only
    connections do not even see write tools.
-3. A tool calls cards `AgentService` over gRPC. Writes first check the deck's
-   `ai_locked` (`FAILED_PRECONDITION` when locked), then go through transfer
+3. A tool calls `deckops.Cards` (`internal/mneme/agent.go::agentDecks` over the cards group).
+   Writes first check the deck's `ai_locked` (a `Locked` refusal), then go through transfer
    (import, plan, apply) or decks (delete).
 4. Tool errors the agent can fix (not found, locked, format problems, stale
    version) come back as tool errors with the reason.

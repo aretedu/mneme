@@ -87,6 +87,6 @@
 
 ## Account deletion
 
-mneme-users calls `mneme.assistant.v1.UserDataService/DeleteUserData` after
+The users deletion hook calls `assistant.Group.DeleteUserData` after
 cards and before drive; it removes reports, classifications, conversations
 with their messages and pending actions.

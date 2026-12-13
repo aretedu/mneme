@@ -1,15 +1,17 @@
 # Backend structure
 
-admin service (hexagonal layout):
+admin group (hexagonal layout):
 
-- `internal/console/usecase/service.go` — sections; `gather` runs upstream calls in parallel with
-  a timeout each and sorts errors into `unavailable` or a translated error.
-- `internal/console/usecase/events.go` — merges `ListEvents` of all services by `(at, id)` desc.
-- `internal/console/usecase/actions.go` — action table, reason and confirm rules, journal begin and finish.
-- `internal/console/adapter/in/rest` — routes behind `auth.RequireAdmin`, protojson parts.
-- `internal/journal` — sqlc queries for `admin_actions` and `admin_views`, view cleanup worker.
-- `internal/app` — dials the five services, mounts the console, no gRPC server.
+- `internal/admin/console/usecase/ports.go` — `Sources`: `Users`, `Cards`, `Drive`, `Billing`, `Assistant`
+  and `Events` per group; Go types in `types.go` keep the JSON the web expects.
+- `internal/admin/console/usecase/service.go` — sections; `gather` runs calls in parallel and sorts
+  errors into `unavailable` or a translated error (not found, invalid, conflict).
+- `internal/admin/console/usecase/events.go` — merges the events of all groups by `(at, id)` desc.
+- `internal/admin/console/usecase/actions.go` — action table, reason and confirm rules, journal begin and finish.
+- `internal/admin/console/adapter/in/rest` — routes behind `auth.RequireAdmin`, JSON parts.
+- `internal/admin/journal` — sqlc queries for `admin_actions` and `admin_views`, view cleanup worker.
+- `internal/admin/admin.go` — builds the console and journal from `Sources` given by `internal/mneme`.
 
-Each service has `internal/app/admin.go` with its `AdminService` and registers
-`auditgrpc.Register` with its audit store. The audit store and janitor come from `kit/audit`;
-the actor interceptor is `audit.UnaryActor`.
+`internal/mneme/admin*.go` implement the ports over each group's services and audit store.
+The audit store and janitor come from `kit/audit`; every call runs with `audit.AsAdmin`, so the
+groups' events name the admin.

@@ -1,4 +1,4 @@
 # Data model
 
-Tables (database, columns, constraints, indexes), JSON documents and the
+Tables (schema, columns, constraints, indexes), JSON documents and the
 invariants code relies on.

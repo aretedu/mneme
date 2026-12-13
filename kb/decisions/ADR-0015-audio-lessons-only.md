@@ -5,7 +5,7 @@ title: Audio is lessons only
 summary: No per-card speech: the speak button, clips, bundles and the voice plugin were removed on 2026-11-29; audio renders lessons and voice previews only. Never reintroduce them.
 tags: [decision, audio, product]
 related: [audio-service, adr-0016-cpu-tts-piper-sherpa, stale-docs]
-sources: [3a798ee, a5ce62d, audio/README.md]
+sources: [3a798ee, a5ce62d, attic/audio/README.md]
 status: active
 confidence: verified
 last_verified: 2026-11-30@3a798ee

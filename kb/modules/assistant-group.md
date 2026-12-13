@@ -1,26 +1,28 @@
 ---
-id: assistant-service
+id: assistant-group
 type: module
-title: assistant service
-summary: MCP server for agents over cards AgentService, public SKILL.md and the assistant chat (Jev triage, Claude deck work, reports).
+title: assistant group
+summary: MCP server for agents over the cards deck port, public SKILL.md and the assistant chat (Jev triage, Claude deck work, reports).
 tags: [module, assistant, mcp, jev, claude]
 related: [adr-0027-admin-console-and-role, adr-0028-audit-events-in-kit, adr-0012-mcp-agents-and-ai-lock, adr-0024-remove-editor-assistant, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, ai-library, deck-format-four-places, account-deletion-flow]
-sources: [assistant/README.md, assistant/internal/tools, assistant/internal/skill/files/SKILL.md, assistant/internal/concierge, assistant/internal/deckops/deckops.go, assistant/internal/usage]
+sources: [internal/assistant/README.md, internal/assistant/tools, internal/assistant/skill/files/SKILL.md, internal/assistant/concierge, internal/assistant/deckops/deckops.go, internal/assistant/usage]
 status: active
 confidence: verified
-last_verified: 2026-12-06@02209ee
+last_verified: 2026-12-13@fb32ebb
 ---
-# assistant service
+# assistant group
 
-Responsibility: AI around decks. Modules `skill` (embedded static files), `tools` (MCP), `concierge` (assistant chat, database `assistant`), `usage` (daily AI budget in model cost,
+Responsibility: AI around decks. Modules `skill` (embedded static files), `tools` (MCP), `concierge` (assistant chat, schema `assistant`), `usage` (daily AI budget in model cost,
 table `ai_usage`, and every model call with its tokens, model and feature in `ai_calls`, kept `MNEME_USAGE_KEEP_CALLS`, 90 days); shared package `deckops` for deck
 operations used by `tools` and `concierge`. Model clients come from [ai-library](ai-library.md).
-Tools, routes, limits, config: `assistant/README.md`; docs `ai-agents`, `assistant-chat`. The editor assistant was removed on 2026-12-07
+Tools, routes, limits, config: `internal/assistant/README.md`; docs `ai-agents`, `assistant-chat`. The editor assistant was removed on 2026-12-07
 ([ADR-0024](../decisions/ADR-0024-remove-editor-assistant.md)).
 
 ## Invariants
 - Read-only connections get a server without write tools; scope comes from `X-Agent-Scope` set by the gateway.
-- All deck changes go through cards `AgentService`, which enforces the AI lock and document versions.
+- All deck changes go through `deckops.Cards`, implemented by `internal/mneme/agent.go::agentDecks`
+  over the cards group; it enforces the AI lock and document versions. `actor.go` marks every call
+  with the agent actor (`assistant` unless an MCP token is already the actor).
 - `update_cards`/`delete_cards` read, patch and apply with the version, retrying once on a concurrent change.
 - Errors the agent can fix (not found, locked, per-card format problems, stale version) are tool errors with a reason; others are logged and generic.
 - `SKILL.md`, `schema.json` and examples are embedded: they must change with the deck format or plugins.
@@ -31,11 +33,11 @@ Tools, routes, limits, config: `assistant/README.md`; docs `ai-agents`, `assista
 - Reports are visible to `X-User-Role: admin`; the env list of developer ids is gone (2026-12-13).
 - MCP tool calls are recorded as `mcp_tool_called` with the agent token id as actor
   (`X-Agent-Token` from the gateway; `tools/server_test.go::TestToolCallsAreAuditedAsTheToken`).
-- Chat data and AI usage rows are deleted by `mneme.assistant.v1.UserDataService/DeleteUserData` on account deletion.
+- Chat data, AI usage rows and the group's audit events are deleted by `assistant.Group.DeleteUserData` on account deletion.
 - Every Jev and Claude client is wrapped by the `usage` meter, and the chat calls
   `Begin` before work; a model client added without the meter is free for people
   ([ADR-0023](../decisions/ADR-0023-ai-budget-in-model-cost.md), `usage/usecase/service_test.go`).
-- `FailedPrecondition` from cards means the AI lock (`deckops/cards/client.go`).
+- A refusal with `Locked` means the AI lock, `Stale` a changed version (`internal/mneme/agent.go::agentError`).
 - Chat: Jev runs before Claude on every message ([ADR-0022](../decisions/ADR-0022-jev-first-gate.md));
   flagged injection never reaches Claude; a confident Jev intent narrows Claude's tools
   (`agent.ToolsFor`); a text «так» settles a deletion only above `CONFIRM_MIN`, with «approve»

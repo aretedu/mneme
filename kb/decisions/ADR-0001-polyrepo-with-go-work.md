@@ -4,12 +4,12 @@ type: adr
 title: Polyrepo with a local go.work
 summary: One git repo per service and library under ~/dev/prj/mneme; a go.work outside all repos resolves unpublished kit, contracts and drive locally.
 tags: [decision, polyrepo, build]
-related: [system-overview, go-mod-tidy-ignores-go-work, docker-parent-context]
-sources: [go.work, kit/README.md, cards/README.md, infra/README.md]
-status: active
+related: [system-overview, adr-0030-monorepo-with-preserved-history]
+sources: [kb/decisions/ADR-0030-monorepo-with-preserved-history.md, fb32ebb]
+status: superseded
 confidence: verified
-last_verified: 2026-11-30@967e78e
-decision: accepted
+last_verified: 2026-12-13@fb32ebb
+decision: superseded
 ---
 # ADR-0001: Polyrepo with a local go.work
 
@@ -28,8 +28,8 @@ Each part is its own repo (`kit`, `contracts`, `users`, `cards`, `drive`, `audio
 ## Consequences
 - A change across services is several commits in several repos; batches are approved together.
 - Until kit and contracts are tagged, images build with the parent folder as context
-  (`Dockerfile.dockerignore`), see [docker-parent-context](../gotchas/docker-parent-context.md).
-- `go get` / `go mod tidy` ignore go.work replaces, see [go-mod-tidy-ignores-go-work](../gotchas/go-mod-tidy-ignores-go-work.md).
+  (`Dockerfile.dockerignore`), a gotcha retired with [ADR-0030](ADR-0030-monorepo-with-preserved-history.md).
+- `go get` / `go mod tidy` ignore go.work replaces, a gotcha retired with [ADR-0030](ADR-0030-monorepo-with-preserved-history.md).
 
 ## Alternatives considered
 Monorepo: rejected in favour of separately versioned services and CI per repo.

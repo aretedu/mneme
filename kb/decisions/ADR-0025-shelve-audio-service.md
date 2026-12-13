@@ -5,7 +5,7 @@ title: The audio service is shelved and leaves the stack
 summary: On 2026-12-12 audio left infra and users: no compose service, migrations, gateway route, database, seed characters or delete hook. The audio repo stays untouched for a possible return.
 tags: [decision, audio, infra, users]
 related: [adr-0015-audio-lessons-only, adr-0016-cpu-tts-piper-sherpa, adr-0019-mixed-language-speech-and-chunk-cache, audio-service, infra-stack, account-deletion-flow]
-sources: [infra/compose.yaml, infra/gateway/Caddyfile, infra/postgres/provision.sql, infra/seed/seed.sh, users/internal/app/app.go, users/internal/app/config.go, drive/internal/files/adapter/out/owners/owners.go::Clients.Release]
+sources: [infra/compose.yaml, infra/gateway/Caddyfile, infra/postgres/provision.sql, infra/seed/seed.sh, internal/users/users.go, internal/mneme/config.go, internal/mneme/bridges.go::Clients.Release]
 status: active
 confidence: verified
 last_verified: 2026-12-12@e70723f

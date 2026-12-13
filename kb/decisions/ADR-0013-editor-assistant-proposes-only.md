@@ -4,7 +4,7 @@ type: adr
 title: Gemini editor assistant only proposes
 summary: The in-editor assistant sends the document to Gemini and returns a whole new document; the web shows a diff and the person applies it, so the AI lock does not apply to it.
 tags: [decision, ai, gemini]
-related: [assistant-service, adr-0012-mcp-agents-and-ai-lock, adr-0024-remove-editor-assistant]
+related: [assistant-group, adr-0012-mcp-agents-and-ai-lock, adr-0024-remove-editor-assistant]
 sources: [kb/decisions/ADR-0024-remove-editor-assistant.md]
 status: superseded
 confidence: verified

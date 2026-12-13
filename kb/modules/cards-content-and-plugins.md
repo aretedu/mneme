@@ -4,8 +4,8 @@ type: module
 title: cards content and plugins
 summary: Card sides as block documents (internal/content) validated against plugin manifests (internal/plugins); built-ins math, code, cloze; per-user installs; plain and spoken text hooks.
 tags: [module, cards, plugins, content]
-related: [adr-0011-card-sides-as-block-documents, cards-app, deck-format-four-places]
-sources: [cards/internal/content/content.go, cards/internal/plugins/registry.go, cards/internal/plugins/builtin/builtin.go, cards/internal/plugins/domain/schema.go, web/src/components/DocView.tsx, web/src/components/SideEditor.tsx]
+related: [adr-0011-card-sides-as-block-documents, cards-group, deck-format-four-places]
+sources: [internal/cards/content/content.go, internal/cards/plugins/registry.go, internal/cards/plugins/builtin/builtin.go, internal/cards/plugins/domain/schema.go, web/src/components/DocView.tsx, web/src/components/SideEditor.tsx]
 status: active
 confidence: verified
 last_verified: 2026-12-12@cd472dd

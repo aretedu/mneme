@@ -5,7 +5,7 @@ title: Self-hosted CPU speech with Piper via sherpa-onnx
 summary: Speech runs on CPU with open Piper voices through the sherpa-onnx C API; espeak-ng runs as a separate process to keep GPL out of the binary; NC-licensed voices are excluded.
 tags: [decision, audio, licensing]
 related: [audio-service, adr-0015-audio-lessons-only]
-sources: [audio/README.md, audio/internal/speech/catalog, audio/internal/speech/adapter/out/sherpa, audio/internal/speech/adapter/out/espeak]
+sources: [attic/audio/README.md, attic/audio/internal/speech/catalog, attic/audio/internal/speech/adapter/out/sherpa, attic/audio/internal/speech/adapter/out/espeak]
 status: active
 confidence: verified
 last_verified: 2026-11-30@3a798ee

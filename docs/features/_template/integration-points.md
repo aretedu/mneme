@@ -1,4 +1,4 @@
 # Integration points
 
-Every place this feature calls or is called by another feature or service,
-with the contract (endpoint, gRPC method, hook) and what breaks if it changes.
+Every place this feature calls or is called by another feature or group,
+with the contract (endpoint, port, hook) and what breaks if it changes.

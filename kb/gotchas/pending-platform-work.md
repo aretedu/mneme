@@ -2,20 +2,23 @@
 id: pending-platform-work
 type: gotcha
 title: Nothing is published or deployed yet
-summary: Repos are not pushed, kit and contracts are not tagged, CI callers are missing, no production; the owner marked publishing and prod prep as very important but deferred them.
+summary: The repo is not pushed, old GitHub repos must be deleted before the first push, CI never ran, no production; publishing and prod prep are very important but deferred by the owner.
 tags: [gotcha, platform, ci, production]
-related: [system-overview, infra-stack, stress-dictionary-license]
-sources: [infra/README.md, infra/.github/workflows, infra/github/rulesets]
+related: [system-overview, infra-stack, adr-0030-monorepo-with-preserved-history, stress-dictionary-license]
+sources: [infra/README.md, .github/workflows/ci.yml, infra/github/rulesets, infra/github/repos.json]
 status: active
 confidence: inferred
-last_verified: 2026-11-30@967e78e
+last_verified: 2026-12-13@fb32ebb
 ---
-**Symptom:** a plan assumes GitHub repos, tags, CI runs or a deployed environment.
+**Symptom:** a plan assumes a pushed repo, CI runs or a deployed environment.
 
-**Cause:** deferred by the owner on 2026-11-11 to focus on product features; still true on 2026-11-30.
+**Cause:** deferred by the owner on 2026-11-11 to focus on product features; still true on 2026-12-13.
 
-**Fix (when asked):** create `aretedu/mneme-*` repos, tag `ci-v1` and kit/contracts `v0.1.0`, set `GOPRIVATE`,
-drop parent-context builds, write `ci.yml` callers. Production prep: deploy target, secrets, Postgres
-backups, HTTPS, gRPC service auth, prod Google redirect URI and consent screen, stress dictionary license.
+**Fix (when asked):** first delete the old GitHub repos `aretedu/mneme` (it was cards),
+`mneme-users`, `mneme-drive`, `mneme-kit`, `mneme-contracts`, `mneme-web`, `mneme-infra` and any
+other `mneme-*` ([ADR-0030](../decisions/ADR-0030-monorepo-with-preserved-history.md)); then create
+`aretedu/mneme`, push `main`, run `task infra:github:rulesets`. Production prep: deploy target, secrets, Postgres backups,
+HTTPS, prod Google redirect URI and consent screen, stress dictionary license.
+The lint config is one root `.golangci.yaml` since 2026-12-13; the per-repo copies are gone.
 
 **Detect earlier:** raise it when a product batch is finished or the owner asks what is next.

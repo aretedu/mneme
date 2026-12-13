@@ -4,8 +4,8 @@ type: adr
 title: Admin console as its own service, admin role in users set only by CLI
 summary: A new admin service aggregates per-service AdminService gRPC APIs behind /api/admin/*; the admin role lives in users, is granted only by CLI and travels as X-User-Role from the gateway.
 tags: [decision, admin, users, security, gateway]
-related: [adr-0028-audit-events-in-kit, adr-0002-gateway-forward-auth, adr-0004-database-per-service, admin-service, users-service, invariants]
-sources: [admin/README.md, admin/internal/console/usecase/service.go, admin/internal/console/usecase/actions.go, users/cmd/users/main.go, infra/gateway/Caddyfile, kit/auth, contracts/proto/mneme/users/v1/admin.proto]
+related: [adr-0028-audit-events-in-kit, adr-0002-gateway-forward-auth, adr-0004-database-per-service, admin-group, users-group, invariants]
+sources: [internal/admin/README.md, internal/admin/console/usecase/service.go, internal/admin/console/usecase/actions.go, cmd/mneme/main.go, infra/gateway/Caddyfile, kit/auth, internal/admin/console/usecase/ports.go]
 status: active
 confidence: verified
 last_verified: 2026-12-13@0000000

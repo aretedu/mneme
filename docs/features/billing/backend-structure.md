@@ -10,7 +10,8 @@ billing, module `subscriptions` (hexagonal layout):
 - `adapter/out/postgres` — sqlc queries; `ClaimDueSubscriptions` uses `FOR UPDATE SKIP LOCKED`.
 - `adapter/out/fakepay` — fake provider (HMAC-signed webhooks, test cards, idempotent charges) and
   its simulator routes.
-- `adapter/in/rest`, `adapter/in/grpc` — HTTP API and gRPC servers.
+- `adapter/in/rest` — HTTP API.
 
-drive: `internal/files/adapter/out/billing` (Plans port). assistant: `internal/app/billing.go`
-(allowance functions for editor and concierge). users: `billingData` hook in `internal/app/bridge.go`.
+`billing.Group.Entitlements` is read in process by `internal/mneme/bridges.go`: `storagePlans`
+(drive's `Plans` port) and `aiBudget` (the assistant's daily budget). `billing.Group.DeleteUserData`
+is the first step of `userData`, the account deletion hook.

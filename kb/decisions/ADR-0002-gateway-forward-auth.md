@@ -4,8 +4,8 @@ type: adr
 title: Gateway forward_auth, services trust X-User-ID
 summary: Caddy authenticates every /api and /mcp request with users (forward_auth) and passes X-User-ID; services trust that header and never see cookies or tokens.
 tags: [decision, security, gateway, auth]
-related: [system-overview, invariants, users-service, infra-stack]
-sources: [infra/gateway/Caddyfile, kit/auth, users/README.md]
+related: [system-overview, invariants, users-group, infra-stack]
+sources: [infra/gateway/Caddyfile, kit/auth, internal/users/README.md]
 status: active
 confidence: verified
 last_verified: 2026-11-30@967e78e
