@@ -28,7 +28,7 @@ tasks:
       - docker compose ps
 
   logs:
-    desc: 'Follow logs, e.g. task logs -- cards gateway'
+    desc: 'Follow logs, e.g. task logs -- mneme gateway'
     cmds:
       - docker compose logs -f {{.CLI_ARGS}}
 
@@ -37,95 +37,39 @@ tasks:
     vars:
       SEED_USER: '{{.MNEME_SEED_USER | default "01900000-0000-7000-8000-00000000d3e0"}}'
     cmds:
-      - docker compose exec -T postgres psql -U users -d users -v ON_ERROR_STOP=1 -q -c "INSERT INTO users (id, display_name, avatar_url, created_at, updated_at) VALUES ('{{.SEED_USER}}', 'mneme', '', now(), now()) ON CONFLICT (id) DO NOTHING"
+      - docker compose exec -T postgres psql -U mneme -d mneme -v ON_ERROR_STOP=1 -q -c "INSERT INTO users.users (id, display_name, avatar_url, created_at, updated_at) VALUES ('{{.SEED_USER}}', 'mneme', '', now(), now()) ON CONFLICT (id) DO NOTHING"
       - MNEME_SEED_USER={{.SEED_USER}} docker compose run --rm --no-deps seed
 
   seed:test:
-    desc: 'Import the test decks from ../cards/test into an account, e.g. task seed:test USER_ID=<uuid> (safe to run again)'
+    desc: 'Import the test decks from ../test/decks into an account, e.g. task seed:test USER_ID=<uuid> (safe to run again)'
     requires:
       vars: [USER_ID]
     cmds:
       - MNEME_TEST_USER={{.USER_ID}} docker compose run --rm --no-deps test-decks
 
-  migrate:cards:
-    desc: Apply migrations of every cards module
+  migrate:
+    desc: Apply the migrations of every module, each into its own schema
     cmds:
-      - docker compose run --rm cards-decks-migrate
-      - docker compose run --rm cards-cards-migrate
-      - docker compose run --rm cards-review-migrate
-      - docker compose run --rm cards-plugins-migrate
-      - docker compose run --rm cards-audit-migrate
-
-  migrate:users:
-    desc: Apply migrations of every users module
-    cmds:
-      - docker compose run --rm users-accounts-migrate
-      - docker compose run --rm users-identity-migrate
-      - docker compose run --rm users-agents-migrate
-      - docker compose run --rm users-audit-migrate
-
-  migrate:drive:
-    desc: Apply migrations of drive
-    cmds:
-      - docker compose run --rm drive-files-migrate
-      - docker compose run --rm drive-audit-migrate
-
-  migrate:billing:
-    desc: Apply migrations of billing
-    cmds:
-      - docker compose run --rm billing-subscriptions-migrate
-      - docker compose run --rm billing-audit-migrate
-
-  migrate:assistant:
-    desc: Apply migrations of every assistant module
-    cmds:
-      - docker compose run --rm assistant-concierge-migrate
-      - docker compose run --rm assistant-usage-migrate
-      - docker compose run --rm assistant-audit-migrate
-
-  migrate:admin:
-    desc: Apply migrations of admin
-    cmds:
-      - docker compose run --rm admin-journal-migrate
+      - docker compose run --rm migrate
 
   admin:grant:
     desc: 'Make an account an admin, e.g. task admin:grant -- you@example.com (or a user id)'
     requires:
       vars: [CLI_ARGS]
     cmds:
-      - docker compose exec users /mneme-users admin grant {{.CLI_ARGS}}
+      - docker compose exec mneme /mneme admin grant {{.CLI_ARGS}}
 
   admin:revoke:
     desc: 'Take the admin role away, e.g. task admin:revoke -- you@example.com (or a user id)'
     requires:
       vars: [CLI_ARGS]
     cmds:
-      - docker compose exec users /mneme-users admin revoke {{.CLI_ARGS}}
+      - docker compose exec mneme /mneme admin revoke {{.CLI_ARGS}}
 
-  psql:admin:
-    desc: Open psql in the admin database
+  psql:mneme:
+    desc: 'Open psql in the mneme database, e.g. task psql:mneme then SET search_path TO cards'
     cmds:
-      - docker compose exec postgres psql -U admin -d admin
-
-  psql:billing:
-    desc: Open psql in the billing database
-    cmds:
-      - docker compose exec postgres psql -U billing -d billing
-
-  psql:drive:
-    desc: Open psql in the drive database
-    cmds:
-      - docker compose exec postgres psql -U drive -d drive
-
-  psql:users:
-    desc: Open psql in the users database
-    cmds:
-      - docker compose exec postgres psql -U users -d users
-
-  psql:cards:
-    desc: Open psql in the cards database
-    cmds:
-      - docker compose exec postgres psql -U cards -d cards
+      - docker compose exec postgres psql -U mneme -d mneme
 
   psql:
     desc: Open psql as the postgres superuser
@@ -133,7 +77,7 @@ tasks:
       - docker compose exec postgres psql -U postgres
 
   github:rulesets:
-    desc: 'Create or update the rulesets of github/rulesets in every repo of github/repos.json (needs gh, jq), e.g. task github:rulesets -- mneme-kit'
+    desc: 'Create or update the rulesets of github/rulesets in the repos of github/repos.json (needs gh, jq)'
     cmds:
       - ./github/apply-rulesets.sh {{.CLI_ARGS}}
 

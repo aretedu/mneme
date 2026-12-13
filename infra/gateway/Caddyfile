@@ -4,21 +4,21 @@
 }
 
 (signed_in) {
-	forward_auth users:8080 {
+	forward_auth mneme:8080 {
 		uri /auth/session
 		copy_headers X-User-ID X-User-Role
 	}
 }
 
 (admin_only) {
-	forward_auth users:8080 {
+	forward_auth mneme:8080 {
 		uri /auth/admin
 		copy_headers X-User-ID X-User-Role
 	}
 }
 
 (agent) {
-	forward_auth users:8080 {
+	forward_auth mneme:8080 {
 		uri /auth/agent
 		copy_headers X-User-ID X-Agent-Scope X-Agent-Token
 	}
@@ -41,62 +41,62 @@
 
 	@auth path /auth/google/login /auth/google/callback /auth/logout /auth/status
 	handle @auth {
-		reverse_proxy users:8080
+		reverse_proxy mneme:8080
 	}
 
 	@oauth path /.well-known/oauth-authorization-server /.well-known/oauth-authorization-server/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /oauth/register /oauth/authorize /oauth/token /oauth/revoke
 	handle @oauth {
-		reverse_proxy users:8080
+		reverse_proxy mneme:8080
 	}
 
 	handle /mcp {
 		import agent
-		reverse_proxy assistant:8080
+		reverse_proxy mneme:8080
 	}
 
 	handle /skill/* {
-		reverse_proxy assistant:8080
+		reverse_proxy mneme:8080
 	}
 
 	@assistant path /api/assistant/*
 	handle @assistant {
 		import signed_in
-		reverse_proxy assistant:8080
+		reverse_proxy mneme:8080
 	}
 
 	@users path /api/users /api/users/*
 	handle @users {
 		import signed_in
-		reverse_proxy users:8080
+		reverse_proxy mneme:8080
 	}
 
 	@cards path /api/cards /api/cards/* /api/decks /api/decks/* /api/folders /api/folders/* /api/plugins /api/plugins/* /api/review/* /api/registry/*
 	handle @cards {
 		import signed_in
-		reverse_proxy cards:8080
+		reverse_proxy mneme:8080
 	}
 
 	@drive path /api/drive/*
 	handle @drive {
 		import signed_in
-		reverse_proxy drive:8080
+		reverse_proxy mneme:8080
 	}
 
 	@billing_webhooks path /api/billing/webhooks/*
 	handle @billing_webhooks {
-		reverse_proxy billing:8080
+		reverse_proxy mneme:8080
 	}
 
 	@billing path /api/billing/*
 	handle @billing {
 		import signed_in
-		reverse_proxy billing:8080
+		reverse_proxy mneme:8080
 	}
 
 	@admin path /api/admin/*
 	handle @admin {
 		import admin_only
-		reverse_proxy admin:8080
+		reverse_proxy mneme:8080
 	}
 
 	handle /api/* {

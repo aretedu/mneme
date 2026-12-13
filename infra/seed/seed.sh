@@ -3,7 +3,7 @@ set -eu
 
 user=$1
 dir=${2:-/seed}
-cards=${CARDS_URL:-http://cards:8080}
+cards=${CARDS_URL:-http://mneme:8080}
 
 call() {
 	curl -fsS -H "X-User-ID: $user" "$@"
