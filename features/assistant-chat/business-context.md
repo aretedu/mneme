@@ -32,7 +32,7 @@
 - Models: Jev was chosen for classification because it returns calibrated
   probabilities per option, which the policy needs; Claude Haiku does the
   tool work because it is cheap and follows tool schemas well. Both sit behind
-  the `mneme-ai` interfaces, so either can be swapped through env and tests
+  the `kit/ai` interfaces, so either can be swapped through env and tests
   run with fakes and no keys.
 - Rejected: one Claude call that both classifies and acts (no calibrated
   scores, harder to evaluate, an angry message could trigger actions);

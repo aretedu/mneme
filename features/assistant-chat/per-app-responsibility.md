@@ -6,7 +6,7 @@
 | gateway | `/api/assistant/*` behind the session with `X-User-ID` | — |
 | assistant `concierge` | budget check, classification, decision policy, templates, Claude with tools, reports, pending actions, retention | change decks except through `deckops` and cards `AgentService` |
 | assistant `deckops` | deck reads and writes with one retry on a stale version, AI lock as a refusal | know about chat or MCP |
-| mneme-ai | Jev, Claude and Gemini clients behind small interfaces, fakes for tests | hold product rules |
+| mneme-kit `ai` | Jev, Claude and Gemini clients behind small interfaces, fakes for tests | hold product rules |
 | cards | ownership, the AI lock, validation of every change | — |
 | users | calls the assistant deletion hook when an account is deleted | — |
 | Jev (TypeSafe AI) | route, tone, about-mneme and has-target scores | — |

@@ -51,6 +51,6 @@
 | `PATCH /api/assistant/reports/{id}` | 204, 404, 422 |
 | gRPC `UserDataService/DeleteUserData` | OK, InvalidArgument |
 
-`mneme-ai` (repo `ai`): `Classifier`, `Agent`, `Generator` interfaces;
+`kit/ai` (repo `kit`): `Classifier`, `Agent`, `Generator` interfaces;
 `jev`, `claude`, `gemini` clients; `aitest` fakes. Errors `ErrBusy`,
 `ErrRefused`, `ErrUnusable`, `ErrRequest`.
