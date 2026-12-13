@@ -1,0 +1,13 @@
+template: testify
+dir: "{{.InterfaceDir}}/mocks"
+filename: mocks.go
+pkgname: mocks
+structname: "Mock{{.InterfaceName}}"
+packages:
+  github.com/aretedu/mneme-drive/internal/files/usecase:
+    interfaces:
+      Files:
+      Repository:
+      Store:
+      Owners:
+      Plans:

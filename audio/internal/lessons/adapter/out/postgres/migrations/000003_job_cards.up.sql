@@ -1,0 +1,1 @@
+ALTER TABLE jobs ADD COLUMN cards jsonb NOT NULL DEFAULT '[]';

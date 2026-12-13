@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package mneme.poetry.v1;
+
+option go_package = "github.com/aretedu/mneme-contracts/gen/go/mneme/poetry/v1;poetryv1";
+
+service UserDataService {
+  rpc DeleteUserData(DeleteUserDataRequest) returns (DeleteUserDataResponse);
+}
+
+message DeleteUserDataRequest {
+  string user_id = 1;
+}
+
+message DeleteUserDataResponse {
+  int64 poems = 1;
+  int64 folders = 2;
+  int64 associations = 3;
+  int64 recordings = 4;
+  int64 progress = 5;
+}

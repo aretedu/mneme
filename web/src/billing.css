@@ -1,0 +1,42 @@
+.billing-page { max-width: 1040px; margin: 0 auto; width: 100%; }
+.billing-page .page-head p { margin: 6px 0 0; }
+.billing-test { border-style: dashed; }
+.billing-result.paid { border-color: var(--accent); }
+.billing-result.failed, .billing-result.expired { border-color: var(--signal); }
+
+.billing-current { gap: 12px; }
+.billing-current p { margin: 0; }
+.billing-current-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.billing-plan-name { font: 600 32px/1.05 var(--display); }
+.billing-limits { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; list-style: none; }
+.billing-method { font-size: 14px; }
+.billing-warning { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--signal); }
+.billing-warning p { flex: 1; min-width: 240px; }
+
+.billing-period { display: flex; justify-content: center; }
+.billing-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+.billing-plan { gap: 14px; padding: 20px; }
+.billing-plan.current { border-color: var(--accent); }
+.billing-plan-title { font: 600 28px/1.1 var(--display); margin: 0; }
+.billing-price { margin: 0; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.billing-price strong { font: 600 36px/1 var(--display); }
+.billing-features { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.billing-plan > button { align-self: stretch; }
+
+.billing-subtitle { font: 600 24px/1.1 var(--display); margin: 0; }
+.billing-history { gap: 12px; }
+.billing-more { align-self: flex-start; }
+.billing-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.billing-table th { text-align: left; font-weight: 500; color: var(--pencil); padding: 6px 8px; border-bottom: 1px solid var(--rule); }
+.billing-table td { padding: 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.billing-status.failed { color: var(--signal); }
+.billing-status.pending { color: var(--pencil); }
+
+.fake-checkout { display: flex; justify-content: center; padding: 32px 0; }
+.fake-checkout-card { width: min(100%, 480px); gap: 16px; padding: 24px; }
+.fake-checkout-flag { margin: 0; align-self: flex-start; padding: 4px 10px; border-radius: 999px; border: 1px dashed var(--signal); color: var(--signal); font-size: 13px; }
+.fake-checkout-form { gap: 14px; }
+.fake-checkout-field { display: flex; flex-direction: column; gap: 4px; }
+.fake-checkout-field .field { font: 500 18px var(--mono, monospace); letter-spacing: 0.04em; }
+.fake-checkout-cards { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.fake-checkout-cards .link { font-variant-numeric: tabular-nums; }

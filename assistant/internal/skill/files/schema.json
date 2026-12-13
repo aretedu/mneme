@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "mneme deck document",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "deck", "cards"],
+  "properties": {
+    "format": { "const": "mneme-deck" },
+    "version": { "const": 1 },
+    "deck": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 5000 }
+      }
+    },
+    "cards": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": { "$ref": "#/$defs/card" }
+    }
+  },
+  "$defs": {
+    "card": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "question": { "type": "string", "maxLength": 5000 },
+        "answer": { "type": "string", "maxLength": 5000 },
+        "front": { "$ref": "#/$defs/side" },
+        "back": { "$ref": "#/$defs/side" },
+        "image": {
+          "type": "string",
+          "anyOf": [
+            { "format": "uuid" },
+            { "pattern": "^https://[^/@:]+(:443)?(/.*)?$", "maxLength": 2048 }
+          ]
+        }
+      },
+      "allOf": [
+        { "anyOf": [{ "required": ["question"] }, { "required": ["front"] }] },
+        { "anyOf": [{ "required": ["answer"] }, { "required": ["back"] }] }
+      ]
+    },
+    "side": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blocks"],
+      "properties": {
+        "blocks": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/block" } }
+      }
+    },
+    "block": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "content"],
+          "properties": {
+            "type": { "const": "paragraph" },
+            "content": { "type": "array", "items": { "$ref": "#/$defs/node" } }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "plugin", "version", "params"],
+          "properties": {
+            "type": { "const": "plugin" },
+            "plugin": { "enum": ["math", "code"] },
+            "version": { "const": 1 },
+            "params": { "type": "object" }
+          }
+        }
+      ]
+    },
+    "node": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "text"],
+          "properties": {
+            "type": { "const": "text" },
+            "text": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "plugin", "version", "params"],
+          "properties": {
+            "type": { "const": "plugin" },
+            "plugin": { "enum": ["math", "cloze"] },
+            "version": { "const": 1 },
+            "params": { "type": "object" }
+          }
+        }
+      ]
+    }
+  }
+}

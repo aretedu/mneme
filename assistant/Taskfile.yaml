@@ -1,0 +1,82 @@
+version: "3"
+
+vars:
+  BIN: bin/mneme-assistant
+  LOCAL_DATABASE_URL: postgres://assistant:assistant@localhost:5432/assistant?sslmode=disable
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  run:
+    desc: Run the service locally against the cards gRPC of the infra stack
+    env:
+      MNEME_HTTP_ADDR: '{{.MNEME_HTTP_ADDR | default "127.0.0.1:8086"}}'
+      MNEME_CARDS_GRPC_TARGET: '{{.MNEME_CARDS_GRPC_TARGET | default "127.0.0.1:9091"}}'
+      MNEME_PUBLIC_ORIGIN: '{{.MNEME_PUBLIC_ORIGIN | default "http://localhost:5173"}}'
+      MNEME_GRPC_ADDR: '{{.MNEME_GRPC_ADDR | default "127.0.0.1:9096"}}'
+      MNEME_CONCIERGE_DATABASE_URL: '{{.MNEME_CONCIERGE_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
+      MNEME_USAGE_DATABASE_URL: '{{.MNEME_USAGE_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
+    cmds:
+      - go run ./cmd/assistant
+
+  build:
+    desc: Build the binary into {{.BIN}}
+    sources:
+      - go.mod
+      - go.sum
+      - cmd/**/*.go
+      - internal/**/*.go
+      - internal/skill/files/**
+    generates:
+      - '{{.BIN}}'
+    cmds:
+      - go build -trimpath -ldflags="-s -w" -o {{.BIN}} ./cmd/assistant
+
+  test:
+    desc: Run unit tests
+    cmds:
+      - go test ./...
+
+  test:race:
+    desc: Run unit tests with the race detector
+    cmds:
+      - go test -race ./...
+
+  test:integration:
+    desc: Run Postgres integration tests against the infra postgres
+    env:
+      MNEME_ASSISTANT_TEST_DATABASE_URL: '{{.MNEME_ASSISTANT_TEST_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
+    cmds:
+      - go test -count=1 ./internal/concierge/adapter/out/postgres/...
+
+  eval:
+    desc: Run the concierge classification, reply gate and call gate evals against the real Jev (key from ../infra/.env as MNEME_JEV_API_KEY, costs money)
+    dotenv: ['../infra/.env']
+    preconditions:
+      - sh: test -n "${MNEME_CONCIERGE_JEV_API_KEY:-$MNEME_JEV_API_KEY}"
+        msg: MNEME_JEV_API_KEY is not set in ../infra/.env
+    cmds:
+      - MNEME_CONCIERGE_JEV_API_KEY="${MNEME_CONCIERGE_JEV_API_KEY:-$MNEME_JEV_API_KEY}" go test -count=1 -v -run TestLiveJev ./internal/concierge/eval/
+
+  generate:sqlc:
+    desc: Generate sqlc code
+    cmds:
+      - sqlc generate -f .sqlc.yaml
+
+  lint:
+    desc: Run golangci-lint
+    cmds:
+      - golangci-lint run ./...
+
+  lint:fix:
+    desc: Apply golangci-lint autofixes
+    cmds:
+      - golangci-lint run --fix ./...
+
+  docker:
+    desc: Build the image (context is the parent folder with kit, contracts and ai)
+    dir: ..
+    cmds:
+      - docker build -f assistant/Dockerfile -t mneme-assistant:local .

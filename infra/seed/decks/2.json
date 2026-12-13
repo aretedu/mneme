@@ -1,0 +1,234 @@
+{
+  "format": "mneme-deck",
+  "version": 1,
+  "deck": {
+    "name": "Англійська: тварини",
+    "description": "Слова з озвучкою носієм мови."
+  },
+  "cards": [
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "cat"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "кіт"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "dog"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "собака"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "fox"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "лисиця"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "owl"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "сова"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "horse"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "кінь"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "bear"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "ведмідь"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "rabbit"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "кролик"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "squirrel"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "білка"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

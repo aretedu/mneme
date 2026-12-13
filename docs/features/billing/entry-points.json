@@ -1,0 +1,15 @@
+{
+  "feature": "billing",
+  "entries": [
+    { "repo": "billing", "path": "billing/internal/subscriptions/module.go", "symbol": "New", "kind": "module", "description": "subscriptions module: HTTP, gRPC, renewal worker" },
+    { "repo": "billing", "path": "billing/internal/subscriptions/usecase/service.go", "symbol": "Service", "kind": "usecase", "description": "checkouts, webhooks, renewals, entitlements" },
+    { "repo": "billing", "path": "billing/internal/subscriptions/usecase/ports.go", "symbol": "Provider", "kind": "port", "description": "payment provider interface" },
+    { "repo": "billing", "path": "billing/internal/subscriptions/domain/subscription.go", "symbol": "NewQuote", "kind": "domain", "description": "pricing, proration and state transitions" },
+    { "repo": "billing", "path": "billing/internal/subscriptions/adapter/out/fakepay/fakepay.go", "symbol": "Provider", "kind": "adapter", "description": "fake provider with test cards" },
+    { "repo": "contracts", "path": "contracts/proto/mneme/billing/v1/billing.proto", "symbol": "EntitlementService", "kind": "grpc", "description": "entitlements and user data deletion" },
+    { "repo": "drive", "path": "drive/internal/files/adapter/out/billing/billing.go", "symbol": "Plans", "kind": "adapter", "description": "quota from the plan" },
+    { "repo": "assistant", "path": "assistant/internal/app/billing.go", "symbol": "plans.aiDailyMicros", "kind": "adapter", "description": "daily AI budget from the plan" },
+    { "repo": "web", "path": "web/src/components/BillingPage.tsx", "symbol": "BillingPage", "kind": "page", "description": "subscription page" },
+    { "repo": "web", "path": "web/src/components/FakeCheckoutPage.tsx", "symbol": "FakeCheckoutPage", "kind": "page", "description": "test checkout page" }
+  ]
+}

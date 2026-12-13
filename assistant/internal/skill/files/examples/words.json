@@ -1,0 +1,47 @@
+{
+  "format": "mneme-deck",
+  "version": 1,
+  "deck": {
+    "name": "Тварини англійською",
+    "description": "Базові слова, A1"
+  },
+  "cards": [
+    {
+      "question": "cat",
+      "answer": "кіт"
+    },
+    {
+      "question": "dog",
+      "answer": "пес, собака"
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "The "
+              },
+              {
+                "type": "plugin",
+                "plugin": "cloze",
+                "version": 1,
+                "params": {
+                  "answer": "cat",
+                  "hint": "кіт"
+                }
+              },
+              {
+                "type": "text",
+                "text": " is sleeping on the sofa."
+              }
+            ]
+          }
+        ]
+      },
+      "answer": "cat — кіт"
+    }
+  ]
+}

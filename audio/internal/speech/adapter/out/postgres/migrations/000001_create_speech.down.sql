@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS clips;
+DROP TABLE IF EXISTS characters;

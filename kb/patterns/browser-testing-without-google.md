@@ -1,0 +1,32 @@
+---
+id: browser-testing-without-google
+type: pattern
+title: Browser testing without real Google
+summary: Run a temporary Caddy with the real Caddyfile where (signed_in) is replaced by a fixed X-User-ID and /auth/status is stubbed; clean up with DELETE /api/users/me.
+tags: [pattern, testing, web, gateway]
+related: [adr-0002-gateway-forward-auth, test-proxy-hides-gateway-routes, web-app]
+sources: [infra/gateway/Caddyfile, docs/features/auth/known-gotchas.md]
+status: active
+confidence: inferred
+last_verified: 2026-11-30@967e78e
+---
+# Browser testing without real Google
+
+## When
+The owner's `infra/.env` points at real Google, so the mock sign-in is not available, and a UI change must be checked in a browser.
+
+## How
+1. Build the web (`task build` in web) and copy `infra/gateway/Caddyfile` to a scratch folder.
+2. Replace the `(signed_in)` snippet with `request_header X-User-ID <test uuid>` (for admin pages also
+   `request_header X-User-Role admin`, and the same body for `(admin_only)`); stub `/auth/status` to answer
+   `{"authenticated":true,"userId":"<test uuid>"}`.
+3. Run Caddy on `:8088` in network `mneme_default` with `web/dist` mounted.
+4. Insert the test user row into the users database (`task psql:users`).
+5. Afterwards call `DELETE /api/users/me` through the temp gateway (removes all the user's data) and remove the container.
+
+## Why
+A hand-written test proxy once hid a missing gateway route (`/api/plugins`) and a CSP problem (`blob:` media);
+using the real Caddyfile keeps routes and CSP honest.
+
+## Check
+The page loads without the sign-in screen and the network tab shows no 401/404 on `/api/*`.

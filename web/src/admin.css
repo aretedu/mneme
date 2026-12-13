@@ -1,0 +1,42 @@
+.admin-page { max-width: 1180px; margin: 0 auto; width: 100%; }
+.admin-page .page-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.admin-search { max-width: 420px; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.admin-table th { text-align: left; font-weight: 500; color: var(--pencil); padding: 6px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.admin-table td { padding: 8px; border-bottom: 1px solid var(--rule); vertical-align: top; overflow-wrap: anywhere; }
+.admin-table tr.clickable { cursor: pointer; }
+.admin-table tr.clickable:hover td { background: var(--accent-wash); }
+.admin-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin-table .actions { text-align: right; white-space: nowrap; }
+.admin-scroll { overflow-x: auto; }
+.admin-user-name { display: flex; align-items: center; gap: 12px; }
+.admin-user-name .avatar { width: 28px; height: 28px; }
+.admin-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.admin-head .avatar { width: 56px; height: 56px; font-size: 18px; }
+.admin-head h1 { margin: 0; }
+.admin-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.admin-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 14px; }
+.admin-facts dt { color: var(--pencil); }
+.admin-facts dd { margin: 0; overflow-wrap: anywhere; }
+.admin-subtitle { font: 600 22px/1.15 var(--display); margin: 0; }
+.admin-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.admin-bar { height: 8px; border-radius: 999px; background: var(--rule); overflow: hidden; }
+.admin-bar > span { display: block; height: 100%; background: var(--accent); }
+.admin-bar.full > span { background: var(--signal); }
+.admin-spark { display: flex; align-items: flex-end; gap: 2px; height: 48px; }
+.admin-spark > span { flex: 1; min-width: 2px; background: var(--accent); border-radius: 2px 2px 0 0; opacity: .8; }
+.admin-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--rule); font-size: 12px; color: var(--graphite); white-space: nowrap; }
+.admin-tag.admin { border-color: var(--accent); color: var(--accent); }
+.admin-tag.blocked, .admin-tag.failed { border-color: var(--signal); color: var(--signal); }
+.admin-tag.pending { border-style: dashed; }
+.admin-mono { font-family: var(--mono, monospace); font-size: 12px; }
+.admin-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.admin-card { gap: 8px; }
+.admin-card .doc-back { border-top: 1px dashed var(--rule); padding-top: 8px; }
+.admin-message { padding: 8px 12px; border-radius: 12px; border: 1px solid var(--rule); max-width: 80%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-message.user { align-self: flex-end; background: var(--accent-wash); }
+.admin-messages { display: flex; flex-direction: column; gap: 8px; }
+.admin-form { display: flex; flex-direction: column; gap: 10px; }
+.admin-form label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.admin-unavailable { border-style: dashed; }

@@ -1,0 +1,17 @@
+**
+!kit/go.mod
+!kit/go.sum
+!kit/**/*.go
+!contracts/go.mod
+!contracts/go.sum
+!contracts/gen/**
+!drive/go.mod
+!drive/go.sum
+!drive/client/**
+!poetry/go.mod
+!poetry/go.sum
+!poetry/cmd/**
+!poetry/internal/**
+!poetry/scripts/**
+**/*_test.go
+**/mocks

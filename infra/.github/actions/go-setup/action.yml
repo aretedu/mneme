@@ -1,0 +1,35 @@
+name: go-setup
+description: Go toolchain from go.mod with module and build caches, access to private aretedu modules, Task
+
+inputs:
+  private-token:
+    description: Token that can read the private aretedu repositories (empty when the module needs none)
+    required: false
+    default: ""
+  task-version:
+    description: Version of go-task
+    required: false
+    default: v3.53.1
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v6
+      with:
+        go-version-file: go.mod
+        cache-dependency-path: go.sum
+
+    - name: Private modules
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.private-token }}
+      run: |
+        echo "GOPRIVATE=github.com/aretedu/*" >> "$GITHUB_ENV"
+        echo "GOWORK=off" >> "$GITHUB_ENV"
+        if [ -n "$TOKEN" ]; then
+          git config --global url."https://x-access-token:${TOKEN}@github.com/aretedu/".insteadOf "https://github.com/aretedu/"
+        fi
+
+    - name: Task
+      shell: bash
+      run: go install "github.com/go-task/task/v3/cmd/task@${{ inputs.task-version }}"

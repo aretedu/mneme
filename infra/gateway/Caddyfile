@@ -1,0 +1,133 @@
+{
+	admin :2019
+	metrics
+}
+
+(signed_in) {
+	forward_auth users:8080 {
+		uri /auth/session
+		copy_headers X-User-ID X-User-Role
+	}
+}
+
+(admin_only) {
+	forward_auth users:8080 {
+		uri /auth/admin
+		copy_headers X-User-ID X-User-Role
+	}
+}
+
+(agent) {
+	forward_auth users:8080 {
+		uri /auth/agent
+		copy_headers X-User-ID X-Agent-Scope X-Agent-Token
+	}
+}
+
+:80 {
+	log {
+		output stdout
+		format json
+	}
+
+	request_header -X-User-ID
+	request_header -X-User-Role
+	request_header -X-Agent-Scope
+	request_header -X-Agent-Token
+
+	tracing {
+		span "{http.request.method} {http.request.uri.path}"
+	}
+
+	@auth path /auth/google/login /auth/google/callback /auth/logout /auth/status
+	handle @auth {
+		reverse_proxy users:8080
+	}
+
+	@oauth path /.well-known/oauth-authorization-server /.well-known/oauth-authorization-server/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /oauth/register /oauth/authorize /oauth/token /oauth/revoke
+	handle @oauth {
+		reverse_proxy users:8080
+	}
+
+	handle /mcp {
+		import agent
+		reverse_proxy assistant:8080
+	}
+
+	handle /skill/* {
+		reverse_proxy assistant:8080
+	}
+
+	@assistant path /api/assistant/*
+	handle @assistant {
+		import signed_in
+		reverse_proxy assistant:8080
+	}
+
+	@users path /api/users /api/users/*
+	handle @users {
+		import signed_in
+		reverse_proxy users:8080
+	}
+
+	@cards path /api/cards /api/cards/* /api/decks /api/decks/* /api/folders /api/folders/* /api/plugins /api/plugins/* /api/review/* /api/registry/*
+	handle @cards {
+		import signed_in
+		reverse_proxy cards:8080
+	}
+
+	@drive path /api/drive/*
+	handle @drive {
+		import signed_in
+		reverse_proxy drive:8080
+	}
+
+	@billing_webhooks path /api/billing/webhooks/*
+	handle @billing_webhooks {
+		reverse_proxy billing:8080
+	}
+
+	@billing path /api/billing/*
+	handle @billing {
+		import signed_in
+		reverse_proxy billing:8080
+	}
+
+	@admin path /api/admin/*
+	handle @admin {
+		import admin_only
+		reverse_proxy admin:8080
+	}
+
+	handle /api/* {
+		respond "not found" 404
+	}
+
+	handle /auth/* {
+		respond "not found" 404
+	}
+
+	header {
+		?X-Content-Type-Options nosniff
+		?X-Frame-Options DENY
+		?Referrer-Policy same-origin
+	}
+
+	handle /assets/* {
+		root * /srv/web
+		encode zstd gzip
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		root * /srv/web
+		encode zstd gzip
+		header {
+			Cache-Control no-cache
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		}
+		try_files {path} /index.html
+		file_server
+	}
+}

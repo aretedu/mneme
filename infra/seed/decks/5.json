@@ -1,0 +1,550 @@
+{
+  "format": "mneme-deck",
+  "version": 1,
+  "deck": {
+    "name": "Як писати формули: LaTeX за 12 карток",
+    "description": "Шпаргалка для плагіна «Формула»: що вводити в поле LaTeX і як це виглядає."
+  },
+  "cards": [
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Дріб"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "\\frac{a+b}{c}"
+            }
+          },
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\frac{a+b}{c}"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Чисельник і знаменник у фігурних дужках."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Степінь та індекс"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "x^{2n} + a_{i+1}"
+            }
+          },
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "x^{2n} + a_{i+1}"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "^ піднімає, _ опускає; кілька символів беріть у {}."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Корінь"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "\\sqrt{x} + \\sqrt[3]{8} = \\sqrt{x} + 2"
+            }
+          },
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\sqrt{x} + \\sqrt[3]{8} = \\sqrt{x} + 2"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Квадратний і будь-якого степеня."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Сума"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}"
+            }
+          },
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Межі пишуться як індекс і степінь."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Інтеграл"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "\\int_{a}^{b} f(x)\\,dx = F(b) - F(a)"
+            }
+          },
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\int_{a}^{b} f(x)\\,dx = F(b) - F(a)"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "\\, дає тонкий пробіл перед dx."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Границя"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1"
+            }
+          },
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "\\to — стрілка, \\sin — функція прямим шрифтом."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Грецькі літери"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "\\alpha, \\beta, \\pi, \\lambda, \\Delta, \\Omega"
+            }
+          },
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\alpha, \\beta, \\pi, \\lambda, \\Delta, \\Omega"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Назва літери після зворотної риски; з великої — велика."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Порівняння"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "a \\le b,\\quad c \\ge d,\\quad x \\ne 0,\\quad \\pi \\approx 3.14"
+            }
+          },
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "a \\le b,\\quad c \\ge d,\\quad x \\ne 0,\\quad \\pi \\approx 3.14"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Знаки нерівностей і наближення."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Дужки, що ростуть"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "\\left( \\frac{1}{1+\\frac{1}{x}} \\right)^{2}"
+            }
+          },
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\left( \\frac{1}{1+\\frac{1}{x}} \\right)^{2}"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "\\left( і \\right) підлаштовуються під висоту."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Система рівнянь"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "\\begin{cases} x + y = 5 \\\\ x - y = 1 \\end{cases}"
+            }
+          },
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\begin{cases} x + y = 5 \\\\ x - y = 1 \\end{cases}"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "cases, рядки розділяє \\\\, вирівнювання — &."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Матриця"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "A = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}"
+            }
+          },
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "A = \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "pmatrix — у круглих дужках, bmatrix — у квадратних."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "front": {
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Вектори й логіка"
+              }
+            ]
+          }
+        ]
+      },
+      "back": {
+        "blocks": [
+          {
+            "type": "plugin",
+            "plugin": "code",
+            "version": 1,
+            "params": {
+              "language": "plain",
+              "code": "\\vec{v} = \\overrightarrow{AB},\\quad p \\Rightarrow q,\\quad x \\in \\mathbb{R}"
+            }
+          },
+          {
+            "type": "plugin",
+            "plugin": "math",
+            "version": 1,
+            "params": {
+              "latex": "\\vec{v} = \\overrightarrow{AB},\\quad p \\Rightarrow q,\\quad x \\in \\mathbb{R}"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Стрілки над літерою і між твердженнями."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

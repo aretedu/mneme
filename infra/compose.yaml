@@ -1,0 +1,511 @@
+name: mneme
+
+x-migrate: &migrate
+  image: migrate/migrate:v4.18.3
+  depends_on:
+    postgres-provision:
+      condition: service_completed_successfully
+  restart: "no"
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
+  postgres-provision:
+    image: postgres:18-alpine
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-h", "postgres", "-U", "postgres", "-d", "postgres", "-f", "/provision.sql"]
+    environment:
+      PGPASSWORD: postgres
+    volumes:
+      - ./postgres/provision.sql:/provision.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  cards-decks-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://cards:cards@postgres:5432/cards?sslmode=disable&x-migrations-table=decks_schema_migrations", "up"]
+    volumes:
+      - ../cards/internal/decks/adapter/out/postgres/migrations:/migrations:ro
+
+  cards-cards-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://cards:cards@postgres:5432/cards?sslmode=disable&x-migrations-table=cards_schema_migrations", "up"]
+    volumes:
+      - ../cards/internal/cards/adapter/out/postgres/migrations:/migrations:ro
+
+  cards-review-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://cards:cards@postgres:5432/cards?sslmode=disable&x-migrations-table=review_schema_migrations", "up"]
+    volumes:
+      - ../cards/internal/review/adapter/out/postgres/migrations:/migrations:ro
+
+  cards-plugins-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://cards:cards@postgres:5432/cards?sslmode=disable&x-migrations-table=plugins_schema_migrations", "up"]
+    volumes:
+      - ../cards/internal/plugins/adapter/out/postgres/migrations:/migrations:ro
+
+  users-accounts-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://users:users@postgres:5432/users?sslmode=disable&x-migrations-table=accounts_schema_migrations", "up"]
+    volumes:
+      - ../users/internal/accounts/adapter/out/postgres/migrations:/migrations:ro
+
+  users-identity-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://users:users@postgres:5432/users?sslmode=disable&x-migrations-table=identity_schema_migrations", "up"]
+    volumes:
+      - ../users/internal/identity/adapter/out/postgres/migrations:/migrations:ro
+
+  users-agents-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://users:users@postgres:5432/users?sslmode=disable&x-migrations-table=agents_schema_migrations", "up"]
+    volumes:
+      - ../users/internal/agents/adapter/out/postgres/migrations:/migrations:ro
+
+  drive-files-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://drive:drive@postgres:5432/drive?sslmode=disable&x-migrations-table=files_schema_migrations", "up"]
+    volumes:
+      - ../drive/internal/files/adapter/out/postgres/migrations:/migrations:ro
+
+  billing-subscriptions-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://billing:billing@postgres:5432/billing?sslmode=disable&x-migrations-table=subscriptions_schema_migrations", "up"]
+    volumes:
+      - ../billing/internal/subscriptions/adapter/out/postgres/migrations:/migrations:ro
+
+  assistant-concierge-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://assistant:assistant@postgres:5432/assistant?sslmode=disable&x-migrations-table=concierge_schema_migrations", "up"]
+    volumes:
+      - ../assistant/internal/concierge/adapter/out/postgres/migrations:/migrations:ro
+
+  assistant-usage-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://assistant:assistant@postgres:5432/assistant?sslmode=disable&x-migrations-table=usage_schema_migrations", "up"]
+    volumes:
+      - ../assistant/internal/usage/adapter/out/postgres/migrations:/migrations:ro
+
+  users-audit-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://users:users@postgres:5432/users?sslmode=disable&x-migrations-table=audit_schema_migrations", "up"]
+    volumes:
+      - ../kit/audit/migrations:/migrations:ro
+
+  cards-audit-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://cards:cards@postgres:5432/cards?sslmode=disable&x-migrations-table=audit_schema_migrations", "up"]
+    volumes:
+      - ../kit/audit/migrations:/migrations:ro
+
+  drive-audit-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://drive:drive@postgres:5432/drive?sslmode=disable&x-migrations-table=audit_schema_migrations", "up"]
+    volumes:
+      - ../kit/audit/migrations:/migrations:ro
+
+  billing-audit-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://billing:billing@postgres:5432/billing?sslmode=disable&x-migrations-table=audit_schema_migrations", "up"]
+    volumes:
+      - ../kit/audit/migrations:/migrations:ro
+
+  assistant-audit-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://assistant:assistant@postgres:5432/assistant?sslmode=disable&x-migrations-table=audit_schema_migrations", "up"]
+    volumes:
+      - ../kit/audit/migrations:/migrations:ro
+
+  admin-journal-migrate:
+    <<: *migrate
+    command: ["-path=/migrations", "-database=postgres://admin:admin@postgres:5432/admin?sslmode=disable&x-migrations-table=journal_schema_migrations", "up"]
+    volumes:
+      - ../admin/internal/journal/adapter/out/postgres/migrations:/migrations:ro
+
+  users:
+    build:
+      context: ..
+      dockerfile: users/Dockerfile
+    image: mneme-users:local
+    environment:
+      MNEME_ACCOUNTS_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
+      MNEME_IDENTITY_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
+      MNEME_AGENTS_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
+      MNEME_AUDIT_DATABASE_URL: postgres://users:users@postgres:5432/users?sslmode=disable
+      MNEME_IDENTITY_PUBLIC_ORIGIN: ${MNEME_PUBLIC_ORIGIN:-http://localhost}
+      MNEME_IDENTITY_GOOGLE_ISSUER: ${MNEME_GOOGLE_ISSUER:-https://accounts.google.com}
+      MNEME_IDENTITY_GOOGLE_CLIENT_ID: ${MNEME_GOOGLE_CLIENT_ID?set MNEME_GOOGLE_CLIENT_ID in .env}
+      MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: ${MNEME_GOOGLE_CLIENT_SECRET?set MNEME_GOOGLE_CLIENT_SECRET in .env}
+      MNEME_CARDS_GRPC_TARGET: cards:9090
+      MNEME_DRIVE_GRPC_TARGET: drive:9090
+      MNEME_ASSISTANT_GRPC_TARGET: assistant:9090
+      MNEME_BILLING_GRPC_TARGET: billing:9090
+      MNEME_LOG_LEVEL: debug
+      MNEME_TELEMETRY_SERVICE_NAME: mneme-users
+      MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+      MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
+      MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
+    depends_on:
+      users-accounts-migrate:
+        condition: service_completed_successfully
+      users-identity-migrate:
+        condition: service_completed_successfully
+      users-agents-migrate:
+        condition: service_completed_successfully
+      users-audit-migrate:
+        condition: service_completed_successfully
+      cards:
+        condition: service_started
+      drive:
+        condition: service_started
+      billing:
+        condition: service_started
+      assistant:
+        condition: service_started
+      victoria-metrics:
+        condition: service_started
+      victoria-logs:
+        condition: service_started
+      victoria-traces:
+        condition: service_started
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  cards:
+    build:
+      context: ..
+      dockerfile: cards/Dockerfile
+    image: mneme-cards:local
+    environment:
+      MNEME_CARDS_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
+      MNEME_DECKS_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
+      MNEME_REVIEW_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
+      MNEME_PLUGINS_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
+      MNEME_AUDIT_DATABASE_URL: postgres://cards:cards@postgres:5432/cards?sslmode=disable
+      MNEME_DRIVE_GRPC_TARGET: drive:9090
+      MNEME_USERS_GRPC_TARGET: users:9090
+      MNEME_LOG_LEVEL: debug
+      MNEME_TELEMETRY_SERVICE_NAME: mneme-cards
+      MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+      MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
+      MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
+    depends_on:
+      cards-decks-migrate:
+        condition: service_completed_successfully
+      cards-cards-migrate:
+        condition: service_completed_successfully
+      cards-review-migrate:
+        condition: service_completed_successfully
+      cards-plugins-migrate:
+        condition: service_completed_successfully
+      cards-audit-migrate:
+        condition: service_completed_successfully
+      drive:
+        condition: service_started
+      victoria-metrics:
+        condition: service_started
+      victoria-logs:
+        condition: service_started
+      victoria-traces:
+        condition: service_started
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  assistant:
+    build:
+      context: ..
+      dockerfile: assistant/Dockerfile
+    image: mneme-assistant:local
+    environment:
+      MNEME_PUBLIC_ORIGIN: ${MNEME_PUBLIC_ORIGIN:-http://localhost}
+      MNEME_CARDS_GRPC_TARGET: cards:9090
+      MNEME_BILLING_GRPC_TARGET: billing:9090
+      MNEME_CONCIERGE_DATABASE_URL: postgres://assistant:assistant@postgres:5432/assistant?sslmode=disable
+      MNEME_CONCIERGE_JEV_API_KEY: ${MNEME_JEV_API_KEY:-}
+      MNEME_CONCIERGE_ANTHROPIC_API_KEY: ${MNEME_ANTHROPIC_API_KEY:-}
+      MNEME_CONCIERGE_WEBHOOK_URL: ${MNEME_CONCIERGE_WEBHOOK_URL:-}
+      MNEME_USAGE_DATABASE_URL: postgres://assistant:assistant@postgres:5432/assistant?sslmode=disable
+      MNEME_AUDIT_DATABASE_URL: postgres://assistant:assistant@postgres:5432/assistant?sslmode=disable
+      MNEME_LOG_LEVEL: debug
+      MNEME_TELEMETRY_SERVICE_NAME: mneme-assistant
+      MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+      MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
+      MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
+    depends_on:
+      assistant-concierge-migrate:
+        condition: service_completed_successfully
+      assistant-usage-migrate:
+        condition: service_completed_successfully
+      assistant-audit-migrate:
+        condition: service_completed_successfully
+      cards:
+        condition: service_started
+      victoria-metrics:
+        condition: service_started
+      victoria-logs:
+        condition: service_started
+      victoria-traces:
+        condition: service_started
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  drive:
+    build:
+      context: ..
+      dockerfile: drive/Dockerfile
+    image: mneme-drive:local
+    environment:
+      MNEME_FILES_DATABASE_URL: postgres://drive:drive@postgres:5432/drive?sslmode=disable
+      MNEME_AUDIT_DATABASE_URL: postgres://drive:drive@postgres:5432/drive?sslmode=disable
+      MNEME_FILES_DEFAULT_QUOTA_BYTES: ${MNEME_DRIVE_DEFAULT_QUOTA_BYTES:-134217728}
+      MNEME_STORAGE_ENDPOINT: rustfs:9000
+      MNEME_STORAGE_ACCESS_KEY: ${MNEME_STORAGE_ACCESS_KEY:-mneme-local}
+      MNEME_STORAGE_SECRET_KEY: ${MNEME_STORAGE_SECRET_KEY:-mneme-local-secret}
+      MNEME_STORAGE_BUCKET: mneme-drive
+      MNEME_OWNERS_GRPC_TARGETS: cards=cards:9090
+      MNEME_BILLING_GRPC_TARGET: billing:9090
+      MNEME_LOG_LEVEL: debug
+      MNEME_TELEMETRY_SERVICE_NAME: mneme-drive
+      MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+      MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
+      MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
+    depends_on:
+      drive-files-migrate:
+        condition: service_completed_successfully
+      drive-audit-migrate:
+        condition: service_completed_successfully
+      rustfs:
+        condition: service_started
+      victoria-metrics:
+        condition: service_started
+      victoria-logs:
+        condition: service_started
+      victoria-traces:
+        condition: service_started
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  billing:
+    build:
+      context: ..
+      dockerfile: billing/Dockerfile
+    image: mneme-billing:local
+    environment:
+      MNEME_SUBSCRIPTIONS_DATABASE_URL: postgres://billing:billing@postgres:5432/billing?sslmode=disable
+      MNEME_AUDIT_DATABASE_URL: postgres://billing:billing@postgres:5432/billing?sslmode=disable
+      MNEME_SUBSCRIPTIONS_PROVIDER: fake
+      MNEME_SUBSCRIPTIONS_FAKE_SECRET: ${MNEME_BILLING_FAKE_SECRET:-mneme-local-fake-payments}
+      MNEME_SUBSCRIPTIONS_RETURN_URL: ${MNEME_PUBLIC_ORIGIN:-http://localhost}/billing
+      MNEME_SUBSCRIPTIONS_MONTH_LENGTH: ${MNEME_BILLING_MONTH_LENGTH:-0s}
+      MNEME_LOG_LEVEL: debug
+      MNEME_TELEMETRY_SERVICE_NAME: mneme-billing
+      MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+      MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
+      MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
+    depends_on:
+      billing-subscriptions-migrate:
+        condition: service_completed_successfully
+      billing-audit-migrate:
+        condition: service_completed_successfully
+      victoria-metrics:
+        condition: service_started
+      victoria-logs:
+        condition: service_started
+      victoria-traces:
+        condition: service_started
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  admin:
+    build:
+      context: ..
+      dockerfile: admin/Dockerfile
+    image: mneme-admin:local
+    environment:
+      MNEME_JOURNAL_DATABASE_URL: postgres://admin:admin@postgres:5432/admin?sslmode=disable
+      MNEME_USERS_GRPC_TARGET: users:9090
+      MNEME_CARDS_GRPC_TARGET: cards:9090
+      MNEME_DRIVE_GRPC_TARGET: drive:9090
+      MNEME_BILLING_GRPC_TARGET: billing:9090
+      MNEME_ASSISTANT_GRPC_TARGET: assistant:9090
+      MNEME_LOG_LEVEL: debug
+      MNEME_TELEMETRY_SERVICE_NAME: mneme-admin
+      MNEME_TELEMETRY_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+      MNEME_TELEMETRY_METRICS_ENDPOINT: http://victoria-metrics:8428/opentelemetry/v1/metrics
+      MNEME_TELEMETRY_LOGS_ENDPOINT: http://victoria-logs:9428/insert/opentelemetry/v1/logs
+    depends_on:
+      admin-journal-migrate:
+        condition: service_completed_successfully
+      users:
+        condition: service_started
+      victoria-metrics:
+        condition: service_started
+      victoria-logs:
+        condition: service_started
+      victoria-traces:
+        condition: service_started
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  seed:
+    image: curlimages/curl:8.11.1
+    profiles: [tools]
+    entrypoint: ["sh", "/seed/seed.sh", "${MNEME_SEED_USER:-01900000-0000-7000-8000-00000000d3e0}", "/seed"]
+    volumes:
+      - ./seed:/seed:ro
+    depends_on:
+      - cards
+
+  test-decks:
+    image: curlimages/curl:8.11.1
+    profiles: [tools]
+    entrypoint: ["sh", "/test/load.sh", "${MNEME_TEST_USER:-}", "/test"]
+    volumes:
+      - ../cards/test:/test:ro
+    depends_on:
+      - cards
+
+  rustfs:
+    image: rustfs/rustfs:1.0.3
+    environment:
+      RUSTFS_ACCESS_KEY: ${MNEME_STORAGE_ACCESS_KEY:-mneme-local}
+      RUSTFS_SECRET_KEY: ${MNEME_STORAGE_SECRET_KEY:-mneme-local-secret}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    volumes:
+      - rustfsdata:/data
+    ports:
+      - "127.0.0.1:9001:9001"
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: ./gateway
+      additional_contexts:
+        web: ../web
+    image: mneme-gateway:local
+    environment:
+      OTEL_SERVICE_NAME: mneme-gateway
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://victoria-traces:10428/insert/opentelemetry/v1/traces
+    ports:
+      - "127.0.0.1:80:80"
+    volumes:
+      - caddydata:/data
+    depends_on:
+      - admin
+      - assistant
+      - cards
+      - drive
+      - users
+    restart: unless-stopped
+
+  victoria-metrics:
+    image: victoriametrics/victoria-metrics:v1.155.0
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=30d
+      - -opentelemetry.usePrometheusNaming
+      - -promscrape.config=/etc/victoria-metrics/scrape.yaml
+    volumes:
+      - vmdata:/storage
+      - ./observability/victoria-metrics/scrape.yaml:/etc/victoria-metrics/scrape.yaml:ro
+    ports:
+      - "127.0.0.1:8428:8428"
+    restart: unless-stopped
+
+  victoria-logs:
+    image: victoriametrics/victoria-logs:v1.53.0
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=7d
+    volumes:
+      - vldata:/storage
+    ports:
+      - "127.0.0.1:9428:9428"
+    restart: unless-stopped
+
+  victoria-traces:
+    image: victoriametrics/victoria-traces:v0.12.1
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=7d
+    volumes:
+      - vtdata:/storage
+    ports:
+      - "127.0.0.1:10428:10428"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.2.6
+    environment:
+      GF_PLUGINS_PREINSTALL_SYNC: victoriametrics-logs-datasource
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/cards.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - grafanadata:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - victoria-metrics
+      - victoria-logs
+      - victoria-traces
+    restart: unless-stopped
+
+volumes:
+  rustfsdata:
+  pgdata:
+  caddydata:
+  vmdata:
+  vldata:
+  vtdata:
+  grafanadata:
