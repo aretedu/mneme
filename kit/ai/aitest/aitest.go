@@ -5,7 +5,7 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/aretedu/mneme-kit/ai"
+	"github.com/aretedu/mneme/kit/ai"
 )
 
 type Classifier struct {

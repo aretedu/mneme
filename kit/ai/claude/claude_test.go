@@ -12,8 +12,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/ai"
-	"github.com/aretedu/mneme-kit/ai/claude"
+	"github.com/aretedu/mneme/kit/ai"
+	"github.com/aretedu/mneme/kit/ai/claude"
 )
 
 const (

@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/auth"
+	"github.com/aretedu/mneme/kit/auth"
 )
 
 const header = "X-User-ID"

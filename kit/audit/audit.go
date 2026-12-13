@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/aretedu/mneme-kit/auth"
+	"github.com/aretedu/mneme/kit/auth"
 )
 
 type ActorType string

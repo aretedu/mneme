@@ -12,21 +12,17 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/sync/errgroup"
-	"google.golang.org/grpc"
 
-	"github.com/aretedu/mneme-kit/grpcx"
-	"github.com/aretedu/mneme-kit/httpserver"
-	"github.com/aretedu/mneme-kit/httpx"
-	"github.com/aretedu/mneme-kit/logging"
-	"github.com/aretedu/mneme-kit/postgres"
-	"github.com/aretedu/mneme-kit/telemetry"
+	"github.com/aretedu/mneme/kit/httpserver"
+	"github.com/aretedu/mneme/kit/httpx"
+	"github.com/aretedu/mneme/kit/logging"
+	"github.com/aretedu/mneme/kit/postgres"
+	"github.com/aretedu/mneme/kit/telemetry"
 )
 
 type App struct {
-	HTTP       http.Handler
-	GRPC       *grpc.Server
-	GRPCConfig grpcx.ServerConfig
-	Workers    []func(context.Context) error
+	HTTP    http.Handler
+	Workers []func(context.Context) error
 }
 
 type Runtime struct {
@@ -57,17 +53,6 @@ func (r *Runtime) Postgres(ctx context.Context, module, databaseURL string) (*pg
 		"module", module, "host", conn.Host, "port", conn.Port, "database", conn.Database)
 
 	return pool, nil
-}
-
-func (r *Runtime) Dial(name, target string) (*grpc.ClientConn, error) {
-	conn, err := grpcx.Dial(target)
-	if err != nil {
-		return nil, fmt.Errorf("connect %s: %w", name, err)
-	}
-
-	r.OnClose(func() { _ = conn.Close() })
-
-	return conn, nil
 }
 
 type Build[C any] func(ctx context.Context, cfg C, rt *Runtime) (App, error)
@@ -135,10 +120,6 @@ func Serve(ctx context.Context, cfg HTTP, app App) error {
 	group, ctx := errgroup.WithContext(ctx)
 	if app.HTTP != nil {
 		group.Go(func() error { return httpserver.Run(ctx, cfg.Server(), app.HTTP) })
-	}
-
-	if app.GRPC != nil {
-		group.Go(func() error { return grpcx.Run(ctx, app.GRPCConfig, app.GRPC) })
 	}
 
 	for _, worker := range app.Workers {

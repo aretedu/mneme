@@ -10,8 +10,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/ai"
-	"github.com/aretedu/mneme-kit/ai/gemini"
+	"github.com/aretedu/mneme/kit/ai"
+	"github.com/aretedu/mneme/kit/ai/gemini"
 )
 
 func TestGenerateSendsSchemaAndRoles(t *testing.T) {

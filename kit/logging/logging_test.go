@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/aretedu/mneme-kit/logging"
+	"github.com/aretedu/mneme/kit/logging"
 )
 
 func decodeLines(t *testing.T, buf *bytes.Buffer) []map[string]any {

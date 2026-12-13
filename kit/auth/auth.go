@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"uuid"
 
-	"github.com/aretedu/mneme-kit/httpx"
-	"github.com/aretedu/mneme-kit/logging"
+	"github.com/aretedu/mneme/kit/httpx"
+	"github.com/aretedu/mneme/kit/logging"
 )
 
 type ctxKey struct{}

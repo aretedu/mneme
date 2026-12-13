@@ -15,7 +15,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/aretedu/mneme-kit/logging"
+	"github.com/aretedu/mneme/kit/logging"
 )
 
 const (

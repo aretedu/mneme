@@ -1,0 +1,337 @@
+version: '2'
+sql:
+- engine: postgresql
+  schema: internal/users/accounts/adapter/out/postgres/migrations
+  queries: internal/users/accounts/adapter/out/postgres/queries
+  gen:
+    go:
+      package: dbgen
+      out: internal/users/accounts/adapter/out/postgres/sqlc
+      sql_package: pgx/v5
+      emit_empty_slices: true
+      overrides:
+      - db_type: uuid
+        go_type:
+          import: uuid
+          type: UUID
+      - db_type: timestamptz
+        go_type:
+          import: time
+          type: Time
+      - db_type: timestamptz
+        nullable: true
+        go_type:
+          import: time
+          type: Time
+          pointer: true
+- engine: postgresql
+  schema: internal/users/identity/adapter/out/postgres/migrations
+  queries: internal/users/identity/adapter/out/postgres/queries
+  gen:
+    go:
+      package: dbgen
+      out: internal/users/identity/adapter/out/postgres/sqlc
+      sql_package: pgx/v5
+      emit_empty_slices: true
+      overrides:
+      - db_type: uuid
+        go_type:
+          import: uuid
+          type: UUID
+      - db_type: timestamptz
+        go_type:
+          import: time
+          type: Time
+- engine: postgresql
+  schema: internal/users/agents/adapter/out/postgres/migrations
+  queries: internal/users/agents/adapter/out/postgres/queries
+  gen:
+    go:
+      package: dbgen
+      out: internal/users/agents/adapter/out/postgres/sqlc
+      sql_package: pgx/v5
+      emit_empty_slices: true
+      overrides:
+      - db_type: uuid
+        go_type:
+          import: uuid
+          type: UUID
+      - db_type: timestamptz
+        go_type:
+          import: time
+          type: Time
+      - db_type: timestamptz
+        nullable: true
+        go_type:
+          import: time
+          type: Time
+          pointer: true
+      - db_type: text
+        nullable: true
+        go_type:
+          type: string
+          pointer: true
+- engine: postgresql
+  schema: internal/cards/cards/adapter/out/postgres/migrations
+  queries: internal/cards/cards/adapter/out/postgres/queries
+  gen:
+    go:
+      package: dbgen
+      out: internal/cards/cards/adapter/out/postgres/sqlc
+      sql_package: pgx/v5
+      emit_empty_slices: true
+      overrides:
+      - db_type: uuid
+        go_type:
+          import: uuid
+          type: UUID
+      - db_type: timestamptz
+        go_type:
+          import: time
+          type: Time
+      - db_type: uuid
+        nullable: true
+        go_type:
+          import: uuid
+          type: UUID
+          pointer: true
+      - db_type: timestamptz
+        nullable: true
+        go_type:
+          import: time
+          type: Time
+          pointer: true
+      - db_type: text
+        nullable: true
+        go_type:
+          type: string
+          pointer: true
+- engine: postgresql
+  schema: internal/cards/decks/adapter/out/postgres/migrations
+  queries: internal/cards/decks/adapter/out/postgres/queries
+  gen:
+    go:
+      package: dbgen
+      out: internal/cards/decks/adapter/out/postgres/sqlc
+      sql_package: pgx/v5
+      emit_empty_slices: true
+      overrides:
+      - db_type: uuid
+        go_type:
+          import: uuid
+          type: UUID
+      - db_type: timestamptz
+        go_type:
+          import: time
+          type: Time
+      - db_type: uuid
+        nullable: true
+        go_type:
+          import: uuid
+          type: UUID
+          pointer: true
+      - db_type: timestamptz
+        nullable: true
+        go_type:
+          import: time
+          type: Time
+          pointer: true
+      - db_type: text
+        nullable: true
+        go_type:
+          type: string
+          pointer: true
+- engine: postgresql
+  schema: internal/cards/review/adapter/out/postgres/migrations
+  queries: internal/cards/review/adapter/out/postgres/queries
+  gen:
+    go:
+      package: dbgen
+      out: internal/cards/review/adapter/out/postgres/sqlc
+      sql_package: pgx/v5
+      emit_empty_slices: true
+      overrides:
+      - db_type: uuid
+        go_type:
+          import: uuid
+          type: UUID
+      - db_type: timestamptz
+        go_type:
+          import: time
+          type: Time
+      - db_type: uuid
+        nullable: true
+        go_type:
+          import: uuid
+          type: UUID
+          pointer: true
+      - db_type: timestamptz
+        nullable: true
+        go_type:
+          import: time
+          type: Time
+          pointer: true
+      - db_type: text
+        nullable: true
+        go_type:
+          type: string
+          pointer: true
+- engine: postgresql
+  schema: internal/cards/plugins/adapter/out/postgres/migrations
+  queries: internal/cards/plugins/adapter/out/postgres/queries
+  gen:
+    go:
+      package: dbgen
+      out: internal/cards/plugins/adapter/out/postgres/sqlc
+      sql_package: pgx/v5
+      emit_empty_slices: true
+      overrides:
+      - db_type: uuid
+        go_type:
+          import: uuid
+          type: UUID
+      - db_type: timestamptz
+        go_type:
+          import: time
+          type: Time
+      - db_type: uuid
+        nullable: true
+        go_type:
+          import: uuid
+          type: UUID
+          pointer: true
+      - db_type: timestamptz
+        nullable: true
+        go_type:
+          import: time
+          type: Time
+          pointer: true
+      - db_type: text
+        nullable: true
+        go_type:
+          type: string
+          pointer: true
+- engine: postgresql
+  schema: internal/drive/files/adapter/out/postgres/migrations
+  queries: internal/drive/files/adapter/out/postgres/queries
+  gen:
+    go:
+      package: dbgen
+      out: internal/drive/files/adapter/out/postgres/sqlc
+      sql_package: pgx/v5
+      emit_empty_slices: true
+      overrides:
+      - db_type: uuid
+        go_type:
+          import: uuid
+          type: UUID
+      - db_type: timestamptz
+        go_type:
+          import: time
+          type: Time
+- engine: postgresql
+  schema: internal/billing/subscriptions/adapter/out/postgres/migrations
+  queries: internal/billing/subscriptions/adapter/out/postgres/queries
+  gen:
+    go:
+      package: dbgen
+      out: internal/billing/subscriptions/adapter/out/postgres/sqlc
+      sql_package: pgx/v5
+      emit_empty_slices: true
+      overrides:
+      - db_type: uuid
+        go_type:
+          import: uuid
+          type: UUID
+      - db_type: timestamptz
+        go_type:
+          import: time
+          type: Time
+      - db_type: uuid
+        nullable: true
+        go_type:
+          import: uuid
+          type: UUID
+          pointer: true
+      - db_type: timestamptz
+        nullable: true
+        go_type:
+          import: time
+          type: Time
+          pointer: true
+- engine: postgresql
+  schema: internal/assistant/concierge/adapter/out/postgres/migrations
+  queries: internal/assistant/concierge/adapter/out/postgres/queries
+  gen:
+    go:
+      package: dbgen
+      out: internal/assistant/concierge/adapter/out/postgres/sqlc
+      sql_package: pgx/v5
+      emit_empty_slices: true
+      overrides:
+      - db_type: uuid
+        go_type:
+          import: uuid
+          type: UUID
+      - db_type: uuid
+        nullable: true
+        go_type:
+          import: uuid
+          type: UUID
+          pointer: true
+      - db_type: timestamptz
+        go_type:
+          import: time
+          type: Time
+- engine: postgresql
+  schema: internal/assistant/usage/adapter/out/postgres/migrations
+  queries: internal/assistant/usage/adapter/out/postgres/queries
+  gen:
+    go:
+      package: dbgen
+      out: internal/assistant/usage/adapter/out/postgres/sqlc
+      sql_package: pgx/v5
+      emit_empty_slices: true
+      overrides:
+      - db_type: uuid
+        go_type:
+          import: uuid
+          type: UUID
+      - db_type: uuid
+        nullable: true
+        go_type:
+          import: uuid
+          type: UUID
+          pointer: true
+      - db_type: timestamptz
+        go_type:
+          import: time
+          type: Time
+      - db_type: date
+        go_type:
+          import: time
+          type: Time
+- engine: postgresql
+  schema: internal/admin/journal/adapter/out/postgres/migrations
+  queries: internal/admin/journal/adapter/out/postgres/queries
+  gen:
+    go:
+      package: dbgen
+      out: internal/admin/journal/adapter/out/postgres/sqlc
+      sql_package: pgx/v5
+      emit_empty_slices: true
+      overrides:
+      - db_type: uuid
+        go_type:
+          import: uuid
+          type: UUID
+      - db_type: timestamptz
+        go_type:
+          import: time
+          type: Time
+      - db_type: timestamptz
+        nullable: true
+        go_type:
+          import: time
+          type: Time
+          pointer: true

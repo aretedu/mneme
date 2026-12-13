@@ -1,0 +1,11 @@
+bin/
+.idea/
+.env
+.notes/
+context.md
+node_modules/
+dist/
+*.tsbuildinfo
+go.work
+go.work.sum
+.claude/

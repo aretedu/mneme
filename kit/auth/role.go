@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/aretedu/mneme-kit/httpx"
+	"github.com/aretedu/mneme/kit/httpx"
 )
 
 const (

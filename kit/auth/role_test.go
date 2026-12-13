@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/auth"
+	"github.com/aretedu/mneme/kit/auth"
 )
 
 func roleOf(t *testing.T, value string) (string, int) {

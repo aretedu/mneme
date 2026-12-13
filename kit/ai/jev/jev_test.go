@@ -11,8 +11,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/ai"
-	"github.com/aretedu/mneme-kit/ai/jev"
+	"github.com/aretedu/mneme/kit/ai"
+	"github.com/aretedu/mneme/kit/ai/jev"
 )
 
 var questions = []ai.Question{

@@ -10,9 +10,9 @@ import (
 
 	"github.com/caarlos0/env/v11"
 
-	"github.com/aretedu/mneme-kit/httpserver"
-	"github.com/aretedu/mneme-kit/logging"
-	"github.com/aretedu/mneme-kit/telemetry"
+	"github.com/aretedu/mneme/kit/httpserver"
+	"github.com/aretedu/mneme/kit/logging"
+	"github.com/aretedu/mneme/kit/telemetry"
 )
 
 const EnvPrefix = "MNEME_"
@@ -60,28 +60,6 @@ func (a Auth) Validate() error {
 
 	if strings.TrimSpace(a.RoleHeader) == "" {
 		return errors.New("auth config: role header is required")
-	}
-
-	return nil
-}
-
-type Client struct {
-	GRPCTarget string        `env:"GRPC_TARGET,required,notEmpty"`
-	Timeout    time.Duration `env:"TIMEOUT" envDefault:"10s"`
-}
-
-func (c Client) Validate(name string) error {
-	var errs []error
-	if strings.TrimSpace(c.GRPCTarget) == "" {
-		errs = append(errs, errors.New("grpc target is required"))
-	}
-
-	if c.Timeout <= 0 {
-		errs = append(errs, errors.New("timeout must be positive"))
-	}
-
-	if err := errors.Join(errs...); err != nil {
-		return fmt.Errorf("%s config: %w", name, err)
 	}
 
 	return nil

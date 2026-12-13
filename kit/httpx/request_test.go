@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/httpx"
+	"github.com/aretedu/mneme/kit/httpx"
 )
 
 func pathUUID(t *testing.T, raw string) (uuid.UUID, bool) {

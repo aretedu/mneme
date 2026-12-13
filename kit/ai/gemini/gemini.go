@@ -13,7 +13,7 @@ import (
 
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
-	"github.com/aretedu/mneme-kit/ai"
+	"github.com/aretedu/mneme/kit/ai"
 )
 
 const (

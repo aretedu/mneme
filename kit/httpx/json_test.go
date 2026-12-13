@@ -12,7 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/httpx"
+	"github.com/aretedu/mneme/kit/httpx"
 )
 
 type payload struct {

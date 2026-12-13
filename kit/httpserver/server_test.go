@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/httpserver"
+	"github.com/aretedu/mneme/kit/httpserver"
 )
 
 func TestRunRejectsInvalidConfig(t *testing.T) {

@@ -1,0 +1,13 @@
+.git
+.idea
+.claude
+.notes
+attic
+bin
+docs
+infra
+kb
+test
+web
+**/node_modules
+**/*_test.go

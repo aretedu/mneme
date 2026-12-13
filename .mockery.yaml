@@ -1,0 +1,50 @@
+template: testify
+dir: '{{.InterfaceDir}}/mocks'
+filename: mocks.go
+pkgname: mocks
+structname: Mock{{.InterfaceName}}
+packages:
+  github.com/aretedu/mneme/internal/users/accounts/usecase:
+    interfaces:
+      Accounts: null
+      Repository: null
+  github.com/aretedu/mneme/internal/users/identity/usecase:
+    interfaces:
+      Provider: null
+      Accounts: null
+      Repository: null
+  github.com/aretedu/mneme/internal/cards/cards/usecase:
+    interfaces:
+      Cards: null
+      Repository: null
+      Decks: null
+      Files: null
+      ImageProcessor: null
+  github.com/aretedu/mneme/internal/cards/decks/usecase:
+    interfaces:
+      Decks: null
+      Repository: null
+  github.com/aretedu/mneme/internal/cards/review/usecase:
+    interfaces:
+      Review: null
+      Cards: null
+      Repository: null
+  github.com/aretedu/mneme/internal/cards/registry/usecase:
+    interfaces:
+      Registry: null
+      Decks: null
+      Cards: null
+      Authors: null
+  github.com/aretedu/mneme/internal/cards/transfer/usecase:
+    interfaces:
+      Transfer: null
+      Decks: null
+      Cards: null
+      Images: null
+  github.com/aretedu/mneme/internal/drive/files/usecase:
+    interfaces:
+      Files: null
+      Repository: null
+      Store: null
+      Owners: null
+      Plans: null

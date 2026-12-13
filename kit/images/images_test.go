@@ -14,7 +14,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/images"
+	"github.com/aretedu/mneme/kit/images"
 )
 
 func solid(w, h int, c color.Color) *image.NRGBA {

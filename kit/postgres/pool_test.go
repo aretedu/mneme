@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/postgres"
+	"github.com/aretedu/mneme/kit/postgres"
 )
 
 func TestQueryName(t *testing.T) {

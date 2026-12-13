@@ -17,7 +17,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	tracenoop "go.opentelemetry.io/otel/trace/noop"
 
-	"github.com/aretedu/mneme-kit/telemetry"
+	"github.com/aretedu/mneme/kit/telemetry"
 )
 
 func validConfig() telemetry.Config {

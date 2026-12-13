@@ -12,7 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/objectstore"
+	"github.com/aretedu/mneme/kit/objectstore"
 )
 
 func TestValidate(t *testing.T) {

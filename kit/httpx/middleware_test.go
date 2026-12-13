@@ -12,8 +12,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/httpx"
-	"github.com/aretedu/mneme-kit/logging"
+	"github.com/aretedu/mneme/kit/httpx"
+	"github.com/aretedu/mneme/kit/logging"
 )
 
 func captureLogs(t *testing.T) *bytes.Buffer {

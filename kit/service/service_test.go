@@ -10,18 +10,18 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-kit/service"
+	"github.com/aretedu/mneme/kit/service"
 )
 
 type config struct {
 	service.Base
 
-	Cards service.Client `envPrefix:"CARDS_"`
-	Flag  string         `env:"FLAG" envDefault:"x"`
+	Target string `env:"TARGET,required,notEmpty"`
+	Flag   string `env:"FLAG" envDefault:"x"`
 }
 
 func (c config) Validate() error {
-	return errors.Join(c.Base.Validate(), c.Cards.Validate("cards"))
+	return c.Base.Validate()
 }
 
 func load(env map[string]string) (config, error) {
@@ -29,7 +29,7 @@ func load(env map[string]string) (config, error) {
 }
 
 func TestLoadAppliesDefaultsAndOverrides(t *testing.T) {
-	cfg, err := load(map[string]string{"MNEME_CARDS_GRPC_TARGET": "cards:9090", "MNEME_FLAG": "env"})
+	cfg, err := load(map[string]string{"MNEME_TARGET": "here", "MNEME_FLAG": "env"})
 
 	require.NoError(t, err)
 	require.Equal(t, "mneme-test", cfg.Telemetry.ServiceName)
@@ -37,18 +37,15 @@ func TestLoadAppliesDefaultsAndOverrides(t *testing.T) {
 	require.Equal(t, ":8080", cfg.HTTP.Addr)
 	require.Equal(t, "X-User-ID", cfg.Auth.UserIDHeader)
 	require.Equal(t, "X-User-Role", cfg.Auth.RoleHeader)
-	require.Equal(t, 10*time.Second, cfg.Cards.Timeout)
+	require.Equal(t, "here", cfg.Target)
 	require.Equal(t, "env", cfg.Flag)
 }
 
 func TestLoadValidates(t *testing.T) {
 	_, err := load(map[string]string{})
-	require.ErrorContains(t, err, "MNEME_CARDS_GRPC_TARGET")
+	require.ErrorContains(t, err, "MNEME_TARGET")
 
-	_, err = load(map[string]string{"MNEME_CARDS_GRPC_TARGET": "cards:9090", "MNEME_CARDS_TIMEOUT": "-1s"})
-	require.ErrorContains(t, err, "cards config: timeout must be positive")
-
-	_, err = load(map[string]string{"MNEME_CARDS_GRPC_TARGET": "x", "MNEME_AUTH_USER_ID_HEADER": " "})
+	_, err = load(map[string]string{"MNEME_TARGET": "x", "MNEME_AUTH_USER_ID_HEADER": " "})
 	require.ErrorContains(t, err, "user id header is required")
 }
 

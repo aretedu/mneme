@@ -16,7 +16,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	tracenoop "go.opentelemetry.io/otel/trace/noop"
 
-	"github.com/aretedu/mneme-kit/httpx"
+	"github.com/aretedu/mneme/kit/httpx"
 )
 
 func TestTraceNamesSpanAndLabelsMetricsByRoute(t *testing.T) {
