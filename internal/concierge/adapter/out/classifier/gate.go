@@ -3,9 +3,9 @@ package classifier
 import (
 	"context"
 
-	"github.com/aretedu/mneme-ai"
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
+	"github.com/aretedu/mneme-kit/ai"
 )
 
 const gateGuide = "Стан — відповідь асистента mneme (застосунок карток для повторення) перед тим, як її побачить " +

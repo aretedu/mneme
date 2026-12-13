@@ -10,10 +10,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-ai"
 	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/agent"
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
+	"github.com/aretedu/mneme-kit/ai"
 )
 
 type obedient struct {

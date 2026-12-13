@@ -3,8 +3,8 @@ package meter
 import (
 	"context"
 
-	"github.com/aretedu/mneme-ai"
 	"github.com/aretedu/mneme-assistant/internal/usage/usecase"
+	"github.com/aretedu/mneme-kit/ai"
 )
 
 type Charger interface {

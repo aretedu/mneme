@@ -8,11 +8,11 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-ai"
-	"github.com/aretedu/mneme-ai/aitest"
 	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/classifier"
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
+	"github.com/aretedu/mneme-kit/ai"
+	"github.com/aretedu/mneme-kit/ai/aitest"
 )
 
 func choice(p map[string]float64) ai.Answer {

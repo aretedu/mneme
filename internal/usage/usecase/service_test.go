@@ -10,10 +10,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-ai"
 	"github.com/aretedu/mneme-assistant/internal/usage/adapter/meter"
 	"github.com/aretedu/mneme-assistant/internal/usage/domain"
 	"github.com/aretedu/mneme-assistant/internal/usage/usecase"
+	"github.com/aretedu/mneme-kit/ai"
 	"github.com/aretedu/mneme-kit/audit"
 )
 

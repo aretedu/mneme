@@ -6,9 +6,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/aretedu/mneme-ai"
-	"github.com/aretedu/mneme-ai/claude"
-	"github.com/aretedu/mneme-ai/jev"
 	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/in/rest"
 	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/agent"
 	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/classifier"
@@ -18,6 +15,9 @@ import (
 	"github.com/aretedu/mneme-assistant/internal/concierge/help"
 	"github.com/aretedu/mneme-assistant/internal/concierge/replies"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
+	"github.com/aretedu/mneme-kit/ai"
+	"github.com/aretedu/mneme-kit/ai/claude"
+	"github.com/aretedu/mneme-kit/ai/jev"
 	"github.com/aretedu/mneme-kit/audit"
 )
 

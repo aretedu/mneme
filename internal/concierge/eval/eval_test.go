@@ -11,13 +11,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/aretedu/mneme-ai"
-	"github.com/aretedu/mneme-ai/aitest"
-	"github.com/aretedu/mneme-ai/jev"
 	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/classifier"
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/eval"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
+	"github.com/aretedu/mneme-kit/ai"
+	"github.com/aretedu/mneme-kit/ai/aitest"
+	"github.com/aretedu/mneme-kit/ai/jev"
 )
 
 const dataset = "testdata/eval.jsonl"

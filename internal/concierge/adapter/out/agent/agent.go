@@ -12,12 +12,12 @@ import (
 	"sync"
 	"uuid"
 
-	"github.com/aretedu/mneme-ai"
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
 	"github.com/aretedu/mneme-assistant/internal/concierge/replies"
 	"github.com/aretedu/mneme-assistant/internal/concierge/usecase"
 	"github.com/aretedu/mneme-assistant/internal/deckops"
 	"github.com/aretedu/mneme-assistant/internal/textguard"
+	"github.com/aretedu/mneme-kit/ai"
 )
 
 type Decks interface {

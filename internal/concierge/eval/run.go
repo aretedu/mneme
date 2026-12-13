@@ -4,9 +4,9 @@ import (
 	"context"
 	"sync"
 
-	"github.com/aretedu/mneme-ai"
 	"github.com/aretedu/mneme-assistant/internal/concierge/adapter/out/classifier"
 	"github.com/aretedu/mneme-assistant/internal/concierge/domain"
+	"github.com/aretedu/mneme-kit/ai"
 )
 
 func Classify(ctx context.Context, model ai.Classifier, t domain.Thresholds, c Case) (Outcome, error) {

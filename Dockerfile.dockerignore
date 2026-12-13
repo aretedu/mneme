@@ -5,9 +5,6 @@
 !contracts/go.mod
 !contracts/go.sum
 !contracts/gen/**
-!ai/go.mod
-!ai/go.sum
-!ai/**/*.go
 !assistant/go.mod
 !assistant/go.sum
 !assistant/cmd/**

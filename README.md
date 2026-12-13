@@ -4,8 +4,8 @@ AI around mneme decks: the MCP server agents use to read and change decks,
 the deck format guide (`SKILL.md`) for any chat or agent and the assistant
 chat that triages user
 reports and does deck work on request. Shared Go code comes from
-[mneme-kit](../kit), gRPC contracts from [mneme-contracts](../contracts),
-model clients from [mneme-ai](../ai); the stack runs from
+[mneme-kit](../kit) (model clients in `kit/ai`), gRPC contracts from
+[mneme-contracts](../contracts); the stack runs from
 [mneme-infra](../infra).
 
 ## modules

@@ -6,12 +6,12 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/aretedu/mneme-ai"
 	"github.com/aretedu/mneme-assistant/internal/usage/adapter/in/rest"
 	"github.com/aretedu/mneme-assistant/internal/usage/adapter/meter"
 	"github.com/aretedu/mneme-assistant/internal/usage/adapter/out/postgres"
 	"github.com/aretedu/mneme-assistant/internal/usage/config"
 	"github.com/aretedu/mneme-assistant/internal/usage/usecase"
+	"github.com/aretedu/mneme-kit/ai"
 	"github.com/aretedu/mneme-kit/audit"
 )
 
