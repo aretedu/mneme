@@ -12,7 +12,7 @@ last_verified: 2026-12-13@fb32ebb
 ---
 # cards registry
 
-Responsibility: everything another user may see of a deck. Routes `/api/registry/*`. Docs: `docs/features/registry`.
+Responsibility: everything another user may see of a deck. Routes `/api/registry/*`. Feature: [registry](../features/registry.md).
 
 ## Invariants
 - Only `public` decks are listed; `shared` decks open only with the current token; private ones are 404.

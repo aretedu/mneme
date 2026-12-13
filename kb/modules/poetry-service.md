@@ -16,7 +16,7 @@ Shelved on 2026-12-12: not in infra, not called by users, no web pages ([ADR-002
 
 Responsibility: learning poems by heart. Modules `poems`, `stress`, `learning`, `associations`,
 `recordings`; pure package `verse` (normalization, stanza/line split, keys). One database `poetry`,
-one migrations table per module. Details: `attic/poetry/README.md`, `docs/features/poetry`.
+one migrations table per module. Details: `attic/poetry/README.md`.
 
 ## Invariants
 - Text is normalized; stress is U+0301 inside the text (typed as `+` before a vowel), no separate table.

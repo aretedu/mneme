@@ -14,7 +14,7 @@ last_verified: 2026-12-13@fb32ebb
 
 Responsibility: the flash-card product. Modules `plugins`, `decks`, `cards`, `review`, `registry`,
 `transfer` plus the pure package `content`. API table and config: `internal/cards/README.md`.
-Feature docs: `docs/features/decks-and-folders`, `cards-and-plugins`.
+Features: [decks-and-folders](../features/decks-and-folders.md), [cards-and-plugins](../features/cards-and-plugins.md).
 
 ## Wiring (`internal/cards/`)
 - `cards.go::New` builds the modules from one pool (schema `cards`) and one audit store.

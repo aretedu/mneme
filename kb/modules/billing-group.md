@@ -13,7 +13,7 @@ last_verified: 2026-12-13@fb32ebb
 # billing group
 
 Responsibility: what plan a user has and getting paid for it. Module `subscriptions`. Routes,
-rules and config: `internal/billing/README.md`. Docs: `docs/features/billing`.
+rules and config: `internal/billing/README.md`. Feature: [billing](../features/billing.md).
 
 ## Depends on / used by
 - drive (quota) and assistant (daily AI budget) read `billing.Group.Entitlements` through

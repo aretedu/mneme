@@ -14,7 +14,7 @@ last_verified: 2026-11-30@bb30b16
 
 Responsibility: moving decks in and out as the `mneme-deck` JSON document and editing a whole deck
 as JSON. Format and limits: `internal/cards/README.md` ("deck document", "import and export"),
-`docs/features/deck-document`.
+[deck-document](../features/deck-document.md).
 
 ## Invariants
 - Limits before parsing: 2 MiB, 5000 cards, 5000 chars per field, UTF-8 without NUL, ≤100 image links;

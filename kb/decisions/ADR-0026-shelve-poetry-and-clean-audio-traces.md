@@ -5,7 +5,7 @@ title: Poetry is shelved too, and live code and docs forget audio and poetry
 summary: On 2026-12-12 poetry left infra and users like audio; web, cards, docs and READMEs dropped every audio and poetry trace. Both repos and their protos stay for a return.
 tags: [decision, poetry, audio, infra, web, docs]
 related: [adr-0025-shelve-audio-service, adr-0017-poetry-scope-cuts, poetry-service, audio-service, system-overview, account-deletion-flow, web-app]
-sources: [infra/compose.yaml, internal/users/users.go, internal/cards/cards.go, internal/cards/plugins/domain/schema.go::Hooks, web/src/lib/route.ts, web/src/lib/api.ts, docs/README.md, attic/poetry/README.md]
+sources: [infra/compose.yaml, internal/users/users.go, internal/cards/cards.go, internal/cards/plugins/domain/schema.go::Hooks, web/src/lib/route.ts, web/src/lib/api.ts, kb/features, attic/poetry/README.md]
 status: active
 confidence: verified
 last_verified: 2026-12-12@7677732

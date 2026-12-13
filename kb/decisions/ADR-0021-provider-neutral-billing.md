@@ -5,7 +5,7 @@ title: Billing owns subscriptions; payment providers are adapters
 summary: A billing service keeps plans, subscription states and renewals itself; a provider only runs checkout, charges a saved method and sends webhooks. A fake provider stands in until a real one is chosen.
 tags: [decision, billing, payments, subscriptions]
 related: [billing-group, drive-group, assistant-group, account-deletion-flow, adr-0007-drive-owns-files-and-quotas]
-sources: [internal/billing/subscriptions/usecase/ports.go::Provider, internal/billing/subscriptions/domain/subscription.go, internal/billing/subscriptions/adapter/out/fakepay/fakepay.go, internal/billing/billing.go, docs/features/billing/FEATURE.md]
+sources: [internal/billing/subscriptions/usecase/ports.go::Provider, internal/billing/subscriptions/domain/subscription.go, internal/billing/subscriptions/adapter/out/fakepay/fakepay.go, internal/billing/billing.go, kb/features/billing.md]
 status: active
 confidence: verified
 last_verified: 2026-12-02@0000000

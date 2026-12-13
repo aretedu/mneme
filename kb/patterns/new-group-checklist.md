@@ -2,13 +2,13 @@
 id: new-group-checklist
 type: pattern
 title: Adding a module or a group
-summary: Steps to add a group or module: layout, config embedded in the root, schema and migrate line, root route and Caddy prefix, cross-group ports in internal/mneme, deletion hook, docs and kb.
+summary: Steps to add a group or module: layout, config in the root, schema and migrate line, route and Caddy prefix, ports in internal/mneme, deletion hook, kb feature and domain docs.
 tags: [pattern, groups, checklist]
-related: [account-deletion-flow, file-storing-group, infra-stack, adr-0031-modular-monolith, adr-0032-one-database-schema-per-group]
+related: [context-map, glossary, account-deletion-flow, file-storing-group, infra-stack, adr-0031-modular-monolith, adr-0032-one-database-schema-per-group]
 sources: [internal/mneme/mneme.go, internal/mneme/config.go, internal/mneme/bridges.go, infra/postgres/provision.sql, infra/postgres/migrate.sh, infra/gateway/Caddyfile, internal/users/users.go]
 status: active
 confidence: verified
-last_verified: 2026-12-13@fb32ebb
+last_verified: 2026-12-13@73a19a0
 ---
 # Adding a module or a group
 
@@ -30,7 +30,9 @@ A new product area (a group, as billing and admin were) or a new module inside a
 7. User data: `DeleteUserData` on the group (data plus its `audit_events`), added to
    `internal/mneme/bridges.go::userData` before drive.
 8. Admin console: a port in `internal/admin/console/usecase/ports.go` and an `admin<group>.go` adapter if admins need it.
-9. Web section, `docs/features/<feature>/` (10 files), the group README, a module card here.
+9. Web section, a feature entry `kb/features/<feature>.md`, the group README, a module card here.
+10. Domain docs: a canvas in `kb/domain/<group>-context.md`, rows in [context-map](../domain/context-map.md)
+    (context, relationships, events) and a glossary section with the new words.
 
 ## Why
 Each step was missed at least once or is easy to forget.

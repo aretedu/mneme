@@ -5,7 +5,7 @@ title: Account deletion across groups
 summary: DELETE /api/users/me runs in-process hooks: billing, cards, assistant, drive, sessions, agent tokens, users audit, then the user row; idempotent, a failure leaves the account for retry.
 tags: [architecture, users, deletion]
 related: [adr-0031-modular-monolith, adr-0028-audit-events-in-kit, adr-0027-admin-console-and-role, adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, invariants, users-group, new-group-checklist]
-sources: [internal/users/users.go::New, internal/mneme/bridges.go::userData, internal/billing/billing.go, internal/cards/cards.go, internal/assistant/assistant.go, internal/drive/drive.go, docs/features/auth/known-gotchas.md]
+sources: [internal/users/users.go::New, internal/mneme/bridges.go::userData, internal/billing/billing.go, internal/cards/cards.go, internal/assistant/assistant.go, internal/drive/drive.go, kb/features/auth.md]
 status: active
 confidence: verified
 last_verified: 2026-12-13@fb32ebb

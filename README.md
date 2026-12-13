@@ -21,8 +21,7 @@ kit/                shared infrastructure: bootstrap, HTTP, Postgres, telemetry,
 web/                React + TypeScript + Vite UI
 infra/              compose stack, gateway, Postgres provisioning and migrations, observability, seeds
 test/decks/         sample decks for manual testing
-docs/               feature docs: what each feature does and where it lives
-kb/                 knowledge base: decisions, invariants, patterns, gotchas
+kb/                 knowledge base: features, domain model, decisions, invariants, patterns, gotchas
 attic/              audio and poetry, shelved since 2026-12-12; not built
 ```
 
@@ -31,7 +30,7 @@ Each group is `internal/<group>/<group>.go` (config, wiring, handler, workers,
 Modules and groups never import each other; a group declares the ports it needs
 and `internal/mneme` implements them over the other groups. Each group has its own
 schema in the `mneme` database. Group READMEs (`internal/<group>/README.md`) hold
-API tables and group settings; `docs/README.md` lists the features.
+API tables and group settings; `kb/INDEX.md` lists the features and the rest of the knowledge base.
 
 ## Run
 

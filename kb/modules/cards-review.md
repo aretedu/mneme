@@ -14,7 +14,7 @@ last_verified: 2026-11-30@bb30b16
 
 Responsibility: when a card is shown next. Schedulers are pure functions in `review/domain`
 (`fsrs.go`, `sm2.go`, `leitner.go`); algorithms and parameters are in `internal/cards/README.md` and
-`docs/features/review`.
+[review](../features/review.md).
 
 ## Invariants
 - `again` brings a card back in 10 minutes under every algorithm and counts a lapse when it had been learned.

@@ -6,7 +6,7 @@ account. The group owns no user data: it reads each group through Go ports
 (`console/usecase/ports.go`) that `internal/mneme/admin*.go` implement over the other groups and
 their audit stores, and keeps only its own journal of what admins did and looked at.
 
-Docs: `docs/features/admin`. Modules: `console` (aggregation and REST), `journal` (admin actions
+Feature: `kb/features/admin.md`. Modules: `console` (aggregation and REST), `journal` (admin actions
 and views). A group of the mneme monolith (`internal/admin`); the app is built and run from the
 repo root ([README](../../README.md)).
 

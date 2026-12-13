@@ -13,7 +13,7 @@ last_verified: 2026-12-13@fb32ebb
 # drive group
 
 Responsibility: bytes of every user file and the quota. Module `files`. Routes and config: `internal/drive/README.md`.
-Docs: `docs/features/library`.
+Feature: [library](../features/library.md).
 
 ## Depends on / used by
 - cards (photos) stores files through `internal/drive/client`; audio and poetry did until they were shelved ([ADR-0026](../decisions/ADR-0026-shelve-poetry-and-clean-audio-traces.md)).

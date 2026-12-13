@@ -5,7 +5,7 @@ for the assistant chat. The group owns the subscription state machine and the re
 scheduler; a payment provider only runs checkouts, charges a saved method and sends webhooks.
 Today the only provider is `fake`: a simulated checkout with test cards, no money moves.
 
-Docs: `docs/features/billing`. Module: `subscriptions`. A group of the mneme monolith
+Feature: `kb/features/billing.md`. Module: `subscriptions`. A group of the mneme monolith
 (`internal/billing`); the app is built and run from the repo root ([README](../../README.md)).
 
 ## Plans

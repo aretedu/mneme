@@ -15,7 +15,7 @@ last_verified: 2026-12-13@fb32ebb
 Responsibility: AI around decks. Modules `skill` (embedded static files), `tools` (MCP), `concierge` (assistant chat, schema `assistant`), `usage` (daily AI budget in model cost,
 table `ai_usage`, and every model call with its tokens, model and feature in `ai_calls`, kept `MNEME_USAGE_KEEP_CALLS`, 90 days); shared package `deckops` for deck
 operations used by `tools` and `concierge`. Model clients come from [ai-library](ai-library.md).
-Tools, routes, limits, config: `internal/assistant/README.md`; docs `ai-agents`, `assistant-chat`. The editor assistant was removed on 2026-12-07
+Tools, routes, limits, config: `internal/assistant/README.md`; features [ai-agents](../features/ai-agents.md), [assistant-chat](../features/assistant-chat.md). The editor assistant was removed on 2026-12-07
 ([ADR-0024](../decisions/ADR-0024-remove-editor-assistant.md)).
 
 ## Invariants

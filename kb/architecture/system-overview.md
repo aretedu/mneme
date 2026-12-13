@@ -5,7 +5,7 @@ title: mneme system overview
 summary: One repo and one Go binary (modular monolith) with six groups, one Postgres database with a schema per group, one Caddy gateway, React UI; where each piece lives and how a request flows.
 tags: [architecture, overview, monolith]
 related: [adr-0030-monorepo-with-preserved-history, adr-0031-modular-monolith, adr-0032-one-database-schema-per-group, adr-0002-gateway-forward-auth, adr-0027-admin-console-and-role, adr-0028-audit-events-in-kit, adr-0029-ai-clients-in-kit, invariants, account-deletion-flow]
-sources: [cmd/mneme/main.go, internal/mneme/mneme.go, infra/compose.yaml, infra/gateway/Caddyfile, infra/postgres/provision.sql, go.mod, docs/README.md]
+sources: [cmd/mneme/main.go, internal/mneme/mneme.go, infra/compose.yaml, infra/gateway/Caddyfile, infra/postgres/provision.sql, go.mod, README.md]
 status: active
 confidence: verified
 last_verified: 2026-12-13@fb32ebb
@@ -33,7 +33,7 @@ code, commits and docs are English.
 | `infra` | compose stack, Caddy gateway, Postgres provisioning and migrate script, observability, seed |
 | `test/decks` | sample decks loaded by `task infra:seed:test` |
 | `attic/audio`, `attic/poetry` | shelved services with their own `go.mod`, not built ([ADR-0025](../decisions/ADR-0025-shelve-audio-service.md), [ADR-0026](../decisions/ADR-0026-shelve-poetry-and-clean-audio-traces.md)) |
-| `docs`, `kb` | feature docs and this knowledge base |
+| `kb` | this knowledge base: features, domain model, decisions, patterns, gotchas |
 
 Each group is `internal/<group>/<group>.go` (`Config`, `New`, `Handler`, `Workers`, `DeleteUserData`)
 over modules laid out as in [hexagonal-module-layout](../patterns/hexagonal-module-layout.md).

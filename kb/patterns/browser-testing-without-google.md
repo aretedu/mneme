@@ -5,7 +5,7 @@ title: Browser testing without real Google
 summary: Run a temporary Caddy with the real Caddyfile where (signed_in) is replaced by a fixed X-User-ID and /auth/status is stubbed; clean up with DELETE /api/users/me.
 tags: [pattern, testing, web, gateway]
 related: [adr-0002-gateway-forward-auth, test-proxy-hides-gateway-routes, web-app]
-sources: [infra/gateway/Caddyfile, docs/features/auth/known-gotchas.md]
+sources: [infra/gateway/Caddyfile, kb/features/auth.md]
 status: active
 confidence: inferred
 last_verified: 2026-12-13@fb32ebb

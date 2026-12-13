@@ -41,9 +41,9 @@ characters, synthesis) and `lessons` (scripts, jobs). Voices, licenses, routes, 
 - Voices with NC or research-only licenses are not used; voices without model files are disabled with a warning.
 
 ## Status
-Idle unload (variant A of `docs/features/audio/quality-upgrade/on-demand-worker.md`) done 2026-11-30.
-Engine candidates (blind test `docs/features/audio/quality-upgrade/listening-test.md`, not scored yet):
+Idle unload (variant A of the on-demand worker note) done 2026-11-30.
+Engine candidates (blind listening test, not scored):
 HolosTTS INT8 (RTF 0.24, 1.1 GB), Kokoro for English (0.59, 0.6 GB), mova-tts (2.7–3.5, 3.7 GB on the
 Ryzen 7 5700U, added 2026-11-30). No permissive 4–8 GB Ukrainian model runs well on CPU (VoxCPM2 is GPU-oriented, Ukrainian WER 6.3 %).
 Image is large (~1.5 GB with ffmpeg). Voice cloning modelled, not enabled. Quality upgrade is the
-next candidate (see ADR-0016 "Revisit when"); untracked `docs/features/audio/quality-upgrade/` exists.
+next candidate (see ADR-0016 "Revisit when"); the untracked quality-upgrade notes were no longer on disk on 2026-12-13.
