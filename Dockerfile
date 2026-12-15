@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 
-FROM golang:1.27.3-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine AS build
+ARG TARGETOS TARGETARCH
 WORKDIR /src
 ENV CGO_ENABLED=0 GOWORK=off
 
@@ -12,7 +13,7 @@ COPY internal ./internal
 COPY kit ./kit
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    go build -trimpath -ldflags="-s -w" -o /out/mneme ./cmd/mneme
+    GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/mneme ./cmd/mneme
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/mneme /mneme
