@@ -92,7 +92,7 @@ type WorkspaceProps = {
   onSignOut: () => Promise<void>;
 };
 
-type Top = "decks" | "registry" | "library" | "ai" | "assistant";
+type Top = "decks" | "registry" | "library" | "assistant";
 
 function Workspace({ api, user, onSignOut }: WorkspaceProps) {
   const route = useRoute();
@@ -148,7 +148,7 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
   const updateDeck = (deck: Deck) => setDecks((prev) => prev.map((d) => (d.id === deck.id ? deck : d)));
 
   const top: Top | null =
-    route.page === "registry" ? "registry" : route.page === "library" ? "library" : route.page === "agents" ? "ai" : route.page === "assistant" ? "assistant" : route.page === "decks" || route.page === "deck" ? "decks" : null;
+    route.page === "registry" ? "registry" : route.page === "library" ? "library" : route.page === "assistant" ? "assistant" : route.page === "decks" || route.page === "deck" ? "decks" : null;
   const deck = route.page === "deck" ? decks.find((d) => d.id === route.deck) : undefined;
   const missing = route.page === "deck" && !loading && !deck ? route.deck : null;
   const retried = useRef<string | null>(null);
@@ -174,7 +174,6 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
               { id: "decks", label: "картки" },
               { id: "registry", label: "реєстр" },
               { id: "library", label: "бібліотека" },
-              { id: "ai", label: "ШІ" },
               { id: "assistant", label: "асистент" },
             ]}
             active={top}
@@ -184,11 +183,9 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
                   ? { page: "decks", folder: null }
                   : next === "registry"
                     ? { page: "registry", section: "decks", q: "" }
-                    : next === "ai"
-                      ? { page: "agents" }
-                      : next === "assistant"
-                        ? { page: "assistant" }
-                        : { page: "library", section: "files" },
+                    : next === "assistant"
+                      ? { page: "assistant" }
+                      : { page: "library", section: "files" },
               )
             }
           />
