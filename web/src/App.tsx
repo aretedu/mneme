@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createApi, type Author, type Deck, type Folder, type User } from "./lib/api";
 import { authErrorMessage, withoutAuthError } from "./lib/auth";
 import { navigate, useRoute, linkProps } from "./lib/route";
@@ -150,6 +150,13 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
   const top: Top | null =
     route.page === "registry" ? "registry" : route.page === "library" ? "library" : route.page === "agents" ? "ai" : route.page === "assistant" ? "assistant" : route.page === "decks" || route.page === "deck" ? "decks" : null;
   const deck = route.page === "deck" ? decks.find((d) => d.id === route.deck) : undefined;
+  const missing = route.page === "deck" && !loading && !deck ? route.deck : null;
+  const retried = useRef<string | null>(null);
+  useEffect(() => {
+    if (!missing || retried.current === missing) return;
+    retried.current = missing;
+    void reload();
+  }, [missing, reload]);
 
   const loadShared = useCallback(() => api.registry.shared(route.page === "shared" ? route.token : ""), [api, route]);
   const copyShared = useCallback(() => api.registry.copyShared(route.page === "shared" ? route.token : ""), [api, route]);
@@ -213,7 +220,7 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
         ) : route.page === "agents" ? (
           <AgentsPage api={api} />
         ) : route.page === "assistant" ? (
-          <AssistantPage api={api} route={route} />
+          <AssistantPage api={api} route={route} onChanged={() => void reload()} />
         ) : route.page === "billing" ? (
           <BillingPage api={api} checkout={route.checkout} />
         ) : route.page === "fake-checkout" ? (
@@ -256,7 +263,7 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
           <DeckBrowser api={api} folders={folders} decks={decks} folderId={route.folder && folders.some((f) => f.id === route.folder) ? route.folder : null} onChanged={reload} />
         )}
       </main>
-      <ChatDock api={api} route={route} />
+      <ChatDock api={api} route={route} onChanged={() => void reload()} />
     </div>
   );
 }

@@ -35,9 +35,10 @@ type Props = {
   onSpend: () => void;
   variant: "page" | "popover";
   onClose?: () => void;
+  onChanged?: () => void;
 };
 
-export function ChatPanel({ api, route, status, usage, onSpend, variant, onClose }: Props) {
+export function ChatPanel({ api, route, status, usage, onSpend, variant, onClose, onChanged }: Props) {
   const spent = usage?.exhausted === true;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -83,6 +84,7 @@ export function ChatPanel({ api, route, status, usage, onSpend, variant, onClose
       ...list,
       { ...reply.reply, pending: reply.pending, note: reply.reported ? "передано розробникам" : undefined, suggestions: reply.suggestions, decks: reply.decks },
     ]);
+    if (reply.decks?.length || reply.route === "request" || reply.route === "business_blocked") onChanged?.();
   };
 
   const send = async (picked?: string) => {
@@ -148,6 +150,7 @@ export function ChatPanel({ api, route, status, usage, onSpend, variant, onClose
       const reply = await api.chat.decide(entry.pending.id, approve);
       setEntries((list) => list.map((x) => (x.id === entry.id ? { ...x, pending: undefined } : x)));
       absorb(reply);
+      if (approve) onChanged?.();
     } catch (e) {
       setError(e instanceof ApiError && e.status === 429 ? "ШІ на сьогодні вичерпано." : e instanceof Error ? e.message : String(e));
     } finally {
@@ -350,7 +353,7 @@ function PendingAction({ pending, busy, onDecide }: { pending: ChatPending; busy
   );
 }
 
-export function ChatDock({ api, route }: { api: Api; route: Route }) {
+export function ChatDock({ api, route, onChanged }: { api: Api; route: Route; onChanged?: () => void }) {
   const { status, usage, spend } = useChatStatus(api);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -368,7 +371,7 @@ export function ChatDock({ api, route }: { api: Api; route: Route }) {
 
   return (
     <div className="chat-dock" ref={root}>
-      {open && <ChatPanel api={api} route={route} status={status} usage={usage} onSpend={spend} variant="popover" onClose={() => setOpen(false)} />}
+      {open && <ChatPanel api={api} route={route} status={status} usage={usage} onSpend={spend} variant="popover" onClose={() => setOpen(false)} onChanged={onChanged} />}
       <button className="chat-toggle" aria-expanded={open} aria-label={open ? "закрити асистента" : "відкрити асистента"} onClick={() => setOpen(!open)}>
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
           <path
@@ -384,7 +387,7 @@ export function ChatDock({ api, route }: { api: Api; route: Route }) {
   );
 }
 
-export function AssistantPage({ api, route }: { api: Api; route: Route }) {
+export function AssistantPage({ api, route, onChanged }: { api: Api; route: Route; onChanged?: () => void }) {
   const { status, usage, spend } = useChatStatus(api);
 
   return (
@@ -399,7 +402,7 @@ export function AssistantPage({ api, route }: { api: Api; route: Route }) {
       ) : !status.enabled ? (
         <p className="muted">Асистент зараз вимкнений.</p>
       ) : (
-        <ChatPanel api={api} route={route} status={status} usage={usage} onSpend={spend} variant="page" />
+        <ChatPanel api={api} route={route} status={status} usage={usage} onSpend={spend} variant="page" onChanged={onChanged} />
       )}
     </section>
   );
