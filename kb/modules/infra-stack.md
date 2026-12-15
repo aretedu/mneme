@@ -4,7 +4,7 @@ type: module
 title: infra (local stack, gateway, CI templates)
 summary: Compose stack: one Postgres database with a schema per group, one migrate job, the mneme app, Caddy gateway (forward_auth, CSP), RustFS, Victoria stack, Grafana, seeds, rulesets.
 tags: [module, infra, compose, caddy, ci]
-related: [adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, adr-0002-gateway-forward-auth, adr-0032-one-database-schema-per-group, adr-0009-victoria-stack-otlp-direct, new-group-checklist, observability-gotchas]
+related: [adr-0033-aws-ecs-on-ec2-with-rds, adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, adr-0002-gateway-forward-auth, adr-0032-one-database-schema-per-group, adr-0009-victoria-stack-otlp-direct, new-group-checklist, observability-gotchas]
 sources: [infra/README.md, infra/compose.yaml, infra/gateway/Caddyfile, infra/postgres/provision.sql, infra/Taskfile.yaml, .github/workflows/ci.yml, infra/github/rulesets]
 status: active
 confidence: verified
@@ -31,10 +31,12 @@ Responsibility: running everything locally. Services, ports and tasks:
 - Seeds: `task seed` (demo registry author "mneme", user 01900000-0000-7000-8000-00000000d3e0) and
   `task seed:test USER_ID=<uuid>` (decks from `test/decks/*.json`, idempotent by name).
 
+## Production
+AWS stack in `infra/aws` (OpenTofu, ECS on EC2, RDS), see [ADR-0033](../decisions/ADR-0033-aws-ecs-on-ec2-with-rds.md)
+and `infra/aws/README.md`. It reuses `postgres/provision.sql` (password from `MNEME_DB_PASSWORD`)
+and the Caddyfile (site address from `MNEME_SITE_ADDRESS`, `:80` locally).
+
 ## CI (not active yet)
 One workflow at the repo root, `.github/workflows/ci.yml` (lint, test, integration, image, web, infra),
 since 2026-12-13; rulesets as code in `infra/github/` for the one repo `aretedu/mneme`. Not pushed, so never run.
 
-## Status
-Uncommitted owner edits (2026-12-13): CSP for Google Fonts in the Caddyfile and a public origin
-override with the old line commented in `compose.yaml`; never commit them with other hunks.
