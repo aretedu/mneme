@@ -291,9 +291,10 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	}
 
 	clarified := conv.Awaiting == domain.AwaitingClarify
+	answering := conv.Awaiting == domain.AwaitingAnswer
 
 	combined := text
-	if clarified && conv.PendingText != "" {
+	if (clarified || answering) && conv.PendingText != "" {
 		combined = conv.PendingText + "\n" + text
 	}
 
@@ -338,6 +339,10 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	}
 
 	decision := domain.Decide(scores, s.settings.Thresholds, clarified)
+	if answering {
+		decision = domain.AnswerToQuestion(decision)
+	}
+
 	s.audit.Record(ctx, userID, "chat_message", audit.Subject{Type: "conversation", ID: conv.ID.String()},
 		map[string]any{
 			"messageId": userMsg.ID.String(), "route": string(decision.Route), "chars": utf8.RuneCountInString(text),
@@ -452,7 +457,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 			break
 		}
 
-		replyText, err = s.act(ctx, conv, &out, act, ctxInfo, v)
+		replyText, err = s.act(ctx, &conv, &out, act, ctxInfo, v)
 		if err != nil {
 			return ChatOutput{}, err
 		}
@@ -536,7 +541,7 @@ func (s *Service) escalate(ctx context.Context, conv domain.Conversation, kind d
 }
 
 func (s *Service) act(
-	ctx context.Context, conv domain.Conversation, out *ChatOutput, in ActInput, info domain.ReportContext, v voice,
+	ctx context.Context, conv *domain.Conversation, out *ChatOutput, in ActInput, info domain.ReportContext, v voice,
 ) (string, error) {
 	if s.actor == nil {
 		return s.say(v, "agent.off", nil), nil
@@ -568,7 +573,11 @@ func (s *Service) act(
 		}
 	}
 
-	return s.result(ctx, conv, out, result, info, v)
+	if result.Kind == ResultQuestion {
+		conv.Awaiting, conv.PendingText = domain.AwaitingAnswer, in.Text
+	}
+
+	return s.result(ctx, *conv, out, result, info, v)
 }
 
 func (s *Service) result(

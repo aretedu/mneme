@@ -154,3 +154,16 @@ func TestAtomicSignalsSettleUnsureRoutes(t *testing.T) {
 	q.Broken = 0.6
 	require.Equal(t, domain.RouteUIBug, domain.Decide(q, th, true).Route)
 }
+
+func TestAnswerToQuestionKeepsOnlyConfidentBugReports(t *testing.T) {
+	bug := domain.Decision{Route: domain.RouteUIBug, Reason: "confident"}
+	require.Equal(t, bug, domain.AnswerToQuestion(bug))
+
+	got := domain.AnswerToQuestion(domain.Decision{Route: domain.RouteSmallTalk, Social: domain.SocialThanks, Injection: true})
+	require.Equal(t, domain.RouteRequest, got.Route)
+	require.True(t, got.Injection)
+
+	got = domain.AnswerToQuestion(domain.Decision{Clarify: domain.ClarifyGeneral})
+	require.Equal(t, domain.ClarifyNone, got.Clarify)
+	require.Equal(t, domain.RouteRequest, got.Route)
+}

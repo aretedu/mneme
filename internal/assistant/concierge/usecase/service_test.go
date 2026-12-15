@@ -1058,3 +1058,40 @@ func TestChatReportsProgressAndSurvivesAStop(t *testing.T) {
 	require.Equal(t, []usecase.DeckLink{{ID: "d1", Name: "Слова"}}, out.Decks)
 	require.Empty(t, e.repo.reports)
 }
+
+func TestAnAnswerToTheAgentsQuestionGoesBackToTheAgentWithTheRequest(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultQuestion, Text: "Папок створити не можу. Створити набір без папки?"}}
+	e := setup(t, actor, route(domain.RouteRequest, 0.95, domain.ToneNeutral, 0.95, 0.8), route(domain.RouteNoise, 0.6, domain.ToneNeutral, 0.4, 0))
+	e.cls.gate = &passing
+	out := chat(t, e, "створи 10 англійських слів у папці англійська")
+	require.Contains(t, out.Reply.Text, "без папки")
+	require.Equal(t, domain.AwaitingAnswer, e.repo.conversation(t).Awaiting)
+
+	actor.result = usecase.ActResult{Kind: usecase.ResultDone, Facts: []usecase.Fact{{Kind: usecase.FactCreatedDeck, Deck: "Англійська", Cards: 10}}}
+	out = chat(t, e, "так")
+	require.Len(t, actor.acts, 2)
+	require.Equal(t, "створи 10 англійських слів у папці англійська\nтак", actor.acts[1].Text)
+	require.Contains(t, out.Reply.Text, "Англійська")
+	require.Equal(t, domain.AwaitingNothing, e.repo.conversation(t).Awaiting)
+}
+
+func TestABugReportStillWinsOverAnAnswer(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultQuestion, Text: "Скільки карток?"}, describe: usecase.Writeup{Title: "t"}}
+	e := setup(t, actor, route(domain.RouteRequest, 0.95, domain.ToneNeutral, 0.95, 0.8), route(domain.RouteUIBug, 0.95, domain.ToneAngry, 0.95, 0.9))
+	e.cls.gate = &passing
+	chat(t, e, "створи набір слів")
+	out := chat(t, e, "кнопка зберегти взагалі не працює")
+	require.Equal(t, domain.RouteUIBug, out.Route)
+	require.Len(t, actor.acts, 1)
+}
+
+func (r *memRepo) conversation(t *testing.T) domain.Conversation {
+	t.Helper()
+	require.Len(t, r.conversations, 1)
+
+	for _, c := range r.conversations {
+		return c
+	}
+
+	return domain.Conversation{}
+}

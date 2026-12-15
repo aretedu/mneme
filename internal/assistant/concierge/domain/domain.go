@@ -120,6 +120,7 @@ type Awaiting string
 const (
 	AwaitingNothing Awaiting = ""
 	AwaitingClarify Awaiting = "clarify"
+	AwaitingAnswer  Awaiting = "answer"
 )
 
 type Conversation struct {

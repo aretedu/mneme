@@ -138,6 +138,17 @@ func bugReport(r Route) bool {
 	return r == RouteUIBug || r == RouteEdgeCase
 }
 
+func AnswerToQuestion(d Decision) Decision {
+	if d.Clarify == ClarifyNone && !d.Uncertain && (d.Route == RouteUIBug || d.Route == RouteEdgeCase) {
+		return d
+	}
+
+	return Decision{
+		Route: RouteRequest, Uncertain: d.Uncertain, Injection: d.Injection,
+		Reason: "answer to the assistant's question",
+	}
+}
+
 func fallback(r Route, reason string) Decision {
 	return Decision{Route: r, Uncertain: true, Reason: reason}
 }
