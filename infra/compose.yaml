@@ -22,6 +22,7 @@ services:
     command: ["psql", "-v", "ON_ERROR_STOP=1", "-h", "postgres", "-U", "postgres", "-d", "postgres", "-f", "/provision.sql"]
     environment:
       PGPASSWORD: postgres
+      MNEME_DB_PASSWORD: mneme
     volumes:
       - ./postgres/provision.sql:/provision.sql:ro
     depends_on:

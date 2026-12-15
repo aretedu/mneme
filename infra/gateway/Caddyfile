@@ -1,6 +1,10 @@
 {
 	admin :2019
 	metrics
+	servers {
+		trusted_proxies static private_ranges
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+	}
 }
 
 (signed_in) {
@@ -24,7 +28,7 @@
 	}
 }
 
-:80 {
+{$MNEME_SITE_ADDRESS::80} {
 	log {
 		output stdout
 		format json
@@ -111,6 +115,7 @@
 		?X-Content-Type-Options nosniff
 		?X-Frame-Options DENY
 		?Referrer-Policy same-origin
+		?Strict-Transport-Security "max-age=31536000"
 	}
 
 	handle /assets/* {
