@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, type AiUsage, type Api, type ChatDeckLink, type ChatMessage, type ChatPending, type ChatReply, type ChatStatus } from "../lib/api";
-import { ASK_MODES, chatPage, expired, loadAsk, pendingQuestion, saveAsk } from "../lib/chat";
+import { ASK_MODES, chatPage, expired, loadAsk, markPrivacySeen, pendingQuestion, privacySeen, saveAsk } from "../lib/chat";
 import { linkProps, type Route } from "../lib/route";
 import { exhaustedHint, useAiUsage } from "../lib/usage";
 import { AiUsageMeter } from "./AiUsageMeter";
@@ -40,6 +40,7 @@ type Props = {
 
 export function ChatPanel({ api, route, status, usage, onSpend, variant, onClose, onChanged }: Props) {
   const spent = usage?.exhausted === true;
+  const [privacy] = useState(() => !privacySeen());
   const [entries, setEntries] = useState<Entry[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [fresh, setFresh] = useState(false);
@@ -93,6 +94,7 @@ export function ChatPanel({ api, route, status, usage, onSpend, variant, onClose
     const local: Entry = { id: `local-${Date.now()}`, role: "user", text, createdAt: new Date().toISOString() };
     setEntries((list) => [...list, local]);
     setDraft("");
+    markPrivacySeen();
     setBusy(true);
     setError(null);
     setStep(null);
@@ -221,6 +223,11 @@ export function ChatPanel({ api, route, status, usage, onSpend, variant, onClose
         </div>
       )}
       <div className="chat-log" ref={log} aria-live="polite">
+        {privacy && (
+          <p className="chat-privacy muted small" role="note">
+            Перш ніж почати: повідомлення обробляють TypeSafe AI та Anthropic у США, тож паролі й особисті дані краще сюди не писати.
+          </p>
+        )}
         {loaded && entries.length === 0 && (
           <div className="chat-hello muted small">
             <p>Напишіть, що зробити або що пішло не так.</p>
@@ -285,17 +292,13 @@ export function ChatPanel({ api, route, status, usage, onSpend, variant, onClose
           надіслати
         </button>
       </div>
-      <p className="muted small chat-privacy">
-        Повідомлення обробляють TypeSafe AI і Anthropic у США. Не пишіть паролів і особистого.
-        {status.developer && (
-          <>
-            {" "}
-            <a className="link" {...linkProps({ page: "reports", id: null })}>
-              звернення
-            </a>
-          </>
-        )}
-      </p>
+      {status.developer && (
+        <p className="muted small chat-footer">
+          <a className="link" {...linkProps({ page: "reports", id: null })}>
+            звернення
+          </a>
+        </p>
+      )}
     </section>
   );
 }

@@ -49,3 +49,13 @@ export function loadAsk(storage: Pick<Storage, "getItem"> | undefined = globalTh
 export function saveAsk(mode: AskMode, storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage): void {
   storage?.setItem(ASK_KEY, mode);
 }
+
+const PRIVACY_KEY = "mneme.chat.privacy-seen";
+
+export function privacySeen(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): boolean {
+  return storage?.getItem(PRIVACY_KEY) === "1";
+}
+
+export function markPrivacySeen(storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage): void {
+  storage?.setItem(PRIVACY_KEY, "1");
+}

@@ -1300,7 +1300,8 @@ main > .empty:only-child, main > p.empty { padding: 64px 0; }
 .chat-close { width: 30px; height: 30px; font-size: 20px; }
 .chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
 .chat-hello p { margin: 0 0 6px; }
-.chat-privacy { margin: 0; }
+.chat-privacy { margin: 0 0 4px; padding: 8px 12px; border-radius: 12px; background: var(--accent-wash); }
+.chat-footer { margin: 0; }
 .chat-confirm { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule-strong); }
 .chat-confirm p { margin: 0; }
 .chat-confirm-list { margin: 0; padding-left: 18px; font-size: 13px; }
