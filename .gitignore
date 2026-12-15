@@ -9,3 +9,8 @@ dist/
 go.work
 go.work.sum
 .claude/
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+*.tfbackend

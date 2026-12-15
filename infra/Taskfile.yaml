@@ -1,5 +1,10 @@
 version: "3"
 
+includes:
+  aws:
+    taskfile: aws/Taskfile.yaml
+    dir: aws
+
 tasks:
   default:
     cmds:
