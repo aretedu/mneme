@@ -157,11 +157,13 @@ const (
 type FactKind string
 
 const (
-	FactCreatedDeck  FactKind = "created_deck"
-	FactAddedCards   FactKind = "added_cards"
-	FactUpdatedCards FactKind = "updated_cards"
-	FactDeletedCards FactKind = "deleted_cards"
-	FactDeletedDeck  FactKind = "deleted_deck"
+	FactCreatedDeck   FactKind = "created_deck"
+	FactAddedCards    FactKind = "added_cards"
+	FactUpdatedCards  FactKind = "updated_cards"
+	FactDeletedCards  FactKind = "deleted_cards"
+	FactDeletedDeck   FactKind = "deleted_deck"
+	FactCreatedFolder FactKind = "created_folder"
+	FactMovedDeck     FactKind = "moved_deck"
 )
 
 type Fact struct {
@@ -169,6 +171,7 @@ type Fact struct {
 	Deck   string
 	DeckID string
 	Cards  int
+	Folder string
 }
 
 type ActInput struct {

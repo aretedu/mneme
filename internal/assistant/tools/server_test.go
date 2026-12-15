@@ -14,6 +14,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
 
+	"github.com/aretedu/mneme/internal/assistant/deckops"
 	"github.com/aretedu/mneme/internal/assistant/tools"
 	"github.com/aretedu/mneme/kit/audit"
 )
@@ -89,6 +90,18 @@ func (f *fakeCards) Apply(_ context.Context, _ uuid.UUID, deckID, raw, version s
 func (f *fakeCards) DeleteDeck(_ context.Context, _ uuid.UUID, deckID string) (int, error) {
 	f.deleted = append(f.deleted, deckID)
 	return 2, nil
+}
+
+func (f *fakeCards) ListFolders(context.Context, uuid.UUID) ([]deckops.Folder, error) {
+	return nil, nil
+}
+
+func (f *fakeCards) CreateFolder(_ context.Context, _ uuid.UUID, name, _ string) (deckops.Folder, error) {
+	return deckops.Folder{ID: "f1", Path: name}, nil
+}
+
+func (f *fakeCards) MoveDeck(context.Context, uuid.UUID, string, string) (deckops.Folder, error) {
+	return deckops.Folder{}, nil
 }
 
 type headers struct {

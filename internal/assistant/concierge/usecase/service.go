@@ -653,9 +653,15 @@ func (s *Service) facts(r ActResult, v voice) string {
 	for i, f := range r.Facts {
 		vars := replies.Vars{
 			"deck": f.Deck, "cards": replies.Count(f.Cards),
-			"cards_acc": replies.CardsAccusative(f.Cards),
+			"cards_acc": replies.CardsAccusative(f.Cards), "folder": f.Folder,
 		}
-		parts = append(parts, s.say(v.reseed(fmt.Sprintf("%s-%d", v.seed, i)), "done."+string(f.Kind), vars))
+
+		key := "done." + string(f.Kind)
+		if f.Kind == FactMovedDeck && f.Folder == "" {
+			key += "_root"
+		}
+
+		parts = append(parts, s.say(v.reseed(fmt.Sprintf("%s-%d", v.seed, i)), key, vars))
 	}
 
 	return strings.Join(parts, " ")

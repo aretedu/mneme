@@ -30,6 +30,9 @@ type Decks interface {
 	) (deckops.Applied, error)
 	DeleteCards(ctx context.Context, user uuid.UUID, deckID string, cardIDs []string) (deckops.Applied, error)
 	DeleteDeck(ctx context.Context, user uuid.UUID, deckID string) (int, error)
+	ListFolders(ctx context.Context, user uuid.UUID) ([]deckops.Folder, error)
+	CreateFolder(ctx context.Context, user uuid.UUID, name, parentID string) (deckops.Folder, error)
+	MoveDeck(ctx context.Context, user uuid.UUID, deckID, folderID string) (deckops.Folder, error)
 }
 
 type Checker interface {
@@ -101,6 +104,25 @@ var tools = []ai.Tool{
 			`"cards"]}`),
 	},
 	{
+		Name:        "list_folders",
+		Description: "List the user's folders with ids and full paths like «Мови / Англійська / B1».",
+		Schema:      schema(`{"type":"object","properties":{}}`),
+	},
+	{
+		Name: "create_folder",
+		Description: "Create a folder. Leave parent_id out for a top-level folder; give the id of an existing " +
+			"folder (from list_folders or an earlier create_folder) for a subfolder. Folders nest up to six levels.",
+		Schema: schema(`{"type":"object","properties":{"name":{"type":"string"},"parent_id":{"type":"string"}},` +
+			`"required":["name"]}`),
+	},
+	{
+		Name: "move_deck",
+		Description: "Put a deck into a folder by id, or out of every folder with an empty folder_id. To create a " +
+			"deck in a folder, create the deck first, then move it.",
+		Schema: schema(`{"type":"object","properties":{"deck_id":{"type":"string"},"folder_id":{"type":"string"}},` +
+			`"required":["deck_id","folder_id"]}`),
+	},
+	{
 		Name: "delete_cards",
 		Description: "Ask to delete cards by id. Nothing is deleted now: the user confirms with a button. After " +
 			"calling it, stop.",
@@ -131,14 +153,15 @@ var tools = []ai.Tool{
 var intentTools = map[domain.Intent][]string{
 	domain.IntentListDecks:   {},
 	domain.IntentReadDeck:    {},
-	domain.IntentCreateDeck:  {"create_deck", "add_cards"},
+	domain.IntentCreateDeck:  {"create_deck", "add_cards", "create_folder", "move_deck"},
 	domain.IntentAddCards:    {"add_cards"},
 	domain.IntentUpdateCards: {"update_cards"},
 	domain.IntentDeleteCards: {"delete_cards"},
 	domain.IntentDeleteDeck:  {"delete_deck"},
+	domain.IntentOrganize:    {"create_folder", "move_deck"},
 }
 
-var baseTools = []string{"list_decks", "get_deck", "ask_user", "escalate"}
+var baseTools = []string{"list_decks", "get_deck", "list_folders", "ask_user", "escalate"}
 
 func ToolsFor(intent *usecase.Intent) []ai.Tool {
 	if intent == nil {
@@ -191,6 +214,10 @@ Rules:
 - If you cannot tell which existing deck or which action is meant, call ask_user with one short question in ` +
 		`Ukrainian and stop. Never invent ids.
 - ` + askRule(ask) + `
+- Decks can live in nested folders; list_folders shows their paths. To put a deck into a folder, reuse a folder ` +
+		`with that path if it exists, otherwise create it (create_folder, subfolders with parent_id), then ` +
+		`move_deck. ` +
+		`For a new deck in a folder: create the deck first, then move it. Folders cannot be deleted or renamed here.
 - Deleting needs the user's confirmation: call delete_cards or delete_deck, which only prepare the deletion, then stop.
 - A deck locked against AI cannot be changed. Do not try to work around it; stop.
 - If a tool fails in a way that looks like a bug in mneme, or the request needs something these tools cannot do, ` +
@@ -226,6 +253,7 @@ type run struct {
 	agent      *Agent
 	user       uuid.UUID
 	names      map[string]string
+	folders    map[string]string
 	facts      []usecase.Fact
 	pending    *domain.PendingAction
 	question   string
@@ -317,6 +345,9 @@ func (r *run) fail(ctx context.Context, tool, deckID string, err error) ai.ToolR
 
 type deckArgs struct {
 	DeckID   string          `json:"deck_id"`
+	FolderID string          `json:"folder_id"`
+	ParentID string          `json:"parent_id"`
+	Name     string          `json:"name"`
 	Document map[string]any  `json:"document"`
 	Cards    json.RawMessage `json:"cards"`
 	CardIDs  []string        `json:"card_ids"`
@@ -442,6 +473,38 @@ func (r *run) handle(ctx context.Context, call ai.ToolCall) ai.ToolResult {
 		r.note(map[string]any{"updated_in": deck, "patches": patches})
 
 		return result(a)
+	case "list_folders":
+		folders, err := d.ListFolders(ctx, r.user)
+		if err != nil {
+			return r.fail(ctx, call.Name, "", err)
+		}
+
+		r.note(folders)
+
+		return r.data(folders)
+	case "create_folder":
+		f, err := d.CreateFolder(ctx, r.user, in.Name, in.ParentID)
+		if err != nil {
+			return r.fail(ctx, call.Name, "", err)
+		}
+
+		r.facts = append(r.facts, usecase.Fact{Kind: usecase.FactCreatedFolder, Folder: f.Path})
+		r.note(map[string]any{"created_folder": f.Path})
+
+		return result(f)
+	case "move_deck":
+		f, err := d.MoveDeck(ctx, r.user, in.DeckID, in.FolderID)
+		if err != nil {
+			return r.fail(ctx, call.Name, in.DeckID, err)
+		}
+
+		deck := r.deckName(ctx, in.DeckID)
+		r.facts = append(r.facts, usecase.Fact{
+			Kind: usecase.FactMovedDeck, Deck: deck, DeckID: in.DeckID, Folder: f.Path,
+		})
+		r.note(map[string]any{"moved_deck": deck, "to_folder": f.Path})
+
+		return result(f)
 	case "delete_cards", "delete_deck":
 		return r.prepareDelete(ctx, call.Name, in)
 	case "ask_user":
@@ -529,8 +592,9 @@ func cardQuestions(doc map[string]any, ids []string) ([]string, int) {
 
 func (a *Agent) Act(ctx context.Context, userID uuid.UUID, in usecase.ActInput) (usecase.ActResult, error) {
 	r := &run{
-		agent: a, user: userID, names: map[string]string{}, message: in.Text, previous: in.History,
-		links: userLinks(in.Text, in.History), mark: newMark(),
+		agent: a, user: userID, names: map[string]string{}, folders: map[string]string{}, message: in.Text,
+		previous: in.History,
+		links:    userLinks(in.Text, in.History), mark: newMark(),
 	}
 	if n := len(r.previous); n > 0 && r.previous[n-1].Role == domain.RoleUser {
 		r.previous = r.previous[:n-1]
@@ -619,7 +683,7 @@ func (r *run) outcome(out ai.Outcome) usecase.ActResult {
 }
 
 func (a *Agent) Execute(ctx context.Context, userID uuid.UUID, p domain.PendingAction) (usecase.ActResult, error) {
-	r := &run{agent: a, user: userID, names: map[string]string{p.DeckID: p.DeckName}}
+	r := &run{agent: a, user: userID, names: map[string]string{p.DeckID: p.DeckName}, folders: map[string]string{}}
 	switch p.Kind {
 	case domain.ActionDeleteDeck:
 		if _, err := a.decks.DeleteDeck(ctx, userID, p.DeckID); err != nil {
@@ -709,7 +773,7 @@ func (a *Agent) Describe(
 
 var writes = map[string]bool{
 	"create_deck": true, "add_cards": true, "update_cards": true, "delete_cards": true,
-	"delete_deck": true,
+	"delete_deck": true, "create_folder": true, "move_deck": true,
 }
 
 func (r *run) check(ctx context.Context, tool string, in deckArgs) (ai.ToolResult, bool) {
@@ -763,6 +827,19 @@ func (r *run) describe(ctx context.Context, tool string, in deckArgs) string {
 			r.deckName(ctx, in.DeckID), len(in.CardIDs))
 	case "delete_deck":
 		return fmt.Sprintf("Видалити весь набір «%s» (людина ще підтвердить кнопкою).", r.deckName(ctx, in.DeckID))
+	case "create_folder":
+		if in.ParentID == "" {
+			return fmt.Sprintf("Створити папку «%s» на верхньому рівні.", in.Name)
+		}
+
+		return fmt.Sprintf("Створити папку «%s» всередині «%s».", in.Name, r.folderPath(ctx, in.ParentID))
+	case "move_deck":
+		if in.FolderID == "" {
+			return fmt.Sprintf("Вийняти набір «%s» з папки в загальний список.", r.deckName(ctx, in.DeckID))
+		}
+
+		return fmt.Sprintf("Перемістити набір «%s» у папку «%s».", r.deckName(ctx, in.DeckID),
+			r.folderPath(ctx, in.FolderID))
 	}
 
 	return tool
@@ -819,7 +896,7 @@ const (
 
 func (r *run) budget(tool string) (ai.ToolResult, bool) {
 	switch {
-	case tool == "list_decks" || tool == "get_deck":
+	case tool == "list_decks" || tool == "get_deck" || tool == "list_folders":
 		r.reads++
 		if r.reads > maxReads {
 			r.blocked = append(r.blocked, tool+": budget")
@@ -891,6 +968,12 @@ func (r *run) announce(ctx context.Context, tool string, in deckArgs) {
 		text = fmt.Sprintf("Додаю в «%s» %s", r.deckName(ctx, in.DeckID), replies.CardsAccusative(len(cards)))
 	case "update_cards":
 		text = fmt.Sprintf("Змінюю в «%s» %s", r.deckName(ctx, in.DeckID), replies.CardsAccusative(len(cards)))
+	case "list_folders":
+		text = "Дивлюся, які є папки"
+	case "create_folder":
+		text = "Створюю папку «" + in.Name + "»"
+	case "move_deck":
+		text = "Переношу «" + r.deckName(ctx, in.DeckID) + "»"
 	case "delete_cards", "delete_deck":
 		text = "Готую видалення на ваше підтвердження"
 	default:
@@ -910,4 +993,23 @@ func (r *run) added(f usecase.Fact) {
 	}
 
 	r.facts = append(r.facts, f)
+}
+
+func (r *run) folderPath(ctx context.Context, folderID string) string {
+	if p, ok := r.folders[folderID]; ok {
+		return p
+	}
+
+	folders, err := r.agent.decks.ListFolders(ctx, r.user)
+	if err == nil {
+		for _, f := range folders {
+			r.folders[f.ID] = f.Path
+		}
+	}
+
+	if p, ok := r.folders[folderID]; ok {
+		return p
+	}
+
+	return folderID
 }

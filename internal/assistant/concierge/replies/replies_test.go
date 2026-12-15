@@ -12,7 +12,7 @@ import (
 
 var required = []string{
 	"bug.escalated", "bug.escalated.heated", "edge.escalated", "edge.escalated.heated", "failed.escalated",
-	"done.created_deck", "done.added_cards", "done.updated_cards", "done.deleted_cards", "done.deleted_deck", "done.read",
+	"done.created_deck", "done.added_cards", "done.updated_cards", "done.deleted_cards", "done.deleted_deck", "done.created_folder", "done.moved_deck", "done.moved_deck_root", "done.read",
 	"clarify.bug_or_task", "clarify.target", "clarify.request", "clarify.general",
 	"noise.ignored", "noise.abusive", "confirm.delete_cards", "confirm.delete_deck",
 	"action.cancelled", "action.expired", "locked", "agent.off", "agent.question", "agent.refused", "busy", "limit.daily",
@@ -27,7 +27,7 @@ var robotic = []string{
 
 var (
 	slot         = regexp.MustCompile(`\{([a-z_]+)\}`)
-	allowedSlots = map[string]bool{"deck": true, "cards": true, "cards_acc": true, "text": true, "answer": true, "count": true, "decks": true}
+	allowedSlots = map[string]bool{"deck": true, "cards": true, "cards_acc": true, "text": true, "answer": true, "count": true, "decks": true, "folder": true}
 )
 
 func TestEveryRouteAndOutcomeHasHumanVariants(t *testing.T) {

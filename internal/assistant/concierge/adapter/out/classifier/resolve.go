@@ -57,6 +57,12 @@ var intentOptions = map[domain.Intent]ai.Option{
 		Name: string(domain.IntentDeleteDeck), What: "Видалити цілий набір.",
 		Examples: []string{"видали набір Старе", "прибери набір Тест повністю"},
 	},
+	domain.IntentOrganize: {
+		Name: string(domain.IntentOrganize), What: "Створити папку чи підпапку, перемістити набір у папку чи з неї.",
+		Examples: []string{
+			"створи папку Англійська", "перенеси набір Слова в папку Мови", "зроби підпапку B1 у папці Англійська",
+		},
+	},
 	domain.IntentMixed: {
 		Name:     string(domain.IntentMixed),
 		What:     "Кілька різних дій одразу або незрозуміло, яка дія потрібна.",

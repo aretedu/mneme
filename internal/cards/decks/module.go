@@ -70,6 +70,12 @@ func (m *Module) Folders(ctx context.Context, userID uuid.UUID) ([]domain.Folder
 	return m.service.ListFolders(ctx, userID)
 }
 
+func (m *Module) CreateFolder(
+	ctx context.Context, userID uuid.UUID, name string, parentID *uuid.UUID,
+) (domain.Folder, error) {
+	return m.service.CreateFolder(ctx, userID, name, parentID)
+}
+
 func (m *Module) Move(ctx context.Context, userID, deckID uuid.UUID, folderID *uuid.UUID) (domain.Deck, error) {
 	return m.service.MoveDeck(ctx, userID, deckID, folderID)
 }

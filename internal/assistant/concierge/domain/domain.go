@@ -241,12 +241,13 @@ const (
 	IntentUpdateCards Intent = "update_cards"
 	IntentDeleteCards Intent = "delete_cards"
 	IntentDeleteDeck  Intent = "delete_deck"
+	IntentOrganize    Intent = "organize"
 	IntentMixed       Intent = "mixed"
 )
 
 var Intents = []Intent{
 	IntentListDecks, IntentReadDeck, IntentCreateDeck, IntentAddCards, IntentUpdateCards,
-	IntentDeleteCards, IntentDeleteDeck, IntentMixed,
+	IntentDeleteCards, IntentDeleteDeck, IntentOrganize, IntentMixed,
 }
 
 type ActionKind string

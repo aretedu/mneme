@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 	"uuid"
@@ -19,6 +20,7 @@ import (
 const (
 	lockedMessage   = "the owner locked this deck against changes by AI; it can only be read"
 	notFoundMessage = "deck not found; call list_decks to see the user's decks"
+	noFolderMessage = "folder not found; call list_folders to see the user's folders"
 	staleMessage    = "the deck changed since it was read; call get_deck again and redo the edit"
 )
 
@@ -59,6 +61,8 @@ func agentError(err error) error {
 	}
 
 	switch {
+	case errors.Is(err, decksdomain.ErrFolderNotFound):
+		return refuse(noFolderMessage)
 	case errors.Is(err, transferusecase.ErrNotFound), errors.Is(err, decksdomain.ErrNotFound):
 		return refuse(notFoundMessage)
 	case errors.Is(err, transferusecase.ErrStale):
@@ -283,4 +287,88 @@ func (a agentDecks) DeleteDeck(ctx context.Context, userID uuid.UUID, rawDeck st
 	slog.InfoContext(ctx, "agent deleted deck", "deck_id", deckID.String(), "cards", counts[deckID])
 
 	return counts[deckID], nil
+}
+
+func parseFolder(raw string) (*uuid.UUID, error) {
+	if raw == "" {
+		return nil, nil
+	}
+
+	id, err := uuid.Parse(raw)
+	if err != nil || id == uuid.Nil() {
+		return nil, refuse(fmt.Sprintf("invalid folder id %q; call list_folders", raw))
+	}
+
+	return &id, nil
+}
+
+func (a agentDecks) folder(ctx context.Context, userID uuid.UUID, id *uuid.UUID) (deckops.Folder, error) {
+	if id == nil {
+		return deckops.Folder{}, nil
+	}
+
+	folders, err := a.cards.Decks().Folders(ctx, userID)
+	if err != nil {
+		return deckops.Folder{}, agentError(err)
+	}
+
+	return deckops.Folder{ID: id.String(), Path: folderPaths(folders)[*id]}, nil
+}
+
+func (a agentDecks) ListFolders(ctx context.Context, userID uuid.UUID) ([]deckops.Folder, error) {
+	folders, err := a.cards.Decks().Folders(ctx, userID)
+	if err != nil {
+		return nil, agentError(err)
+	}
+
+	paths := folderPaths(folders)
+	out := make([]deckops.Folder, 0, len(folders))
+
+	for _, f := range folders {
+		out = append(out, deckops.Folder{ID: f.ID.String(), Path: paths[f.ID]})
+	}
+
+	slices.SortFunc(out, func(x, y deckops.Folder) int { return strings.Compare(x.Path, y.Path) })
+
+	return out, nil
+}
+
+func (a agentDecks) CreateFolder(
+	ctx context.Context, userID uuid.UUID, name, rawParent string,
+) (deckops.Folder, error) {
+	parent, err := parseFolder(rawParent)
+	if err != nil {
+		return deckops.Folder{}, err
+	}
+
+	f, err := a.cards.Decks().CreateFolder(ctx, userID, name, parent)
+	if err != nil {
+		return deckops.Folder{}, agentError(err)
+	}
+
+	return a.folder(ctx, userID, &f.ID)
+}
+
+func (a agentDecks) MoveDeck(
+	ctx context.Context, userID uuid.UUID, rawDeck, rawFolder string,
+) (deckops.Folder, error) {
+	deckID, err := parseDeck(rawDeck, true)
+	if err != nil {
+		return deckops.Folder{}, err
+	}
+
+	folderID, err := parseFolder(rawFolder)
+	if err != nil {
+		return deckops.Folder{}, err
+	}
+
+	if err := a.writable(ctx, userID, deckID); err != nil {
+		return deckops.Folder{}, err
+	}
+
+	if _, err := a.cards.Decks().Move(ctx, userID, deckID, folderID); err != nil {
+		return deckops.Folder{}, agentError(err)
+	}
+
+	return a.folder(ctx, userID, folderID)
 }

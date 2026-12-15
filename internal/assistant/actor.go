@@ -44,6 +44,22 @@ func (a actingAsAssistant) Apply(
 	return a.cards.Apply(as(ctx), userID, deckID, json, version, dryRun)
 }
 
+func (a actingAsAssistant) ListFolders(ctx context.Context, userID uuid.UUID) ([]deckops.Folder, error) {
+	return a.cards.ListFolders(as(ctx), userID)
+}
+
+func (a actingAsAssistant) CreateFolder(
+	ctx context.Context, userID uuid.UUID, name, parentID string,
+) (deckops.Folder, error) {
+	return a.cards.CreateFolder(as(ctx), userID, name, parentID)
+}
+
+func (a actingAsAssistant) MoveDeck(
+	ctx context.Context, userID uuid.UUID, deckID, folderID string,
+) (deckops.Folder, error) {
+	return a.cards.MoveDeck(as(ctx), userID, deckID, folderID)
+}
+
 func (a actingAsAssistant) DeleteDeck(ctx context.Context, userID uuid.UUID, deckID string) (int, error) {
 	return a.cards.DeleteDeck(as(ctx), userID, deckID)
 }

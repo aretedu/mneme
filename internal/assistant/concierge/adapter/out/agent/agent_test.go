@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"uuid"
 
@@ -26,6 +27,8 @@ type fakeDecks struct {
 	created []map[string]any
 	added   []map[string]any
 	deleted []string
+	folders []deckops.Folder
+	moved   map[string]string
 }
 
 func (f *fakeDecks) ListDecks(context.Context, uuid.UUID) ([]deckops.Deck, error) {
@@ -86,6 +89,40 @@ func (f *fakeDecks) DeleteDeck(_ context.Context, _ uuid.UUID, deckID string) (i
 	return 2, nil
 }
 
+func (f *fakeDecks) ListFolders(context.Context, uuid.UUID) ([]deckops.Folder, error) {
+	return f.folders, nil
+}
+
+func (f *fakeDecks) CreateFolder(_ context.Context, _ uuid.UUID, name, parentID string) (deckops.Folder, error) {
+	path := name
+
+	for _, x := range f.folders {
+		if x.ID == parentID {
+			path = x.Path + " / " + name
+		}
+	}
+
+	folder := deckops.Folder{ID: fmt.Sprintf("f%d", len(f.folders)+1), Path: path}
+	f.folders = append(f.folders, folder)
+
+	return folder, nil
+}
+
+func (f *fakeDecks) MoveDeck(_ context.Context, _ uuid.UUID, deckID, folderID string) (deckops.Folder, error) {
+	if f.moved == nil {
+		f.moved = map[string]string{}
+	}
+
+	f.moved[deckID] = folderID
+	for _, x := range f.folders {
+		if x.ID == folderID {
+			return x, nil
+		}
+	}
+
+	return deckops.Folder{}, nil
+}
+
 func call(name, input string) ai.ToolCall {
 	return ai.ToolCall{ID: name, Name: name, Input: json.RawMessage(input)}
 }
@@ -110,7 +147,7 @@ func TestCreateDeckReportsFacts(t *testing.T) {
 	require.Equal(t, []usecase.Fact{{Kind: usecase.FactCreatedDeck, Deck: "Дієслова", DeckID: "d2", Cards: 2}}, res.Facts)
 	require.Contains(t, model.Tasks[0].System, "GUIDE")
 	require.Contains(t, model.Tasks[0].Turns[0].Text, "deck d1")
-	require.Len(t, model.Tasks[0].Tools, 9)
+	require.Len(t, model.Tasks[0].Tools, 12)
 }
 
 func TestAddCardsUsesDeckName(t *testing.T) {
@@ -212,10 +249,12 @@ func TestToolsFollowTheIntent(t *testing.T) {
 
 		return out
 	}
-	require.Len(t, agent.ToolsFor(nil), 9)
-	require.Len(t, agent.ToolsFor(&usecase.Intent{Action: domain.IntentMixed}), 9)
+	require.Len(t, agent.ToolsFor(nil), 12)
+	require.Len(t, agent.ToolsFor(&usecase.Intent{Action: domain.IntentMixed}), 12)
 	create := names(agent.ToolsFor(&usecase.Intent{Action: domain.IntentCreateDeck}))
-	require.ElementsMatch(t, []string{"list_decks", "get_deck", "create_deck", "add_cards", "ask_user", "escalate"}, create)
+	require.ElementsMatch(t, []string{"list_decks", "get_deck", "list_folders", "create_deck", "add_cards", "create_folder", "move_deck", "ask_user", "escalate"}, create)
+	organize := names(agent.ToolsFor(&usecase.Intent{Action: domain.IntentOrganize}))
+	require.ElementsMatch(t, []string{"list_decks", "get_deck", "list_folders", "create_folder", "move_deck", "ask_user", "escalate"}, organize)
 	read := names(agent.ToolsFor(&usecase.Intent{Action: domain.IntentReadDeck}))
 	require.NotContains(t, read, "delete_deck")
 	require.NotContains(t, read, "update_cards")
@@ -313,4 +352,36 @@ func TestADeckWrittenInPartsIsOneFact(t *testing.T) {
 		aitest.Step{},
 	)
 	require.Equal(t, []usecase.Fact{{Kind: usecase.FactCreatedDeck, Deck: "AWS", DeckID: "d2", Cards: 3}}, res.Facts)
+}
+
+func TestFoldersAreCreatedNestedAndDecksMovedIntoThem(t *testing.T) {
+	decks := &fakeDecks{}
+	res, model := act(t, decks,
+		aitest.Step{Calls: []ai.ToolCall{call("create_folder", `{"name":"Англійська"}`)}},
+		aitest.Step{Calls: []ai.ToolCall{call("create_folder", `{"name":"B1","parent_id":"f1"}`)}},
+		aitest.Step{Calls: []ai.ToolCall{call("move_deck", `{"deck_id":"d1","folder_id":"f2"}`)}},
+		aitest.Step{Text: ""},
+	)
+	require.Equal(t, usecase.ResultDone, res.Kind)
+	require.Equal(t, []usecase.Fact{
+		{Kind: usecase.FactCreatedFolder, Folder: "Англійська"},
+		{Kind: usecase.FactCreatedFolder, Folder: "Англійська / B1"},
+		{Kind: usecase.FactMovedDeck, Deck: "Слова", DeckID: "d1", Folder: "Англійська / B1"},
+	}, res.Facts)
+	require.Equal(t, "f2", decks.moved["d1"])
+	require.False(t, model.Results[2].IsError)
+}
+
+func TestFolderWritesPassTheCallGateWithAReadableDescription(t *testing.T) {
+	decks := &fakeDecks{folders: []deckops.Folder{{ID: "f1", Path: "Мови"}}}
+	checker := &fakeChecker{allow: true}
+	a := agent.New(&aitest.Agent{Steps: []aitest.Step{
+		{Calls: []ai.ToolCall{call("create_folder", `{"name":"B1","parent_id":"f1"}`), call("move_deck", `{"deck_id":"d1","folder_id":""}`)}},
+		{},
+	}}, decks, "", 8).WithChecker(checker)
+	_, err := a.Act(context.Background(), user, usecase.ActInput{Text: "x", History: []usecase.Turn{{Role: domain.RoleUser, Text: "x"}}})
+	require.NoError(t, err)
+	require.Len(t, checker.seen, 2)
+	require.Equal(t, "Створити папку «B1» всередині «Мови».", checker.seen[0].Call)
+	require.Equal(t, "Вийняти набір «Слова» з папки в загальний список.", checker.seen[1].Call)
 }

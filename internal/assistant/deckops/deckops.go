@@ -20,6 +20,11 @@ type Deck struct {
 	UpdatedAt   string `json:"updated_at"`
 }
 
+type Folder struct {
+	ID   string `json:"id"`
+	Path string `json:"path"`
+}
+
 type Document struct {
 	DeckID  string
 	JSON    string
@@ -55,6 +60,9 @@ type Cards interface {
 	Import(ctx context.Context, userID uuid.UUID, json, deckID, name string) (Imported, error)
 	Apply(ctx context.Context, userID uuid.UUID, deckID, json, version string, dryRun bool) (Plan, Document, error)
 	DeleteDeck(ctx context.Context, userID uuid.UUID, deckID string) (int, error)
+	ListFolders(ctx context.Context, userID uuid.UUID) ([]Folder, error)
+	CreateFolder(ctx context.Context, userID uuid.UUID, name, parentID string) (Folder, error)
+	MoveDeck(ctx context.Context, userID uuid.UUID, deckID, folderID string) (Folder, error)
 }
 
 type RefusalError struct {
@@ -132,6 +140,32 @@ func (o *Ops) ListDecks(ctx context.Context, user uuid.UUID) ([]Deck, error) {
 	}
 
 	return decks, nil
+}
+
+func (o *Ops) ListFolders(ctx context.Context, user uuid.UUID) ([]Folder, error) {
+	folders, err := o.cards.ListFolders(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+
+	if folders == nil {
+		folders = []Folder{}
+	}
+
+	return folders, nil
+}
+
+func (o *Ops) CreateFolder(ctx context.Context, user uuid.UUID, name, parentID string) (Folder, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return Folder{}, &RefusalError{Message: "the folder needs a name"}
+	}
+
+	return o.cards.CreateFolder(ctx, user, name, strings.TrimSpace(parentID))
+}
+
+func (o *Ops) MoveDeck(ctx context.Context, user uuid.UUID, deckID, folderID string) (Folder, error) {
+	return o.cards.MoveDeck(ctx, user, strings.TrimSpace(deckID), strings.TrimSpace(folderID))
 }
 
 func (o *Ops) GetDeck(ctx context.Context, user uuid.UUID, deckID string) (View, error) {
