@@ -21,7 +21,7 @@ Features: [assistant-chat](../features/assistant-chat.md), [ai-agents](../featur
 
 | aggregate | root and parts | invariants | refers by id to |
 |---|---|---|---|
-| Conversation | `Conversation` with messages | `Awaiting` is empty or `clarify`, one clarifying question per chain; the latest one younger than 24 h is reused; deleted after 90 days untouched | user |
+| Conversation | `Conversation` with messages | `Awaiting` is empty, `clarify` (one clarifying question per chain) or `answer` (Claude asked and the next message goes back to it); the latest one younger than 24 h is reused; deleted after 90 days untouched | user |
 | Pending action | `PendingAction` | kind `delete_cards` or `delete_deck`; settled once, by its owner, by approve or cancel; expires after `ActionTTL` (ten minutes) | user, conversation, deck, cards |
 | Report | `Report` | kind `ui_bug`, `edge_case`, `failed_task`, `feedback`; status `new`, `seen`, `fixed`, `wontfix` | user, conversation |
 | AI usage | `usage.Call` rows and `DayUsage` | every model call is priced from its tokens in micro-dollars; the day's sum is compared with the plan budget | user |

@@ -20,6 +20,8 @@ Status: shipped; folders and URL routing 2026-11-16, AI lock 2026-11-17.
 
 ## Rules
 
+- The assistant chat can create folders and subfolders and move decks into them, through the same
+  decks module as the web (see [assistant-chat](assistant-chat.md)).
 - Folders nest at most 6 levels including the moved folder's subtree, no cycles
   (`folder.go::CheckPlacement`); at most 500 folders per user; the parent belongs to the same user.
 - Only an empty folder can be deleted (409), so a click never deletes study progress; the foreign

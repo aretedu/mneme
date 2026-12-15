@@ -120,6 +120,15 @@ cleared for.
    or `detailed` (one question with up to three points). A stopped run
    (the client closed the stream) keeps what was done and stores a short
    «stopped» reply. Changed decks come back in `decks` for a link.
+   Claude can also list folders, create folders and subfolders and move a
+   deck into a folder or out of all folders (`list_folders`,
+   `create_folder`, `move_deck`); Jev has an `organize` intent for that,
+   and a create request gets the folder tools too. Moving a locked deck is
+   refused.
+   When Claude ends with a question (`ask_user`), the conversation waits
+   for the answer (`awaiting = answer`): the next message goes back to
+   Claude joined with the original request, whatever Jev routes it to,
+   unless it is a confident bug report or flagged injection.
    Injection defence inside the run:
    - deck data from `list_decks` and `get_deck` reaches Claude between
      markers with a random per-run token, with invisible characters cut,

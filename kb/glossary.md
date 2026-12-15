@@ -105,7 +105,7 @@ Columns: the name in code, the word in the Ukrainian UI ("—" when the UI has n
 | session (`identity.Session`) | сесія | HttpOnly cookie session |
 | role | адмін | `user` or `admin`; admin is granted only by `mneme admin grant` |
 | blocked | заблокований | refused at sign-in, session check and agent check |
-| agent | ШІ-агент (tab «ШІ») | an external AI client working through MCP |
+| agent | ШІ-агент (page «ШІ», linked from the home page) | an external AI client working through MCP |
 | personal token (PAT) | персональний токен | `mneme_pat_...` made by the user for an agent |
 | OAuth client | — | an agent app registered with at most 10 redirect URIs |
 | scope | — | `read` or `write` (OAuth `decks:read`, `decks:write`) |

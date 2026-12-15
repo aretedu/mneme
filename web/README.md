@@ -30,7 +30,7 @@ Routing is hand-written in `src/lib/route.ts`; every page has its own URL.
 | `/registry` | «реєстр»: public decks and plugins to copy or install |
 | `/library` | «бібліотека»: own files with the quota and installed plugins |
 | `/shared/<token>` | a deck shared by link |
-| `/agents`, `/connect/<id>` | «ШІ»: personal tokens, connected apps, the OAuth consent screen |
+| `/agents`, `/connect/<id>` | «ШІ» (linked from the home page, not in the top bar): personal tokens, connected apps, the OAuth consent screen |
 | `/assistant` | «асистент»: the chat that does deck work on request and passes problems to developers; the same chat opens from the round button in the bottom-right corner of every page |
 | `/reports[?id=<id>]` | «Звернення»: reports from the chat, only for admins |
 

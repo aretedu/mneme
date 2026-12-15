@@ -33,7 +33,8 @@ against the real Jev still waits for the owner's key.
   minutes. Injection can at most produce such a button.
 - The AI lock and ownership hold: the chat uses the same deck port as outside agents.
 - Limits: the daily AI budget from the plan in model cost ([ADR-0023](../decisions/ADR-0023-ai-budget-in-model-cost.md)); 2000 characters per message.
-- Privacy: messages go to TypeSafe AI (Jev) and Anthropic, both in the US, and the chat says so; the
+- Privacy: messages go to TypeSafe AI (Jev) and Anthropic, both in the US; the chat says so once, on
+  first use (`lib/chat.ts::privacySeen`, kept in local storage); the
   webhook carries only a link to the report; conversations are deleted after 90 days and with the account.
 - Jev returns calibrated probabilities per option, which the policy needs; Claude Haiku is cheap and
   follows tool schemas. Rejected: one Claude call that classifies and acts; Gemini for
@@ -54,11 +55,16 @@ A message:
    above `INJECTION_MIN` stops everything but a report, and Claude never sees the message.
 6. Reports: Claude writes title and summary, Jev marks duplicates of the same kind from 14 days.
    `business_blocked`: Jev picks a help article (`help/uk.json`) or hands over to Claude.
-   `request`: Jev resolves action and deck; Claude gets only that tool, or all nine over `deckops.Ops`.
+   `request`: Jev resolves action and deck; Claude gets only that tool, or all twelve over
+   `deckops.Ops`, including folders (`list_folders`, `create_folder`, `move_deck`, intent `organize`).
+   A question Claude asks (`ask_user`) sets `awaiting = answer`: the reply goes back to Claude with
+   the original request, unless it is a confident bug report or injection.
 7. Inside a run: deck data between per-run markers, only links the user typed, a Jev call gate before
    each write, at most six reads and three writes. Claude's reply passes the Jev reply gate or gives
    way to a template. A stalled run may retry once on the stronger model.
 8. Progress streams as SSE on `text/event-stream`; closing the stream stops Claude, done work stays.
+9. After a reply that may have changed decks or folders, the web reloads its deck and folder lists,
+   and a deck page whose deck is not in the list reloads them once before saying it is missing.
 
 A deletion: `delete_cards`/`delete_deck` store a `concierge_pending_actions` row (ten minutes) →
 the web shows «видалити» / «скасувати» → `POST /api/assistant/chat/actions/{id}` (owner only, once);
