@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -19,9 +21,13 @@ func TestValidate(t *testing.T) {
 	valid := objectstore.Config{Endpoint: "rustfs:9000", AccessKey: "a", SecretKey: "b", Bucket: "mneme-drive"}
 	require.NoError(t, valid.Validate())
 
+	keyless := objectstore.Config{Endpoint: "s3.eu-central-1.amazonaws.com", Bucket: "mneme-drive", UseTLS: true}
+	require.NoError(t, keyless.Validate())
+
 	tests := map[string]func(*objectstore.Config){
 		"scheme":  func(c *objectstore.Config) { c.Endpoint = "http://rustfs:9000" },
 		"keys":    func(c *objectstore.Config) { c.SecretKey = " " },
+		"access":  func(c *objectstore.Config) { c.AccessKey = "" },
 		"bucket":  func(c *objectstore.Config) { c.Bucket = "Cards" },
 		"short":   func(c *objectstore.Config) { c.Bucket = "ab" },
 		"missing": func(c *objectstore.Config) { c.Endpoint = "" },
@@ -39,13 +45,38 @@ func TestValidate(t *testing.T) {
 	}
 }
 
+func TestNewWithoutKeysUsesDefaultCredentials(t *testing.T) {
+	t.Setenv("AWS_ACCESS_KEY_ID", "FROMENV")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "from-env-secret")
+	t.Setenv("AWS_CONFIG_FILE", "/nonexistent")
+	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", "/nonexistent")
+
+	var authorization string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		authorization = r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+
+	store, err := objectstore.New(context.Background(), objectstore.Config{
+		Endpoint: strings.TrimPrefix(server.URL, "http://"),
+		Bucket:   "mneme-drive",
+		Region:   "eu-central-1",
+	})
+	require.NoError(t, err)
+
+	require.NoError(t, store.EnsureBucket(context.Background(), 1, 0))
+	require.Contains(t, authorization, "Credential=FROMENV/")
+	require.Contains(t, authorization, "/eu-central-1/s3/")
+}
+
 func TestStoreAgainstS3(t *testing.T) {
 	endpoint := os.Getenv("MNEME_KIT_TEST_S3_ENDPOINT")
 	if endpoint == "" {
 		t.Skip("MNEME_KIT_TEST_S3_ENDPOINT is not set")
 	}
 
-	store, err := objectstore.New(objectstore.Config{
+	store, err := objectstore.New(context.Background(), objectstore.Config{
 		Endpoint:  endpoint,
 		AccessKey: os.Getenv("MNEME_KIT_TEST_S3_ACCESS_KEY"),
 		SecretKey: os.Getenv("MNEME_KIT_TEST_S3_SECRET_KEY"),

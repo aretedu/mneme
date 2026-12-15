@@ -12,6 +12,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/smithy-go"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
@@ -22,12 +23,13 @@ var ErrNotFound = errors.New("object not found")
 const defaultRegion = "us-east-1"
 
 type Config struct {
-	Endpoint  string `env:"ENDPOINT,required,notEmpty"`
-	AccessKey string `env:"ACCESS_KEY,required,notEmpty"`
-	SecretKey string `env:"SECRET_KEY,required,notEmpty"`
-	Bucket    string `env:"BUCKET,required,notEmpty"`
-	Region    string `env:"REGION" envDefault:"us-east-1"`
-	UseTLS    bool   `env:"USE_TLS" envDefault:"false"`
+	Endpoint      string `env:"ENDPOINT,required,notEmpty"`
+	AccessKey     string `env:"ACCESS_KEY"`
+	SecretKey     string `env:"SECRET_KEY"`
+	Bucket        string `env:"BUCKET,required,notEmpty"`
+	Region        string `env:"REGION" envDefault:"us-east-1"`
+	UseTLS        bool   `env:"USE_TLS" envDefault:"false"`
+	VirtualHosted bool   `env:"VIRTUAL_HOSTED" envDefault:"false"`
 }
 
 func (c Config) Validate() error {
@@ -36,8 +38,8 @@ func (c Config) Validate() error {
 		errs = append(errs, errors.New("endpoint must be host:port without a scheme"))
 	}
 
-	if strings.TrimSpace(c.AccessKey) == "" || strings.TrimSpace(c.SecretKey) == "" {
-		errs = append(errs, errors.New("access key and secret key are required"))
+	if (strings.TrimSpace(c.AccessKey) == "") != (strings.TrimSpace(c.SecretKey) == "") {
+		errs = append(errs, errors.New("set both access and secret key, or neither for the default AWS credentials"))
 	}
 
 	if len(c.Bucket) < 3 || len(c.Bucket) > 63 || strings.ToLower(c.Bucket) != c.Bucket {
@@ -49,6 +51,21 @@ func (c Config) Validate() error {
 	}
 
 	return nil
+}
+
+func (c Config) credentials(ctx context.Context) (aws.CredentialsProvider, error) {
+	if strings.TrimSpace(c.AccessKey) != "" {
+		static := aws.Credentials{AccessKeyID: c.AccessKey, SecretAccessKey: c.SecretKey, Source: "mneme-config"}
+
+		return aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) { return static, nil }), nil
+	}
+
+	shared, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(c.Region))
+	if err != nil {
+		return nil, fmt.Errorf("load default aws credentials: %w", err)
+	}
+
+	return shared.Credentials, nil
 }
 
 func (c Config) url() string {
@@ -70,7 +87,7 @@ type Store struct {
 	region string
 }
 
-func New(cfg Config) (*Store, error) {
+func New(ctx context.Context, cfg Config) (*Store, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -79,14 +96,16 @@ func New(cfg Config) (*Store, error) {
 		cfg.Region = defaultRegion
 	}
 
-	creds := aws.Credentials{AccessKeyID: cfg.AccessKey, SecretAccessKey: cfg.SecretKey, Source: "mneme-config"}
+	creds, err := cfg.credentials(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	client := s3.New(s3.Options{
-		Region:       cfg.Region,
-		BaseEndpoint: aws.String(cfg.url()),
-		UsePathStyle: true,
-		Credentials: aws.CredentialsProviderFunc(
-			func(context.Context) (aws.Credentials, error) { return creds, nil },
-		),
+		Region:                     cfg.Region,
+		BaseEndpoint:               aws.String(cfg.url()),
+		UsePathStyle:               !cfg.VirtualHosted,
+		Credentials:                creds,
 		HTTPClient:                 &http.Client{Transport: otelhttp.NewTransport(http.DefaultTransport)},
 		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
 		ResponseChecksumValidation: aws.ResponseChecksumValidationWhenRequired,

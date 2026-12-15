@@ -63,5 +63,6 @@ audit) are in the root [README](../../README.md). The group reads:
 | `MNEME_FILES_DEFAULT_QUOTA_BYTES` | `134217728` (128 MiB), used only when the plan quota cannot be read |
 | `MNEME_FILES_MAX_FILE_BYTES` | `26214400` (25 MiB) |
 | `MNEME_FILES_MAX_PAGE_SIZE` | `100` |
-| `MNEME_STORAGE_ENDPOINT` / `_ACCESS_KEY` / `_SECRET_KEY` / `_BUCKET` | required; any S3-compatible store through `kit/objectstore`; endpoint is `host:port` |
-| `MNEME_STORAGE_REGION` / `_USE_TLS` | `us-east-1` / `false` |
+| `MNEME_STORAGE_ENDPOINT` / `_BUCKET` | required; any S3-compatible store through `kit/objectstore`; endpoint is `host:port` |
+| `MNEME_STORAGE_ACCESS_KEY` / `_SECRET_KEY` | both or neither; without them the default AWS credentials are used (the ECS task role in production) |
+| `MNEME_STORAGE_REGION` / `_USE_TLS` / `_VIRTUAL_HOSTED` | `us-east-1` / `false` / `false` (path-style; `true` for AWS S3) |

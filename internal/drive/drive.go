@@ -50,7 +50,7 @@ type Group struct {
 }
 
 func New(ctx context.Context, cfg Config, db *pgxpool.Pool, events *audit.Store, deps Deps) (*Group, error) {
-	store, err := kitstore.New(cfg.Storage)
+	store, err := kitstore.New(ctx, cfg.Storage)
 	if err != nil {
 		return nil, fmt.Errorf("init object store: %w", err)
 	}
