@@ -62,8 +62,8 @@ pages; all of them use the tokens at the top of `styles.css`.
 - Lists are stages holding fragments: the decks browser, the card list (two
   columns when there is room), registry shelves and plugins, library files,
   agent tokens.
-- Every page opens the same way: the blue glow and soft glyphs
-  (`Atmosphere.tsx`, rendered once in the shell) sit behind a centered
+- Every page opens the same way: the blue glow
+  (`Atmosphere.tsx`, rendered once in the shell) sits behind a centered
   `.page-head` with a 48px title, an 18px lead and, where the page has them,
   the main actions or the search field. Tab switches sit centered under it.
 - Inside a folder or deck the full path sits above the title in a white
