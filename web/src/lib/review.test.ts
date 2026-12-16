@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QueueItem } from "./api";
-import { advance, daysSince, formatInterval, formatSeen, gradeForKey, swipeGrade, pileDepth, sessionProgress, shuffleSession, startSession } from "./review";
+import { advance, daysSince, formatSeen, gradeForKey, swipeGrade, pileDepth, sessionProgress, shuffleSession, startSession } from "./review";
 
 const item = (id: string, isNew: boolean): QueueItem => ({
   id,
@@ -80,19 +80,6 @@ describe("swipeGrade", () => {
     [-71, 200, null],
   ])("dx %d on width %d -> %s", (dx, width, grade) => {
     expect(swipeGrade(dx, width)).toBe(grade);
-  });
-});
-
-describe("formatInterval", () => {
-  it.each([
-    [0, "за 10 хв"],
-    [1, "через 1 дн"],
-    [29, "через 29 дн"],
-    [45, "через 2 міс"],
-    [365, "через 1 р"],
-    [800, "через 2.2 р"],
-  ])("%d -> %s", (days, text) => {
-    expect(formatInterval(days)).toBe(text);
   });
 });
 

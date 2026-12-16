@@ -47,6 +47,8 @@ Review a deck:
 
 Long unseen: «давно не бачені» → `GET /api/review/queue?mode=stale`: every reviewed card, retired
 included, oldest review first, with «бачили N днів тому»; again on a retired card un-retires it.
+The UI offers it only on the empty and done screens of the regular review; while it runs, a chip in
+the review head returns to the regular queue. The card itself carries no badges or hints.
 
 Settings: `GET/PUT /api/review/settings?deckId=`; without a row the defaults apply (`custom: false`);
 «за замовчуванням» follows `MNEME_REVIEW_ALGORITHM` even after saving.

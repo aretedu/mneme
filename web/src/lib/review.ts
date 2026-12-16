@@ -52,13 +52,6 @@ export function advance(session: Session): Session {
   };
 }
 
-export function formatInterval(days: number): string {
-  if (days <= 0) return "за 10 хв";
-  if (days < 30) return `через ${days} дн`;
-  if (days < 365) return `через ${Math.round(days / 30)} міс`;
-  return `через ${(days / 365).toFixed(1).replace(/\.0$/, "")} р`;
-}
-
 export function shuffleSession(session: Session, random: () => number = Math.random): Session {
   const items = session.items.slice();
   for (let i = items.length - 1; i > 0; i--) {

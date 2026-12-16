@@ -3,7 +3,6 @@ import type { Api, Grade, QueueMode } from "../lib/api";
 import {
   GRADES,
   advance,
-  formatInterval,
   formatSeen,
   gradeForKey,
   pileDepth,
@@ -14,6 +13,7 @@ import {
   type Session,
 } from "../lib/review";
 import { DocView } from "./DocView";
+import { Icon } from "./Modal";
 
 const BATCH = 20;
 const EXIT_MS = 280;
@@ -39,7 +39,6 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
   const [session, setSession] = useState<Session | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [last, setLast] = useState<string | null>(null);
   const [exit, setExit] = useState<"left" | "right" | null>(null);
   const [shuffling, setShuffling] = useState(false);
   const shuffleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -91,7 +90,6 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
   useEffect(() => {
     setSession(null);
     setRevealed(false);
-    setLast(null);
     setExit(null);
     void load(0);
   }, [load]);
@@ -104,8 +102,7 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
       setBusy(true);
       setExit(EXIT_SIDE[grade]);
       try {
-        const [state] = await Promise.all([api.review.answer(current.id, grade), wait(reducedMotion() ? 0 : EXIT_MS)]);
-        setLast(formatInterval(state.intervalDays));
+        await Promise.all([api.review.answer(current.id, grade), wait(reducedMotion() ? 0 : EXIT_MS)]);
         const next = advance(session);
         setRevealed(false);
         if (next.items.length === 0) {
@@ -268,10 +265,12 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
           </dl>
         )}
         <div className="review-tools">
-          {last && <span className="muted small">попередня: {last}</span>}
-          <button className="link" onClick={() => setMode(mode === "due" ? "stale" : "due")} disabled={busy}>
-            {mode === "due" ? "давно не бачені" : "звичайне повторення"}
-          </button>
+          {mode === "stale" && (
+            <button className="mode-chip" onClick={() => setMode("due")} disabled={busy} aria-label="повернутися до звичайного повторення">
+              давно не бачені
+              <Icon name="close" size={14} />
+            </button>
+          )}
           <button className="link" onClick={shuffle} disabled={busy || shuffling || session.items.length < 2}>
             перемішати
           </button>
@@ -330,11 +329,6 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
                 tabIndex={revealed ? -1 : 0}
                 aria-label={`${current.title}. Показати відповідь`}
               >
-                <span className="face-badges">
-                  {current.state.new && <span className="badge">нова</span>}
-                  {current.state.retired && <span className="badge retired">вивчена</span>}
-                  {mode === "stale" && <span className="badge quiet">{formatSeen(current.state.reviewedAt)}</span>}
-                </span>
                 {current.image && (
                   <img
                     className="flash-image"
@@ -345,7 +339,7 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
                   />
                 )}
                 <DocView doc={current.front} reveal={false} className="flash-title" />
-                <span className="hint">натисніть, щоб побачити відповідь · свайп ← ще раз, → знаю</span>
+                {mode === "stale" && <span className="face-seen">{formatSeen(current.state.reviewedAt)}</span>}
               </button>
               <button
                 ref={backRef}
