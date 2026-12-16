@@ -1,6 +1,5 @@
 import { signInUrl } from "../lib/api";
 import { Atmosphere } from "./Atmosphere";
-import { Icon } from "./Modal";
 
 type Props = {
   error: string | null;
@@ -14,9 +13,6 @@ export function SignIn({ error }: Props) {
       <Atmosphere />
       <header className="sign-in-top">
         <span className="brand">
-          <span className="emblem">
-            <Icon name="deck" size={16} />
-          </span>
           mneme
         </span>
       </header>

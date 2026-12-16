@@ -26,7 +26,7 @@ pages; all of them use the tokens at the top of `styles.css`.
 | `--glow` | `#143CDE` | the blurred radial glow behind the opening |
 | `--focus` | `#097BFF` | focus rings |
 | `--signal` (+ `-hover`, `-wash`) | `#D92D3A` | «ще раз», errors, destructive actions |
-| `--emblem` | blue gradient | the brand tile, deck icons, empty-state icons |
+| `--emblem` | blue gradient | deck icons, empty-state icons, the assistant |
 
 ## Type
 

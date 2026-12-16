@@ -4,7 +4,6 @@ import { authErrorMessage, withoutAuthError } from "./lib/auth";
 import { navigate, useRoute, linkProps } from "./lib/route";
 import { AccountMenu } from "./components/AccountMenu";
 import { Atmosphere } from "./components/Atmosphere";
-import { Icon } from "./components/Modal";
 import { SignIn } from "./components/SignIn";
 import { DeckPreview } from "./components/RegistryView";
 import { RegistryPage } from "./components/RegistryPage";
@@ -160,9 +159,6 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
       {route.page !== "connect" && <Atmosphere className="shell-atmo" />}
       <header className="top">
         <a className="brand" {...linkProps({ page: "home" })}>
-          <span className="emblem">
-            <Icon name="deck" size={16} />
-          </span>
           mneme
         </a>
         <Segmented
