@@ -89,7 +89,8 @@ function Tile({ label, value }: { label: string; value: string }) {
 
 function ReviewsChart({ days }: { days: DayStats[] }) {
   const [active, setActive] = useState<number | null>(null);
-  const max = niceMax(Math.max(0, ...days.map((d) => d.reviews)));
+  const peak = Math.max(0, ...days.map((d) => d.reviews));
+  const max = niceMax(peak);
   const total = days.reduce((sum, d) => sum + d.reviews, 0);
   const current = active === null ? null : days[active];
   const middle = Math.floor((days.length - 1) / 2);
@@ -107,7 +108,7 @@ function ReviewsChart({ days }: { days: DayStats[] }) {
 
       <div className="plot" onMouseLeave={() => setActive(null)}>
         <div className="grid" aria-hidden>
-          {ticks(max).map((tick) => (
+          {ticks(peak).map((tick) => (
             <div key={tick} className="gridline" style={{ bottom: `${(tick / max) * 100}%` }}>
               <span>{tick}</span>
             </div>
