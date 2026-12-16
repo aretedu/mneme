@@ -91,7 +91,7 @@ set `MNEME_PUBLIC_ORIGIN=http://localhost:5173` so sign-in returns to Vite.
 
 ## CI
 
-One workflow, `.github/workflows/ci.yml` at the repo root, runs on pushes to `main` and on
+One workflow, `.github/workflows/ci.yaml` at the repo root, runs on pushes to `main` and on
 pull requests: `lint` (golangci-lint), `test`, `integration` (against a Postgres service),
 `image` (builds the root `Dockerfile`), `web` (type check, tests, build) and `infra`
 (actionlint, shellcheck, `docker compose config`). It has never run: the repo is not pushed yet.

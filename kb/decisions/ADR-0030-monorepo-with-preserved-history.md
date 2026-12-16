@@ -5,7 +5,7 @@ title: One repository with every commit preserved
 summary: The polyrepos became one git repo at ~/dev/prj/mneme with one Go module; an octopus merge kept every original commit sha, so GitHub sees no duplicates once the old repos are deleted.
 tags: [decision, monorepo, git, build]
 related: [adr-0001-polyrepo-with-go-work, adr-0031-modular-monolith, system-overview, pending-platform-work]
-sources: [go.mod, Taskfile.yaml, Dockerfile, .github/workflows/ci.yml, fb32ebb]
+sources: [go.mod, Taskfile.yaml, Dockerfile, .github/workflows/ci.yaml, fb32ebb]
 status: active
 confidence: verified
 last_verified: 2026-12-13@fb32ebb
@@ -31,7 +31,7 @@ the GitHub contribution graph: about 120 commits were already pushed.
 - Layout: `cmd/mneme`, `internal/<group>/<module>`, `kit/`, `web/`, `infra/`, `docs/`, `kb/`,
   `test/decks/`, shelved services in `attic/` with their own `go.mod` (not built, not in the module).
 - One root `Taskfile.yaml` (includes `infra/Taskfile.yaml` as `infra:`), one `Dockerfile`,
-  one CI workflow `.github/workflows/ci.yml`.
+  one CI workflow `.github/workflows/ci.yaml`.
 
 ## Consequences
 - `go mod tidy`, Docker builds and CI need no replaces or workspaces.

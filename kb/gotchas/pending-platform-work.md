@@ -5,7 +5,7 @@ title: Nothing is published or deployed yet
 summary: The repo is not pushed, old GitHub repos must be deleted before the first push, CI never ran, no production; publishing and prod prep are very important but deferred by the owner.
 tags: [gotcha, platform, ci, production]
 related: [system-overview, infra-stack, adr-0033-aws-ecs-on-ec2-with-rds, adr-0030-monorepo-with-preserved-history, stress-dictionary-license]
-sources: [infra/README.md, .github/workflows/ci.yml, infra/github/rulesets, infra/github/repos.json]
+sources: [infra/README.md, .github/workflows/ci.yaml, infra/github/rulesets, infra/github/repos.json]
 status: active
 confidence: inferred
 last_verified: 2026-12-13@fb32ebb

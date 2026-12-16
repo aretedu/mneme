@@ -5,7 +5,7 @@ title: infra (local stack, gateway, CI templates)
 summary: Compose stack: one Postgres database with a schema per group, one migrate job, the mneme app, Caddy gateway (forward_auth, CSP), RustFS, Victoria stack, Grafana, seeds, rulesets.
 tags: [module, infra, compose, caddy, ci]
 related: [adr-0033-aws-ecs-on-ec2-with-rds, adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, adr-0002-gateway-forward-auth, adr-0032-one-database-schema-per-group, adr-0009-victoria-stack-otlp-direct, new-group-checklist, observability-gotchas]
-sources: [infra/README.md, infra/compose.yaml, infra/gateway/Caddyfile, infra/postgres/provision.sql, infra/Taskfile.yaml, .github/workflows/ci.yml, infra/github/rulesets]
+sources: [infra/README.md, infra/compose.yaml, infra/gateway/Caddyfile, infra/postgres/provision.sql, infra/Taskfile.yaml, .github/workflows/ci.yaml, infra/github/rulesets]
 status: active
 confidence: verified
 last_verified: 2026-12-13@fb32ebb
@@ -37,6 +37,6 @@ and `infra/aws/README.md`. It reuses `postgres/provision.sql` (password from `MN
 and the Caddyfile (site address from `MNEME_SITE_ADDRESS`, `:80` locally).
 
 ## CI (not active yet)
-One workflow at the repo root, `.github/workflows/ci.yml` (lint, test, integration, image, web, infra),
+One workflow at the repo root, `.github/workflows/ci.yaml` (lint, test, integration, image, web, infra),
 since 2026-12-13; rulesets as code in `infra/github/` for the one repo `aretedu/mneme`. Not pushed, so never run.
 
