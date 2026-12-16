@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, type AiUsage, type Api, type ChatDeckLink, type ChatMessage, type ChatPending, type ChatReply, type ChatStatus } from "../lib/api";
+import { ApiError, type AiUsage, type Api, type AskMode, type ChatDeckLink, type ChatMessage, type ChatPending, type ChatReply, type ChatStatus } from "../lib/api";
 import { ASK_MODES, chatPage, expired, loadAsk, markPrivacySeen, pendingQuestion, privacySeen, saveAsk } from "../lib/chat";
 import { linkProps, type Route } from "../lib/route";
 import { exhaustedHint, useAiUsage } from "../lib/usage";
 import { AiUsageMeter } from "./AiUsageMeter";
+import { Icon } from "./Modal";
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || import.meta.env.MODE;
 
@@ -78,6 +79,13 @@ export function ChatPanel({ api, route, status, usage, onSpend, variant, onClose
   useEffect(() => {
     if (variant === "popover") input.current?.focus();
   }, [variant]);
+
+  useEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  }, [draft]);
 
   const absorb = (reply: ChatReply) => {
     setConversationId(reply.conversationId);
@@ -162,6 +170,7 @@ export function ChatPanel({ api, route, status, usage, onSpend, variant, onClose
   };
 
   const last = entries.at(-1);
+  const examples = status.actions ? EXAMPLES_ACTIONS : EXAMPLES_REPORT;
 
   const restart = () => {
     setEntries([]);
@@ -170,154 +179,253 @@ export function ChatPanel({ api, route, status, usage, onSpend, variant, onClose
     input.current?.focus();
   };
 
+  const pick = (text: string) => {
+    setDraft(text);
+    input.current?.focus();
+  };
+
   return (
     <section className={`chat chat-${variant}`} aria-label="асистент">
       <header className="chat-head">
+        {variant === "popover" && (
+          <span className="emblem">
+            <Icon name="spark" size={15} />
+          </span>
+        )}
         <div className="chat-title">
-          <strong>Асистент</strong>
+          {variant === "popover" ? <strong>Асистент</strong> : usage && <span className="chat-usage-label">ШІ сьогодні</span>}
           <AiUsageMeter usage={usage} />
         </div>
         <div className="chat-tools">
           {entries.length > 0 && (
-            <button className="link small" onClick={restart}>
-              нова розмова
+            <button className="chat-tool" onClick={restart} title="нова розмова" aria-label="нова розмова">
+              <Icon name="compose" size={17} />
+              {variant === "page" && <span>нова розмова</span>}
             </button>
           )}
           {variant === "popover" && (
             <a
-              className="link small"
+              className="chat-tool"
               href={full.href}
+              title="на всю сторінку"
+              aria-label="на всю сторінку"
               onClick={(e) => {
                 full.onClick(e);
                 onClose?.();
               }}
             >
-              на всю сторінку
+              <Icon name="expand" size={17} />
             </a>
           )}
           {onClose && (
-            <button className="icon-button chat-close" aria-label="закрити чат" onClick={onClose}>
-              ×
+            <button className="chat-tool" aria-label="закрити чат" title="закрити" onClick={onClose}>
+              <Icon name="close" size={17} />
             </button>
           )}
         </div>
       </header>
 
-      {status.actions && (
-        <div className="choices" role="radiogroup" aria-label="як уточнювати прохання">
-          {ASK_MODES.map((m) => (
-            <button
-              key={m.id}
-              role="radio"
-              aria-checked={ask === m.id}
-              title={m.hint}
-              className={ask === m.id ? "chip active" : "chip"}
-              onClick={() => {
-                setAsk(m.id);
-                saveAsk(m.id);
-              }}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="chat-log" ref={log} aria-live="polite">
-        {privacy && (
-          <p className="chat-privacy muted small" role="note">
-            Перш ніж почати: повідомлення обробляють TypeSafe AI та Anthropic у США, тож паролі й особисті дані краще сюди не писати.
-          </p>
-        )}
         {loaded && entries.length === 0 && (
-          <div className="chat-hello muted small">
-            <p>Напишіть, що зробити або що пішло не так.</p>
-            <p>
-              {status.actions ? "«Створи набір з неправильних дієслів», «додай у „Слова“ картку cat — кіт», " : ""}
-              «кнопка „зберегти“ нічого не робить», «не можу видалити набір».
+          <div className="chat-hello">
+            <span className="emblem big">
+              <Icon name="spark" size={24} />
+            </span>
+            <p className="chat-hello-title">Чим допомогти?</p>
+            <p className="chat-hello-text">
+              {status.actions
+                ? "Створю набір, додам картки чи розкладу набори по папках. Якщо щось не працює, опишіть, і я передам розробникам."
+                : "Опишіть, що пішло не так, і я передам розробникам."}
             </p>
+            <div className="chat-examples">
+              {examples.map((e) => (
+                <button key={e} className="chat-example" onClick={() => pick(e)}>
+                  {e}
+                </button>
+              ))}
+            </div>
           </div>
         )}
-        {entries.map((entry) => (
-          <div key={entry.id} className={`bubble ${entry.role === "user" ? "user" : "model"}`}>
-            <p>{entry.text}</p>
-            {entry.note && <p className="bubble-note">{entry.note}</p>}
-            {entry.decks?.map((d) => (
-              <DeckLink key={d.id} deck={d} onOpen={onClose} />
-            ))}
-            {entry.pending && <PendingAction pending={entry.pending} busy={busy} onDecide={(approve) => void decide(entry, approve)} />}
-          </div>
-        ))}
+        {entries.map((entry) =>
+          entry.role === "user" ? (
+            <div key={entry.id} className="msg user">
+              <p>{entry.text}</p>
+            </div>
+          ) : (
+            <div key={entry.id} className="msg model">
+              <span className="msg-avatar" aria-hidden>
+                <Icon name="spark" size={13} />
+              </span>
+              <div className="msg-body">
+                <p>{entry.text}</p>
+                {entry.note && <p className="msg-note">{entry.note}</p>}
+                {entry.decks?.map((d) => (
+                  <DeckLink key={d.id} deck={d} onOpen={onClose} />
+                ))}
+                {entry.pending && <PendingAction pending={entry.pending} busy={busy} onDecide={(approve) => void decide(entry, approve)} />}
+              </div>
+            </div>
+          ),
+        )}
         {!busy && last?.role === "assistant" && last.suggestions && last.suggestions.length > 0 && !spent && (
-          <div className="choices chat-suggestions" aria-label="підказки">
+          <div className="chat-suggestions" aria-label="підказки">
             {last.suggestions.map((s) => (
-              <button key={s} className="chip" onClick={() => void send(s)}>
+              <button key={s} className="chat-example" onClick={() => void send(s)}>
                 {s}
               </button>
             ))}
           </div>
         )}
         {busy && (
-          <div className="bubble model typing">
-            {step ? `${step}…` : "думаю…"}{" "}
-            {stopper.current && (
-              <button className="link small" onClick={() => stopper.current?.abort()}>
-                зупинити
-              </button>
-            )}
+          <div className="msg model typing" role="status">
+            <span className="msg-avatar" aria-hidden>
+              <Icon name="spark" size={13} />
+            </span>
+            <div className="msg-body">
+              <span className="dots" aria-hidden>
+                <i />
+                <i />
+                <i />
+              </span>
+              <span>{step ? `${step}…` : "думаю…"}</span>
+            </div>
           </div>
         )}
       </div>
 
-      {error && <p className="form-error">{error}</p>}
-      <div className="assistant-input">
-        <textarea
-          ref={input}
-          className="field"
-          rows={2}
-          value={draft}
-          maxLength={2000}
-          placeholder={spent && usage ? exhaustedHint(usage) : "повідомлення асистенту"}
-          disabled={busy || spent}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void send();
-            }
-            if (e.key === "Escape" && onClose) onClose();
-          }}
-          aria-label="повідомлення асистенту"
-        />
-        <button className="primary" disabled={busy || !draft.trim() || spent} onClick={() => void send()}>
-          надіслати
-        </button>
+      <div className="chat-foot">
+        {error && <p className="form-error">{error}</p>}
+        <div className={spent ? "composer spent" : "composer"}>
+          <textarea
+            ref={input}
+            className="composer-input"
+            rows={1}
+            value={draft}
+            maxLength={2000}
+            placeholder={spent && usage ? exhaustedHint(usage) : "Напишіть асистенту"}
+            disabled={busy || spent}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void send();
+              }
+              if (e.key === "Escape" && onClose) onClose();
+            }}
+            aria-label="повідомлення асистенту"
+          />
+          <div className="composer-bar">
+            {status.actions && (
+              <AskPicker
+                value={ask}
+                onChange={(m) => {
+                  setAsk(m);
+                  saveAsk(m);
+                }}
+              />
+            )}
+            {busy && stopper.current ? (
+              <button className="composer-send stop" aria-label="зупинити" title="зупинити" onClick={() => stopper.current?.abort()}>
+                <Icon name="stop" size={14} />
+              </button>
+            ) : (
+              <button className="composer-send" aria-label="надіслати" title="надіслати" disabled={busy || !draft.trim() || spent} onClick={() => void send()}>
+                <Icon name="send" size={18} />
+              </button>
+            )}
+          </div>
+        </div>
+        {(privacy || status.developer) && (
+          <p className="chat-note">
+            {privacy && <span>Перш ніж почати: повідомлення обробляють TypeSafe AI та Anthropic у США, тож паролі й особисті дані краще сюди не писати.</span>}
+            {status.developer && (
+              <a className="chat-note-link" {...linkProps({ page: "reports", id: null })}>
+                звернення
+              </a>
+            )}
+          </p>
+        )}
       </div>
-      {status.developer && (
-        <p className="muted small chat-footer">
-          <a className="link" {...linkProps({ page: "reports", id: null })}>
-            звернення
-          </a>
-        </p>
-      )}
     </section>
+  );
+}
+
+const EXAMPLES_ACTIONS = ["Створи набір з неправильних дієслів", "Додай у «Слова» картку cat — кіт", "Перенеси англійські набори в папку «Мови»", "Кнопка «зберегти» нічого не робить"];
+const EXAMPLES_REPORT = ["Кнопка «зберегти» нічого не робить", "Не можу видалити набір"];
+
+function AskPicker({ value, onChange }: { value: AskMode; onChange: (mode: AskMode) => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", away);
+    root.current?.addEventListener("keydown", escape);
+    const el = root.current;
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      el?.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  const current = ASK_MODES.find((m) => m.id === value) ?? ASK_MODES[0]!;
+
+  return (
+    <div className="ask-picker" ref={root}>
+      <button className="ask-button" aria-haspopup="menu" aria-expanded={open} title="як уточнювати прохання" onClick={() => setOpen(!open)}>
+        {current.label}
+        <Icon name="chevron" size={14} />
+      </button>
+      {open && (
+        <div className="ask-menu" role="menu" aria-label="як уточнювати прохання">
+          {ASK_MODES.map((m) => (
+            <button
+              key={m.id}
+              role="menuitemradio"
+              aria-checked={m.id === value}
+              className="ask-option"
+              onClick={() => {
+                onChange(m.id);
+                setOpen(false);
+              }}
+            >
+              <strong>{m.label}</strong>
+              <span>{m.hint}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
 function DeckLink({ deck, onOpen }: { deck: ChatDeckLink; onOpen?: () => void }) {
   const link = linkProps({ page: "deck", deck: deck.id, tab: "cards" });
   return (
-    <p className="bubble-note">
-      <a
-        className="link"
-        href={link.href}
-        onClick={(e) => {
-          link.onClick(e);
-          onOpen?.();
-        }}
-      >
-        відкрити «{deck.name}» →
-      </a>
-    </p>
+    <a
+      className="msg-deck"
+      href={link.href}
+      aria-label={`відкрити «${deck.name}»`}
+      onClick={(e) => {
+        link.onClick(e);
+        onOpen?.();
+      }}
+    >
+      <span className="emblem">
+        <Icon name="deck" size={14} />
+      </span>
+      <span className="msg-deck-name">{deck.name}</span>
+      <Icon name="chevron" size={16} />
+    </a>
   );
 }
 
@@ -329,13 +437,11 @@ function PendingAction({ pending, busy, onDecide }: { pending: ChatPending; busy
     return () => window.clearInterval(timer);
   }, []);
 
-  if (expired(pending, now)) return <p className="bubble-note">час на підтвердження минув</p>;
+  if (expired(pending, now)) return <p className="msg-note">час на підтвердження минув</p>;
 
   return (
     <div className="chat-confirm">
-      <p>
-        <strong>{pendingQuestion(pending)}</strong>
-      </p>
+      <p className="chat-confirm-title">{pendingQuestion(pending)}</p>
       {pending.questions && pending.questions.length > 0 && (
         <ul className="chat-confirm-list">
           {pending.questions.slice(0, 10).map((q, i) => (
@@ -344,12 +450,12 @@ function PendingAction({ pending, busy, onDecide }: { pending: ChatPending; busy
           {pending.questions.length > 10 && <li className="muted">і ще {pending.questions.length - 10}</li>}
         </ul>
       )}
-      <div className="row start">
-        <button className="primary danger" disabled={busy} onClick={() => onDecide(true)}>
-          видалити
-        </button>
-        <button className="ghost" disabled={busy} onClick={() => onDecide(false)}>
+      <div className="chat-confirm-actions">
+        <button className="ghost small" disabled={busy} onClick={() => onDecide(false)}>
           скасувати
+        </button>
+        <button className="primary small danger" disabled={busy} onClick={() => onDecide(true)}>
+          видалити
         </button>
       </div>
     </div>
@@ -376,15 +482,19 @@ export function ChatDock({ api, route, onChanged }: { api: Api; route: Route; on
     <div className="chat-dock" ref={root}>
       {open && <ChatPanel api={api} route={route} status={status} usage={usage} onSpend={spend} variant="popover" onClose={() => setOpen(false)} onChanged={onChanged} />}
       <button className="chat-toggle" aria-expanded={open} aria-label={open ? "закрити асистента" : "відкрити асистента"} onClick={() => setOpen(!open)}>
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-          <path
-            d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-          />
-        </svg>
+        {open ? (
+          <Icon name="close" size={22} />
+        ) : (
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path
+              d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+          </svg>
+        )}
       </button>
     </div>
   );
@@ -397,13 +507,18 @@ export function AssistantPage({ api, route, onChanged }: { api: Api; route: Rout
     <section className="stack assistant-page">
       <div className="page-head">
         <h1 className="section-title">Асистент</h1>
+        <p>
+          {status?.actions === false
+            ? "Розкажіть, що не працює, і асистент передасть це розробникам."
+            : "Створює набори й картки, розкладає їх по папках і передає розробникам, коли щось не працює."}
+        </p>
       </div>
       {status === undefined ? (
         <p className="empty">завантаження…</p>
       ) : status === null ? (
-        <p className="muted">Асистент зараз недоступний. Спробуйте пізніше.</p>
+        <p className="empty">Асистент зараз недоступний. Спробуйте пізніше.</p>
       ) : !status.enabled ? (
-        <p className="muted">Асистент зараз вимкнений.</p>
+        <p className="empty">Асистент зараз вимкнений.</p>
       ) : (
         <ChatPanel api={api} route={route} status={status} usage={usage} onSpend={spend} variant="page" onChanged={onChanged} />
       )}

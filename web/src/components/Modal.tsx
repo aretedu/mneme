@@ -72,7 +72,7 @@ export function Modal({ title, onClose, children, wide, footer }: Props) {
   );
 }
 
-export type IconName = "close" | "folder" | "deck" | "more" | "settings" | "plus" | "back" | "chevron" | "search" | "play" | "poem" | "spark";
+export type IconName = "close" | "folder" | "deck" | "more" | "settings" | "plus" | "back" | "chevron" | "search" | "play" | "poem" | "spark" | "send" | "stop" | "compose" | "expand";
 
 const PATHS: Record<IconName, string> = {
   close: "M6 6l12 12M18 6L6 18",
@@ -87,6 +87,10 @@ const PATHS: Record<IconName, string> = {
   play: "M8 5v14l11-7z",
   poem: "M6 3h9l4 4v14H6zM9 9h5M9 13h7M9 17h4",
   spark: "M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
+  send: "M12 19V5M5 12l7-7 7 7",
+  stop: "M7 7h10v10H7z",
+  compose: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
+  expand: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
 };
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
