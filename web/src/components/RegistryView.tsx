@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import type { Api, RegistryDeck, RegistryDetail } from "../lib/api";
-import { DrumItem, TiltSurface } from "./Drum";
 import { DocView } from "./DocView";
 
 const PAGE = 20;
@@ -75,7 +74,7 @@ export function RegistryView({ api, query, onCopied }: Props) {
         <ul className="shelf">
           {decks.map((deck) => (
             <li key={deck.id} className="shelf-cell">
-              <TiltSurface className="shelf-item">
+              <div className="shelf-item">
               <div className="shelf-stack" data-thickness={thickness(deck.cards)}>
               <button className="card-body library-item" onClick={() => setOpen(deck.id)}>
                 <h3>{deck.name}</h3>
@@ -88,7 +87,7 @@ export function RegistryView({ api, query, onCopied }: Props) {
                 </span>
               </button>
             </div>
-              </TiltSurface>
+              </div>
             </li>
           ))}
         </ul>
@@ -165,15 +164,13 @@ export function DeckPreview({ load, copy, onBack, onCopied }: PreviewProps) {
           <ul className="drum-list">
             {deck.cardList.map((card) => (
               <li key={card.id} className="drum-row">
-                <DrumItem>
-                  <TiltSurface className="card-tile">
-                    {card.image && <img className="card-thumb" src={card.image.url} alt="" loading="lazy" />}
-                    <div className="card-body">
-                      <DocView doc={card.front} className="doc-front" />
-                      <DocView doc={card.back} className="doc-back" />
-                    </div>
-                  </TiltSurface>
-                </DrumItem>
+                <div className="card-tile">
+                  {card.image && <img className="card-thumb" src={card.image.url} alt="" loading="lazy" />}
+                  <div className="card-body">
+                    <DocView doc={card.front} className="doc-front" />
+                    <DocView doc={card.back} className="doc-back" />
+                  </div>
+                </div>
               </li>
             ))}
           </ul>

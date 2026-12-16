@@ -1,6 +1,6 @@
-.ai-usage { display: inline-flex; align-items: center; gap: 6px; color: var(--pencil); white-space: nowrap; }
-.ai-usage-bar { position: relative; width: 56px; height: 6px; border-radius: 999px; background: var(--rule); overflow: hidden; }
-.ai-usage-fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--accent); transition: width 200ms ease-out; }
+.ai-usage { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
+.ai-usage-bar { position: relative; width: 56px; height: 6px; border-radius: 999px; background: var(--edge); overflow: hidden; }
+.ai-usage-fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--blue); transition: width 200ms ease-out; }
 .ai-usage.exhausted .ai-usage-fill { background: var(--signal); }
 .ai-usage-value { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .ai-usage-fill { transition: none; } }

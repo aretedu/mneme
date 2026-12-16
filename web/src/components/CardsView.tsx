@@ -3,7 +3,6 @@ import type { Api, Card, CardInput, Deck, ReviewState } from "../lib/api";
 import { formatSeen } from "../lib/review";
 import { AnimatePresence, motion } from "motion/react";
 import { CardForm, type ImageChange } from "./CardForm";
-import { DrumItem, TiltSurface } from "./Drum";
 import { DocView } from "./DocView";
 import { Icon, Modal } from "./Modal";
 
@@ -15,23 +14,18 @@ type Props = {
   api: Api;
   deckId: string;
   decks: Deck[];
-  createSignal: number;
   onError: (error: unknown) => void;
 };
 
 type Editing = { kind: "new" } | { kind: "edit"; card: Card } | null;
 
-export function CardsView({ api, deckId, decks, createSignal, onError }: Props) {
+export function CardsView({ api, deckId, decks, onError }: Props) {
   const [cards, setCards] = useState<Card[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Editing>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [states, setStates] = useState<Map<string, ReviewState>>(new Map());
-
-  useEffect(() => {
-    if (createSignal > 0) setEditing({ kind: "new" });
-  }, [createSignal]);
 
   useEffect(() => {
     let cancelled = false;
@@ -110,7 +104,12 @@ export function CardsView({ api, deckId, decks, createSignal, onError }: Props) 
           {loading ? "завантаження…" : `${cards.length} ${plural(cards.length)}`}
           {!loading && retiredCount > 0 && ` · вивчено ${retiredCount}`}
         </span>
-        {cards.length > 3 && <input className="field search" placeholder="пошук у наборі" value={query} onChange={(e) => setQuery(e.target.value)} />}
+        <div className="list-tools">
+          {cards.length > 3 && <input className="field search" placeholder="пошук у наборі" aria-label="пошук у наборі" value={query} onChange={(e) => setQuery(e.target.value)} />}
+          <button className="primary" onClick={() => setEditing({ kind: "new" })}>
+            <Icon name="plus" size={16} /> картка
+          </button>
+        </div>
       </div>
 
       {!loading && cards.length === 0 && (
@@ -126,37 +125,35 @@ export function CardsView({ api, deckId, decks, createSignal, onError }: Props) 
         <AnimatePresence initial={false} mode="popLayout">
           {visible.map((card) => (
             <motion.li key={card.id} layout="position" className="drum-row" initial={ENTER} animate={SHOWN} exit={LEAVE}>
-              <DrumItem flat>
-                <TiltSurface className="card-tile">
-                  {card.image && <img className="card-thumb" src={card.image.url} alt="" loading="lazy" />}
-                  <div className="card-body">
-                    <DocView doc={card.front} className="doc-front" />
-                    <DocView doc={card.back} className="doc-back" />
-                    <CardReviewLine state={states.get(card.id)} onRestore={() => void restore(card.id)} />
-                  </div>
-                  <div className="card-actions">
-                    {confirming === card.id ? (
-                      <>
-                        <button className="link danger" onClick={() => void remove(card.id)}>
-                          видалити?
-                        </button>
-                        <button className="link" onClick={() => setConfirming(null)}>
-                          ні
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button className="link" onClick={() => setEditing({ kind: "edit", card })}>
-                          змінити
-                        </button>
-                        <button className="link" onClick={() => setConfirming(card.id)}>
-                          видалити
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </TiltSurface>
-              </DrumItem>
+              <div className="card-tile">
+                {card.image && <img className="card-thumb" src={card.image.url} alt="" loading="lazy" />}
+                <div className="card-body">
+                  <DocView doc={card.front} className="doc-front" />
+                  <DocView doc={card.back} className="doc-back" />
+                  <CardReviewLine state={states.get(card.id)} onRestore={() => void restore(card.id)} />
+                </div>
+                <div className="card-actions">
+                  {confirming === card.id ? (
+                    <>
+                      <button className="link danger" onClick={() => void remove(card.id)}>
+                        видалити?
+                      </button>
+                      <button className="link" onClick={() => setConfirming(null)}>
+                        ні
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button className="link" onClick={() => setEditing({ kind: "edit", card })}>
+                        змінити
+                      </button>
+                      <button className="link" onClick={() => setConfirming(card.id)}>
+                        видалити
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
             </motion.li>
           ))}
         </AnimatePresence>

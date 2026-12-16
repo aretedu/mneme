@@ -1,83 +1,119 @@
-# mneme design: sky, clouds and silver
+# mneme design: white page, porcelain stages, action blue
 
-A calm study tool under an open sky. A blue gradient sky with drifting clouds
-fills the page, content sits on white panels with silver edges, navigation is a
-pill of liquid glass, and one clear blue marks actions, progress and where you are.
+A light, airy interface. White is the page, cool porcelain stages group related
+things, and white fragments float on the stages with a soft shadow. Blue is
+concentrated in actions, progress and a short glow at the top of the home and
+sign-in screens. The style language comes from an outside design study
+(alloy.app); its artwork, names and copy are not reused. It is light only for
+now; a dark theme is a separate task.
 
-`src/styles.css` has two layers: the base rules at the top (graphite and emerald
-tokens from the first design) and the sky theme from the second `:root` block
-onwards, which overrides the tokens and the shapes. The sky layer is what users
-see; change tokens there.
+`src/styles.css` holds the tokens and the shared rules. `home.css` is the home
+page's own layout, and `admin.css`, `billing.css` and `usage.css` style their
+pages; all of them use the tokens at the top of `styles.css`.
 
-## Colour (sky layer tokens)
+## Colour
 
-| token | light | dark | role |
-|---|---|---|---|
-| `--sky-top` / `--sky-mid` / `--sky-low` | `#3F8FE6` / `#79B9F2` / `#C4E2FB` | `#050B1A` / `#0D1D3B` / … | the sky gradient behind everything |
-| `--frost` | `#EEF6FE` | dark blue | quiet surfaces inside panels |
-| `--paper` | `#FFFFFF` | dark blue | panels, fields, cards, menus |
-| `--graphite` / `--pencil` | `#1D1D1F` / `#6E6E73` | light | text / secondary text |
-| `--rule` / `--rule-strong` / `--edge` | `#D6EAFF` / `#B3D4F5` / `#A9C6E4` | `…` / `#2F4B74` / `#3C5B85` | hairlines, field borders, hover borders |
-| `--accent` (+ `-deep`, `-bright`, `-wash`) | `#0A84FF` | `#5AA9FF` | links, focus, progress, counters, active states |
-| `--accent-fill` | white → silver gradient | dark blue gradient | body of primary buttons |
-| `--signal` | `#E5484D` | `#FF7B7F` | «знову», errors, destructive actions |
-| `--silver-1..3`, `--panel-*` | white to `#C9D3DE` | | silver edges and panel shadows |
-
-Dark mode follows `prefers-color-scheme`: a night sky with dim blue clouds.
+| token | value | role |
+|---|---|---|
+| `--canvas` | `#FFFFFF` | page, fragments, fields, modals |
+| `--panel` | `#F6F6FA` | stages: the pale backing that groups fragments |
+| `--offwhite` / `--hover` / `--press` | `#FAFAFC` / `#EEEEF3` / `#E7E8EE` | hover and pressed fills |
+| `--soft` (+ `-hover`) | `#EBECF0` | compact secondary actions (`.link`) |
+| `--rail` / `--edge` / `--control-edge` | `#ECECF2` / `#E4E5E9` / `#DCDEE3` | hairlines / outlines / field edges |
+| `--ink` / `--body` / `--slate` / `--muted` / `--faint` | `#000000` / `#303036` / `#5B5D63` / `#5D5E63` / `#8B8C94` | headings / text / lead lines / secondary / placeholders |
+| `--blue` (+ `-hover`) | `#006EFF` | primary actions, progress, chart bars, the user's chat bubbles |
+| `--blue-deep` / `--blue-wash` | `#0052C2` / `#E9F1FF` | selected state: text and fill |
+| `--glow` | `#143CDE` | the blurred radial glow behind the opening |
+| `--focus` | `#097BFF` | focus rings |
+| `--signal` (+ `-hover`, `-wash`) | `#D92D3A` | «ще раз», errors, destructive actions |
+| `--emblem` | blue gradient | the brand tile, deck icons, empty-state icons |
 
 ## Type
 
-- Text: **Geologica** (`--sans`); headings and the wordmark: **Playfair Display**
-  (`--display`). Both are bundled through `@fontsource-variable/*` and cover Cyrillic.
-- The floating «Aa» font picker (`FontPicker.tsx`, `lib/fonts.ts`) lets a user
-  choose other bundled fonts or add Google Fonts by name or link; choices live in
-  `localStorage` under `mneme.font*`. The gateway CSP allows
-  `fonts.googleapis.com` and `fonts.gstatic.com` for that.
-- 15px body, 13px secondary; headings use `--metal-text` (dark to blue gradient).
+- **Manrope** (`--display`, weight 500) for page titles, the greeting, big
+  numbers, card fronts and modal titles. **Inter** (`--sans`) for everything
+  else, with `cv01` and `ss03` on. **IBM Plex Mono** (`--mono`) only for code,
+  tokens and the JSON editor. All three cover Cyrillic.
+- Tracking stays normal everywhere; the softness comes from the letterforms.
+- Body 15px/1.6. Page titles 40px/1.15 (30px on phones). Greeting and sign-in
+  headline 52px/1.2. Section titles inside pages are Inter 600 20px. Numbers are
+  Manrope 500 with tabular figures.
+- The fonts are fixed: there is no runtime font picker.
 
-## Shape
+## Shape and depth
 
-- Panels: 20px radius, 2px border, soft blue shadow. Cards and the review card: 22px.
-- Fields: 12px radius; focus is a blue border with a 4px wash ring.
-- Buttons `.primary`, `.ghost`, `.link` are pills. `.primary` is silver with an inner
-  highlight; `.primary.danger` is red. Disabled keeps the shape and turns grey.
-- Answer buttons in review: «знову» red text, «добре» green text, all on silver.
-
-## Ground
-
-- `components/Sky.tsx`: a fixed layer under the content with the sky gradient
-  (slow 60s "breathing"), a soft sun glow drifting over 90s and 24 clouds made of
-  blurred radial puffs that drift across and bob. Clouds are generated from a seed,
-  so they are the same on every load.
-- `prefers-reduced-motion` stops all sky animation.
-
-## Navigation
-
-- Top bar: the «mneme» wordmark, the section switch картки · реєстр · бібліотека · ШІ · асистент
-  (`Segmented` on `LiquidGlass`: an SVG displacement filter with bezel, blur and slight
-  chromatic aberration) and the avatar menu. The switch is hidden on the home page,
-  which is itself the entry to the services.
-- The assistant chat opens from a round button above the «Aa» font picker
-  (`ChatDock` in `ChatPanel.tsx`), same silver fill; it is hidden on `/assistant`
-  and when the chat is off.
-- Folders and decks are a grid of tiles with breadcrumbs; folders and decks can be
-  dragged onto folders and breadcrumbs.
+- Actions are pills (28px corners): `.primary` blue, `.ghost` white with a 2px
+  outline, `.link` the compact grey 32px action. `.large` is the 45px pair used
+  in openings, `.small` the 30px one inside fragments.
+- Fields 12px corners with a blue focus ring. Chips and tags 8px.
+- Fragments (cards, tiles, file and token rows, menus): 16px, white,
+  `--shadow-float`. Stages (`.panel`, lists, grids, review, charts): 24px on
+  desktop, 20px on phones, flat `--panel` fill with no border and no shadow.
+- Modals and popovers are white with 24px corners and `--shadow-stage`.
+- Switches (deck tabs, statistics scope) are a stage-grey track with a white
+  floating pill on the active item.
 
 ## Layout
 
-- Reading column up to 760px (`.shell`); deck pages from 1080px may show the deck
-  list in a 232px side column (`main.with-decks`).
-- Card lists are flat, left-aligned rows for reading (`.drum-list` with `DrumItem flat`);
-  the 3D drum effect is no longer used.
-- The library shows deck stacks whose edge count (`data-thickness`) grows with card count.
-- On phones the deck header is compact and the section switch scrolls horizontally.
+- The header is full-width, sticky, 60px, 85% white with a blur: the brand on
+  the left, the section links in the middle, the account on the right. On
+  phones the links move to a second row.
+- Content sits in a 1240px column with 24px gutters (16px on phones).
+- Lists are stages holding fragments: the decks browser, the card list (two
+  columns when there is room), registry shelves and plugins, library files,
+  agent tokens.
+- Every page opens the same way: the blue glow and soft glyphs
+  (`Atmosphere.tsx`, rendered once in the shell) sit behind a centered
+  `.page-head` with a 48px title, an 18px lead and, where the page has them,
+  the main actions or the search field. Tab switches sit centered under it.
+- Inside a folder or deck the full path sits above the title in a white
+  floating bar; it also takes drops when moving decks and folders. On phones it
+  stays on one line and the last item is cut with an ellipsis.
+- The home page opens with a greeting and the action pair, then recent decks
+  next to today's progress, three capability scenes and «Незабаром». A deck card
+  has a one-line status and a round blue play button.
+- A deck page puts its tabs and a round settings button on one row; adding a
+  card lives in the cards list toolbar.
+- The sign-in screen uses the same glow and a centered promise, then three small
+  example cards (formula, code, cloze).
+
+## Review
+
+- The card shows only the question, then the answer: no badges, hints or
+  next-interval notes.
+- The stale mode («давно не бачені») is offered only when the regular queue is
+  empty or done. While it runs, a blue chip in the review head shows it, and its
+  cross returns to the regular review.
+
+## Assistant
+
+- The floating button opens a 420px popover: emblem, title and today's AI meter
+  in the head, icon buttons for a new conversation, the full page and closing.
+- The full page is a porcelain stage under the page opening, sized to fit one
+  screen, with a slim head (AI meter, «нова розмова»).
+- An empty conversation shows «Чим допомогти?» and example requests; clicking one
+  fills the composer. Follow-up suggestions are blue-wash pills.
+- The assistant's messages are plain text next to a small emblem; the user's are
+  blue bubbles. Deck links are white fragments, delete confirmations are white
+  fragments with a red action, and a three-dot pulse shows the current step.
+- The composer is a white rounded box with an auto-growing field, the ask-mode
+  menu (each mode with its explanation) and a round send button that becomes
+  stop while a reply streams. The privacy note sits under it on first use.
+- On phones the floating button is hidden; the assistant is in the top nav.
 
 ## Motion
 
-- Review: the card flips in 3D, flies left for «знову»/«важко» and right for
-  «добре»/«легко», and the next one is drawn from the pile; a riffle plays when a
-  session starts or on «перемішати».
+- Buttons and links change in 80ms ease-out and press to 98%. Switch pills slide
+  in 220ms.
+- Review keeps its motion: the card flips in 3D, flies left or right on an answer,
+  and a riffle plays when a session starts or on «перемішати». Card lists do not
+  tilt or roll.
 - Fades run on `.face`, never on `.flashcard`: opacity on a 3D container flattens it.
-- Lists animate in place with Motion (`AnimatePresence`, `layout="position"`); the first render never animates.
+- Lists animate in place with Motion (`AnimatePresence`, `layout="position"`).
 - Page scroll is inertial (Lenis, `src/lib/smoothScroll.ts`).
-- `prefers-reduced-motion` turns off CSS motion, the shuffle, the sky and Lenis.
+- `prefers-reduced-motion` turns off CSS motion, the shuffle and Lenis.
+
+## Next
+
+- Phones: a bottom tab bar instead of the second header row.
+- A dark theme.

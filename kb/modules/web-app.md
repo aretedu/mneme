@@ -5,7 +5,7 @@ title: web (React UI)
 summary: React 19 + TypeScript + Vite SPA served by the gateway; own router (lib/route.ts), one API client (lib/api.ts) sending X-Timezone and handling 401; lazy KaTeX, highlight.js, CodeMirror in shadow DOM.
 tags: [module, web, react, frontend]
 related: [system-overview, browser-testing-without-google, stale-docs]
-sources: [web/src/App.tsx, web/src/lib/route.ts, web/src/lib/api.ts, web/src/components/CodeEditor.tsx, web/src/lib/fonts.ts, web/package.json]
+sources: [web/src/App.tsx, web/src/lib/route.ts, web/src/lib/api.ts, web/src/components/CodeEditor.tsx, web/DESIGN.md, web/package.json]
 status: active
 confidence: verified
 last_verified: 2026-11-30@9fdf879
@@ -24,12 +24,12 @@ Responsibility: the whole UI, in Ukrainian. Built into the gateway image; `task 
 - `deckSchema.ts` mirrors the server deck validation by hand.
 
 ## Invariants
-- Only talks to the gateway origin; CSP is set in `infra/gateway/Caddyfile` (`'self'`, plus Google Fonts since 2026-11-29, uncommitted).
-- UI wording: «картки» for the section, «набір/набори» for a deck, top nav картки · реєстр · бібліотека · ШІ; nav hidden on home.
-- Fonts are a user preference in localStorage `mneme.font*`; defaults Geologica (text) and Playfair Display (headings).
+- Only talks to the gateway origin; CSP is set in `infra/gateway/Caddyfile` (`'self'`, plus Google Fonts since 2026-11-29, unused since the font picker went away on 2026-12-16).
+- UI wording: «картки» for the section, «набір/набори» for a deck, top nav картки · реєстр · бібліотека · асистент on every page, home included.
+- Fonts are fixed by `web/DESIGN.md`: Inter for text, Manrope for headings, IBM Plex Mono for code; no runtime font picker.
 
 ## Status
-HEAD 9fdf879 plus uncommitted font-picker work (7 files) on 2026-11-30. `README.md` (pages) and
-`DESIGN.md` (sky theme: the second `:root` block in `styles.css` overrides the first emerald tokens)
-were rewritten on 2026-11-30.
+Restyled on 2026-12-16 (uncommitted) to the porcelain-stage, action-blue style in `DESIGN.md`:
+every page opens like the home page, the assistant got a composer and ask-mode menu; the sky theme,
+glass, drum scroll and font picker were removed.
 Checks: `task test`, `npm run typecheck`, `task build`.

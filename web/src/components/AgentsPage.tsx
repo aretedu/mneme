@@ -78,10 +78,9 @@ export function AgentsPage({ api }: Props) {
     <section className="stack agents-page">
       <div className="page-head">
         <h1 className="section-title">ШІ-агенти</h1>
+        <p>Підключіть Claude, ChatGPT, Cursor чи іншого агента до своїх наборів через MCP: він зможе читати, створювати й змінювати картки.</p>
       </div>
-      <p className="muted">
-        Підключіть Claude, ChatGPT, Cursor чи іншого агента до своїх наборів карток через MCP: він зможе читати, створювати й змінювати картки. Набори з позначкою «Не змінюється ШІ» агент лише читає.
-      </p>
+      <p className="muted small agents-note">Набори з позначкою «Не змінюється ШІ» агент лише читає.</p>
 
       <div className="settings-line agents-block">
         <div className="stack">

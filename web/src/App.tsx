@@ -3,6 +3,8 @@ import { createApi, type Author, type Deck, type Folder, type User } from "./lib
 import { authErrorMessage, withoutAuthError } from "./lib/auth";
 import { navigate, useRoute, linkProps } from "./lib/route";
 import { AccountMenu } from "./components/AccountMenu";
+import { Atmosphere } from "./components/Atmosphere";
+import { Icon } from "./components/Modal";
 import { SignIn } from "./components/SignIn";
 import { DeckPreview } from "./components/RegistryView";
 import { RegistryPage } from "./components/RegistryPage";
@@ -12,9 +14,7 @@ import { DeckPage } from "./components/DeckPage";
 import { HomePage } from "./components/HomePage";
 import { AgentsPage } from "./components/AgentsPage";
 import { ConnectPage } from "./components/ConnectPage";
-import { Sky } from "./components/Sky";
 import { Segmented } from "./components/Segmented";
-import { FontPicker } from "./components/FontPicker";
 import { AssistantPage, ChatDock } from "./components/ChatPanel";
 import { ReportsPage } from "./components/ReportsPage";
 import { BillingPage } from "./components/BillingPage";
@@ -25,13 +25,7 @@ import { AdminUserPage } from "./components/AdminUserPage";
 type Session = { state: "loading" } | { state: "signed-out" } | { state: "signed-in"; user: User };
 
 export function App() {
-  return (
-    <>
-      <Sky />
-      <Screens />
-      {import.meta.env.DEV && <FontPicker />}
-    </>
-  );
+  return <Screens />;
 }
 
 function Screens() {
@@ -163,38 +157,40 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
 
   return (
     <div className="shell">
+      {route.page !== "connect" && <Atmosphere className="shell-atmo" />}
       <header className="top">
         <a className="brand" {...linkProps({ page: "home" })}>
+          <span className="emblem">
+            <Icon name="deck" size={16} />
+          </span>
           mneme
         </a>
-        {route.page !== "home" && (
-          <Segmented
-            label="розділи"
-            items={[
-              { id: "decks", label: "картки" },
-              { id: "registry", label: "реєстр" },
-              { id: "library", label: "бібліотека" },
-              { id: "assistant", label: "асистент" },
-            ]}
-            active={top}
-            onSelect={(next) =>
-              navigate(
-                next === "decks"
-                  ? { page: "decks", folder: null }
-                  : next === "registry"
-                    ? { page: "registry", section: "decks", q: "" }
-                    : next === "assistant"
-                      ? { page: "assistant" }
-                      : { page: "library", section: "files" },
-              )
-            }
-          />
-        )}
+        <Segmented
+          label="розділи"
+          items={[
+            { id: "decks", label: "картки" },
+            { id: "registry", label: "реєстр" },
+            { id: "library", label: "бібліотека" },
+            { id: "assistant", label: "асистент" },
+          ]}
+          active={top}
+          onSelect={(next) =>
+            navigate(
+              next === "decks"
+                ? { page: "decks", folder: null }
+                : next === "registry"
+                  ? { page: "registry", section: "decks", q: "" }
+                  : next === "assistant"
+                    ? { page: "assistant" }
+                    : { page: "library", section: "files" },
+            )
+          }
+        />
         <AccountMenu user={user} onSignOut={onSignOut} />
       </header>
 
-      <main className={route.page === "home" || route.page === "connect" ? "bare" : undefined}>
-        {error && (
+      <main className={route.page === "connect" || route.page === "home" ? "bare" : undefined}>
+        {error && route.page !== "home" && (
           <div className="notice" role="alert">
             <span>{error}</span>
             <button className="link" onClick={() => void reload()}>
@@ -230,10 +226,10 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
           <ReportsPage api={api} selected={route.id} />
         ) : route.page === "connect" ? (
           <ConnectPage api={api} request={route.request} error={route.error} />
+        ) : route.page === "home" ? (
+          <HomePage api={api} user={user} decks={decks} loading={loading} error={error} onRetry={() => void reload()} />
         ) : loading ? (
           <p className="empty">завантаження…</p>
-        ) : route.page === "home" ? (
-          <HomePage api={api} user={user} decks={decks} />
         ) : route.page === "deck" ? (
           deck ? (
             <DeckPage

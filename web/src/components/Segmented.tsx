@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { LiquidGlass } from "./LiquidGlass";
 
 type Item<T extends string> = { id: T; label: string };
 
@@ -21,12 +20,17 @@ export function Segmented<T extends string>({ items, active, onSelect, label, cl
       setPill(el ? { left: el.offsetLeft, width: el.offsetWidth } : { left: 0, width: 0 });
     };
     update();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    for (const el of Object.values<HTMLButtonElement | null | undefined>(refs.current)) if (el) observer?.observe(el);
     window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", update);
+    };
   }, [active, items]);
 
   return (
-    <LiquidGlass as="nav" className={className ? `segmented ${className}` : "segmented"} radius={999} bezel={16} strength={36} aria-label={label}>
+    <nav className={className ? `segmented ${className}` : "segmented"} aria-label={label}>
       <span className="segmented-pill" style={{ transform: `translateX(${pill.left}px)`, width: pill.width, opacity: pill.width ? 1 : 0 }} />
       {items.map((item) => (
         <button
@@ -41,6 +45,6 @@ export function Segmented<T extends string>({ items, active, onSelect, label, cl
           {item.label}
         </button>
       ))}
-    </LiquidGlass>
+    </nav>
   );
 }

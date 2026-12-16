@@ -36,7 +36,6 @@ type Props = {
 
 export function DeckPage({ api, deck, decks, folders, tab, originAuthor, onChanged, onDeckChange, onError }: Props) {
   const [settings, setSettings] = useState<Section | null>(null);
-  const [createSignal, setCreateSignal] = useState(0);
   const [cardsVersion, setCardsVersion] = useState(0);
   const path = folderPath(folders, deck.folderId);
 
@@ -49,36 +48,27 @@ export function DeckPage({ api, deck, decks, folders, tab, originAuthor, onChang
           {deck.description && <p className="muted">{deck.description}</p>}
           {deck.origin && <p className="muted small">на основі набору {originAuthor ? `від ${originAuthor.displayName}` : "іншого автора"}</p>}
         </div>
-        <div className="page-actions">
-          <button className="ghost" onClick={() => setSettings("general")} aria-label="налаштування набору">
-            <Icon name="settings" size={16} /> <span className="button-label">налаштування</span>
-          </button>
-          <button
-            className="primary"
-            onClick={() => {
-              if (tab !== "cards") navigate({ page: "deck", deck: deck.id, tab: "cards" });
-              setCreateSignal((n) => n + 1);
-            }}
-          >
-            <Icon name="plus" size={16} /> <span className="button-label">картка</span>
-          </button>
-        </div>
       </div>
 
-      <Segmented
-        label="вкладки набору"
-        className="deck-tabs"
-        items={[
-          { id: "cards", label: "картки" },
-          { id: "review", label: "повторення" },
-          { id: "stats", label: "статистика" },
-        ]}
-        active={tab}
-        onSelect={(next) => navigate({ page: "deck", deck: deck.id, tab: next })}
-      />
+      <div className="deck-nav">
+        <Segmented
+          label="вкладки набору"
+          className="deck-tabs"
+          items={[
+            { id: "cards", label: "картки" },
+            { id: "review", label: "повторення" },
+            { id: "stats", label: "статистика" },
+          ]}
+          active={tab}
+          onSelect={(next) => navigate({ page: "deck", deck: deck.id, tab: next })}
+        />
+        <button className="round-button" onClick={() => setSettings("general")} aria-label="налаштування набору" title="налаштування набору">
+          <Icon name="settings" size={18} />
+        </button>
+      </div>
 
       {tab === "cards" ? (
-        <CardsView key={`${deck.id}:${cardsVersion}`} api={api} deckId={deck.id} decks={decks} createSignal={createSignal} onError={onError} />
+        <CardsView key={`${deck.id}:${cardsVersion}`} api={api} deckId={deck.id} decks={decks} onError={onError} />
       ) : tab === "review" ? (
         <ReviewView api={api} deckId={deck.id} onError={onError} onEmpty={() => navigate({ page: "deck", deck: deck.id, tab: "cards" })} />
       ) : (

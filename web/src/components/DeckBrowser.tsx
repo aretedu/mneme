@@ -134,7 +134,7 @@ export function DeckBrowser({ api, folders, decks, folderId, onChanged }: Props)
               <li key={f.id} className="browser-item folder-item" {...dragSource({ type: "folder", id: f.id })} {...dropTarget(f.id)}>
                 <a className="browser-link" {...linkProps({ page: "decks", folder: f.id })}>
                   <span className="browser-icon">
-                    <Icon name="folder" size={28} />
+                    <Icon name="folder" size={18} />
                   </span>
                   <span className="browser-name">{f.name}</span>
                   <span className="muted small">
@@ -159,7 +159,7 @@ export function DeckBrowser({ api, folders, decks, folderId, onChanged }: Props)
             <li key={d.id} className="browser-item deck-item" {...dragSource({ type: "deck", id: d.id })}>
               <a className="browser-link" {...linkProps({ page: "deck", deck: d.id, tab: "cards" })}>
                 <span className="browser-icon">
-                  <Icon name="deck" size={28} />
+                  <Icon name="deck" size={18} />
                 </span>
                 <span className="browser-name">
                   {d.name}
