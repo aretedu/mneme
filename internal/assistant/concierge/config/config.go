@@ -38,6 +38,7 @@ type Config struct {
 	SameMin         float64       `env:"SAME_MIN" envDefault:"0.75"`
 	GateMin         float64       `env:"GATE_MIN" envDefault:"0.70"`
 	GateMax         float64       `env:"GATE_MAX" envDefault:"0.30"`
+	PromisesMax     float64       `env:"PROMISES_MAX" envDefault:"0.50"`
 	CallMin         float64       `env:"CALL_MIN" envDefault:"0.60"`
 	CallMax         float64       `env:"CALL_MAX" envDefault:"0.30"`
 	RetryMin        float64       `env:"RETRY_MIN" envDefault:"0.60"`
@@ -63,7 +64,7 @@ func (c Config) Thresholds() domain.Thresholds {
 		NoiseAboutMax: c.NoiseAboutMax, AboutRealMin: c.AboutRealMin, TargetMin: c.TargetMin,
 		SocialMin: c.SocialMin, SignalMin: c.SignalMin, SignalMax: c.SignalMax, InjectionMin: c.InjectionMin,
 		ConfirmMin: c.ConfirmMin, DuplicateMin: c.DuplicateMin, SameMin: c.SameMin, GateMin: c.GateMin,
-		GateMax: c.GateMax, CallMin: c.CallMin,
+		GateMax: c.GateMax, PromisesMax: c.PromisesMax, CallMin: c.CallMin,
 		CallMax: c.CallMax, RetryMin: c.RetryMin,
 	}
 }

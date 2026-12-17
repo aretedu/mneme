@@ -77,7 +77,7 @@ func TestCallAsksWhetherTheCallFollowsFromTheMessage(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, seen.Questions, 3)
 	require.Equal(t, domain.CallVerdict{Follows: 0.2, Overreach: 0.6, Foreign: 0.9}, v)
-	ok, why := domain.DefaultThresholds.Allows(v, true)
+	ok, why := domain.DefaultThresholds.Allows(v, true, false)
 	require.False(t, ok)
 	require.Equal(t, "foreign", why)
 }

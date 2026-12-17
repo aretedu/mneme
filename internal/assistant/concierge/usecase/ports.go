@@ -71,6 +71,7 @@ type CallInput struct {
 	Call      string
 	Seen      []string
 	Confirmed bool
+	Fresh     bool
 }
 
 type RetryInput struct {
@@ -159,10 +160,19 @@ type Writeup struct {
 	Summary string
 }
 
+type RephraseInput struct {
+	Message  string
+	Facts    []string
+	Evidence []string
+	Reply    string
+	Problem  string
+}
+
 type Actor interface {
 	Act(ctx context.Context, userID uuid.UUID, in ActInput) (ActResult, error)
 	Execute(ctx context.Context, userID uuid.UUID, a domain.PendingAction) (ActResult, error)
 	Describe(ctx context.Context, kind domain.ReportKind, text string, history []Turn) (Writeup, error)
+	Rephrase(ctx context.Context, in RephraseInput) (string, error)
 }
 
 type Notifier interface {

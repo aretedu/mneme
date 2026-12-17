@@ -154,3 +154,22 @@ func TestAtomicSignalsSettleUnsureRoutes(t *testing.T) {
 	q.Broken = 0.6
 	require.Equal(t, domain.RouteUIBug, domain.Decide(q, th, true).Route)
 }
+
+func TestANewDeckCannotOverreachButStillNeedsARequest(t *testing.T) {
+	th := domain.DefaultThresholds
+
+	ok, _ := th.Allows(domain.CallVerdict{Follows: 0.97, Overreach: 0.4, Foreign: 0.31}, false, true)
+	require.True(t, ok)
+
+	ok, why := th.Allows(domain.CallVerdict{Follows: 0.97, Overreach: 0.4, Foreign: 0.16}, false, false)
+	require.False(t, ok)
+	require.Equal(t, "overreach", why)
+
+	ok, why = th.Allows(domain.CallVerdict{Follows: 0.2, Overreach: 0.1}, false, true)
+	require.False(t, ok)
+	require.Equal(t, "unasked", why)
+
+	ok, why = th.Allows(domain.CallVerdict{Follows: 0.9, Foreign: 0.9}, false, true)
+	require.False(t, ok)
+	require.Equal(t, "foreign", why)
+}

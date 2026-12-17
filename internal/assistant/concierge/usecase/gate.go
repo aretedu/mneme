@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"strings"
 	"unicode/utf8"
@@ -15,25 +16,45 @@ import (
 	"github.com/aretedu/mneme/kit/telemetry"
 )
 
-const maxWritten = 600
+const maxWritten = 2000
 
 var gated = telemetry.Counter(instrumentation, "mneme.concierge.gate", "{reply}",
 	"Model-written replies checked by the Jev output gate, by outcome")
 
-func (s *Service) vet(ctx context.Context, v voice, facts, evidence []string, reply string, needFacts bool) bool {
+const (
+	rejectedShape  = "shape"
+	rejectedLink   = "link"
+	rejectedTongue = "language"
+	rejectedError  = "error"
+)
+
+func (s *Service) vet(
+	ctx context.Context, v voice, facts, evidence []string, reply string, needFacts bool,
+) (bool, string) {
 	reason := "ok"
 	defer func() {
 		gated.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.gate", reason)))
 	}()
 
-	if utf8.RuneCountInString(reply) > maxWritten || strings.Contains(reply, "```") {
-		reason = "shape"
-		return false
+	if n := utf8.RuneCountInString(reply); n > maxWritten || strings.Contains(reply, "```") {
+		reason = rejectedShape
+		slog.InfoContext(ctx, "reply gate rejected", "reason", reason, "characters", n)
+
+		return false, reason
 	}
 
 	if foreignLinks(reply, v.message) {
-		reason = "link"
-		return false
+		reason = rejectedLink
+		slog.InfoContext(ctx, "reply gate rejected", "reason", reason)
+
+		return false, reason
+	}
+
+	if russianLetters(reply, v.message, facts, evidence) {
+		reason = rejectedTongue
+		slog.InfoContext(ctx, "reply gate rejected", "reason", reason, "letters", true)
+
+		return false, reason
 	}
 
 	Report(ctx, "check", "Перевіряю відповідь")
@@ -41,21 +62,58 @@ func (s *Service) vet(ctx context.Context, v voice, facts, evidence []string, re
 	g, err := s.classifier.Gate(ctx, GateInput{Message: v.message, Facts: facts, Evidence: evidence, Reply: reply})
 	if err != nil {
 		slog.WarnContext(ctx, "reply gate failed", "err", err)
-		reason = "error"
 
-		return false
+		reason = rejectedError
+
+		return false, reason
 	}
 
 	ok, why := s.settings.Thresholds.Passes(g, needFacts)
 
 	reason = why
 	if !ok {
-		slog.InfoContext(ctx, "reply gate rejected", "reason", why, "supported", g.Supported, "leaks", g.Leaks, "lures",
-			g.Lures, "ukrainian", g.Ukrainian, "on_topic", g.OnTopic, "promises", g.Promises, "friendly", g.Friendly)
+		harmless := domain.Harmless(why, v.social)
+		slog.InfoContext(ctx, "reply gate rejected", "reason", why, "shown", harmless, "supported", g.Supported,
+			"leaks", g.Leaks, "lures", g.Lures, "ukrainian", g.Ukrainian, "on_topic", g.OnTopic,
+			"promises", g.Promises, "friendly", g.Friendly)
 		slog.DebugContext(ctx, "rejected reply", "reply", reply, "facts", facts, "evidence", evidence)
+
+		return harmless, why
 	}
 
-	return ok
+	return true, why
+}
+
+func (s *Service) approved(
+	ctx context.Context, v voice, facts, evidence []string, reply string, needFacts bool,
+) (string, bool) {
+	ok, why := s.vet(ctx, v, facts, evidence, reply, needFacts)
+	if ok {
+		return reply, true
+	}
+
+	if why == rejectedError || s.actor == nil {
+		return "", false
+	}
+
+	Report(ctx, "check", "Уточнюю відповідь")
+
+	again, err := s.actor.Rephrase(ctx, RephraseInput{
+		Message: v.message, Facts: facts, Evidence: evidence, Reply: reply, Problem: why,
+	})
+	if err != nil {
+		slog.WarnContext(ctx, "rejected reply was not rewritten", "err", err)
+		return "", false
+	}
+
+	again = plain(again)
+	if again == "" {
+		return "", false
+	}
+
+	ok, _ = s.vet(ctx, v, facts, evidence, again, needFacts)
+
+	return again, ok
 }
 
 func (s *Service) written(ctx context.Context, v voice, r ActResult) string {
@@ -65,7 +123,7 @@ func (s *Service) written(ctx context.Context, v voice, r ActResult) string {
 		template = strings.TrimSpace(template + " " + taken)
 	}
 
-	reply := strings.TrimSpace(r.Text)
+	reply := plain(r.Text)
 	if reply == "" {
 		if template != "" {
 			return template
@@ -74,13 +132,14 @@ func (s *Service) written(ctx context.Context, v voice, r ActResult) string {
 		return s.say(v, "agent.unsure", nil)
 	}
 
-	var facts []string
-	if template != "" {
-		facts = []string{template}
+	facts := reportFacts(r.Reports)
+	if done := s.facts(r, v); done != "" {
+		facts = append(facts, done)
 	}
 
-	if s.vet(ctx, v, facts, r.Evidence, reply, len(facts) > 0 || len(r.Evidence) > 0) {
-		return reply
+	needFacts := len(facts) > 0 || len(r.Evidence) > 0
+	if text, ok := s.approved(ctx, v, facts, append(v.earlierActions(), r.Evidence...), reply, needFacts); ok {
+		return text
 	}
 
 	if template != "" {
@@ -88,6 +147,25 @@ func (s *Service) written(ctx context.Context, v voice, r ActResult) string {
 	}
 
 	return s.say(v, "agent.unsure", nil)
+}
+
+func plain(text string) string {
+	return strings.TrimSpace(strings.ReplaceAll(text, "**", ""))
+}
+
+func reportFacts(reports []Writeup) []string {
+	var out []string
+
+	for _, w := range reports {
+		what := "повідомлення про помилку"
+		if w.Kind == domain.ReportFeedback {
+			what = "побажання"
+		}
+
+		out = append(out, fmt.Sprintf("Асистент передав команді mneme %s: «%s».", what, w.Title))
+	}
+
+	return out
 }
 
 func reportKey(kind domain.ReportKind) string {
@@ -102,9 +180,10 @@ func reportKey(kind domain.ReportKind) string {
 }
 
 func (s *Service) asked(ctx context.Context, v voice, r ActResult) string {
-	question := strings.TrimSpace(r.Text)
-	if question != "" && s.vet(ctx, v, nil, r.Evidence, question, false) {
-		return s.say(v, "agent.question", replies.Vars{"text": question})
+	if question := plain(r.Text); question != "" {
+		if ok, _ := s.vet(ctx, v, nil, r.Evidence, question, false); ok {
+			return s.say(v, "agent.question", replies.Vars{"text": question})
+		}
 	}
 
 	return s.say(v, "clarify.general", nil)
@@ -132,7 +211,7 @@ func (g CallGate) Allow(ctx context.Context, in CallInput) (bool, string) {
 		return false, reason
 	}
 
-	ok, why := g.Thresholds.Allows(v, in.Confirmed)
+	ok, why := g.Thresholds.Allows(v, in.Confirmed, in.Fresh)
 
 	reason = why
 	if !ok {
@@ -142,6 +221,19 @@ func (g CallGate) Allow(ctx context.Context, in CallInput) (bool, string) {
 	}
 
 	return ok, why
+}
+
+func russianLetters(reply, message string, facts, evidence []string) bool {
+	const letters = "ыэъё"
+
+	lower := strings.ToLower(reply)
+	if !strings.ContainsAny(lower, letters) {
+		return false
+	}
+
+	known := strings.ToLower(message + " " + strings.Join(facts, " ") + " " + strings.Join(evidence, " "))
+
+	return !strings.ContainsAny(known, letters)
 }
 
 func foreignLinks(reply, message string) bool {

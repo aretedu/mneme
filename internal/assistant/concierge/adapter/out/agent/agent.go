@@ -998,6 +998,7 @@ func (r *run) check(ctx context.Context, tool string, in deckArgs) (ai.ToolResul
 		Message: r.message, Previous: r.previous,
 		Call: r.describe(ctx, tool, in), Seen: r.evidence,
 		Confirmed: tool == "delete_cards" || tool == "delete_deck",
+		Fresh:     tool == "create_deck" || tool == "create_folder",
 	})
 	if ok {
 		return ai.ToolResult{}, true

@@ -329,6 +329,18 @@ func TestLearningStatsAreReadAsDataAndKeptAsEvidence(t *testing.T) {
 	require.Len(t, model.Tasks[0].Tools, 13)
 }
 
+func TestRephraseSendsTheProblemAndTheDraftAsData(t *testing.T) {
+	model := &aitest.Agent{Steps: []aitest.Step{{Text: " Беріть 15 слів на день. "}}}
+	text, err := agent.New(model, &fakeDecks{}, "", 8).Rephrase(context.Background(), usecase.RephraseInput{
+		Message: "скільки?", Reply: "15, я нагадаю", Problem: "promises",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "Беріть 15 слів на день.", text)
+	require.Empty(t, model.Tasks[0].Tools)
+	require.Contains(t, model.Tasks[0].Turns[0].Text, `"draft":"15, я нагадаю"`)
+	require.Contains(t, model.Tasks[0].Turns[0].Text, "was not done")
+}
+
 func TestFailedLearningStatsDoNotFailTheReply(t *testing.T) {
 	for _, problem := range []error{errors.New("down"), &deckops.RefusalError{Message: "deck not found"}} {
 		model := &aitest.Agent{Steps: []aitest.Step{{Calls: []ai.ToolCall{call("learning_stats", `{}`)}}, {Text: "Порада."}}}
