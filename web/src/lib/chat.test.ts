@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { cardsWord, chatPage, expired, loadAsk, markPrivacySeen, pendingQuestion, privacySeen, saveAsk } from "./chat";
+import {
+  cardsWord,
+  chatPage,
+  conversationTitle,
+  expired,
+  loadAsk,
+  loadConversation,
+  markPrivacySeen,
+  pendingQuestion,
+  pickConversation,
+  privacySeen,
+  replaceConversation,
+  saveAsk,
+  saveConversation,
+  upsertConversation,
+} from "./chat";
 
 const DECK = "0195f4d2-8b1e-7c3a-9f00-0000000000d1";
 
@@ -43,5 +58,38 @@ describe("ask mode", () => {
     expect(privacySeen(storage)).toBe(false);
     markPrivacySeen(storage);
     expect(privacySeen(storage)).toBe(true);
+  });
+});
+
+describe("conversations", () => {
+  const a = { id: "a", title: "Птахи", updatedAt: "2026-12-17T09:00:00Z" };
+  const b = { id: "b", title: "", updatedAt: "2026-12-17T08:00:00Z" };
+
+  it("names an untitled conversation", () => {
+    expect(conversationTitle(a)).toBe("Птахи");
+    expect(conversationTitle(b)).toBe("нова розмова");
+    expect(conversationTitle(undefined)).toBe("нова розмова");
+  });
+
+  it("moves a touched conversation to the top and renames in place", () => {
+    expect(upsertConversation([a, b], { ...b, title: "Мови" }).map((c) => c.id + c.title)).toEqual(["bМови", "aПтахи"]);
+    expect(upsertConversation([a], b).map((c) => c.id)).toEqual(["b", "a"]);
+    expect(replaceConversation([a, b], { ...b, title: "Мови" }).map((c) => c.title)).toEqual(["Птахи", "Мови"]);
+  });
+
+  it("reopens the remembered conversation or the latest one", () => {
+    expect(pickConversation([a, b], "b")).toBe("b");
+    expect(pickConversation([a, b], "gone")).toBe("a");
+    expect(pickConversation([], "gone")).toBeNull();
+  });
+
+  it("remembers the open conversation", () => {
+    const data = new Map<string, string>();
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
+    expect(loadConversation(storage)).toBeNull();
+    saveConversation("a", storage);
+    expect(loadConversation(storage)).toBe("a");
+    saveConversation(null, storage);
+    expect(loadConversation(storage)).toBeNull();
   });
 });
