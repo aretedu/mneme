@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Api, BillingOverview, BillingPeriod, Checkout, Payment, Plan, PlanCatalog, PlanId } from "../lib/api";
-import { failureText, formatPrice, multiplier, periodLabel, planAction, planName, yearSaving } from "../lib/billing";
+import { failureText, formatPrice, multiplier, periodLabel, planAction, planName, salesOpen, yearSaving } from "../lib/billing";
 import { formatBytes } from "../lib/library";
 import { navigate } from "../lib/route";
 import { useAiUsage } from "../lib/usage";
@@ -109,6 +109,7 @@ export function BillingPage({ api, checkout }: Props) {
 
   const free = catalog.plans.find((p) => p.id === "free");
   const sub = overview.subscription;
+  const selling = salesOpen(catalog.provider);
 
   return (
     <section className="stack billing-page">
@@ -125,6 +126,12 @@ export function BillingPage({ api, checkout }: Props) {
               завершити період зараз
             </button>
           )}
+        </div>
+      )}
+
+      {!selling && (
+        <div className="notice" role="note">
+          <span>Платні плани ще не продаються.</span>
         </div>
       )}
 
@@ -145,7 +152,7 @@ export function BillingPage({ api, checkout }: Props) {
             </span>
           )}
         </div>
-        <Status overview={overview} catalog={catalog} busy={busy} onResume={() => void run("resume", () => api.billing.resume())} onKeep={() => sub && void run("keep", () => api.billing.schedule(sub.plan, sub.period))} onPayNow={() => sub && void buy(sub.plan, sub.period)} />
+        <Status overview={overview} catalog={catalog} selling={selling} busy={busy} onResume={() => void run("resume", () => api.billing.resume())} onKeep={() => sub && void run("keep", () => api.billing.schedule(sub.plan, sub.period))} onPayNow={() => sub && void buy(sub.plan, sub.period)} />
         <ul className="billing-limits">
           <li>
             <span className="muted">бібліотека</span> {formatBytes(overview.limits.storageBytes)}
@@ -188,6 +195,7 @@ export function BillingPage({ api, checkout }: Props) {
             period={period}
             currency={catalog.currency}
             overview={overview}
+            selling={selling}
             busy={busy}
             onBuy={() => void buy(plan.id, period)}
             onSchedule={() => void run(`${plan.id}-${period}`, () => api.billing.schedule(plan.id, period))}
@@ -273,15 +281,17 @@ function CheckoutResult({ checkout, onClose }: { checkout: Checkout; onClose: ()
 type StatusProps = {
   overview: BillingOverview;
   catalog: PlanCatalog;
+  selling: boolean;
   busy: string | null;
   onResume: () => void;
   onKeep: () => void;
   onPayNow: () => void;
 };
 
-function Status({ overview, catalog, busy, onResume, onKeep, onPayNow }: StatusProps) {
+function Status({ overview, catalog, selling, busy, onResume, onKeep, onPayNow }: StatusProps) {
   const sub = overview.subscription;
-  if (!sub) return <p className="muted">Безкоштовно назавжди. Оберіть план нижче, щоб отримати більше.</p>;
+  if (!sub) return <p className="muted">{selling ? "Безкоштовно назавжди. Оберіть план нижче, щоб отримати більше." : "Безкоштовно назавжди."}</p>;
+  if (!selling) return <p>Діє до {when(sub.periodEnd)}, потім — безкоштовний.</p>;
   if (sub.status === "past_due") {
     return (
       <div className="billing-warning" role="alert">
@@ -327,14 +337,15 @@ type CardProps = {
   period: BillingPeriod;
   currency: string;
   overview: BillingOverview;
+  selling: boolean;
   busy: string | null;
   onBuy: () => void;
   onSchedule: () => void;
   onCancel: () => void;
 };
 
-function PlanCard({ plan, free, period, currency, overview, busy, onBuy, onSchedule, onCancel }: CardProps) {
-  const action = planAction(overview, plan.id, period);
+function PlanCard({ plan, free, period, currency, overview, selling, busy, onBuy, onSchedule, onCancel }: CardProps) {
+  const action = planAction(overview, plan.id, period, selling);
   const price = plan.prices[period];
   const saving = period === "year" ? yearSaving(plan.prices.month ?? 0, plan.prices.year ?? 0) : 0;
   const base = free?.limits;
@@ -369,6 +380,10 @@ function PlanCard({ plan, free, period, currency, overview, busy, onBuy, onSched
       ) : action.kind === "scheduled" ? (
         <button className="ghost" disabled>
           {plan.id === "free" ? "після завершення періоду" : "з наступного періоду"}
+        </button>
+      ) : action.kind === "closed" ? (
+        <button className="ghost" disabled>
+          ще не продається
         </button>
       ) : action.kind === "checkout" ? (
         <button className="primary" disabled={busy !== null} onClick={onBuy}>

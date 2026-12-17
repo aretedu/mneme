@@ -511,7 +511,7 @@ func (s *Service) RenewDue(ctx context.Context) (int, error) {
 		}
 
 		token := ""
-		if method != nil {
+		if s.chargeable(method) {
 			token = method.Token
 		}
 
@@ -536,9 +536,9 @@ func (s *Service) beginRenewal(ctx context.Context, tx Tx, sub domain.Subscripti
 	}
 
 	price, err := s.settings.Catalog.Price(sub.Plan, sub.Period)
-	if method == nil || err != nil {
+	if !s.chargeable(method) || err != nil {
 		slog.WarnContext(ctx, "subscription ended without a way to renew",
-			"user_id", sub.UserID, "has_method", method != nil, "err", err)
+			"user_id", sub.UserID, "has_method", method != nil, "provider", s.provider.Name(), "err", err)
 		sub.End(now)
 
 		return nil, tx.SaveSubscription(ctx, sub)
@@ -565,6 +565,10 @@ func (s *Service) beginRenewal(ctx context.Context, tx Tx, sub domain.Subscripti
 	}
 
 	return &renewal{payment: p, token: method.Token}, nil
+}
+
+func (s *Service) chargeable(method *domain.Method) bool {
+	return method != nil && method.Provider == s.provider.Name()
 }
 
 func (s *Service) charge(ctx context.Context, r renewal) {
@@ -732,7 +736,7 @@ func (s *Service) DeleteUserData(ctx context.Context, userID uuid.UUID) (int64, 
 		return 0, err
 	}
 
-	if method != nil && method.Provider == s.provider.Name() {
+	if s.chargeable(method) {
 		if err := s.provider.ForgetMethod(ctx, method.Token); err != nil {
 			return 0, fmt.Errorf("forget payment method: %w", err)
 		}

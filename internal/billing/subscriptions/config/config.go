@@ -17,7 +17,7 @@ type PlanConfig struct {
 }
 
 type Config struct {
-	Provider        string          `env:"PROVIDER" envDefault:"fake"`
+	Provider        string          `env:"PROVIDER" envDefault:"none"`
 	FakeSecret      string          `env:"FAKE_SECRET"`
 	ReturnURL       string          `env:"RETURN_URL" envDefault:"http://localhost/billing"`
 	Currency        string          `env:"CURRENCY" envDefault:"USD"`
@@ -51,6 +51,7 @@ func (c Config) Validate() error {
 	var errs []error
 
 	switch c.Provider {
+	case "none":
 	case "fake":
 		if len(c.FakeSecret) < 16 {
 			errs = append(errs, errors.New("fake secret must have at least 16 characters"))
