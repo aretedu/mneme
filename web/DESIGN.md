@@ -78,18 +78,9 @@ pages; all of them use the tokens at the top of `styles.css`.
 - A deck page puts its tabs and a round settings button on one row; adding a
   card lives in the cards list toolbar.
 - The sign-in screen presents mneme as a memory training platform: the promise
-  and the Google button on the left, the brain on the right, then the list of
-  methods with cards available and the rest marked «незабаром».
-- The brain (`Brain.tsx`, WebGL 2) is two hemispheres modelled in
-  `lib/brain.ts`: lobes blended into a hemisphere, a folded cortex grown as a
-  Turing pattern with the lateral and central sulci pinned, built in a worker.
-  The first, geometric version shows the faceted porcelain cortex under a faint
-  geodesic net of triangles that follows every fold. A few impulses, kept apart
-  from each other, glide along the net at one steady speed, keep to the
-  straightest way at each knot and fade in and out with a short trail. It
-  sways slowly, turns full circle with a drag, lights the network under the
-  pointer and sends a wave from a clicked point. With reduced motion it is one
-  still frame that still turns on drag.
+  and the Google button on the left, an empty square on the right kept for the
+  brain, then the list of methods with cards available and the rest marked
+  «незабаром».
 
 ## Review
 

@@ -1,6 +1,5 @@
 import { signInUrl } from "../lib/api";
 import { Atmosphere } from "./Atmosphere";
-import { Brain } from "./Brain";
 
 type Props = {
   error: string | null;
@@ -38,7 +37,7 @@ export function SignIn({ error }: Props) {
             Увійти через Google
           </a>
         </div>
-        <Brain className="sign-in-brain" />
+        <div className="sign-in-brain" aria-hidden />
       </section>
       <section className="sign-in-methods" aria-labelledby="sign-in-methods">
         <h2 id="sign-in-methods">Методи</h2>
