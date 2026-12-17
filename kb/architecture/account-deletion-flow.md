@@ -24,7 +24,7 @@ Order (as registered):
       renewal is charged later.
    2. cards — decks with the usual cascade, its `audit_events`.
    3. assistant — conversations, messages, classifications, reports, pending actions, `ai_calls`,
-      `ai_usage`, its `audit_events`.
+      `ai_usage`, its `audit_events`; the anonymous daily `ai_totals` stay.
    4. drive — files and objects, its `audit_events`. Runs after the groups that reference files, so
       they never point at a deleted file.
    5. admin — the user's visitors and page views (`internal/admin/admin.go::Group.DeleteUserData`);

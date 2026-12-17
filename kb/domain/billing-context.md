@@ -48,4 +48,4 @@ per `Period` (`month`, `year`); `Money` (amount and currency); `Quote` (price, c
 ## Communication
 
 - In: REST `/api/billing/*`, webhooks, entitlements for drive and assistant, deletion hook, admin port.
-- Out: the `Provider` port (fake provider until a real one is chosen).
+- Out: the `Provider` port (`fake` locally, `none` in production until a real one is chosen).

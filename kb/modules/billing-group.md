@@ -2,13 +2,13 @@
 id: billing-group
 type: module
 title: billing group
-summary: Plans, subscriptions, checkouts, payments and renewals behind a provider port (fake provider today); gives entitlements to drive and assistant in process.
+summary: Plans, subscriptions, checkouts, payments and renewals behind a provider port (fake locally, none in production); gives entitlements to drive and assistant in process.
 tags: [module, billing, payments, subscriptions]
 related: [adr-0021-provider-neutral-billing, adr-0023-ai-budget-in-model-cost, drive-group, assistant-group, account-deletion-flow, background-jobs]
 sources: [internal/billing/README.md, internal/billing/subscriptions/usecase/service.go, internal/billing/subscriptions/domain/subscription.go, internal/billing/subscriptions/adapter/out/postgres/queries/billing.sql, internal/billing/subscriptions/adapter/out/fakepay]
 status: active
 confidence: verified
-last_verified: 2026-12-13@fb32ebb
+last_verified: 2026-12-17@dae91bb
 ---
 # billing group
 
@@ -32,7 +32,8 @@ rules and config: `internal/billing/README.md`. Feature: [billing](../features/b
   its date in the current-plan block. History is `GET /api/billing/payments?limit=1..100`.
 - Upgrade price = new price − unused share of the current period, never below the rule that paid
   plans cost strictly more per period (checked when the catalog loads).
-- Fake-only routes (`/api/billing/fake/*`) exist only when the fake provider is selected.
+- Fake-only routes (`/api/billing/fake/*`) exist only when the fake provider is selected; the default
+  provider `none` sells nothing.
 
 ## Status
 Built 2026-12-02, fake provider only, verified through the real Caddyfile with a test user

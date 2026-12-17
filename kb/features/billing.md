@@ -2,10 +2,10 @@
 id: billing
 type: feature
 title: Billing (plans and subscriptions)
-summary: Free, Plus and Pro plans for library space and a daily AI budget in model cost; checkout, renewals with retries, cancel and scheduled downgrades; a fake provider stands in for real payments.
+summary: Free, Plus and Pro plans for library space and a daily AI budget in model cost; checkout, renewals, cancel and downgrades; a fake provider locally, nothing on sale in production.
 tags: [feature, billing, plans, subscriptions]
 related: [billing-context, billing-group, adr-0021-provider-neutral-billing, adr-0023-ai-budget-in-model-cost, library, assistant-chat, adr-0035-sonnet-leads-the-chat]
-sources: [internal/billing/subscriptions/module.go, internal/billing/subscriptions/usecase/service.go, internal/billing/subscriptions/usecase/ports.go::Provider, internal/billing/subscriptions/domain/subscription.go, internal/billing/subscriptions/adapter/out/fakepay/fakepay.go, internal/billing/billing.go, internal/billing/README.md, internal/mneme/bridges.go::storagePlans, internal/assistant/assistant.go, web/src/components/BillingPage.tsx, web/src/components/FakeCheckoutPage.tsx]
+sources: [internal/billing/subscriptions/module.go, internal/billing/subscriptions/usecase/service.go, internal/billing/subscriptions/usecase/ports.go::Provider, internal/billing/subscriptions/domain/subscription.go, internal/billing/subscriptions/adapter/out/fakepay/fakepay.go, internal/billing/subscriptions/adapter/out/nopay/nopay.go, internal/billing/billing.go, internal/billing/README.md, internal/mneme/bridges.go::storagePlans, internal/assistant/assistant.go, web/src/components/BillingPage.tsx, web/src/components/FakeCheckoutPage.tsx]
 status: active
 confidence: verified
 last_verified: 2026-12-17@5725a15
@@ -16,7 +16,8 @@ Paid plans give more library space and a larger daily AI budget. People pick Plu
 yearly, pay on a checkout page and get the new limits at once. Renewals, failed payments, upgrades,
 downgrades and cancellation are handled by billing; a fake provider simulates payments. How files
 and AI use are counted is in [library](library.md) and [assistant-chat](assistant-chat.md).
-Status: built 2026-12-02 with the fake provider only; no real money, invoices or taxes.
+Status: built 2026-12-02 with the fake provider only; no real money, invoices or taxes. Since
+2026-12-17 production runs provider `none`: plans are shown but cannot be bought.
 
 ## Rules
 
@@ -27,6 +28,8 @@ Status: built 2026-12-02 with the fake provider only; no real money, invoices or
   ([ADR-0023](../decisions/ADR-0023-ai-budget-in-model-cost.md)); people see only the percent.
 - Provider-neutral: a provider runs checkout, charges a saved method and sends webhooks; billing
   keeps plans and states ([ADR-0021](../decisions/ADR-0021-provider-neutral-billing.md)). No provider is chosen yet.
+- Provider `none` refuses checkouts and webhooks; bought plans run out at the period end, because a
+  method is charged only by the provider that saved it; admin grants still work.
 - Downgrades never delete files; an over-quota library only blocks uploads.
 - Prices and limits are configuration; money is minor units with a currency.
 - Status rules and the renewal state machine: [billing-context](../domain/billing-context.md).

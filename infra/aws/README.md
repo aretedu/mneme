@@ -92,5 +92,9 @@ client with a published consent screen, and after the first release
   latest ECS-optimized image. A change of the user data replaces the instance too.
 - The database and the state bucket have `prevent_destroy`; RDS also has deletion protection and a
   final snapshot.
-- Billing still uses the fake provider: anyone can "buy" Plus or Pro, which raises their AI budget
-  paid from the owner's model keys.
+- Paid plans are not on sale (`MNEME_SUBSCRIPTIONS_PROVIDER=none`) until a real payment provider
+  exists: the fake one would let anyone take Pro and its AI budget for free. Images from before
+  2026-12-17 do not know `none` and refuse to start, so a rollback to them needs the provider changed
+  back first.
+- All people together may spend `ai_total_daily_micros` ($5) of model cost per UTC day. It is a soft
+  limit; keep a monthly spend limit in the model provider consoles as the hard one.
