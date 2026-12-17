@@ -97,7 +97,8 @@ gateway and migrate for `linux/arm64`), `smoke` (this stack plus `test/smoke/smo
 `tofu plan` of production, same-repo pull requests only). `required` fails when any of them did not
 pass; the ruleset requires only it.
 
-`.github/workflows/deploy.yaml` deploys every merge into `main` to AWS; see `aws/README.md`.
+`.github/workflows/deploy.yaml` deploys merges into `main` to AWS, except those that
+only touch docs, the kb, tests or the local stack; see `aws/README.md`.
 
 ## GitHub rulesets
 

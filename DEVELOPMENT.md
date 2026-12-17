@@ -43,7 +43,8 @@ Details in `infra/README.md` (sign-in locally).
 2. Push the branch and open a pull request. `ci` must pass: lint, generated code, vulnerabilities,
    tests, integration, web, images, the smoke run on a fresh stack, infra checks and a `tofu plan`
    summary of production. `main` takes nothing else, nobody bypasses it.
-3. Merge (squash or rebase, branch up to date). `deploy` releases the merge commit to production:
+3. Merge (squash or rebase, branch up to date). A merge that touches only docs, the kb, tests or the
+   local stack stops here. Any other merge is released to production by `deploy`:
    images, app secrets from GitHub, `tofu apply`, rollout and a smoke check. Roll back by running
    `deploy` by hand with an older tag.
 4. Migrations must work with the previous release still running: add first, remove in a later release.

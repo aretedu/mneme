@@ -39,7 +39,7 @@
 | Observability | OpenTelemetry to VictoriaMetrics, VictoriaLogs, VictoriaTraces and Grafana |
 | Cloud | AWS ECS on EC2, RDS, S3, Secrets Manager behind a Cloudflare tunnel, all in OpenTofu |
 | Quality | golangci-lint, govulncheck, unit, Postgres and end-to-end smoke tests on every pull request |
-| Delivery | every merge to main deploys through GitHub Actions with OIDC into AWS, no stored cloud keys |
+| Delivery | every merge to main that changes the product deploys through GitHub Actions with OIDC into AWS, no stored cloud keys |
 
 Design notes live in [`kb/`](kb/INDEX.md): domain model, 36 architecture decision records, invariants.
 
