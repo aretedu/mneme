@@ -6,8 +6,8 @@ account. The group owns no user data: it reads each group through Go ports
 (`console/usecase/ports.go`) that `internal/mneme/admin*.go` implement over the other groups and
 their audit stores, and keeps only its own journal of what admins did and looked at.
 
-Feature: `kb/features/admin.md`. Modules: `console` (aggregation and REST), `journal` (admin actions
-and views). A group of the mneme monolith (`internal/admin`); the app is built and run from the
+Feature: `kb/features/admin.md` and `kb/features/visitors.md`. Modules: `console` (aggregation and
+REST), `journal` (admin actions and views), `visits` (page views of every visitor, guests included). A group of the mneme monolith (`internal/admin`); the app is built and run from the
 repo root ([README](../../README.md)).
 
 ## Access
@@ -79,6 +79,28 @@ display name, the reason, the parameters and the outcome. It is the admin's reco
 data, so it stays after the account is deleted. `admin_views` records which sections an admin
 opened and is purged after `MNEME_JOURNAL_KEEP_VIEWS`.
 
+## Visits
+
+`POST /api/visits` is the only route open to guests. The web app sends
+`{"path", "referrer", "automated"}` (at most 2 KiB, unknown fields refused) on each new route; the
+answer is always 204. The gateway passes it through `(visitor)`, which asks `/auth/visitor` and adds
+`X-User-ID` only for a valid session, and sets `X-Client-IP` to the client IP it trusts
+(`CF-Connecting-IP` behind Cloudflare). The country comes from `CF-IPCountry`.
+
+The handler reads the visitor id from the `mneme_visitor` cookie or sets a new random one, drops the
+query string, masks `/shared/*` and `/connect/*`, keeps only origin and path of a foreign referrer and
+flags bots. Over the per-IP rate limit it records nothing and still answers 204.
+
+| route (admin) | answer |
+|---|---|
+| `GET /api/admin/visits/summary?days=` | totals, `daily` (in `X-Timezone`), top `paths`, `referrers`, `countries`; days 1 to 90, default 30 |
+| `GET /api/admin/visitors?kind=&ip=&before=&beforeId=&limit=` | `visitors`, `next`; `kind` is `guests`, `users` or `bots`, `ip` a prefix |
+| `GET /api/admin/visitors/{id}?before=&limit=` | `visitor`, `views` |
+| `GET /api/admin/users/{id}/visits?before=` | the user's `visitors` and their `views` |
+
+Visitors and views are purged after `MNEME_VISITS_KEEP` and deleted with the account
+(`Group.DeleteUserData`).
+
 ## Config
 
 Shared settings (`MNEME_DATABASE_URL`, HTTP, log, telemetry, auth headers, audit) are in the
@@ -88,3 +110,12 @@ root [README](../../README.md). The group reads:
 |---|---|---|
 | `MNEME_JOURNAL_KEEP_VIEWS` | `8760h` | how long view records live |
 | `MNEME_JOURNAL_CLEANUP_EVERY` | `24h` | view purge interval |
+| `MNEME_VISITS_KEEP` | `2160h` | how long visitors and page views live (at least 24h) |
+| `MNEME_VISITS_CLEANUP_EVERY` | `1h` | visit purge interval |
+| `MNEME_VISITS_COOKIE_NAME` | `mneme_visitor` | visitor cookie |
+| `MNEME_VISITS_COOKIE_MAX_AGE` | `8760h` | visitor cookie lifetime |
+| `MNEME_VISITS_COOKIE_SECURE` | `true` | Secure flag of the cookie |
+| `MNEME_VISITS_CLIENT_IP_HEADER` | `X-Client-IP` | header the gateway fills with the client IP |
+| `MNEME_VISITS_COUNTRY_HEADER` | `CF-IPCountry` | country header from Cloudflare |
+| `MNEME_VISITS_RATE_LIMIT` | `60` | beacons per IP per window |
+| `MNEME_VISITS_RATE_WINDOW` | `1m` | rate limit window |

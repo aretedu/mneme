@@ -3,8 +3,11 @@ package mneme
 import (
 	"context"
 	"fmt"
+	"slices"
 	"uuid"
 
+	"github.com/aretedu/mneme/internal/admin"
+	"github.com/aretedu/mneme/internal/admin/visits"
 	"github.com/aretedu/mneme/internal/assistant"
 	"github.com/aretedu/mneme/internal/billing"
 	"github.com/aretedu/mneme/internal/cards"
@@ -19,6 +22,7 @@ type userData struct {
 	cards     *cards.Group
 	assistant *assistant.Group
 	drive     *drive.Group
+	admin     *admin.Group
 }
 
 func (u *userData) DeleteUserData(ctx context.Context, userID uuid.UUID) error {
@@ -28,6 +32,10 @@ func (u *userData) DeleteUserData(ctx context.Context, userID uuid.UUID) error {
 		if err := owner.DeleteUserData(ctx, userID); err != nil {
 			return err
 		}
+	}
+
+	if u.admin != nil {
+		return u.admin.DeleteUserData(ctx, userID)
 	}
 
 	return nil
@@ -75,6 +83,29 @@ func aiBudget(b *billing.Group) func(ctx context.Context, userID uuid.UUID) (int
 
 		return e.Limits.AIDailyMicros, nil
 	}
+}
+
+type visitorNames struct {
+	accounts *accounts.Service
+}
+
+var _ visits.Names = visitorNames{}
+
+func (n visitorNames) Names(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := make(map[uuid.UUID]string, len(ids))
+
+	for chunk := range slices.Chunk(ids, accounts.MaxBatch) {
+		users, err := n.accounts.BatchGet(ctx, chunk)
+		if err != nil {
+			return nil, fmt.Errorf("batch get users: %w", err)
+		}
+
+		for _, user := range users {
+			out[user.ID] = user.DisplayName
+		}
+	}
+
+	return out, nil
 }
 
 type authors struct {

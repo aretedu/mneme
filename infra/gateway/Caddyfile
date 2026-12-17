@@ -21,6 +21,13 @@
 	}
 }
 
+(visitor) {
+	forward_auth mneme:8080 {
+		uri /auth/visitor
+		copy_headers X-User-ID X-User-Role
+	}
+}
+
 (agent) {
 	forward_auth mneme:8080 {
 		uri /auth/agent
@@ -38,6 +45,7 @@
 	request_header -X-User-Role
 	request_header -X-Agent-Scope
 	request_header -X-Agent-Token
+	request_header X-Client-IP {client_ip}
 
 	tracing {
 		span "{http.request.method} {http.request.uri.path}"
@@ -100,6 +108,12 @@
 	@admin path /api/admin/*
 	handle @admin {
 		import admin_only
+		reverse_proxy mneme:8080
+	}
+
+	@visits path /api/visits
+	handle @visits {
+		import visitor
 		reverse_proxy mneme:8080
 	}
 

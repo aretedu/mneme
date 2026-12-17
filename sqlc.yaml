@@ -335,3 +335,37 @@ sql:
           import: time
           type: Time
           pointer: true
+- engine: postgresql
+  schema: internal/admin/visits/adapter/out/postgres/migrations
+  queries: internal/admin/visits/adapter/out/postgres/queries
+  gen:
+    go:
+      package: dbgen
+      out: internal/admin/visits/adapter/out/postgres/sqlc
+      sql_package: pgx/v5
+      emit_empty_slices: true
+      overrides:
+      - db_type: uuid
+        go_type:
+          import: uuid
+          type: UUID
+      - db_type: uuid
+        nullable: true
+        go_type:
+          import: uuid
+          type: UUID
+          pointer: true
+      - db_type: date
+        go_type:
+          import: time
+          type: Time
+      - db_type: timestamptz
+        go_type:
+          import: time
+          type: Time
+      - db_type: timestamptz
+        nullable: true
+        go_type:
+          import: time
+          type: Time
+          pointer: true

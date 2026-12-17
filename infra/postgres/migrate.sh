@@ -33,3 +33,4 @@ run assistant usage internal/assistant/usage/adapter/out/postgres/migrations
 run assistant audit kit/audit/migrations
 
 run admin journal internal/admin/journal/adapter/out/postgres/migrations
+run admin visits internal/admin/visits/adapter/out/postgres/migrations

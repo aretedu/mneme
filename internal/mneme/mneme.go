@@ -171,17 +171,23 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		workers = append(workers, store.Janitor(cfg.Audit.Retention, cfg.Audit.PurgeEvery))
 	}
 
-	adminGroup, err := admin.New(cfg.Admin, adminPool, admin.Sources{
-		Users:     adminUsers{users: usersGroup},
-		Cards:     adminCards{cards: cardsGroup},
-		Drive:     adminDrive{drive: driveGroup},
-		Billing:   adminBilling{billing: billingGroup},
-		Assistant: adminAssistant{assistant: assistantGroup},
-		Events:    events,
+	adminGroup, err := admin.New(cfg.Admin, adminPool, admin.Deps{
+		Sources: admin.Sources{
+			Users:     adminUsers{users: usersGroup},
+			Cards:     adminCards{cards: cardsGroup},
+			Drive:     adminDrive{drive: driveGroup},
+			Billing:   adminBilling{billing: billingGroup},
+			Assistant: adminAssistant{assistant: assistantGroup},
+			Events:    events,
+		},
+		Names:        visitorNames{accounts: usersGroup.Accounts()},
+		PublicOrigin: cfg.Users.Identity.PublicOrigin,
 	})
 	if err != nil {
 		return service.App{}, err
 	}
+
+	chain.admin = adminGroup
 
 	workers = append(workers, billingGroup.Workers()...)
 	workers = append(workers, assistantGroup.Workers()...)
@@ -199,7 +205,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 			Drive:     driveGroup.Handler(signedIn),
 			Billing:   billingGroup.Handler(signedIn),
 			Assistant: assistantGroup.Handler(signedIn),
-			Admin:     adminGroup.Handler(signedIn),
+			Admin:     adminGroup.Handler(signedIn, auth.OptionalHeader(cfg.Auth.UserIDHeader)),
 		}),
 		Workers: workers,
 	}, nil
@@ -245,6 +251,7 @@ func (r Routes) prefixes() map[string]http.Handler {
 		"/api/drive/":     r.Drive,
 		"/api/billing/":   r.Billing,
 		"/api/admin/":     r.Admin,
+		"/api/visits":     r.Admin,
 	}
 }
 
