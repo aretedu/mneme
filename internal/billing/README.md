@@ -13,7 +13,7 @@ Feature: `kb/features/billing.md`. Module: `subscriptions`. A group of the mneme
 
 | plan | storage | AI budget / day | month | year |
 |---|---|---|---|---|
-| free | 128 MiB | $0.20 | — | — |
+| free | 128 MiB | $0.25 | — | — |
 | plus | 2 GiB | $1 | $1 | $10 |
 | pro | 10 GiB | $3 | $5 | $50 |
 
