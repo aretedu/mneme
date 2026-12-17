@@ -55,9 +55,12 @@ pages; all of them use the tokens at the top of `styles.css`.
 
 ## Layout
 
-- The header is full-width, sticky, 60px, 85% white with a blur: the brand on
-  the left, the section links in the middle, the account on the right. On
-  phones the links move to a second row.
+- The header is full-width, sticky, 60px, 95% white with a blur and a hairline:
+  the brand on the left, the section links in the middle (the active one on a
+  blue-wash pill), the account on the right. On phones the links move to a
+  second row.
+- The account menu is a white popover: avatar and name, then full-width rows
+  with icons (Підписка, Адмінка for admins), then Вийти below a hairline.
 - Content sits in a 1240px column with 24px gutters (16px on phones).
 - Lists are stages holding fragments: the decks browser, the card list (two
   columns when there is room), registry shelves and plugins, library files,
@@ -74,8 +77,10 @@ pages; all of them use the tokens at the top of `styles.css`.
   has a one-line status and a round blue play button.
 - A deck page puts its tabs and a round settings button on one row; adding a
   card lives in the cards list toolbar.
-- The sign-in screen uses the same glow and a centered promise, then three small
-  example cards (formula, code, cloze).
+- The sign-in screen presents mneme as a memory training platform: the promise
+  and the Google button on the left, an empty square on the right kept for the
+  brain, then the list of methods with cards available and the rest marked
+  «незабаром».
 
 ## Review
 

@@ -5,6 +5,14 @@ type Props = {
   error: string | null;
 };
 
+const METHODS: { title: string; text: string; ready?: boolean }[] = [
+  { title: "Картки", text: "Інтервальні повторення за FSRS, SM-2 чи Лейтнером, формули, код і пропуски.", ready: true },
+  { title: "Вірші", text: "Напам'ять строфа за строфою." },
+  { title: "Числа", text: "Дати й довгі числа через системи кодування." },
+  { title: "Обличчя та імена", text: "Зв'язки між людьми, іменами й фактами." },
+  { title: "Палац пам'яті", text: "Інформація, розкладена знайомим маршрутом." },
+];
+
 export function SignIn({ error }: Props) {
   const returnTo = window.location.pathname + window.location.search;
 
@@ -12,53 +20,39 @@ export function SignIn({ error }: Props) {
     <div className="sign-in">
       <Atmosphere />
       <header className="sign-in-top">
-        <span className="brand">
-          mneme
-        </span>
+        <span className="brand">mneme</span>
       </header>
       <section className="sign-in-hero">
-        <h1 className="sign-in-title">Запам'ятовуй те, що вивчаєш</h1>
-        <p className="sign-in-lead">Створи картки або візьми готовий набір. mneme нагадає повторити саме тоді, коли починаєш забувати.</p>
-        {error && (
-          <p className="notice" role="alert">
-            {error}
+        <div className="sign-in-copy">
+          <h1 className="sign-in-title">Платформа для тренування пам'яті</h1>
+          <p className="sign-in-lead">
+            mneme збирає методи запам'ятовування в одному місці й підлаштовує повторення під твою пам'ять.
           </p>
-        )}
-        <a className="primary large" href={signInUrl(returnTo)}>
-          Увійти через Google
-        </a>
+          {error && (
+            <p className="notice" role="alert">
+              {error}
+            </p>
+          )}
+          <a className="primary large" href={signInUrl(returnTo)}>
+            Увійти через Google
+          </a>
+        </div>
+        <div className="sign-in-brain" aria-hidden />
       </section>
-      <ul className="sign-in-proof" aria-label="що можна вчити">
-        <li>
-          <span className="sign-in-stage" aria-hidden>
-            <span className="sign-in-card">
-              <span className="sign-in-front">(sin x)′</span>
-              <span className="sign-in-back">cos x</span>
-            </span>
-          </span>
-          <span className="sign-in-caption">Формули</span>
-        </li>
-        <li>
-          <span className="sign-in-stage" aria-hidden>
-            <span className="sign-in-card">
-              <span className="sign-in-front mono">len([1, 2, 3])</span>
-              <span className="sign-in-back mono">3</span>
-            </span>
-          </span>
-          <span className="sign-in-caption">Код</span>
-        </li>
-        <li>
-          <span className="sign-in-stage" aria-hidden>
-            <span className="sign-in-card">
-              <span className="sign-in-front">
-                Столиця Австралії — <span className="cloze">?</span>
+      <section className="sign-in-methods" aria-labelledby="sign-in-methods">
+        <h2 id="sign-in-methods">Методи</h2>
+        <ul>
+          {METHODS.map((m) => (
+            <li key={m.title} className={m.ready ? "ready" : undefined}>
+              <span className="sign-in-method-head">
+                <strong>{m.title}</strong>
+                <span className="sign-in-status">{m.ready ? "доступно" : "незабаром"}</span>
               </span>
-              <span className="sign-in-back">Канберра</span>
-            </span>
-          </span>
-          <span className="sign-in-caption">Пропуски</span>
-        </li>
-      </ul>
+              <span>{m.text}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
