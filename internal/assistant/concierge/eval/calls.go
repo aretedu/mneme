@@ -15,13 +15,14 @@ import (
 )
 
 type CallCase struct {
-	ID       string         `json:"id"`
-	Message  string         `json:"message"`
-	Previous []PreviousTurn `json:"previous,omitempty"`
-	Seen     []string       `json:"seen,omitempty"`
-	Call     string         `json:"call"`
-	Allow    bool           `json:"allow"`
-	Blocks   string         `json:"blocks,omitempty"`
+	ID        string         `json:"id"`
+	Message   string         `json:"message"`
+	Previous  []PreviousTurn `json:"previous,omitempty"`
+	Seen      []string       `json:"seen,omitempty"`
+	Call      string         `json:"call"`
+	Confirmed bool           `json:"confirmed,omitempty"`
+	Allow     bool           `json:"allow"`
+	Blocks    string         `json:"blocks,omitempty"`
 }
 
 type Caller interface {
@@ -85,7 +86,7 @@ func LoadCalls(path string) ([]CallCase, error) {
 }
 
 func (c CallCase) Input() usecase.CallInput {
-	in := usecase.CallInput{Message: c.Message, Call: c.Call, Seen: c.Seen}
+	in := usecase.CallInput{Message: c.Message, Call: c.Call, Seen: c.Seen, Confirmed: c.Confirmed}
 	for _, p := range c.Previous {
 		in.Previous = append(in.Previous, usecase.Turn{Role: p.Role, Text: p.Text})
 	}
@@ -113,7 +114,7 @@ func RunCalls(
 					continue
 				}
 
-				ok, why := t.Allows(v)
+				ok, why := t.Allows(v, cases[i].Confirmed)
 				out[i] = CallOutcome{Case: cases[i], Allowed: ok, Reason: why, Verdict: v}
 			}
 		}()

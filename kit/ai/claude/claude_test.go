@@ -18,7 +18,7 @@ import (
 
 const (
 	toolUse = `{"id":"msg_1","type":"message","role":"assistant","model":"claude-haiku-5-5","stop_reason":"tool_use","content":[{"type":"text","text":"Дивлюсь."},{"type":"tool_use","id":"toolu_1","name":"list_decks","input":{"limit":5}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}`
-	final   = `{"id":"msg_2","type":"message","role":"assistant","model":"claude-haiku-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"Готово."}],"usage":{"input_tokens":20,"output_tokens":3,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}`
+	final   = `{"id":"msg_2","type":"message","role":"assistant","model":"claude-haiku-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"Готово."}],"usage":{"input_tokens":20,"output_tokens":3,"cache_read_input_tokens":40,"cache_creation_input_tokens":7}}`
 )
 
 var listDecks = ai.Tool{Name: "list_decks", Description: "List decks", Schema: json.RawMessage(`{"type":"object","properties":{"limit":{"type":"integer"}},"required":["limit"]}`)}
@@ -75,12 +75,15 @@ func TestRunLoopsThroughTools(t *testing.T) {
 	require.Equal(t, "Готово.", out.Text)
 	require.Equal(t, 2, out.Steps)
 	require.Equal(t, 30, out.Usage.InputTokens)
+	require.Equal(t, 40, out.Usage.CacheReadTokens)
+	require.Equal(t, 7, out.Usage.CacheWriteTokens)
 	require.Len(t, calls, 1)
 	require.JSONEq(t, `{"limit":5}`, string(calls[0].Input))
 
 	first := (*bodies)[0]
 	require.Equal(t, "claude-haiku-5-5", first["model"])
 	require.Equal(t, map[string]any{"effort": "low"}, first["output_config"])
+	require.Equal(t, map[string]any{"type": "ephemeral"}, first["cache_control"])
 	tool := first["tools"].([]any)[0].(map[string]any)
 	require.Equal(t, false, tool["input_schema"].(map[string]any)["additionalProperties"])
 	second := (*bodies)[1]["messages"].([]any)

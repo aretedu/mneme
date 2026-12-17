@@ -44,6 +44,7 @@ type ConciergeMessage struct {
 	Role           string
 	Text           string
 	CreatedAt      time.Time
+	Actions        string
 }
 
 type ConciergePendingAction struct {

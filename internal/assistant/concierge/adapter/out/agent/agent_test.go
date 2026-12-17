@@ -131,7 +131,7 @@ func act(t *testing.T, decks *fakeDecks, steps ...aitest.Step) (usecase.ActResul
 	t.Helper()
 	model := &aitest.Agent{Steps: steps}
 	a := agent.New(model, decks, "GUIDE", 8)
-	res, err := a.Act(context.Background(), user, usecase.ActInput{Route: domain.RouteRequest, Text: "x", History: []usecase.Turn{{Role: domain.RoleUser, Text: "x"}}, Page: domain.Page{DeckID: "d1"}})
+	res, err := a.Act(context.Background(), user, usecase.ActInput{Text: "x", History: []usecase.Turn{{Role: domain.RoleUser, Text: "x"}}, Page: domain.Page{DeckID: "d1"}})
 	require.NoError(t, err)
 
 	return res, model
@@ -148,6 +148,7 @@ func TestCreateDeckReportsFacts(t *testing.T) {
 	require.Contains(t, model.Tasks[0].System, "GUIDE")
 	require.Contains(t, model.Tasks[0].Turns[0].Text, "deck d1")
 	require.Len(t, model.Tasks[0].Tools, 12)
+	require.NotContains(t, model.Tasks[0].System, "Use lookup")
 }
 
 func TestAddCardsUsesDeckName(t *testing.T) {
@@ -181,11 +182,10 @@ func TestDeleteOnlyPreparesConfirmation(t *testing.T) {
 func TestDeleteWithUnknownCardIsRejected(t *testing.T) {
 	res, model := act(t, &fakeDecks{},
 		aitest.Step{Calls: []ai.ToolCall{call("delete_cards", `{"deck_id":"d1","card_ids":["zzz"]}`)}},
-		aitest.Step{Calls: []ai.ToolCall{call("ask_user", `{"question":"Які саме картки видалити?"}`)}},
-		aitest.Step{},
+		aitest.Step{Text: "Які саме картки видалити?"},
 	)
 	require.True(t, model.Results[0].IsError)
-	require.Equal(t, usecase.ResultQuestion, res.Kind)
+	require.Equal(t, usecase.ResultDone, res.Kind)
 	require.Equal(t, "Які саме картки видалити?", res.Text)
 }
 
@@ -240,24 +240,77 @@ func TestDescribeParsesJSON(t *testing.T) {
 	require.ErrorIs(t, err, ai.ErrUnusable)
 }
 
-func TestToolsFollowTheIntent(t *testing.T) {
-	names := func(ts []ai.Tool) []string {
-		out := []string{}
-		for _, x := range ts {
-			out = append(out, x.Name)
-		}
+func TestReportIsKeptAndTheModelGoesOnToReply(t *testing.T) {
+	res, model := act(t, &fakeDecks{},
+		aitest.Step{Calls: []ai.ToolCall{call("report", `{"kind":"ui_bug","title":"Імпорт падає","summary":"JSON дає 500."}`)}},
+		aitest.Step{Calls: []ai.ToolCall{
+			call("report", `{"kind":"feedback","title":"Ще","summary":"Ще."}`),
+			call("report", `{"kind":"other","title":"x","summary":"y"}`),
+		}},
+		aitest.Step{Text: "Передав команді."},
+	)
+	require.Equal(t, usecase.ResultDone, res.Kind)
+	require.Equal(t, "Передав команді.", res.Text)
+	require.Equal(t, []usecase.Writeup{{Kind: domain.ReportUIBug, Title: "Імпорт падає", Summary: "JSON дає 500."}}, res.Reports)
+	require.False(t, model.Results[0].IsError)
+	require.True(t, model.Results[1].IsError)
+	require.True(t, model.Results[2].IsError)
+}
 
-		return out
+type fakeWiki struct {
+	queries []string
+	entries []agent.Entry
+	err     error
+}
+
+func (f *fakeWiki) Find(_ context.Context, query, lang string) ([]agent.Entry, error) {
+	f.queries = append(f.queries, lang+":"+query)
+	return f.entries, f.err
+}
+
+func TestLookupWrapsResultsAsDataAndCountsThem(t *testing.T) {
+	wiki := &fakeWiki{entries: []agent.Entry{{Title: "Валерій Залужний", Summary: "український воєначальник"}}}
+	steps := []aitest.Step{{Calls: []ai.ToolCall{call("lookup", `{"query":"Залужний","lang":"de"}`)}}}
+
+	for range 6 {
+		steps = append(steps, aitest.Step{Calls: []ai.ToolCall{call("lookup", `{"query":"Залужний","lang":"en"}`)}})
 	}
-	require.Len(t, agent.ToolsFor(nil), 12)
-	require.Len(t, agent.ToolsFor(&usecase.Intent{Action: domain.IntentMixed}), 12)
-	create := names(agent.ToolsFor(&usecase.Intent{Action: domain.IntentCreateDeck}))
-	require.ElementsMatch(t, []string{"list_decks", "get_deck", "list_folders", "create_deck", "add_cards", "create_folder", "move_deck", "ask_user", "escalate"}, create)
-	organize := names(agent.ToolsFor(&usecase.Intent{Action: domain.IntentOrganize}))
-	require.ElementsMatch(t, []string{"list_decks", "get_deck", "list_folders", "create_folder", "move_deck", "ask_user", "escalate"}, organize)
-	read := names(agent.ToolsFor(&usecase.Intent{Action: domain.IntentReadDeck}))
-	require.NotContains(t, read, "delete_deck")
-	require.NotContains(t, read, "update_cards")
+
+	steps = append(steps, aitest.Step{Text: "Готово."})
+	model := &aitest.Agent{Steps: steps}
+	a := agent.New(model, &fakeDecks{}, "", 10).WithEncyclopedia(wiki)
+	res, err := a.Act(context.Background(), user, usecase.ActInput{Text: "x", History: []usecase.Turn{{Role: domain.RoleUser, Text: "x"}}})
+	require.NoError(t, err)
+	require.Equal(t, "uk:Залужний", wiki.queries[0])
+	require.Equal(t, "en:Залужний", wiki.queries[1])
+	require.Len(t, wiki.queries, 6)
+	require.Contains(t, model.Results[0].Content, "<<web-data ")
+	require.Contains(t, model.Results[0].Content, "воєначальник")
+	require.True(t, model.Results[6].IsError)
+	require.Contains(t, res.Evidence[0], "воєначальник")
+	require.Len(t, model.Tasks[0].Tools, 13)
+	require.Contains(t, model.Tasks[0].System, "Use lookup")
+
+	wiki.err = errors.New("down")
+	model = &aitest.Agent{Steps: []aitest.Step{{Calls: []ai.ToolCall{call("lookup", `{"query":"x","lang":"uk"}`)}}, {Text: "ok"}}}
+	_, err = agent.New(model, &fakeDecks{}, "", 8).WithEncyclopedia(wiki).Act(context.Background(), user, usecase.ActInput{Text: "x"})
+	require.NoError(t, err)
+	require.True(t, model.Results[0].IsError)
+}
+
+func TestTheLastTurnCarriesPageErrorsAndHint(t *testing.T) {
+	model := &aitest.Agent{Steps: []aitest.Step{{Text: "ok"}}}
+	_, err := agent.New(model, &fakeDecks{}, "", 8).WithHelp("- Папки: кнопка «папка».").Act(context.Background(), user, usecase.ActInput{
+		Text: "не працює", History: []usecase.Turn{{Role: domain.RoleUser, Text: "не працює"}},
+		Page: domain.Page{Route: "/decks/d1", DeckID: "d1"}, Hint: "routes: ui_bug 0.80",
+		ClientErrors: []domain.ClientError{{Method: "POST", Path: "/api/decks/:id/import", Status: 500}},
+	})
+	require.NoError(t, err)
+	last := model.Tasks[0].Turns[0].Text
+	require.Contains(t, last, "page /decks/d1 of deck d1")
+	require.Contains(t, last, "POST /api/decks/:id/import → 500")
+	require.Contains(t, last, "(classifier: routes: ui_bug 0.80)")
+	require.Contains(t, model.Tasks[0].System, "кнопка «папка»")
 }
 
 type fakeChecker struct {
@@ -284,7 +337,7 @@ func TestWritesAskTheCheckerFirst(t *testing.T) {
 	}}
 	a := agent.New(model, decks, "GUIDE", 8).WithChecker(checker)
 	history := []usecase.Turn{{Role: domain.RoleAssistant, Text: "Привіт"}, {Role: domain.RoleUser, Text: "що в Словах?"}}
-	res, err := a.Act(context.Background(), user, usecase.ActInput{Route: domain.RouteRequest, Text: "що в Словах?", History: history})
+	res, err := a.Act(context.Background(), user, usecase.ActInput{Text: "що в Словах?", History: history})
 	require.NoError(t, err)
 	require.Empty(t, decks.added)
 	require.Equal(t, []string{"add_cards: foreign"}, res.Blocked)
@@ -301,6 +354,24 @@ func TestWritesAskTheCheckerFirst(t *testing.T) {
 	_, err = agent.New(&aitest.Agent{Steps: []aitest.Step{{Calls: []ai.ToolCall{call("add_cards", `{"deck_id":"d1","cards":[{"question":"q","answer":"a"}]}`)}}, {}}}, decks, "", 8).WithChecker(checker).Act(context.Background(), user, usecase.ActInput{Text: "додай q", History: []usecase.Turn{{Role: domain.RoleUser, Text: "додай q"}}})
 	require.NoError(t, err)
 	require.Len(t, decks.added, 1)
+}
+
+func TestADeckMadeInThisRunCanBeRefinedWithoutTheChecker(t *testing.T) {
+	decks := &fakeDecks{}
+	checker := &fakeChecker{allow: true}
+	model := &aitest.Agent{Steps: []aitest.Step{
+		{Calls: []ai.ToolCall{call("create_deck", `{"document":{"deck":{"name":"Військові"},"cards":[{"question":"q","answer":"a"}]}}`)}},
+		{Calls: []ai.ToolCall{call("update_cards", `{"deck_id":"d2","cards":[{"id":"c1","question":"q","answer":"b"}]}`)}},
+		{Calls: []ai.ToolCall{call("add_cards", `{"deck_id":"d1","cards":[{"question":"q","answer":"a"}]}`)}},
+		{Text: "Готово."},
+	}}
+	_, err := agent.New(model, decks, "", 8).WithChecker(checker).Act(context.Background(), user, usecase.ActInput{
+		Text: "військові", History: []usecase.Turn{{Role: domain.RoleUser, Text: "військові"}},
+	})
+	require.NoError(t, err)
+	require.Len(t, checker.seen, 2)
+	require.Contains(t, checker.seen[0].Call, "Створити новий набір «Військові»")
+	require.Contains(t, checker.seen[1].Call, "Додати в набір")
 }
 
 func TestStrongRunUsesTheStrongModelAndTheTokenBudget(t *testing.T) {

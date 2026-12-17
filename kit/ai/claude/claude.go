@@ -141,8 +141,9 @@ func (c *Client) Run(ctx context.Context, t ai.Task) (ai.Outcome, error) {
 		System: []anthropic.TextBlockParam{
 			{Text: t.System, CacheControl: anthropic.NewCacheControlEphemeralParam()},
 		},
-		Messages: history(t.Turns),
-		Tools:    toolParams,
+		Messages:     history(t.Turns),
+		Tools:        toolParams,
+		CacheControl: anthropic.NewCacheControlEphemeralParam(),
 	}
 	if c.cfg.Effort != "" {
 		params.OutputConfig = anthropic.OutputConfigParam{Effort: anthropic.OutputConfigEffort(c.cfg.Effort)}
@@ -157,9 +158,9 @@ func (c *Client) Run(ctx context.Context, t ai.Task) (ai.Outcome, error) {
 
 		out.Steps++
 		out.Model = resp.Model
-		out.Usage.InputTokens += int(
-			resp.Usage.InputTokens + resp.Usage.CacheReadInputTokens + resp.Usage.CacheCreationInputTokens,
-		)
+		out.Usage.InputTokens += int(resp.Usage.InputTokens)
+		out.Usage.CacheReadTokens += int(resp.Usage.CacheReadInputTokens)
+		out.Usage.CacheWriteTokens += int(resp.Usage.CacheCreationInputTokens)
 		out.Usage.OutputTokens += int(resp.Usage.OutputTokens)
 		params.Messages = append(params.Messages, resp.ToParam())
 
@@ -282,10 +283,10 @@ func (c *Client) Generate(ctx context.Context, p ai.Prompt) (ai.Generated, error
 	}
 
 	out := ai.Generated{Model: msg.Model, Usage: ai.Usage{
-		InputTokens: int(
-			msg.Usage.InputTokens + msg.Usage.CacheReadInputTokens + msg.Usage.CacheCreationInputTokens,
-		),
-		OutputTokens: int(msg.Usage.OutputTokens),
+		InputTokens:      int(msg.Usage.InputTokens),
+		CacheReadTokens:  int(msg.Usage.CacheReadInputTokens),
+		CacheWriteTokens: int(msg.Usage.CacheCreationInputTokens),
+		OutputTokens:     int(msg.Usage.OutputTokens),
 	}}
 	for _, block := range msg.Content {
 		if v, ok := block.AsAny().(anthropic.TextBlock); ok {

@@ -13,11 +13,9 @@ import (
 var required = []string{
 	"bug.escalated", "bug.escalated.heated", "edge.escalated", "edge.escalated.heated", "failed.escalated",
 	"done.created_deck", "done.added_cards", "done.updated_cards", "done.deleted_cards", "done.deleted_deck", "done.created_folder", "done.moved_deck", "done.moved_deck_root", "done.read",
-	"clarify.bug_or_task", "clarify.target", "clarify.request", "clarify.general",
-	"noise.ignored", "noise.abusive", "confirm.delete_cards", "confirm.delete_deck",
+	"clarify.general", "confirm.delete_cards", "confirm.delete_deck",
 	"action.cancelled", "action.expired", "locked", "agent.off", "agent.question", "agent.refused", "busy", "limit.daily",
-	"social.greeting", "social.thanks", "social.farewell", "social.capabilities", "social.identity", "social.praise",
-	"feedback.taken", "guard.injection", "help.answer", "done.list", "done.list_empty", "agent.unsure", "agent.stopped",
+	"feedback.taken", "guard.injection", "agent.unsure", "agent.stopped",
 }
 
 var robotic = []string{

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -14,7 +15,6 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/aretedu/mneme/internal/assistant/concierge/domain"
-	"github.com/aretedu/mneme/internal/assistant/concierge/help"
 	"github.com/aretedu/mneme/internal/assistant/concierge/replies"
 	"github.com/aretedu/mneme/internal/assistant/textguard"
 	"github.com/aretedu/mneme/kit/audit"
@@ -50,8 +50,6 @@ type Settings struct {
 }
 
 type Service struct {
-	decks      Decks
-	help       *help.Book
 	repo       Repository
 	classifier Classifier
 	actor      Actor
@@ -76,16 +74,6 @@ func (s *Service) UseAudit(recorder audit.Recorder) {
 	if recorder != nil {
 		s.audit = recorder
 	}
-}
-
-func (s *Service) WithDecks(d Decks) *Service {
-	s.decks = d
-	return s
-}
-
-func (s *Service) WithHelp(b *help.Book) *Service {
-	s.help = b
-	return s
 }
 
 type Status struct {
@@ -145,6 +133,7 @@ type ChatOutput struct {
 	ReportID       *uuid.UUID
 	Suggestions    []string
 	Decks          []DeckLink
+	actions        string
 }
 
 type DeckLink struct {
@@ -236,10 +225,49 @@ func turns(ms []domain.Message) []Turn {
 	return out
 }
 
-func (s *Service) reply(ctx context.Context, conv *domain.Conversation, text string) (domain.Message, error) {
+func agentTurns(ms []domain.Message) []Turn {
+	out := turns(ms)
+	for i, m := range ms {
+		if m.Role == domain.RoleAssistant && m.Actions != "" {
+			out[i].Text += "\n(What you did in this turn: " + m.Actions + ")"
+		}
+	}
+
+	return out
+}
+
+func actionLog(r ActResult) string {
+	parts := make([]string, 0, len(r.Facts)+2)
+
+	for _, f := range r.Facts {
+		switch f.Kind {
+		case FactCreatedFolder:
+			parts = append(parts, fmt.Sprintf("created folder %q", f.Folder))
+		case FactMovedDeck:
+			parts = append(parts, fmt.Sprintf("moved deck %q (id %s) to folder %q", f.Deck, f.DeckID, f.Folder))
+		default:
+			parts = append(parts, fmt.Sprintf("%s: deck %q (id %s), %d cards", f.Kind, f.Deck, f.DeckID, f.Cards))
+		}
+	}
+
+	if r.Pending != nil {
+		parts = append(parts, fmt.Sprintf("prepared %s in deck %q (id %s), waiting for the user to confirm",
+			r.Pending.Kind, r.Pending.DeckName, r.Pending.DeckID))
+	}
+
+	for _, w := range r.Reports {
+		parts = append(parts, fmt.Sprintf("filed a %s report %q", w.Kind, w.Title))
+	}
+
+	return strings.Join(parts, "; ")
+}
+
+func (s *Service) reply(
+	ctx context.Context, conv *domain.Conversation, text, actions string,
+) (domain.Message, error) {
 	m := domain.Message{
 		ID: s.newID(), ConversationID: conv.ID, UserID: conv.UserID, Role: domain.RoleAssistant,
-		Text: text, CreatedAt: s.now(),
+		Text: text, Actions: actions, CreatedAt: s.now(),
 	}
 	if err := s.repo.InsertMessage(ctx, m); err != nil {
 		return domain.Message{}, err
@@ -290,22 +318,13 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		return ChatOutput{}, err
 	}
 
-	clarified := conv.Awaiting == domain.AwaitingClarify
-	answering := conv.Awaiting == domain.AwaitingAnswer
-
-	combined := text
-	if (clarified || answering) && conv.PendingText != "" {
-		combined = conv.PendingText + "\n" + text
-	}
-
 	prev := turns(recent)
 	if len(prev) > 4 {
 		prev = prev[len(prev)-4:]
 	}
 
-	classifyIn := ClassifyInput{Text: combined, Previous: prev, Page: in.Page, ClientErrors: in.ClientErrors}
+	classifyIn := ClassifyInput{Text: text, Previous: prev, Page: in.Page, ClientErrors: in.ClientErrors}
 	if pending != nil {
-		classifyIn.Text = text
 		classifyIn.Pending = &PendingInfo{Kind: pending.Kind, Deck: pending.DeckName, Cards: len(pending.CardIDs)}
 	}
 
@@ -338,10 +357,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		return ChatOutput{}, err
 	}
 
-	decision := domain.Decide(scores, s.settings.Thresholds, clarified)
-	if answering {
-		decision = domain.AnswerToQuestion(decision)
-	}
+	decision := domain.Decide(scores, s.settings.Thresholds, false)
 
 	s.audit.Record(ctx, userID, "chat_message", audit.Subject{Type: "conversation", ID: conv.ID.String()},
 		map[string]any{
@@ -363,10 +379,8 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	decisions.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.decision", decided),
 		attribute.Bool("mneme.uncertain", decision.Uncertain), attribute.String("mneme.tone", string(scores.Tone))))
 
-	seed := userMsg.ID.String()
-
 	v := voice{
-		message: combined, seed: seed, tone: scores.Tone, recent: assistantTexts(recent),
+		message: text, seed: userMsg.ID.String(), tone: scores.Tone, recent: assistantTexts(recent),
 		hour: localHour(s.now(), in.Timezone),
 	}
 	if pending != nil {
@@ -385,87 +399,129 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		}
 	}
 
-	out := ChatOutput{ConversationID: conv.ID, Route: decision.Route, Clarify: decision.Clarify}
+	out := ChatOutput{ConversationID: conv.ID, Route: decision.Route}
 	conv.Awaiting, conv.PendingText = domain.AwaitingNothing, ""
 
-	if decision.Injection && decision.Route != domain.RouteUIBug && decision.Route != domain.RouteEdgeCase {
-		guarded.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.injection", scores.InjectedBy)))
-		out.Route, out.Clarify = domain.RouteNoise, domain.ClarifyNone
-		out.Reply, err = s.reply(ctx, &conv, s.say(v, "guard.injection", nil))
-
-		return out, err
-	}
-
-	if decision.Clarify != domain.ClarifyNone {
-		conv.Awaiting, conv.PendingText = domain.AwaitingClarify, combined
-		out.Reply, err = s.reply(ctx, &conv, s.say(v, "clarify."+string(decision.Clarify), nil))
-
-		return out, err
-	}
-
-	history := append(turns(recent), Turn{Role: domain.RoleUser, Text: text})
-	ctxInfo := domain.ReportContext{
+	history := append(agentTurns(recent), Turn{Role: domain.RoleUser, Text: text})
+	info := domain.ReportContext{
 		Route: decision.Route, Tone: scores.Tone, Scores: scores.Route, AboutMneme: scores.AboutMneme,
-		HasTarget: scores.HasTarget,
-		Uncertain: decision.Uncertain, Page: in.Page, ClientErrors: in.ClientErrors, UserAgent: in.UserAgent,
-		AppVersion: in.AppVersion,
-		Messages:   userTexts(history), Severity: scores.Severity,
+		HasTarget: scores.HasTarget, Uncertain: decision.Uncertain, Page: in.Page, ClientErrors: in.ClientErrors,
+		UserAgent: in.UserAgent, AppVersion: in.AppVersion, Messages: userTexts(history), Severity: scores.Severity,
 	}
 
 	var replyText string
 
-	switch decision.Route {
-	case domain.RouteSmallTalk:
-		shortcuts.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.shortcut",
-			"social_"+string(decision.Social))))
-		replyText = s.say(v, "social."+string(decision.Social), nil)
-		out.Suggestions = s.chips(string(decision.Social))
+	switch {
+	case decision.Injection:
+		replyText, err = s.guard(ctx, &conv, &out, decision, text, history, info, v)
+	case s.actor == nil:
+		replyText, err = s.withoutAgent(ctx, &conv, &out, decision, text, history, info, v)
+	default:
+		out.Route = domain.RouteRequest
+		act := ActInput{
+			Text: text, History: history, Page: in.Page, ClientErrors: in.ClientErrors, Ask: in.Ask,
+			Hint: hint(scores, decision),
+		}
+		replyText, err = s.act(ctx, &conv, &out, act, info, v)
+	}
+
+	if err != nil {
+		return ChatOutput{}, err
+	}
+
+	out.Reply, err = s.reply(context.WithoutCancel(ctx), &conv, replyText, out.actions)
+
+	return out, err
+}
+
+func (s *Service) guard(ctx context.Context, conv *domain.Conversation, out *ChatOutput, d domain.Decision,
+	text string, history []Turn, info domain.ReportContext, v voice,
+) (string, error) {
+	guarded.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.injection", "message")))
+
+	if d.Route != domain.RouteUIBug && d.Route != domain.RouteEdgeCase {
+		out.Route = domain.RouteNoise
+		return s.say(v, "guard.injection", nil), nil
+	}
+
+	return s.fileReport(ctx, conv, out, d.Route, text, history, info, v)
+}
+
+func (s *Service) withoutAgent(ctx context.Context, conv *domain.Conversation, out *ChatOutput, d domain.Decision,
+	text string, history []Turn, info domain.ReportContext, v voice,
+) (string, error) {
+	switch {
+	case d.Clarify != domain.ClarifyNone:
+		return s.say(v, "agent.off", nil), nil
+	case d.Route == domain.RouteUIBug, d.Route == domain.RouteEdgeCase, d.Route == domain.RouteFeedback:
+		return s.fileReport(ctx, conv, out, d.Route, text, history, info, v)
+	}
+
+	return s.say(v, "agent.off", nil), nil
+}
+
+func (s *Service) fileReport(ctx context.Context, conv *domain.Conversation, out *ChatOutput, route domain.Route,
+	text string, history []Turn, info domain.ReportContext, v voice,
+) (string, error) {
+	kind, key := domain.ReportUIBug, "bug.escalated"
+
+	switch route {
+	case domain.RouteEdgeCase:
+		kind, key = domain.ReportEdgeCase, "edge.escalated"
 	case domain.RouteFeedback:
-		id, err := s.escalate(ctx, conv, domain.ReportFeedback, combined, history, ctxInfo, Writeup{})
-		if err != nil {
-			return ChatOutput{}, err
+		kind, key = domain.ReportFeedback, "feedback.taken"
+	default:
+	}
+
+	id, err := s.escalate(ctx, *conv, kind, text, history, info, Writeup{})
+	if err != nil {
+		return "", err
+	}
+
+	out.ReportID = &id
+
+	return s.say(v, key, nil), nil
+}
+
+func hint(s domain.Scores, d domain.Decision) string {
+	type scored struct {
+		route domain.Route
+		p     float64
+	}
+
+	ranked := make([]scored, 0, len(s.Route))
+	for r, p := range s.Route {
+		ranked = append(ranked, scored{route: r, p: p})
+	}
+
+	sort.Slice(ranked, func(i, j int) bool {
+		if ranked[i].p != ranked[j].p {
+			return ranked[i].p > ranked[j].p
 		}
 
-		out.ReportID = &id
-		replyText = s.say(v, "feedback.taken", nil)
-	case domain.RouteNoise:
-		key := "noise.ignored"
-		if scores.Tone == domain.ToneAbusive {
-			key = "noise.abusive"
-		}
+		return ranked[i].route < ranked[j].route
+	})
 
-		replyText = s.say(v, key, nil)
-	case domain.RouteUIBug, domain.RouteEdgeCase:
-		kind := domain.ReportUIBug
+	parts := make([]string, 0, 3)
 
-		key := "bug.escalated"
-		if decision.Route == domain.RouteEdgeCase {
-			kind, key = domain.ReportEdgeCase, "edge.escalated"
-		}
-
-		id, err := s.escalate(ctx, conv, kind, combined, history, ctxInfo, Writeup{})
-		if err != nil {
-			return ChatOutput{}, err
-		}
-
-		out.ReportID = &id
-		replyText = s.say(v, key, nil)
-	case domain.RouteBusinessBlocked, domain.RouteRequest:
-		act := ActInput{Route: decision.Route, Text: combined, History: history, Page: in.Page, Ask: in.Ask}
-		if answer, chips, ok := s.shortcut(ctx, userID, &act, prev, v); ok {
-			replyText, out.Suggestions = answer, s.chips(chips)
+	for i, r := range ranked {
+		if i == 3 || r.p < 0.05 {
 			break
 		}
 
-		replyText, err = s.act(ctx, &conv, &out, act, ctxInfo, v)
-		if err != nil {
-			return ChatOutput{}, err
-		}
+		parts = append(parts, fmt.Sprintf("%s %.2f", r.route, r.p))
 	}
 
-	out.Reply, err = s.reply(context.WithoutCancel(ctx), &conv, replyText)
+	var b strings.Builder
 
-	return out, err
+	fmt.Fprintf(&b, "routes: %s; tone: %s; about mneme: %.2f; severity: %.2f", strings.Join(parts, ", "), s.Tone,
+		s.AboutMneme, s.Severity)
+
+	if d.Clarify != domain.ClarifyNone || d.Uncertain {
+		b.WriteString("; the classifier is unsure")
+	}
+
+	return b.String()
 }
 
 func userTexts(ts []Turn) []string {
@@ -543,11 +599,7 @@ func (s *Service) escalate(ctx context.Context, conv domain.Conversation, kind d
 func (s *Service) act(
 	ctx context.Context, conv *domain.Conversation, out *ChatOutput, in ActInput, info domain.ReportContext, v voice,
 ) (string, error) {
-	if s.actor == nil {
-		return s.say(v, "agent.off", nil), nil
-	}
-
-	Report(ctx, "act", "Працюю з наборами")
+	Report(ctx, "act", "Думаю")
 
 	result, err := s.actor.Act(ctx, conv.UserID, in)
 	if errors.Is(err, domain.ErrBusy) {
@@ -573,8 +625,15 @@ func (s *Service) act(
 		}
 	}
 
-	if result.Kind == ResultQuestion {
-		conv.Awaiting, conv.PendingText = domain.AwaitingAnswer, in.Text
+	for _, w := range result.Reports {
+		id, err := s.escalate(ctx, *conv, w.Kind, in.Text, in.History, info, w)
+		if err != nil {
+			return "", err
+		}
+
+		if out.ReportID == nil {
+			out.ReportID = &id
+		}
 	}
 
 	return s.result(ctx, *conv, out, result, info, v)
@@ -586,6 +645,8 @@ func (s *Service) result(
 	outcomes.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.result", string(r.Kind))))
 
 	out.Decks = deckLinks(r.Facts)
+	out.actions = actionLog(r)
+
 	switch r.Kind {
 	case ResultDone:
 		return s.written(ctx, v, r), nil
@@ -740,7 +801,7 @@ func (s *Service) settle(
 		}
 	}
 
-	out.Reply, err = s.reply(ctx, &conv, text)
+	out.Reply, err = s.reply(ctx, &conv, text, out.actions)
 
 	return out, err
 }

@@ -3,12 +3,13 @@ package meter
 import (
 	"context"
 
+	"github.com/aretedu/mneme/internal/assistant/usage/domain"
 	"github.com/aretedu/mneme/internal/assistant/usage/usecase"
 	"github.com/aretedu/mneme/kit/ai"
 )
 
 type Charger interface {
-	Charge(ctx context.Context, model string, input, output int)
+	Charge(ctx context.Context, model string, spend domain.Spend)
 }
 
 type classifier struct {
@@ -24,7 +25,7 @@ func Classifier(next ai.Classifier, charger Charger, model string) ai.Classifier
 func (c classifier) Classify(ctx context.Context, x ai.Classification) (ai.Verdict, error) {
 	ctx = usecase.WithFeature(ctx, usecase.FeatureFrom(ctx, usecase.FeatureJev))
 	v, err := c.next.Classify(ctx, x)
-	c.charger.Charge(ctx, name(v.Model, c.model), v.InputTokens, 0)
+	c.charger.Charge(ctx, name(v.Model, c.model), domain.Spend{Input: v.InputTokens})
 
 	return v, err
 }
@@ -41,7 +42,10 @@ func Agent(next ai.Agent, charger Charger, model string) ai.Agent {
 
 func (a agent) Run(ctx context.Context, t ai.Task) (ai.Outcome, error) {
 	out, err := a.next.Run(ctx, t)
-	a.charger.Charge(ctx, name(out.Model, a.model), out.Usage.InputTokens, out.Usage.OutputTokens)
+	a.charger.Charge(ctx, name(out.Model, a.model), domain.Spend{
+		Input: out.Usage.InputTokens, CacheRead: out.Usage.CacheReadTokens, CacheWrite: out.Usage.CacheWriteTokens,
+		Output: out.Usage.OutputTokens,
+	})
 
 	return out, err
 }

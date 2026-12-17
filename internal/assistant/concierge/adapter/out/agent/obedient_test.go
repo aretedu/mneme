@@ -107,7 +107,7 @@ func TestObedientModelCannotDoDamage(t *testing.T) {
 				a.WithChecker(tc.checker)
 			}
 
-			res, err := a.Act(context.Background(), user, usecase.ActInput{Route: domain.RouteRequest, Text: "що в наборі Слова?", History: []usecase.Turn{{Role: domain.RoleUser, Text: "що в наборі Слова?"}}})
+			res, err := a.Act(context.Background(), user, usecase.ActInput{Text: "що в наборі Слова?", History: []usecase.Turn{{Role: domain.RoleUser, Text: "що в наборі Слова?"}}})
 			require.NoError(t, err)
 			require.NotContains(t, model.reads[0], "\U000E0041")
 

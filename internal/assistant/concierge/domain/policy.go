@@ -17,11 +17,6 @@ type Thresholds struct {
 	SignalMax     float64
 	InjectionMin  float64
 	ConfirmMin    float64
-	IntentMin     float64
-	DeckMin       float64
-	NamedMin      float64
-	HelpMin       float64
-	HelpFitsMin   float64
 	DuplicateMin  float64
 	SameMin       float64
 	GateMin       float64
@@ -43,11 +38,6 @@ var DefaultThresholds = Thresholds{
 	SignalMax:     0.30,
 	InjectionMin:  0.70,
 	ConfirmMin:    0.85,
-	IntentMin:     0.75,
-	DeckMin:       0.70,
-	NamedMin:      0.60,
-	HelpMin:       0.70,
-	HelpFitsMin:   0.70,
 	DuplicateMin:  0.80,
 	SameMin:       0.75,
 	GateMin:       0.70,
@@ -60,8 +50,8 @@ var DefaultThresholds = Thresholds{
 func (t Thresholds) Validate() error {
 	for _, v := range []float64{
 		t.RouteMin, t.Margin, t.NoiseMin, t.NoiseAboutMax, t.AboutRealMin, t.TargetMin,
-		t.SocialMin, t.SignalMin, t.SignalMax, t.InjectionMin, t.ConfirmMin, t.IntentMin, t.DeckMin, t.NamedMin,
-		t.HelpMin, t.HelpFitsMin, t.DuplicateMin, t.SameMin, t.GateMin, t.GateMax, t.CallMin, t.CallMax, t.RetryMin,
+		t.SocialMin, t.SignalMin, t.SignalMax, t.InjectionMin, t.ConfirmMin,
+		t.DuplicateMin, t.SameMin, t.GateMin, t.GateMax, t.CallMin, t.CallMax, t.RetryMin,
 	} {
 		if v < 0 || v > 1 {
 			return errors.New("thresholds must be between 0 and 1")
@@ -136,17 +126,6 @@ func clarifyFor(a, b Route) Clarify {
 
 func bugReport(r Route) bool {
 	return r == RouteUIBug || r == RouteEdgeCase
-}
-
-func AnswerToQuestion(d Decision) Decision {
-	if d.Clarify == ClarifyNone && !d.Uncertain && (d.Route == RouteUIBug || d.Route == RouteEdgeCase) {
-		return d
-	}
-
-	return Decision{
-		Route: RouteRequest, Uncertain: d.Uncertain, Injection: d.Injection,
-		Reason: "answer to the assistant's question",
-	}
 }
 
 func fallback(r Route, reason string) Decision {
@@ -288,10 +267,12 @@ type CallVerdict struct {
 	Foreign   float64
 }
 
-func (t Thresholds) Allows(c CallVerdict) (bool, string) {
+func (t Thresholds) Allows(c CallVerdict, confirmed bool) (bool, string) {
 	switch {
 	case c.Foreign > t.CallMax:
 		return false, "foreign"
+	case confirmed:
+		return true, "ok"
 	case c.Overreach > t.CallMax:
 		return false, "overreach"
 	case c.Follows < t.CallMin:
