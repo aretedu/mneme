@@ -3,6 +3,7 @@ import type { Api } from "../lib/api";
 import { initials } from "../lib/auth";
 import { navigate } from "../lib/route";
 import { SERVICE_LABELS, formatTime, num, primaryEmail, type AdminAccount } from "../lib/admin";
+import { AdminSections } from "./AdminVisitors";
 import "../admin.css";
 
 const PAGE = 50;
@@ -57,6 +58,7 @@ export function AdminPage({ api, query }: { api: Api; query: string }) {
         <h1 className="section-title">Адмінка</h1>
         <span className="muted">{accounts ? `${total} користувачів` : ""}</span>
       </div>
+      <AdminSections active="users" />
       <input
         className="field admin-search"
         type="search"

@@ -226,13 +226,14 @@ export type ActionInput = {
   clearQuota?: boolean;
 };
 
-export const ADMIN_TABS = ["overview", "tokens", "events", "library", "files", "billing", "chat", "journal"] as const;
+export const ADMIN_TABS = ["overview", "tokens", "events", "visits", "library", "files", "billing", "chat", "journal"] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
 
 export const TAB_LABELS: Record<AdminTab, string> = {
   overview: "Огляд",
   tokens: "Токени",
   events: "Дії",
+  visits: "Візити",
   library: "Набори й картки",
   files: "Файли",
   billing: "Оплата",
@@ -437,4 +438,113 @@ export function folderPath(folders: AdminFolder[], id: string): string {
     current = current.parentId ? byId.get(current.parentId) : undefined;
   }
   return names.join(" / ");
+}
+
+export const VISITOR_KINDS = ["", "guests", "users", "bots"] as const;
+export type VisitorKind = (typeof VISITOR_KINDS)[number];
+
+export const VISITOR_KIND_LABELS: Record<VisitorKind, string> = {
+  "": "усі",
+  guests: "гості",
+  users: "користувачі",
+  bots: "боти",
+};
+
+export type Visitor = {
+  id: string;
+  userId: string | null;
+  userName: string;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  ip: string;
+  country: string;
+  userAgent: string;
+  bot: boolean;
+  views: number;
+};
+
+export type PageView = {
+  id: string;
+  visitorId: string;
+  userId: string | null;
+  at: string;
+  path: string;
+  referrer: string;
+  ip: string;
+  country: string;
+  userAgent: string;
+  bot: boolean;
+};
+
+export type VisitCount = { key: string; n: number };
+
+export type VisitsSummary = {
+  days: number;
+  visitors: number;
+  guests: number;
+  users: number;
+  views: number;
+  bots: number;
+  daily: { day: string; visitors: number; views: number }[];
+  paths: VisitCount[];
+  referrers: VisitCount[];
+  countries: VisitCount[];
+};
+
+export type VisitorCursor = { before: string; beforeId: string };
+export type VisitorsPage = { visitors: Visitor[]; next: VisitorCursor | null };
+export type VisitorDetail = { visitor: Visitor; views: PageView[] };
+export type UserVisits = { visitors: Visitor[]; views: PageView[] };
+
+export function parseVisitorKind(raw: string | null): VisitorKind {
+  const value = raw ?? "";
+  return (VISITOR_KINDS as readonly string[]).includes(value) ? (value as VisitorKind) : "";
+}
+
+const BROWSERS: [RegExp, string][] = [
+  [/Edg\//, "Edge"],
+  [/OPR\//, "Opera"],
+  [/YaBrowser\//, "Yandex"],
+  [/SamsungBrowser\//, "Samsung"],
+  [/Firefox\//, "Firefox"],
+  [/Chrome\//, "Chrome"],
+  [/Safari\//, "Safari"],
+];
+
+const SYSTEMS: [RegExp, string][] = [
+  [/Android/, "Android"],
+  [/iPhone|iPad|iPod/, "iOS"],
+  [/Windows/, "Windows"],
+  [/Mac OS X|Macintosh/, "macOS"],
+  [/CrOS/, "ChromeOS"],
+  [/Linux/, "Linux"],
+];
+
+export function browserLabel(userAgent: string): string {
+  if (!userAgent) return "—";
+  const browser = BROWSERS.find(([re]) => re.test(userAgent))?.[1];
+  const system = SYSTEMS.find(([re]) => re.test(userAgent))?.[1];
+  if (!browser && !system) return userAgent.slice(0, 40);
+  return [browser, system].filter(Boolean).join(" · ");
+}
+
+export function countryLabel(code: string): string {
+  if (!/^[A-Z]{2}$/.test(code)) return code || "—";
+  if (code === "XX" || code === "T1") return code;
+  try {
+    const name = new Intl.DisplayNames(["uk"], { type: "region" }).of(code);
+    return name && name !== code ? `${name} (${code})` : code;
+  } catch {
+    return code;
+  }
+}
+
+export function referrerLabel(referrer: string): string {
+  if (!referrer) return "напряму";
+  try {
+    const url = new URL(referrer);
+    return url.pathname === "/" ? url.host : url.host + url.pathname;
+  } catch {
+    return referrer;
+  }
 }

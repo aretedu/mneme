@@ -14,6 +14,11 @@ import type {
   ReviewsPart,
   TokensPart,
   UsersPage,
+  UserVisits,
+  VisitorDetail,
+  VisitorKind,
+  VisitorsPage,
+  VisitsSummary,
 } from "./admin";
 
 export type Visibility = "private" | "shared" | "public";
@@ -748,6 +753,22 @@ export function createApi(
         return request<ChatPart>("GET", `/admin/users/${id(userId)}/chat${query ? `?${query}` : ""}`);
       },
       journal: (userId: string) => request<Journal>("GET", `/admin/users/${id(userId)}/journal`),
+      visitsSummary: (days: number) => request<VisitsSummary>("GET", `/admin/visits/summary?days=${days}`),
+      visitors: (kind: VisitorKind, ip: string, cursor?: { before: string; beforeId: string }) => {
+        const params = new URLSearchParams();
+        if (kind) params.set("kind", kind);
+        if (ip) params.set("ip", ip);
+        if (cursor) {
+          params.set("before", cursor.before);
+          params.set("beforeId", cursor.beforeId);
+        }
+        const query = params.toString();
+        return request<VisitorsPage>("GET", `/admin/visitors${query ? `?${query}` : ""}`);
+      },
+      visitor: (visitorId: string, before = "") =>
+        request<VisitorDetail>("GET", `/admin/visitors/${id(visitorId)}${before ? `?before=${id(before)}` : ""}`),
+      userVisits: (userId: string, before = "") =>
+        request<UserVisits>("GET", `/admin/users/${id(userId)}/visits${before ? `?before=${id(before)}` : ""}`),
       act: (userId: string, action: AdminAction, input: ActionInput) =>
         request<{ journalId: string; result: unknown }>("POST", `/admin/users/${id(userId)}/actions/${id(action)}`, input),
     },

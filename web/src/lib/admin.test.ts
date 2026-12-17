@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   actorLabel,
+  browserLabel,
+  countryLabel,
   dataSummary,
   eventLabel,
   folderPath,
@@ -12,8 +14,10 @@ import {
   parseData,
   parseDoc,
   percentOf,
+  parseVisitorKind,
   primaryEmail,
   reasonProblem,
+  referrerLabel,
   short,
 } from "./admin";
 
@@ -110,5 +114,29 @@ describe("admin helpers", () => {
         ],
       }),
     ).toBe("a@b.c");
+  });
+
+  it("names browsers and systems from user agents", () => {
+    expect(browserLabel("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36")).toBe(
+      "Chrome · Linux",
+    );
+    expect(browserLabel("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Safari/604.1")).toBe(
+      "Safari · iOS",
+    );
+    expect(browserLabel("Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Safari/537.36 Edg/140.0")).toBe("Edge · Windows");
+    expect(browserLabel("curl/8.10")).toBe("curl/8.10");
+    expect(browserLabel("")).toBe("—");
+  });
+
+  it("labels countries, referrers and visitor kinds", () => {
+    expect(countryLabel("UA")).toContain("(UA)");
+    expect(countryLabel("T1")).toBe("T1");
+    expect(countryLabel("")).toBe("—");
+    expect(referrerLabel("")).toBe("напряму");
+    expect(referrerLabel("https://www.google.com/")).toBe("www.google.com");
+    expect(referrerLabel("https://t.me/channel")).toBe("t.me/channel");
+    expect(parseVisitorKind("bots")).toBe("bots");
+    expect(parseVisitorKind("admins")).toBe("");
+    expect(parseVisitorKind(null)).toBe("");
   });
 });

@@ -20,6 +20,8 @@ import { BillingPage } from "./components/BillingPage";
 import { FakeCheckoutPage } from "./components/FakeCheckoutPage";
 import { AdminPage } from "./components/AdminPage";
 import { AdminUserPage } from "./components/AdminUserPage";
+import { AdminVisitorPage, AdminVisitorsPage } from "./components/AdminVisitors";
+import { usePageViews } from "./lib/visits";
 
 type Session = { state: "loading" } | { state: "signed-out" } | { state: "signed-in"; user: User };
 
@@ -28,6 +30,7 @@ export function App() {
 }
 
 function Screens() {
+  usePageViews();
   const [session, setSession] = useState<Session>({ state: "loading" });
   const [authError] = useState(() => authErrorMessage(window.location.search));
   const api = useMemo(() => createApi(() => setSession({ state: "signed-out" })), []);
@@ -218,6 +221,10 @@ function Workspace({ api, user, onSignOut }: WorkspaceProps) {
           <AdminPage api={api} query={route.q} />
         ) : route.page === "admin-user" ? (
           <AdminUserPage key={route.user} api={api} userId={route.user} tab={route.tab} self={user.id} />
+        ) : route.page === "admin-visitors" ? (
+          <AdminVisitorsPage api={api} kind={route.kind} ip={route.ip} />
+        ) : route.page === "admin-visitor" ? (
+          <AdminVisitorPage key={route.visitor} api={api} visitorId={route.visitor} />
         ) : route.page === "reports" ? (
           <ReportsPage api={api} selected={route.id} />
         ) : route.page === "connect" ? (

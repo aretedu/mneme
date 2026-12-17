@@ -23,6 +23,12 @@ describe("routes", () => {
     [`/admin/u/${DECK}/events`, "", { page: "admin-user", user: DECK, tab: "events" }],
     [`/admin/u/${DECK}/secrets`, "", { page: "home" }],
     ["/admin/u/nope", "", { page: "home" }],
+    ["/admin/visitors", "", { page: "admin-visitors", kind: "", ip: "" }],
+    ["/admin/visitors", "?kind=bots&ip=203.0", { page: "admin-visitors", kind: "bots", ip: "203.0" }],
+    ["/admin/visitors", "?kind=admins", { page: "admin-visitors", kind: "", ip: "" }],
+    [`/admin/visitors/${DECK.toUpperCase()}`, "", { page: "admin-visitor", visitor: DECK }],
+    ["/admin/visitors/nope", "", { page: "home" }],
+    [`/admin/u/${DECK}/visits`, "", { page: "admin-user", user: DECK, tab: "visits" }],
     ["/assistant", "", { page: "assistant" }],
     ["/reports", `?id=${DECK.toUpperCase()}`, { page: "reports", id: DECK }],
     ["/reports", "?id=nope", { page: "reports", id: null }],
@@ -56,6 +62,9 @@ describe("routes", () => {
       { page: "billing", checkout: null },
       { page: "billing", checkout: DECK },
       { page: "fake-checkout", checkout: DECK },
+      { page: "admin-visitors", kind: "", ip: "" },
+      { page: "admin-visitors", kind: "guests", ip: "2001:db8::" },
+      { page: "admin-visitor", visitor: DECK },
     ];
     for (const route of routes) {
       const url = new URL(formatRoute(route), "http://x");

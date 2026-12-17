@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ADMIN_TABS, type AdminTab } from "./admin";
+import { ADMIN_TABS, parseVisitorKind, type AdminTab, type VisitorKind } from "./admin";
 
 export type DeckTab = "cards" | "review" | "stats";
 export type RegistrySection = "decks" | "plugins";
@@ -19,7 +19,9 @@ export type Route =
   | { page: "fake-checkout"; checkout: string }
   | { page: "connect"; request: string | null; error: string | null }
   | { page: "admin"; q: string }
-  | { page: "admin-user"; user: string; tab: AdminTab };
+  | { page: "admin-user"; user: string; tab: AdminTab }
+  | { page: "admin-visitors"; kind: VisitorKind; ip: string }
+  | { page: "admin-visitor"; visitor: string };
 
 const ID = "[0-9a-fA-F-]{36}";
 
@@ -44,6 +46,11 @@ export function parseRoute(pathname: string, search = ""): Route {
     return { page: "connect", request: null, error: (params.get("error_description") || params.get("error") || "unknown").slice(0, 300) };
   }
   if (path === "/admin") return { page: "admin", q: (new URLSearchParams(search).get("q") ?? "").slice(0, 100) };
+  if (path === "/admin/visitors") {
+    const params = new URLSearchParams(search);
+    return { page: "admin-visitors", kind: parseVisitorKind(params.get("kind")), ip: (params.get("ip") ?? "").slice(0, 64) };
+  }
+  if ((m = new RegExp(`^/admin/visitors/(${ID})$`).exec(path))) return { page: "admin-visitor", visitor: m[1]!.toLowerCase() };
   if ((m = new RegExp(`^/admin/u/(${ID})(?:/([a-z]+))?$`).exec(path))) {
     const tab = (m[2] ?? "overview") as AdminTab;
     if (ADMIN_TABS.includes(tab)) return { page: "admin-user", user: m[1]!.toLowerCase(), tab };
@@ -95,6 +102,15 @@ export function formatRoute(route: Route): string {
       return route.q ? `/admin?q=${encodeURIComponent(route.q)}` : "/admin";
     case "admin-user":
       return route.tab === "overview" ? `/admin/u/${route.user}` : `/admin/u/${route.user}/${route.tab}`;
+    case "admin-visitors": {
+      const params = new URLSearchParams();
+      if (route.kind) params.set("kind", route.kind);
+      if (route.ip) params.set("ip", route.ip);
+      const query = params.toString();
+      return query ? `/admin/visitors?${query}` : "/admin/visitors";
+    }
+    case "admin-visitor":
+      return `/admin/visitors/${route.visitor}`;
   }
 }
 

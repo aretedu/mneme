@@ -30,6 +30,7 @@ import {
 import { DocView } from "./DocView";
 import { AdminActionButton } from "./AdminAction";
 import { AccountTags, Unavailable } from "./AdminPage";
+import { UserVisitsTab } from "./AdminVisitors";
 import "../admin.css";
 
 type Props = { api: Api; userId: string; tab: AdminTab; self: string };
@@ -122,6 +123,8 @@ export function AdminUserPage({ api, userId, tab, self }: Props) {
         <TokensTab api={api} userId={userId} onChanged={overview.reload} />
       ) : tab === "events" ? (
         <EventsTab api={api} userId={userId} />
+      ) : tab === "visits" ? (
+        <UserVisitsTab api={api} userId={userId} />
       ) : tab === "library" ? (
         <LibraryTab api={api} userId={userId} onChanged={overview.reload} />
       ) : tab === "files" ? (

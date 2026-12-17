@@ -44,3 +44,8 @@
 .admin-table tr:last-child td { border-bottom: 0; }
 .admin-table tr.clickable:hover td:first-child { border-radius: 10px 0 0 10px; }
 .admin-table tr.clickable:hover td:last-child { border-radius: 0 10px 10px 0; }
+.admin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.admin-stat { gap: 2px; }
+.admin-stat-value { font: 500 28px/1.1 var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
+.admin-spark { height: 72px; }
+.admin-spark > span { max-width: 28px; }
