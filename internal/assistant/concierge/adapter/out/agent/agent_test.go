@@ -526,3 +526,22 @@ func TestFolderWritesPassTheCallGateWithAReadableDescription(t *testing.T) {
 	require.Equal(t, "Створити папку «B1» всередині «Мови».", checker.seen[0].Call)
 	require.Equal(t, "Вийняти набір «Слова» з папки в загальний список.", checker.seen[1].Call)
 }
+
+func TestAnOddReadingIsSentBackOnceBeforeTheDeckIsSaved(t *testing.T) {
+	decks := &fakeDecks{}
+	odd := `{"document":{"deck":{"name":"Фрази"},"cards":[{"question":"mal","answer":"лихо (маў)"}]}}`
+	fixed := `{"document":{"deck":{"name":"Фрази"},"cards":[{"question":"mal","answer":"лихо (мау)"}]}}`
+	model := &aitest.Agent{Steps: []aitest.Step{
+		{Calls: []ai.ToolCall{call("create_deck", odd)}},
+		{Calls: []ai.ToolCall{call("create_deck", fixed)}},
+		{},
+	}}
+
+	res, err := agent.New(model, decks, "", 12).Act(context.Background(), user, usecase.ActInput{Text: "португальські слова"})
+	require.NoError(t, err)
+	require.True(t, model.Results[0].IsError)
+	require.Contains(t, model.Results[0].Content, "(маў)")
+	require.False(t, model.Results[1].IsError)
+	require.Len(t, res.Facts, 1)
+	require.Empty(t, res.Blocked)
+}

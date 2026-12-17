@@ -303,6 +303,12 @@ Decks and cards:
 		`sure of. Reach the requested number of cards; if you truly cannot, say how many and why.` + lookup + `
 - Cards are short: a clear question side and an answer one can recall. Ukrainian unless the topic is a foreign ` +
 		`language.
+- A transcription or «how to read it» in Ukrainian is plain Ukrainian spelling that anyone can read aloud: only ` +
+		`the 33 letters of the Ukrainian alphabet, the nearest sound when there is no exact one. Never letters of ` +
+		`other alphabets (ў, э, ы, ъ, ё) or phonetic signs, unless the user asks for IPA. Write what is heard, not ` +
+		`what is spelled; go through each word sound by sound before saving, and spell the same sound the same way ` +
+		`in the whole deck: «Não há» (нау а), «mal» (мау), «coração» (корасау), «łódka» (вудка), «je» (же), ` +
+		`«think» (сінк), «mother» (мазер).
 - Write big decks in parts: at most 15 cards in one create_deck or add_cards call, the rest with add_cards in ` +
 		`further calls of up to 15. A call that is too long is cut off and nothing is saved.
 - Decks can live in nested folders; list_folders shows their paths. To put a deck into a folder, reuse a ` +
@@ -376,6 +382,7 @@ type run struct {
 	reads      int
 	writes     int
 	lookups    int
+	respelled  bool
 	stop       bool
 }
 
@@ -478,6 +485,16 @@ func (r *run) handle(ctx context.Context, call ai.ToolCall) ai.ToolResult {
 	if len(call.Input) > 0 {
 		if err := json.Unmarshal(call.Input, &in); err != nil {
 			return ai.ToolResult{Content: "invalid arguments: " + err.Error(), IsError: true}
+		}
+	}
+
+	if odd := oddReadings(call.Input, r.message); writes[call.Name] && !r.respelled && len(odd) > 0 {
+		r.respelled = true
+
+		return ai.ToolResult{
+			Content: "not saved yet: these readings have letters that are not Ukrainian: " + strings.Join(odd, ", ") +
+				". Spell every reading with Ukrainian letters only and send the same call again",
+			IsError: true,
 		}
 	}
 
