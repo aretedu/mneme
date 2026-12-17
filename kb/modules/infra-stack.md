@@ -33,8 +33,8 @@ Responsibility: running everything locally. Services, ports and tasks:
 ## Production
 AWS stack in `infra/aws` (OpenTofu, ECS on EC2, RDS), see [ADR-0033](../decisions/ADR-0033-aws-ecs-on-ec2-with-rds.md)
 and `infra/aws/README.md`. It reuses `postgres/provision.sql` (password from `MNEME_DB_PASSWORD`)
-and the Caddyfile (site address from `MNEME_SITE_ADDRESS`, `:80` locally). Every merge to `main`
-deploys it through `.github/workflows/deploy.yaml` ([ADR-0036](../decisions/ADR-0036-ci-cd-and-local-sign-in.md)).
+and the Caddyfile (site address from `MNEME_SITE_ADDRESS`, `:80` locally). A merge to `main` that
+touches more than the `paths-ignore` list (docs, kb, tests, local stack) deploys it through `.github/workflows/deploy.yaml` ([ADR-0036](../decisions/ADR-0036-ci-cd-and-local-sign-in.md)).
 
 ## CI
 `.github/workflows/ci.yaml` runs on pull requests to `main`; the ruleset in `infra/github/` requires

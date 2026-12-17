@@ -34,7 +34,11 @@ Account · Cloudflare Tunnel · Edit, Zone · Zone · Read and Zone · DNS · Ed
 
 ## Releases
 
-Every merge into `main` is a release: `.github/workflows/deploy.yaml` builds the `app`, `gateway`
+A merge into `main` is a release unless every changed file is under `paths-ignore` of `deploy.yaml`
+(docs, kb, attic, tests, the local stack, CI and rulesets). The list names what never reaches
+production, so a forgotten new folder costs an extra deploy, not a missed one. Never ignore `*.md`
+as a whole: `internal/assistant/skill/files/SKILL.md` is built into the app. A skipped merge goes out
+with the next deploy. For a release, `.github/workflows/deploy.yaml` builds the `app`, `gateway`
 and `migrate` images of the merge commit for `platform` (tag = 12-char sha, skipped when ECR already
 has it), copies the app secrets from the GitHub environment `production` into
 `mneme-<env>/external`, writes the tag into SSM `/mneme/<env>/image-tag`, runs `tofu plan` and
