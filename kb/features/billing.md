@@ -4,11 +4,11 @@ type: feature
 title: Billing (plans and subscriptions)
 summary: Free, Plus and Pro plans for library space and a daily AI budget in model cost; checkout, renewals with retries, cancel and scheduled downgrades; a fake provider stands in for real payments.
 tags: [feature, billing, plans, subscriptions]
-related: [billing-context, billing-group, adr-0021-provider-neutral-billing, adr-0023-ai-budget-in-model-cost, library, assistant-chat]
+related: [billing-context, billing-group, adr-0021-provider-neutral-billing, adr-0023-ai-budget-in-model-cost, library, assistant-chat, adr-0035-sonnet-leads-the-chat]
 sources: [internal/billing/subscriptions/module.go, internal/billing/subscriptions/usecase/service.go, internal/billing/subscriptions/usecase/ports.go::Provider, internal/billing/subscriptions/domain/subscription.go, internal/billing/subscriptions/adapter/out/fakepay/fakepay.go, internal/billing/billing.go, internal/billing/README.md, internal/mneme/bridges.go::storagePlans, internal/assistant/assistant.go, web/src/components/BillingPage.tsx, web/src/components/FakeCheckoutPage.tsx]
 status: active
 confidence: verified
-last_verified: 2026-12-13@73a19a0
+last_verified: 2026-12-17@5725a15
 ---
 # Billing (plans and subscriptions)
 
@@ -20,8 +20,9 @@ Status: built 2026-12-02 with the fake provider only; no real money, invoices or
 
 ## Rules
 
-- Plans (`internal/billing/README.md`, configurable): Free 128 MiB and $0.01 AI a day; Plus 2 GiB,
-  $0.03, $1 a month or $10 a year; Pro 10 GiB, $0.10, $5 or $50.
+- Plans (`internal/billing/README.md`, configurable): Free 128 MiB and $0.20 AI a day; Plus 2 GiB,
+  $1, $1 a month or $10 a year; Pro 10 GiB, $3, $5 or $50 (AI amounts since 2026-12-17,
+  [ADR-0035](../decisions/ADR-0035-sonnet-leads-the-chat.md)).
 - AI is metered as model cost in micro-dollars per day, one budget for the person
   ([ADR-0023](../decisions/ADR-0023-ai-budget-in-model-cost.md)); people see only the percent.
 - Provider-neutral: a provider runs checkout, charges a saved method and sends webhooks; billing
@@ -67,9 +68,9 @@ Status: built 2026-12-02 with the fake provider only; no real money, invoices or
 
 - Billing down: drive uses `MNEME_FILES_DEFAULT_QUOTA_BYTES`, assistant `MNEME_USAGE_DAILY_MICROS`,
   so paying users get free limits instead of errors (logged `plan ... unavailable`).
-- One chat message spends about $0.0005 on the Jev gate alone (≈12k input tokens), so free $0.01
-  lasts about twenty small-talk messages; tune `MNEME_SUBSCRIPTIONS_*_AI_DAILY_MICROS` from
-  `ai usage charged` logs.
+- A chat message costs $0.04–0.11 with Sonnet (2026-12-17), so free $0.20 lasts about three deck
+  tasks. A month at the paid caps now costs more than the plan price; revisit prices before real
+  payments. Tune `MNEME_SUBSCRIPTIONS_*_AI_DAILY_MICROS` from `ai usage charged` logs.
 - A renewal that succeeds after a checkout replaced the subscription is logged
   (`renewal succeeded for a subscription that moved on`) and must be refunded by hand.
 - Account deletion deletes payment rows; tax rules may require keeping them. Decide before production.

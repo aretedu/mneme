@@ -77,6 +77,7 @@ together: a Partnership in practice. Keep the release port small.
 | Google OIDC | users | Anticorruption layer: `ExternalProfile` → account and identity | `internal/users/identity` |
 | payment provider | billing | Anticorruption layer: `Provider` runs checkout, charges, webhooks; billing keeps the state machine | `internal/billing/subscriptions/usecase/ports.go::Provider` |
 | Jev, Claude, Gemini | assistant | Anticorruption layer in `kit/ai`; Jev gate first ([ADR-0022](../decisions/ADR-0022-jev-first-gate.md)) | `kit/ai` |
+| Wikipedia | assistant | Conformist: REST search and page summary as lookup data for the chat model ([ADR-0035](../decisions/ADR-0035-sonnet-leads-the-chat.md)) | `concierge/adapter/out/wiki` |
 | RustFS (S3) | drive | Anticorruption layer: AWS SDK v2 in `kit/objectstore` | `kit/objectstore` |
 | AI agents | assistant, users | Open Host Service + Published Language: MCP tools, SKILL.md, deck document | `internal/assistant/skill`, `internal/assistant/tools` |
 | people moving decks | cards | Published Language: mneme-deck JSON ([ADR-0010](../decisions/ADR-0010-json-only-deck-format.md)) | `internal/cards/transfer/format` |

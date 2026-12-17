@@ -1,25 +1,24 @@
 ---
 id: pending-platform-work
 type: gotcha
-title: Nothing is published or deployed yet
-summary: The repo is not pushed, old GitHub repos must be deleted before the first push, CI never ran, no production; publishing and prod prep are very important but deferred by the owner.
-tags: [gotcha, platform, ci, production]
-related: [system-overview, infra-stack, adr-0033-aws-ecs-on-ec2-with-rds, adr-0030-monorepo-with-preserved-history, stress-dictionary-license]
-sources: [infra/README.md, .github/workflows/ci.yaml, infra/github/rulesets, infra/github/repos.json]
+title: Continuous deploy needs a one-time setup outside the repo
+summary: deploy.yaml fails until the bootstrap stack with the GitHub OIDC roles is applied, the production environment with its secrets exists on GitHub and the main ruleset is applied.
+tags: [gotcha, platform, ci, production, github]
+related: [adr-0036-ci-cd-and-local-sign-in, adr-0033-aws-ecs-on-ec2-with-rds, infra-stack, stress-dictionary-license]
+sources: [infra/aws/README.md, infra/aws/bootstrap/github.tf, .github/workflows/deploy.yaml, .github/workflows/ci.yaml, infra/github/rulesets/main.json, infra/github/repos.json]
 status: active
 confidence: inferred
-last_verified: 2026-12-13@fb32ebb
+last_verified: 2026-12-17@5725a15
 ---
-**Symptom:** a plan assumes a pushed repo, CI runs or a deployed environment.
+**Symptom:** `plan` or `deploy` fails at `configure-aws-credentials` ("Not authorized to perform
+sts:AssumeRoleWithWebIdentity"), at the secrets step ("secret ... is empty"), or pushes to `main`
+still work.
 
-**Cause:** deferred by the owner on 2026-11-11 to focus on product features; still true on 2026-12-13.
+**Cause:** the GitHub side and the IAM roles are not code that CI may apply itself
+([ADR-0036](../decisions/ADR-0036-ci-cd-and-local-sign-in.md)): the roles live in the local-state
+bootstrap stack, environments and secrets are set in GitHub, rulesets need `gh` with admin rights.
 
-**Fix (when asked):** first delete the old GitHub repos `aretedu/mneme` (it was cards),
-`mneme-users`, `mneme-drive`, `mneme-kit`, `mneme-contracts`, `mneme-web`, `mneme-infra` and any
-other `mneme-*` ([ADR-0030](../decisions/ADR-0030-monorepo-with-preserved-history.md)); then create
-`aretedu/mneme`, push `main`, run `task infra:github:rulesets`. Production prep: deploy target, secrets, Postgres backups,
-HTTPS, prod Google redirect URI and consent screen, stress dictionary license.
-Since 2026-12-15 the AWS stack exists in `infra/aws` ([ADR-0033](../decisions/ADR-0033-aws-ecs-on-ec2-with-rds.md)) but was never applied.
-The lint config is one root `.golangci.yaml` since 2026-12-13; the per-repo copies are gone.
+**Fix:** the steps under "Continuous deploy, once" in `infra/aws/README.md`. Still open from earlier:
+Postgres backups beyond the Free plan's one day, the stress dictionary license (poetry is shelved).
 
-**Detect earlier:** raise it when a product batch is finished or the owner asks what is next.
+**Detect earlier:** a pull request whose `plan` job is red on the first step.

@@ -2,13 +2,13 @@
 id: assistant-context
 type: architecture
 title: Assistant bounded context
-summary: DDD canvas of assistant (core AI deck work, supporting support): aggregates Conversation, PendingAction, Report, AI usage; Jev gate and triage as domain policies; MCP and SKILL.md as open host.
+summary: DDD canvas of assistant (core AI deck work, supporting support): aggregates Conversation, PendingAction, Report, AI usage; Jev gates and a Sonnet-led chat as policies; MCP and SKILL.md as open host.
 tags: [architecture, ddd, assistant, ai, aggregates]
-related: [context-map, glossary, assistant-group, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, adr-0012-mcp-agents-and-ai-lock, jev-first-option-bias]
+related: [context-map, glossary, assistant-group, adr-0035-sonnet-leads-the-chat, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, adr-0012-mcp-agents-and-ai-lock, jev-first-option-bias]
 sources: [internal/assistant/concierge/domain/domain.go, internal/assistant/concierge/domain/policy.go, internal/assistant/concierge/usecase/ports.go, internal/assistant/concierge/usecase/service.go, internal/assistant/usage/domain/domain.go, internal/assistant/assistant.go, internal/assistant/skill, internal/assistant/tools]
 status: active
 confidence: verified
-last_verified: 2026-12-13@73a19a0
+last_verified: 2026-12-17@5725a15
 ---
 # Assistant bounded context
 
@@ -21,20 +21,21 @@ Features: [assistant-chat](../features/assistant-chat.md), [ai-agents](../featur
 
 | aggregate | root and parts | invariants | refers by id to |
 |---|---|---|---|
-| Conversation | `Conversation` with messages | `Awaiting` is empty, `clarify` (one clarifying question per chain) or `answer` (Claude asked and the next message goes back to it); the latest one younger than 24 h is reused; deleted after 90 days untouched | user |
+| Conversation | `Conversation` with messages; an assistant message keeps its action log | the latest one younger than 24 h is reused; deleted after 90 days untouched; `Awaiting` stays empty since 2026-12-17 (the model reads the history instead) | user |
 | Pending action | `PendingAction` | kind `delete_cards` or `delete_deck`; settled once, by its owner, by approve or cancel; expires after `ActionTTL` (ten minutes) | user, conversation, deck, cards |
 | Report | `Report` | kind `ui_bug`, `edge_case`, `failed_task`, `feedback`; status `new`, `seen`, `fixed`, `wontfix` | user, conversation |
 | AI usage | `usage.Call` rows and `DayUsage` | every model call is priced from its tokens in micro-dollars; the day's sum is compared with the plan budget | user |
 
-Values: `Classification` (route, intent, tone, social, scores), `GateVerdict`, `Decision`,
+Values: `Classification` (route scores, tone, social, injection, severity), route hint, `GateVerdict`, `CallVerdict`, `Decision`,
 `Thresholds`, budget `Status` (percent, exhausted, resets at).
 
 ## Policies
 
 - Gate first: text that reaches a generative model or starts an action is checked by Jev for
-  prompt injection and intent ([ADR-0022](../decisions/ADR-0022-jev-first-gate.md)).
-- Triage in plain code: the route decides; bugs and feedback become reports for developers,
-  deck requests go to Claude Haiku through the cards port ([ADR-0020](../decisions/ADR-0020-assistant-chat-triage.md)).
+  prompt injection; writes and replies pass Jev gates ([ADR-0022](../decisions/ADR-0022-jev-first-gate.md)).
+- The model leads: every message but injection goes to Claude Sonnet with the history, action
+  logs and a Jev route hint; it does deck work through the cards port and files reports itself
+  ([ADR-0035](../decisions/ADR-0035-sonnet-leads-the-chat.md)).
 - Destructive intents never run directly: they become a pending action.
 - Budget: checked before a request, charged after every call; people see only the percent
   ([ADR-0023](../decisions/ADR-0023-ai-budget-in-model-cost.md)). The plan budget comes from billing,

@@ -2,43 +2,38 @@
 id: assistant-chat
 type: feature
 title: Assistant chat
-summary: One chat classifies each message with Jev, does deck work through Claude Haiku with confirmed deletions, files reports for developers, answers small talk from templates, refuses injection.
+summary: One chat where Claude Sonnet reads every message with the whole conversation and does deck work, reports and small talk; Jev gates injection, writes, replies and deletions.
 tags: [feature, assistant, ai, chat, support]
-related: [assistant-context, assistant-group, ai-library, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, jev-first-option-bias, ai-agents, billing]
-sources: [internal/assistant/concierge/module.go, internal/assistant/concierge/usecase/service.go, internal/assistant/concierge/domain/policy.go, internal/assistant/concierge/adapter/out/classifier/classifier.go, internal/assistant/concierge/adapter/out/agent/agent.go, internal/assistant/concierge/replies/uk.json, internal/assistant/concierge/adapter/in/rest/rest.go, internal/assistant/concierge/eval/testdata/eval.jsonl, internal/assistant/deckops/deckops.go, kit/ai/jev/jev.go, kit/ai/claude/claude.go, web/src/components/ChatPanel.tsx, web/src/components/ReportsPage.tsx, web/src/lib/api.ts]
+related: [assistant-context, assistant-group, ai-library, adr-0035-sonnet-leads-the-chat, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, jev-first-option-bias, ai-agents, billing]
+sources: [internal/assistant/concierge/module.go, internal/assistant/concierge/usecase/service.go, internal/assistant/concierge/domain/policy.go, internal/assistant/concierge/adapter/out/classifier/classifier.go, internal/assistant/concierge/adapter/out/agent/agent.go, internal/assistant/concierge/adapter/out/wiki/wiki.go, internal/assistant/concierge/usecase/gate.go, internal/assistant/concierge/replies/uk.json, internal/assistant/concierge/adapter/in/rest/rest.go, internal/assistant/concierge/eval/testdata/eval.jsonl, internal/assistant/deckops/deckops.go, kit/ai/jev/jev.go, kit/ai/claude/claude.go, web/src/components/ChatPanel.tsx, web/src/components/ReportsPage.tsx, web/src/lib/api.ts]
 status: active
 confidence: verified
-last_verified: 2026-12-13@73a19a0
+last_verified: 2026-12-17@5725a15
 ---
 # Assistant chat
 
 One chat in the web app, the «асистент» tab and a round button on every page. A person writes what
-they want or what went wrong; the assistant classifies the message, then does deck work (delete only
-after confirmation), files a report for developers, takes wishes, answers greetings and «how do I»
-from templates and a help catalog, refuses injection, asks one short question when unsure, and lets
-noise pass. Jev decides everything that is a classification; Claude does only cleared deck work.
-Status: built 2026-12-01, Jev-first round 2026-12-06 ([ADR-0022](../decisions/ADR-0022-jev-first-gate.md));
-off until `MNEME_JEV_API_KEY` is set, deck work needs `MNEME_ANTHROPIC_API_KEY`; the full eval
-against the real Jev still waits for the owner's key.
+they want or what went wrong. Claude Sonnet reads it with the whole conversation, does deck and
+folder work (delete only after confirmation), files reports for developers, answers greetings and
+«how do I» from a help catalog, checks facts in Wikipedia, and owns its mistakes when corrected.
+Jev checks first and gates every write and reply. Status: built 2026-12-01; Sonnet leads since
+2026-12-17 ([ADR-0035](../decisions/ADR-0035-sonnet-leads-the-chat.md)). Off until
+`MNEME_JEV_API_KEY` is set; without `MNEME_ANTHROPIC_API_KEY` requests get a template, bugs still
+reach developers.
 
 ## Rules
 
-- Tone is scored on its own axis and never decides the route: a heated real complaint goes to
-  developers with a softer reply. Missing a real complaint is worse than a false report, so noise
-  needs a high score and a low «about mneme» score.
-- Routes: `ui_bug`, `edge_case` and `feedback` → a report; `business_blocked` → help article or the
-  assistant does it; `request` → deck work; `noise` and `small_talk` → a template; unclear → one
-  question, after which the most likely real route is taken and marked uncertain.
+- Every message but injection goes to the model; Jev gives a one-line route hint, not a route.
+  The conversation wins over the hint: a bare topic means a deck, an objection means fix the cards.
 - Deletion never happens from text alone: the assistant prepares it, the person confirms within ten
   minutes. Injection can at most produce such a button.
 - The AI lock and ownership hold: the chat uses the same deck port as outside agents.
-- Limits: the daily AI budget from the plan in model cost ([ADR-0023](../decisions/ADR-0023-ai-budget-in-model-cost.md)); 2000 characters per message.
-- Privacy: messages go to TypeSafe AI (Jev) and Anthropic, both in the US; the chat says so once, on
-  first use (`lib/chat.ts::privacySeen`, kept in local storage); the
-  webhook carries only a link to the report; conversations are deleted after 90 days and with the account.
-- Jev returns calibrated probabilities per option, which the policy needs; Claude Haiku is cheap and
-  follows tool schemas. Rejected: one Claude call that classifies and acts; Gemini for
-  classification; a human inbox ([ADR-0020](../decisions/ADR-0020-assistant-chat-triage.md)).
+- Limits: the daily AI budget from the plan in model cost ([ADR-0023](../decisions/ADR-0023-ai-budget-in-model-cost.md),
+  amounts in ADR-0035); 2000 characters per message.
+- Privacy: messages go to TypeSafe AI (Jev) and Anthropic, both in the US; lookup queries go to
+  Wikipedia. The chat says so once, on first use (`lib/chat.ts::privacySeen`); the note does not
+  name Wikipedia yet. The webhook carries only a link to the report; conversations are deleted
+  after 90 days and with the account.
 
 ## Flows
 
@@ -47,24 +42,22 @@ A message:
    restores the conversation if younger than 24 h.
 2. `POST /api/assistant/chat` with the page (route and deck id only), the last five failed API calls
    of ten minutes (ids replaced by `:id`) and the app version.
-3. `concierge.Service.Chat` checks text and budget, finds the conversation, joins a pending
-   clarification with its answer.
-4. One Jev request asks twelve questions (route in both orders, tone, about mneme, target, social,
-   injection, severity, asks action, asks how, reports broken), plus «confirm» when a deletion is pending.
-5. `domain.Decide` picks the route or a question. Invisible characters count as injection; injection
-   above `INJECTION_MIN` stops everything but a report, and Claude never sees the message.
-6. Reports: Claude writes title and summary, Jev marks duplicates of the same kind from 14 days.
-   `business_blocked`: Jev picks a help article (`help/uk.json`) or hands over to Claude.
-   `request`: Jev resolves action and deck; Claude gets only that tool, or all twelve over
-   `deckops.Ops`, including folders (`list_folders`, `create_folder`, `move_deck`, intent `organize`).
-   A question Claude asks (`ask_user`) sets `awaiting = answer`: the reply goes back to Claude with
-   the original request, unless it is a confident bug report or injection.
-7. Inside a run: deck data between per-run markers, only links the user typed, a Jev call gate before
-   each write, at most six reads and three writes. Claude's reply passes the Jev reply gate or gives
-   way to a template. A stalled run may retry once on the stronger model.
-8. Progress streams as SSE on `text/event-stream`; closing the stream stops Claude, done work stays.
-9. After a reply that may have changed decks or folders, the web reloads its deck and folder lists,
-   and a deck page whose deck is not in the list reloads them once before saying it is missing.
+3. `concierge.Service.Chat` checks text and budget, finds the conversation and asks Jev the
+   classification questions with the last four turns; with a pending deletion also «confirm».
+4. Invisible characters or injection above `INJECTION_MIN` stop the model; a bug or edge report
+   is still filed. Otherwise `Service.act` runs the agent with 16 turns of history, each earlier
+   reply followed by its action log («What you did in this turn: …», `concierge_messages.actions`),
+   the page, failed requests and the hint (`usecase/service.go::hint`).
+5. Tools over `deckops.Ops`: decks, cards, folders, `report` (ui_bug, edge_case, feedback; one per
+   run, filed with Jev duplicate marking), `escalate` (own failed work) and `lookup` (uk/en
+   Wikipedia, `adapter/out/wiki`). Deck data and lookup results sit between per-run markers; only
+   links the user typed pass; at most 8 reads, 6 writes, 6 lookups.
+6. A Jev call gate before each write. Skipped for add or update on a deck made in the same run;
+   deletions are blocked only for foreign instructions (`domain.Thresholds.Allows`).
+7. The reply passes the Jev reply gate (supported, leaks, lures, Ukrainian, on topic, promises,
+   friendly) or gives way to a template built from the facts. A stalled run may retry once on Opus.
+8. Progress streams as SSE on `text/event-stream`; closing the stream stops the run, done work stays.
+9. After a reply that may have changed decks or folders, the web reloads its deck and folder lists.
 
 A deletion: `delete_cards`/`delete_deck` store a `concierge_pending_actions` row (ten minutes) →
 the web shows «видалити» / «скасувати» → `POST /api/assistant/chat/actions/{id}` (owner only, once);
@@ -74,10 +67,10 @@ Reports: admins open `/reports` (`GET /api/assistant/reports?status=new`, `PATCH
 
 ## Entry points
 
-- `internal/assistant/concierge/usecase/service.go` (`Service.Chat`), `domain/policy.go` (`Decide`),
-  `adapter/out/classifier/classifier.go` (Jev questions), `adapter/out/agent/agent.go` (Claude tools,
-  pending deletions), `replies/uk.json`, routes in `adapter/in/rest/rest.go`.
-- Eval set `concierge/eval/testdata/eval.jsonl` (`task eval`); `internal/assistant/deckops/deckops.go`.
+- `internal/assistant/concierge/usecase/service.go` (`Service.Chat`, `hint`, `actionLog`),
+  `usecase/gate.go` (reply and call gates), `adapter/out/agent/agent.go` (prompt, tools, pending
+  deletions), `adapter/out/wiki/wiki.go`, `replies/uk.json` (fallbacks), routes in `adapter/in/rest/rest.go`.
+- Eval sets `concierge/eval/testdata/{eval,gate,calls}.jsonl` (`task eval`); `internal/assistant/deckops/deckops.go`.
 - `kit/ai/jev/jev.go`, `kit/ai/claude/claude.go`; web `ChatPanel.tsx`, `ReportsPage.tsx`, `lib/api.ts`.
 
 ## Integration
@@ -87,22 +80,22 @@ Reports: admins open `/reports` (`GET /api/assistant/reports?status=new`, `PATCH
 | cards | `deckops` over `internal/mneme/agent.go::agentDecks`; `RefusalError{Locked: true}` is the AI lock |
 | ai-agents | shares `deckops` with the MCP tools and SKILL.md with the prompt |
 | billing | daily budget through `bridges.go::aiBudget` |
-| TypeSafe AI | model pinned to `jev-1.14.0`; a new model needs both eval runs; down means templates only |
-| Anthropic | Messages API with tools, `claude-haiku-5-5` |
+| TypeSafe AI | model pinned to `jev-1.14.0`; a new model needs the eval runs; down means no writes |
+| Anthropic | Messages API with tools, `claude-sonnet-5-5`, retry `claude-opus-5-5`, prompt caching |
+| Wikipedia | REST search and page summary, `kit/fetch` with 6 s timeout and 512 KiB cap |
 
 ## Gotchas
 
-- Jev favours the first option: ask the route in both orders, keep «approve» last
-  ([jev-first-option-bias](../gotchas/jev-first-option-bias.md)).
+- Jev favours the first option: keep «approve» last ([jev-first-option-bias](../gotchas/jev-first-option-bias.md)).
 - Image links in a write are an exfiltration channel: only links the user typed pass (`agent/links.go`).
-- A 30-card deck once ran out of output tokens; Claude writes parts of 15 cards.
+- A 30-card deck once ran out of output tokens; the model writes parts of 15 cards.
 - The handler moves its write deadline to six minutes; the gateway must not buffer `text/event-stream`.
-- The call gate fails closed: a Jev outage stops chat writes; reads and replies still work. A gate
-  error shows the template, never unchecked text.
+- The call gate fails closed: a Jev outage stops chat writes; reads and replies still work.
 - A tool whose output the reply may quote must call `note()`, or good replies fall back to templates.
-- A spike in `mneme.concierge.gate{mneme.gate="unsupported"}` after a prompt or model change means
-  Claude drifted, not that Jev broke.
-- Help answers quote UI labels; a renamed button must be renamed in `help/uk.json` too.
+- The reply gate's «promises» question once rejected offers like «можу додати ще» (0.43–0.54 on
+  2026-12-17); its wording now allows offers. Check `reply gate rejected` logs after prompt changes.
+- A self-check that fixes a just-made deck was blocked as «unasked» before the same-run rule.
+- Wikipedia answered 429 to two parallel lookups once; a failed lookup is a tool error, not a stop.
 - Thresholds are tuned on paper; run `task eval` with a real key after any change.
 - Pending deletions are checked when prepared, not when confirmed; cards removed in between are skipped.
 - Deck links exist only in the live reply; the history endpoint does not return them.

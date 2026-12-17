@@ -4,7 +4,7 @@ type: adr
 title: AI use is limited by a daily budget in model cost, shown as a percent
 summary: One daily AI budget per person, in micro-dollars from the plan, shared by editor and chat; every Jev, Claude and Gemini call is priced by its tokens; people see only the percent used.
 tags: [decision, billing, assistant, ai, limits]
-related: [adr-0021-provider-neutral-billing, adr-0022-jev-first-gate, assistant-group, billing-group]
+related: [adr-0021-provider-neutral-billing, adr-0022-jev-first-gate, assistant-group, billing-group, adr-0035-sonnet-leads-the-chat]
 sources: [internal/assistant/usage/usecase/service.go, internal/assistant/usage/adapter/meter/meter.go, internal/assistant/usage/domain/domain.go, internal/billing/billing.go, internal/assistant/README.md]
 status: active
 confidence: verified
@@ -14,6 +14,8 @@ decision: accepted
 # ADR-0023: AI use is limited by a daily budget in model cost, shown as a percent
 
 Date: 2026-12-06 · Decision: accepted · Deciders: project owner
+
+Amounts changed on 2026-12-17 by [ADR-0035](ADR-0035-sonnet-leads-the-chat.md): free $0.20, plus $1, pro $3 a day, cached tokens priced lower; the mechanism stands.
 
 ## Context
 Plans gave a number of editor requests and chat messages per day. A request's cost varies a lot:
