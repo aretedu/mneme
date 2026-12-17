@@ -420,7 +420,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		out.Route = domain.RouteRequest
 		act := ActInput{
 			Text: text, History: history, Page: in.Page, ClientErrors: in.ClientErrors, Ask: in.Ask,
-			Hint: hint(scores, decision),
+			Hint: hint(scores, decision), Timezone: in.Timezone,
 		}
 		replyText, err = s.act(ctx, &conv, &out, act, info, v)
 	}

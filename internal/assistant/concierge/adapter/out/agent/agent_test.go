@@ -298,6 +298,48 @@ func TestLookupWrapsResultsAsDataAndCountsThem(t *testing.T) {
 	require.True(t, model.Results[0].IsError)
 }
 
+type fakeLearning struct {
+	asked []string
+	err   error
+}
+
+func (f *fakeLearning) Progress(_ context.Context, _ uuid.UUID, deckID, timezone string) (deckops.Progress, error) {
+	f.asked = append(f.asked, deckID+"@"+timezone)
+	if f.err != nil {
+		return deckops.Progress{}, f.err
+	}
+
+	return deckops.Progress{Cards: 120, Due: 14, Hard: []deckops.HardCard{{Deck: "Слова", Question: "ubiquitous", Forgot: 4}}}, nil
+}
+
+func TestLearningStatsAreReadAsDataAndKeptAsEvidence(t *testing.T) {
+	learning := &fakeLearning{}
+	model := &aitest.Agent{Steps: []aitest.Step{
+		{Calls: []ai.ToolCall{call("learning_stats", `{}`), call("learning_stats", `{"deck_id":"d1"}`)}}, {Text: "На сьогодні 14 карток."},
+	}}
+	in := usecase.ActInput{Text: "як мої успіхи?", Timezone: "Europe/Kyiv", History: []usecase.Turn{{Role: domain.RoleUser, Text: "як мої успіхи?"}}}
+	res, err := agent.New(model, &fakeDecks{}, "", 8).WithLearning(learning).Act(context.Background(), user, in)
+	require.NoError(t, err)
+	require.Equal(t, usecase.ResultDone, res.Kind)
+	require.Equal(t, []string{"@Europe/Kyiv", "d1@Europe/Kyiv"}, learning.asked)
+	require.Contains(t, model.Results[0].Content, "<<deck-data ")
+	require.Contains(t, model.Results[0].Content, `"due_now":14`)
+	require.Contains(t, res.Evidence[0], "ubiquitous")
+	require.Contains(t, model.Tasks[0].System, "learning_stats")
+	require.Len(t, model.Tasks[0].Tools, 13)
+}
+
+func TestFailedLearningStatsDoNotFailTheReply(t *testing.T) {
+	for _, problem := range []error{errors.New("down"), &deckops.RefusalError{Message: "deck not found"}} {
+		model := &aitest.Agent{Steps: []aitest.Step{{Calls: []ai.ToolCall{call("learning_stats", `{}`)}}, {Text: "Порада."}}}
+		res, err := agent.New(model, &fakeDecks{}, "", 8).WithLearning(&fakeLearning{err: problem}).Act(context.Background(), user, usecase.ActInput{Text: "x"})
+		require.NoError(t, err)
+		require.True(t, model.Results[0].IsError)
+		require.Equal(t, usecase.ResultDone, res.Kind)
+		require.Equal(t, "Порада.", res.Text)
+	}
+}
+
 func TestTheLastTurnCarriesPageErrorsAndHint(t *testing.T) {
 	model := &aitest.Agent{Steps: []aitest.Step{{Text: "ok"}}}
 	_, err := agent.New(model, &fakeDecks{}, "", 8).WithHelp("- Папки: кнопка «папка».").Act(context.Background(), user, usecase.ActInput{

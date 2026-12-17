@@ -35,6 +35,7 @@ type Deps struct {
 	ScopeHeader   string
 	TokenHeader   string
 	Cards         deckops.Cards
+	Learning      deckops.Learning
 	AIDailyMicros func(ctx context.Context, userID uuid.UUID) (int64, error)
 }
 
@@ -74,7 +75,7 @@ func New(ctx context.Context, cfg Config, db *pgxpool.Pool, events *audit.Store,
 		MaxBodyBytes: maxMCPBodyBytes,
 	})
 
-	conciergeModule, err := concierge.New(cfg.Concierge, db, deckops.New(cards),
+	conciergeModule, err := concierge.New(cfg.Concierge, db, deckops.New(cards), deps.Learning,
 		skillModule.Markdown(), deps.PublicOrigin, usageModule, usageModule)
 	if err != nil {
 		return nil, fmt.Errorf("init concierge module: %w", err)
