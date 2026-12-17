@@ -101,10 +101,15 @@ pages; all of them use the tokens at the top of `styles.css`.
 
 ## Assistant
 
-- The floating button opens a 420px popover: emblem, title and today's AI meter
-  in the head, icon buttons for a new conversation, the full page and closing.
+- The floating button opens a 420px popover: emblem, the conversation switcher
+  (current title and a menu with «нова розмова» and the other conversations) and
+  today's AI meter in the head, icon buttons for a new conversation, the full page
+  and closing.
 - The full page is a porcelain stage under the page opening, sized to fit one
-  screen, with a slim head (AI meter, «нова розмова»).
+  screen: a 248px list of conversations on the left (a blue-wash «нова розмова»
+  pill, rows with the current one as a white fragment, rename and delete icons on
+  hover, delete confirmed inline) and the chat with a slim head (AI meter). Below
+  760px the list hides and the head shows the switcher.
 - An empty conversation shows «Чим допомогти?» and example requests; clicking one
   fills the composer. Follow-up suggestions are blue-wash pills.
 - The assistant's messages are plain text next to a small emblem; the user's are

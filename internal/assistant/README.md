@@ -36,8 +36,12 @@ reports and does deck work on request. A group of the mneme monolith
 | `POST/GET/DELETE /mcp` | gateway with an agent token | MCP endpoint, see below |
 | `GET /api/assistant/usage` | via gateway | `{"percent","exhausted","resetsAt"}`: share of today's AI budget used, 0–100 |
 | `GET /api/assistant/chat/status` | via gateway | `{"enabled","actions","developer"}` |
-| `GET /api/assistant/chat` | via gateway | the current conversation `{"conversationId","messages":[{"id","role","text","createdAt"}]}` |
-| `POST /api/assistant/chat` | via gateway | `{"conversationId","new","text","page":{"route","deckId"},"clientErrors":[…],"appVersion"}` → `{"conversationId","reply","route","clarify","pending","reported","suggestions","decks"}`; `ask` is `guess` (default), `brief` or `detailed`; with `Accept: text/event-stream` the answer streams `progress` events (`{"stage","text"}`), then one `reply` or `error` event (`{"status","message"}`), with a ping every 15 s; closing the connection stops the run; `clarify` and `suggestions` stay empty since the model writes every reply; 422 invalid, 429 the day's AI budget is used, 503 off or busy |
+| `GET /api/assistant/chat/conversations` | via gateway | the user's conversations, latest first, at most 100: `{"conversations":[{"id","title","updatedAt"}]}` |
+| `POST /api/assistant/chat/conversations` | via gateway | 201 `{"id","title","updatedAt"}`; reuses the user's empty conversation if there is one; 422 at 100 conversations |
+| `PATCH /api/assistant/chat/conversations/{id}` | via gateway | `{"title"}` (1–80 characters, spaces squashed) → the conversation; 404 for someone else's |
+| `DELETE /api/assistant/chat/conversations/{id}` | via gateway | 204; deletes its messages, classifications and pending actions; its reports keep no link |
+| `GET /api/assistant/chat/conversations/{id}/messages` | via gateway | the last 100 messages `{"messages":[{"id","role","text","createdAt"}]}` |
+| `POST /api/assistant/chat` | via gateway | `{"conversationId","text","page":{"route","deckId"},"clientErrors":[…],"appVersion"}` → `{"conversationId","title","reply","route","clarify","pending","reported","suggestions","decks"}`; `ask` is `guess` (default), `brief` or `detailed`; with `Accept: text/event-stream` the answer streams `progress` events (`{"stage","text"}`), then one `reply` or `error` event (`{"status","message"}`), with a ping every 15 s; closing the connection stops the run; `clarify` and `suggestions` stay empty since the model writes every reply; without `conversationId` it starts a conversation, an unknown or foreign one is 404; the first saved message titles an untitled conversation (48 characters, cut at a word); 422 invalid, 429 the day's AI budget is used, 503 off or busy |
 | `POST /api/assistant/chat/actions/{id}` | via gateway | `{"approve":true\|false}` confirms or cancels a pending deletion |
 | `GET /api/assistant/reports?status=` | admins | reports, newest first; 404 for everyone else |
 | `PATCH /api/assistant/reports/{id}` | admins | `{"status":"seen"\|"fixed"\|"wontfix"}` |
@@ -230,7 +234,7 @@ calls in audit events. The group reads:
 | `MNEME_USAGE_DAILY_MICROS` | `250000` ($0.25): the budget when the plan cannot be read; normally the plan's `ai_daily_micros` |
 | `MNEME_USAGE_TOTAL_DAILY_MICROS` | `5000000` ($5): what all people together may spend per UTC day; not below `DAILY_MICROS` |
 | `MNEME_USAGE_KEEP` / `_KEEP_CALLS` / `_CLEANUP_EVERY` | `840h` / `2160h` (at least `24h`) / `1h` |
-| `MNEME_CONCIERGE_CONVERSATION_TTL` / `_ACTION_TTL` / `_RETENTION` / `_CLEANUP_EVERY` | `24h` / `10m` / `2160h` / `1h` |
+| `MNEME_CONCIERGE_ACTION_TTL` / `_RETENTION` / `_CLEANUP_EVERY` | `10m` / `2160h` / `1h` |
 | `MNEME_CONCIERGE_WEBHOOK_URL` / `_WEBHOOK_FORMAT` / `_WEBHOOK_TIMEOUT` | empty / `text` or `slack` / `5s` |
 
 ## development

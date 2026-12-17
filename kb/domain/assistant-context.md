@@ -21,7 +21,7 @@ Features: [assistant-chat](../features/assistant-chat.md), [ai-agents](../featur
 
 | aggregate | root and parts | invariants | refers by id to |
 |---|---|---|---|
-| Conversation | `Conversation` with messages; an assistant message keeps its action log | the latest one younger than 24 h is reused; deleted after 90 days untouched; `Awaiting` stays empty since 2026-12-17 (the model reads the history instead) | user |
+| Conversation | `Conversation` with a title and messages; an assistant message keeps its action log | independent threads, at most 100 per user; the client names the one a message goes to, none starts a new one and an empty one is reused on create; the first saved message titles it, the person may rename it; `Awaiting` stays empty since 2026-12-17 (the model reads the history instead); deleting it deletes messages and pending actions; deleted after 90 days untouched | user |
 | Pending action | `PendingAction` | kind `delete_cards` or `delete_deck`; settled once, by its owner, by approve or cancel; expires after `ActionTTL` (ten minutes) | user, conversation, deck, cards |
 | Report | `Report` | kind `ui_bug`, `edge_case`, `failed_task`, `feedback`; status `new`, `seen`, `fixed`, `wontfix` | user, conversation |
 | AI usage | `usage.Call` rows and `DayUsage` | every model call is priced from its tokens in micro-dollars; the day's sum is compared with the plan budget | user |
