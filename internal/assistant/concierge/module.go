@@ -18,6 +18,7 @@ import (
 	"github.com/aretedu/mneme/internal/assistant/concierge/help"
 	"github.com/aretedu/mneme/internal/assistant/concierge/replies"
 	"github.com/aretedu/mneme/internal/assistant/concierge/usecase"
+	"github.com/aretedu/mneme/internal/assistant/deckops"
 	"github.com/aretedu/mneme/kit/ai"
 	"github.com/aretedu/mneme/kit/ai/claude"
 	"github.com/aretedu/mneme/kit/ai/jev"
@@ -77,7 +78,8 @@ func (passThrough) Classifier(next ai.Classifier, _ string) ai.Classifier { retu
 func (passThrough) Agent(next ai.Agent, _ string) ai.Agent { return next }
 
 func New(
-	cfg config.Config, db postgres.Querier, decks agent.Decks, guide, origin string, budget usecase.Budget, meter Meter,
+	cfg config.Config, db postgres.Querier, decks agent.Decks, learning deckops.Learning, guide, origin string,
+	budget usecase.Budget, meter Meter,
 ) (*Module, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
@@ -109,7 +111,7 @@ func New(
 		}
 
 		actor := agent.New(model, decks, guide, cfg.ClaudeMaxSteps).WithMaxTokens(cfg.ClaudeMaxTokens).
-			WithHelp(catalog(articles))
+			WithHelp(catalog(articles)).WithLearning(learning)
 		if cfg.Lookup {
 			actor.WithEncyclopedia(wiki.New(fetch.New(fetch.Options{
 				Timeout: cfg.LookupTimeout, MaxBytes: lookupBytes, MaxRedirects: 2, UserAgent: userAgent(origin),

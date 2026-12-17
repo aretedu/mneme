@@ -133,6 +133,7 @@ type ActInput struct {
 	Page         domain.Page
 	ClientErrors []domain.ClientError
 	Hint         string
+	Timezone     string
 	Strong       bool
 	Ask          domain.AskMode
 }

@@ -146,6 +146,7 @@ func build(ctx context.Context, cfg *Config, rt *service.Runtime) (service.App, 
 		ScopeHeader:   cfg.Users.Agents.ScopeHeader,
 		TokenHeader:   cfg.Users.Agents.TokenHeader,
 		Cards:         agentDecks{cards: cardsGroup},
+		Learning:      agentDecks{cards: cardsGroup},
 		AIDailyMicros: aiBudget(billingGroup),
 	})
 	if err != nil {
