@@ -1027,17 +1027,32 @@ div.empty p { margin: 0; max-width: 46ch; text-wrap: pretty; }
 .boot .spinner { width: 20px; height: 20px; border-width: 2px; color: var(--blue); }
 
 .sign-in { position: relative; isolation: isolate; min-height: 100dvh; overflow-x: clip; display: flex; flex-direction: column; }
-.sign-in-top { display: flex; align-items: center; height: 60px; padding: 0 max(var(--gutter), calc((100% - var(--page)) / 2 + var(--gutter))); }
-.sign-in-hero {
-  width: 100%; max-width: var(--page); margin: 0 auto; padding: 48px var(--gutter) 40px;
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 32px;
+.sign-in-top {
+  position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 60px;
+  padding: 0 max(var(--gutter), calc((100% - var(--page)) / 2 + var(--gutter)));
+  border-bottom: 1px solid transparent;
+  transition: background-color 240ms var(--ease), border-color 240ms var(--ease);
 }
-.sign-in-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; max-width: 540px; }
-.sign-in-title { margin: 0; font: 500 52px/1.15 var(--display); color: var(--ink); text-wrap: balance; }
-.sign-in-lead { max-width: 44ch; margin: 0; font: 500 18px/1.6 var(--sans); color: var(--slate); text-wrap: pretty; }
+.sign-in-top.scrolled {
+  background: rgb(255 255 255 / 0.95); border-bottom-color: var(--rail);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4); backdrop-filter: blur(30px) saturate(1.4);
+}
+.sign-in-dock {
+  opacity: 0; visibility: hidden; translate: 0 6px;
+  transition: opacity 240ms var(--ease), translate 240ms var(--ease), visibility 0s linear 240ms;
+}
+.docked .sign-in-dock { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; }
+.sign-in-hero { width: 100%; max-width: var(--page); margin: 0 auto; padding: 120px var(--gutter) 112px; }
+.sign-in-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 28px; }
+.sign-in-title {
+  max-width: 12ch; margin: 0; font: 500 clamp(44px, 7.4vw, 104px)/1.02 var(--display); letter-spacing: -0.025em;
+  color: var(--ink); text-wrap: balance; cursor: default;
+}
+.fading-word { display: inline-block; white-space: nowrap; }
+.fading-word > span { display: inline-block; will-change: opacity, filter; }
+.sign-in-lead { max-width: 40ch; margin: 0; font: 500 20px/1.55 var(--sans); color: var(--slate); text-wrap: pretty; }
 .sign-in .notice { margin: 0; }
 .sign-in .primary { margin-top: 8px; }
-.sign-in-brain { width: 100%; aspect-ratio: 1; max-height: 560px; }
 .sign-in-methods { width: 100%; max-width: var(--page); margin: 0 auto; padding: 8px var(--gutter) 96px; display: flex; flex-direction: column; gap: 16px; }
 .sign-in-methods h2 { margin: 0; padding: 0 4px; font: 600 20px/1.2 var(--sans); color: var(--ink); }
 .sign-in-methods ul {
@@ -1052,8 +1067,6 @@ div.empty p { margin: 0; max-width: 46ch; text-wrap: pretty; }
 .ready .sign-in-status { color: var(--blue-deep); background: var(--blue-wash); }
 
 @media (max-width: 1000px) {
-  .sign-in-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); }
-  .sign-in-title { font-size: 44px; }
   .sign-in-methods ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
@@ -1067,10 +1080,15 @@ div.empty p { margin: 0; max-width: 46ch; text-wrap: pretty; }
   main { padding-top: 24px; }
   .primary, .ghost { min-height: 44px; }
   .section-title { font-size: 30px; }
-  .sign-in-title { font-size: 36px; }
-  .sign-in-lead { font-size: 16px; }
-  .sign-in-hero { grid-template-columns: minmax(0, 1fr); padding-top: 24px; gap: 8px; }
-  .sign-in-brain { order: -1; max-height: 300px; }
+  .sign-in-title { font-size: 46px; }
+  .sign-in-lead { font-size: 17px; }
+  .sign-in-hero { padding-top: 56px; padding-bottom: 64px; }
+  .sign-in-top.scrolled { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(255 255 255 / 0.97); }
+  .sign-in-dock {
+    position: fixed; left: var(--gutter); right: var(--gutter); bottom: max(16px, env(safe-area-inset-bottom));
+    min-height: 48px; justify-content: center; box-shadow: var(--shadow-lift);
+  }
+  .sign-in-methods { padding-bottom: 112px; }
   .sign-in-methods ul { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 8px; border-radius: 20px; }
   .browser-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px; border-radius: 20px; }
   .browser-link { min-height: 120px; padding: 14px; }
