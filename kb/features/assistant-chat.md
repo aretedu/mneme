@@ -29,7 +29,8 @@ reach developers.
   minutes. Injection can at most produce such a button.
 - The AI lock and ownership hold: the chat uses the same deck port as outside agents.
 - Limits: the daily AI budget from the plan in model cost ([ADR-0023](../decisions/ADR-0023-ai-budget-in-model-cost.md),
-  amounts in ADR-0035); 2000 characters per message.
+  amounts in ADR-0035) and a total for all people together (`MNEME_USAGE_TOTAL_DAILY_MICROS`, $5);
+  2000 characters per message.
 - Privacy: messages go to TypeSafe AI (Jev) and Anthropic, both in the US; lookup queries go to
   Wikipedia. The chat says so once, on first use (`lib/chat.ts::privacySeen`); the note does not
   name Wikipedia yet. The webhook carries only a link to the report; conversations are deleted
