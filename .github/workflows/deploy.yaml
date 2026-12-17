@@ -39,6 +39,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::506576267942:role/mneme-github-deploy
           aws-region: ${{ env.AWS_REGION }}
+          retry-max-attempts: 2
           role-duration-seconds: 7200
 
       - name: tofu init
