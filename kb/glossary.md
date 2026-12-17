@@ -8,7 +8,7 @@ related: [context-map, system-overview, cards-context, users-context, drive-cont
 sources: [internal/cards/decks/domain/deck.go, internal/cards/decks/domain/visibility.go, internal/cards/review/domain/grade.go, internal/cards/review/domain/settings.go, internal/billing/subscriptions/domain/subscription.go, internal/users/agents/domain/domain.go, internal/assistant/concierge/domain/domain.go, internal/admin/journal/domain/journal.go, web/src]
 status: active
 confidence: verified
-last_verified: 2026-12-13@73a19a0
+last_verified: 2026-12-17@e6eea7e
 ---
 # Ubiquitous language
 
@@ -166,3 +166,6 @@ Columns: the name in code, the word in the Ukrainian UI ("—" when the UI has n
 | view (`journal.View`) | — | an admin opened a section of a user's data |
 | journal | Дії адмінів | the admins' record; outlives the account with a name snapshot |
 | audit event | — | the user's own trail in each group schema; deleted with the account |
+| visitor (`visits.Visitor`) | відвідувач | one browser, known by the `mneme_visitor` cookie; a guest until it signs in |
+| page view (`visits.View`) | перегляд | one SPA route opened, with IP, country and referrer |
+| guest | гість | a visitor never linked to an account |

@@ -4,18 +4,18 @@ type: feature
 title: Admin console
 summary: The owner sees everything about one user and acts with a recorded reason (block, revoke, grant a plan, hide a deck, change a quota, delete the account); views and actions are journaled.
 tags: [feature, admin, audit, support]
-related: [admin-context, admin-group, adr-0027-admin-console-and-role, adr-0028-audit-events-in-kit, browser-testing-without-google, billing, assistant-chat]
+related: [visitors, adr-0034-first-party-visitor-tracking, admin-context, admin-group, adr-0027-admin-console-and-role, adr-0028-audit-events-in-kit, browser-testing-without-google, billing, assistant-chat]
 sources: [internal/admin/console/usecase/service.go, internal/admin/console/usecase/actions.go, internal/admin/console/usecase/events.go, internal/admin/console/usecase/ports.go, internal/admin/journal/module.go, kit/audit/audit.go, kit/audit/actor.go, cmd/mneme/main.go, internal/mneme/adminusers.go, web/src/components/AdminUserPage.tsx, web/src/components/AdminPage.tsx]
 status: active
 confidence: verified
-last_verified: 2026-12-13@73a19a0
+last_verified: 2026-12-17@e6eea7e
 ---
 # Admin console
 
 A console for the owner to see everything about one user: profile and sign-ins, sessions and agent
 tokens, AI spend with model tokens per call, folders, decks and cards, reviews, files and quota,
 billing, chat and reports, a merged timeline of the user's actions across groups, and the journal of
-admin work. Status: built 2026-12-13, checked through the real Caddyfile with test accounts; one
+admin work. Outside visitors and their IPs: [visitors](visitors.md). Status: built 2026-12-13, checked through the real Caddyfile with test accounts; one
 admin role, no scoped roles.
 
 ## Rules

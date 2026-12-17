@@ -8,7 +8,7 @@ related: [adr-0031-modular-monolith, adr-0032-one-database-schema-per-group, adr
 sources: [infra/gateway/Caddyfile, kit/auth, internal/users/users.go, internal/drive/files/adapter/out/postgres/queries/files.sql, internal/cards/bridge.go]
 status: active
 confidence: verified
-last_verified: 2026-12-13@fb32ebb
+last_verified: 2026-12-17@e6eea7e
 ---
 # Invariants
 
@@ -24,6 +24,9 @@ Each line is a rule, where it is enforced, and how to check it.
 2a. `/api/admin/*` passes `(admin_only)` (`/auth/admin`, 403 for non-admins) and the admin service
    checks `X-User-Role` again (`kit/auth.RequireAdmin`). The role is set only by `mneme admin grant`;
    blocked accounts are refused by `/auth/session`, `/auth/agent` and the Google callback.
+2b. Only the gateway sets `X-Client-IP` (`request_header X-Client-IP {client_ip}` overwrites a
+   client value); `visits` reads the IP from nothing else. `/api/visits` passes `(visitor)`, which adds
+   `X-User-ID` only for a valid session. Checked 2026-12-17 with forged `X-Client-IP` and `X-User-ID`.
 3. Writes from a foreign `Origin` are refused by `/auth/session` (403). `MNEME_IDENTITY_PUBLIC_ORIGIN`
    is the only allowed origin.
 

@@ -2,13 +2,13 @@
 id: account-deletion-flow
 type: architecture
 title: Account deletion across groups
-summary: DELETE /api/users/me runs in-process hooks: billing, cards, assistant, drive, sessions, agent tokens, users audit, then the user row; idempotent, a failure leaves the account for retry.
+summary: DELETE /api/users/me runs in-process hooks: billing, cards, assistant, drive, admin visits, sessions, agent tokens, users audit, then the user row; idempotent, a failure leaves the account for retry.
 tags: [architecture, users, deletion]
-related: [adr-0031-modular-monolith, adr-0028-audit-events-in-kit, adr-0027-admin-console-and-role, adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, invariants, users-group, new-group-checklist]
+related: [adr-0034-first-party-visitor-tracking, adr-0031-modular-monolith, adr-0028-audit-events-in-kit, adr-0027-admin-console-and-role, adr-0025-shelve-audio-service, adr-0026-shelve-poetry-and-clean-audio-traces, invariants, users-group, new-group-checklist]
 sources: [internal/users/users.go::New, internal/mneme/bridges.go::userData, internal/billing/billing.go, internal/cards/cards.go, internal/assistant/assistant.go, internal/drive/drive.go, kb/features/auth.md]
 status: active
 confidence: verified
-last_verified: 2026-12-13@fb32ebb
+last_verified: 2026-12-17@e6eea7e
 ---
 # Account deletion across groups
 
@@ -27,6 +27,8 @@ Order (as registered):
       `ai_usage`, its `audit_events`.
    4. drive — files and objects, its `audit_events`. Runs after the groups that reference files, so
       they never point at a deleted file.
+   5. admin — the user's visitors and page views (`internal/admin/admin.go::Group.DeleteUserData`);
+      the admin journal stays.
 2. identity `Forget` — sessions.
 3. agents `Forget` — OAuth clients' tokens, pending codes, personal tokens.
 4. users `audit_events`.

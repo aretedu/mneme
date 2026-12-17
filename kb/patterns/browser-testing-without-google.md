@@ -8,7 +8,7 @@ related: [adr-0002-gateway-forward-auth, test-proxy-hides-gateway-routes, web-ap
 sources: [infra/gateway/Caddyfile, kb/features/auth.md]
 status: active
 confidence: inferred
-last_verified: 2026-12-13@fb32ebb
+last_verified: 2026-12-17@e6eea7e
 ---
 # Browser testing without real Google
 
@@ -18,7 +18,9 @@ The owner's `infra/.env` points at real Google, so the mock sign-in is not avail
 ## How
 1. Build the web (`task build` in web) and copy `infra/gateway/Caddyfile` to a scratch folder.
 2. Replace the `(signed_in)` snippet with `request_header X-User-ID <test uuid>` (for admin pages also
-   `request_header X-User-Role admin`, and the same body for `(admin_only)`); stub `/auth/status` to answer
+   `request_header X-User-Role admin`, and the same body for `(admin_only)`). For `(visitor)` use
+   `@member not header X-Dev-Guest *` and `request_header @member X-User-ID <test uuid>`, so curl with
+   `X-Dev-Guest: 1` plays a guest; `CF-Connecting-IP` from curl is trusted there and sets the IP. Stub `/auth/status` to answer
    `{"authenticated":true,"userId":"<test uuid>"}`.
 3. Run Caddy on `:8088` in network `mneme_default` with `web/dist` mounted.
 4. Insert the test user row into `users.users` (`task infra:psql:mneme`).
