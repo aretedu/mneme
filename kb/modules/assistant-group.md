@@ -2,13 +2,13 @@
 id: assistant-group
 type: module
 title: assistant group
-summary: MCP server for agents over the cards deck port, public SKILL.md and the assistant chat (Jev triage, Claude deck work, reports).
+summary: MCP server for agents over the cards deck port, public SKILL.md and the assistant chat (Sonnet-led deck work and reports behind Jev gates).
 tags: [module, assistant, mcp, jev, claude]
-related: [adr-0027-admin-console-and-role, adr-0028-audit-events-in-kit, adr-0012-mcp-agents-and-ai-lock, adr-0024-remove-editor-assistant, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, ai-library, deck-format-four-places, account-deletion-flow]
+related: [adr-0027-admin-console-and-role, adr-0028-audit-events-in-kit, adr-0012-mcp-agents-and-ai-lock, adr-0024-remove-editor-assistant, adr-0020-assistant-chat-triage, adr-0035-sonnet-leads-the-chat, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, ai-library, deck-format-four-places, account-deletion-flow]
 sources: [internal/assistant/README.md, internal/assistant/tools, internal/assistant/skill/files/SKILL.md, internal/assistant/concierge, internal/assistant/deckops/deckops.go, internal/assistant/usage]
 status: active
 confidence: verified
-last_verified: 2026-12-13@fb32ebb
+last_verified: 2026-12-17@5725a15
 ---
 # assistant group
 
@@ -39,14 +39,15 @@ Tools, routes, limits, config: `internal/assistant/README.md`; features [ai-agen
   ([ADR-0023](../decisions/ADR-0023-ai-budget-in-model-cost.md), `usage/usecase/service_test.go`).
 - A refusal with `Locked` means the AI lock, `Stale` a changed version (`internal/mneme/agent.go::agentError`).
 - Chat: Jev runs before Claude on every message ([ADR-0022](../decisions/ADR-0022-jev-first-gate.md));
-  flagged injection never reaches Claude; a confident Jev intent narrows Claude's tools
-  (`agent.ToolsFor`); a text «так» settles a deletion only above `CONFIRM_MIN`, with «approve»
-  listed last (`classifier.confirmQuestion`).
-- Chat replies Claude writes pass a six-question Jev gate against tool facts and evidence; any
+  flagged injection never reaches Claude; everything else goes to Sonnet with a route hint
+  ([ADR-0035](../decisions/ADR-0035-sonnet-leads-the-chat.md)); a text «так» settles a deletion
+  only above `CONFIRM_MIN`, with «approve» listed last (`classifier.confirmQuestion`).
+- Chat replies Claude writes pass a seven-question Jev gate against tool facts and evidence; any
   failure, a Jev error or an over-long text shows the template instead (`usecase/gate.go`,
   `classifier/gate.go`, eval `testdata/gate.jsonl`).
-- Chat writes carry only links the user typed, pass a Jev call gate (follows, overreach, foreign)
-  and a budget of six reads and three writes; deck data reaches Claude between per-run markers
+- Chat writes carry only links the user typed, pass a Jev call gate (follows, overreach, foreign;
+  deletions only foreign, refining a deck made in the same run skips it), at most eight reads,
+  six writes and six lookups; deck data and lookup results reach Claude between per-run markers
   (`agent/links.go`, `agent/agent.go`, `testdata/calls.jsonl`, `agent/obedient_test.go`).
 
 ## Status
@@ -64,4 +65,5 @@ through `claude.Generate` (Gemini fallback), Jev gate on every editor message an
 on the reply, invisible-character guard and new-link notes; `internal/textguard` shared with the
 chat. Haiku needs `document` in the schema's required list, else it sometimes drops it. First full live eval passed after rewording
 the gates; `task eval` reads the Jev key from `infra/.env`. Editor assistant removed on 2026-12-07:
-the chat does the same deck work without JSON.
+the chat does the same deck work without JSON. Rework on 2026-12-17: Sonnet reads every message,
+Jev only gates and hints, action logs, Wikipedia lookup, prompt caching, budgets raised.

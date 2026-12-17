@@ -14,8 +14,9 @@ last_verified: 2026-12-13@73a19a0
 
 People sign in with their Google account; users keeps the account and a server-side session, the
 gateway checks the session on every `/api` call and passes the user id on. Agent tokens and the
-OAuth server are in [ai-agents](ai-agents.md). Status: shipped; Google is the only provider,
-locally too (no mock server since 2026-12-12).
+OAuth server are in [ai-agents](ai-agents.md). Status: shipped; Google is the only provider in
+production; the local stack signs in through a mock OIDC provider under the same provider name
+([browser-testing-without-google](../patterns/browser-testing-without-google.md)).
 
 ## Rules
 
@@ -70,8 +71,8 @@ Delete the account: `DELETE /api/users/me` runs the delete hooks, then the web a
 
 ## Gotchas
 
-- `MNEME_IDENTITY_PUBLIC_ORIGIN` must equal the browser address ([public-origin-must-match](../gotchas/public-origin-must-match.md)); with Vite on :5173 set it to `http://localhost:5173`.
-- Local sign-in uses the real Google client from `infra/.env`; compose refuses to start without it.
+- `MNEME_IDENTITY_PUBLIC_ORIGIN` must equal the browser address ([public-origin-must-match](../gotchas/public-origin-must-match.md)); locally it is fixed to `http://localhost`, and Vite on :5173 reuses that session through its proxy.
+- Identities are keyed by provider name and subject, so typing a Google subject on the local page opens that account.
 - `/auth/status` is not behind `forward_auth`: it reads the cookie itself and clears a dead one.
-- Test proxies that inject `X-User-ID` must also stub `/auth/status`
+- Test proxies that inject `X-User-ID` must also stub `/auth/status`; prefer the local provider
   ([browser-testing-without-google](../patterns/browser-testing-without-google.md)).

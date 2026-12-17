@@ -4,16 +4,18 @@ type: adr
 title: Assistant chat triages with Jev and acts with Claude
 summary: One chat classifies each message with Jev, decides in plain code, escalates bugs to developers and lets Claude Haiku do deck work via cards AgentService; model clients live in the ai repo.
 tags: [decision, ai, assistant, jev, claude]
-related: [assistant-group, ai-library, adr-0012-mcp-agents-and-ai-lock, adr-0013-editor-assistant-proposes-only, jev-first-option-bias, account-deletion-flow]
+related: [adr-0035-sonnet-leads-the-chat, assistant-group, ai-library, adr-0012-mcp-agents-and-ai-lock, adr-0013-editor-assistant-proposes-only, jev-first-option-bias, account-deletion-flow]
 sources: [internal/assistant/concierge, internal/assistant/concierge/domain/policy.go::Decide, internal/assistant/deckops/deckops.go, kit/ai/ai.go, kb/features/assistant-chat.md]
-status: active
+status: superseded
 confidence: verified
 last_verified: 2026-12-01@cdea5ca
-decision: accepted
+decision: superseded
 ---
 # ADR-0020: Assistant chat triages with Jev and acts with Claude
 
 Date: 2026-12-01 · Decision: accepted · Deciders: project owner
+
+Superseded on 2026-12-17 by [ADR-0035](ADR-0035-sonnet-leads-the-chat.md): Sonnet reads every message, Jev no longer routes.
 
 ## Context
 Users need one place to ask for deck work and to report problems. Reports arrive in any mood: an

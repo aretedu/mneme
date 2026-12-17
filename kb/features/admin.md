@@ -69,5 +69,5 @@ admin role, no scoped roles.
 - An action whose group call crashed midway stays `pending`; check the group's state before retrying.
 - Short ids in the UI are the last 8 characters: uuid v7 prefixes are time and repeat across users.
 - An admin cannot block or delete their own account from the console; revoke the role by CLI first.
-- Browser testing without Google: set `X-User-Role admin` in both `(signed_in)` and `(admin_only)`
+- Locally: sign in as «Власник» and run `task infra:admin:grant -- owner@mneme.local` once
   ([browser-testing-without-google](../patterns/browser-testing-without-google.md)).

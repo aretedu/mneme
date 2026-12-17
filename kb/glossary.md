@@ -145,13 +145,13 @@ Columns: the name in code, the word in the Ukrainian UI ("—" when the UI has n
 | code | UI | meaning |
 |---|---|---|
 | conversation | асистент (tab) | a chat thread of a user; the UI shows the current one, `new` starts another |
-| classification | — | Jev scores: route, intent, tone, social |
+| classification | — | Jev scores: route, tone, social, injection, severity; shown to the model as a route hint |
 | route | — | `ui_bug`, `business_blocked`, `edge_case`, `request`, `feedback`, `noise`, `small_talk` |
-| intent | — | `list_decks`, `read_deck`, `create_deck`, `add_cards`, `update_cards`, `delete_cards`, `delete_deck`, `mixed` |
-| clarify, awaiting | — | the chat asked a question and waits for the answer |
+| action log (`Message.Actions`) | — | what the assistant changed in one reply, with deck ids; the model sees it, people do not |
+| lookup | — | the chat model's Wikipedia search tool (uk or en) |
 | pending action | — | a destructive deck action that waits for approve or cancel and expires |
 | report | — | `ui_bug`, `edge_case`, `failed_task`, `feedback` for developers; `new`, `seen`, `fixed`, `wontfix` |
-| gate | — | Jev check for prompt injection and intent before any model call or action |
+| gate | — | Jev check: injection before the model, call gate before a write, reply gate before a reply |
 | AI budget | ШІ на сьогодні | daily model cost allowed by the plan; people see only the percent |
 | AI call (`usage.Call`) | — | one priced model call: model, feature, tokens, micro-dollars |
 | MCP | — | the server agents use to read and edit decks |
