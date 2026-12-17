@@ -287,6 +287,21 @@ describe("createApi", () => {
     expect(api.chat.recentFailures()).toEqual([]);
   });
 
+  it("manages chat conversations", async () => {
+    const { fetchFn, api } = setup(() => json(200, { conversations: [{ id: DECK, title: "Птахи", updatedAt: "2026-12-17T09:00:00Z" }], messages: [] }));
+
+    expect(await api.chat.conversations()).toEqual([{ id: DECK, title: "Птахи", updatedAt: "2026-12-17T09:00:00Z" }]);
+    await api.chat.create();
+    await api.chat.rename(DECK, "Мови");
+    expect(await api.chat.messages(DECK)).toEqual([]);
+    await api.chat.remove(DECK);
+    expect(call(fetchFn, 0)).toMatchObject({ url: "/api/assistant/chat/conversations", method: "GET" });
+    expect(call(fetchFn, 1)).toMatchObject({ url: "/api/assistant/chat/conversations", method: "POST" });
+    expect(call(fetchFn, 2)).toMatchObject({ url: `/api/assistant/chat/conversations/${DECK}`, method: "PATCH", body: { title: "Мови" } });
+    expect(call(fetchFn, 3)).toMatchObject({ url: `/api/assistant/chat/conversations/${DECK}/messages`, method: "GET" });
+    expect(call(fetchFn, 4)).toMatchObject({ url: `/api/assistant/chat/conversations/${DECK}`, method: "DELETE" });
+  });
+
   it("strips ids and queries from failure paths", () => {
     expect(failurePath(`/api/decks/${DECK}/document?x=1#y`)).toBe("/api/decks/:id/document");
   });

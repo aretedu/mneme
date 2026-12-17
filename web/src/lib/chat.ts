@@ -1,4 +1,4 @@
-import type { AskMode, ChatPage, ChatPending } from "./api";
+import type { AskMode, ChatConversation, ChatPage, ChatPending } from "./api";
 import type { Route } from "./route";
 
 export function chatPage(route: Route): ChatPage {
@@ -58,4 +58,34 @@ export function privacySeen(storage: Pick<Storage, "getItem"> | undefined = glob
 
 export function markPrivacySeen(storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage): void {
   storage?.setItem(PRIVACY_KEY, "1");
+}
+
+export const UNTITLED = "нова розмова";
+
+export function conversationTitle(c: Pick<ChatConversation, "title"> | undefined): string {
+  return c?.title.trim() || UNTITLED;
+}
+
+export function upsertConversation(list: ChatConversation[], c: ChatConversation): ChatConversation[] {
+  return [c, ...list.filter((x) => x.id !== c.id)];
+}
+
+export function replaceConversation(list: ChatConversation[], c: ChatConversation): ChatConversation[] {
+  return list.map((x) => (x.id === c.id ? c : x));
+}
+
+export function pickConversation(list: ChatConversation[], remembered: string | null): string | null {
+  if (remembered && list.some((c) => c.id === remembered)) return remembered;
+  return list[0]?.id ?? null;
+}
+
+const CONVERSATION_KEY = "mneme.chat.conversation";
+
+export function loadConversation(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): string | null {
+  return storage?.getItem(CONVERSATION_KEY) ?? null;
+}
+
+export function saveConversation(id: string | null, storage: Pick<Storage, "setItem" | "removeItem"> | undefined = globalThis.localStorage): void {
+  if (id) storage?.setItem(CONVERSATION_KEY, id);
+  else storage?.removeItem(CONVERSATION_KEY);
 }

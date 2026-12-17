@@ -299,7 +299,6 @@ export type ApiFailure = { method: string; path: string; status: number; at: str
 
 export type ChatInput = {
   conversationId: string | null;
-  new?: boolean;
   text: string;
   page: ChatPage;
   clientErrors: ApiFailure[];
@@ -311,6 +310,7 @@ export type AskMode = "guess" | "brief" | "detailed";
 
 export type ChatReply = {
   conversationId: string;
+  title: string;
   reply: ChatMessage;
   route?: string;
   clarify?: string;
@@ -324,7 +324,7 @@ export type ChatDeckLink = { id: string; name: string };
 
 export type ChatStep = { stage: string; text: string };
 
-export type ChatHistory = { conversationId: string | null; messages: ChatMessage[] };
+export type ChatConversation = { id: string; title: string; updatedAt: string };
 
 export type ReportStatus = "new" | "seen" | "fixed" | "wontfix";
 
@@ -703,7 +703,12 @@ export function createApi(
     },
     chat: {
       status: () => request<ChatStatus>("GET", "/assistant/chat/status"),
-      history: () => request<ChatHistory>("GET", "/assistant/chat"),
+      conversations: async () => (await request<{ conversations: ChatConversation[] }>("GET", "/assistant/chat/conversations")).conversations,
+      create: () => request<ChatConversation>("POST", "/assistant/chat/conversations"),
+      rename: (conversationId: string, title: string) => request<ChatConversation>("PATCH", `/assistant/chat/conversations/${id(conversationId)}`, { title }),
+      remove: (conversationId: string) => request<void>("DELETE", `/assistant/chat/conversations/${id(conversationId)}`),
+      messages: async (conversationId: string) =>
+        (await request<{ messages: ChatMessage[] }>("GET", `/assistant/chat/conversations/${id(conversationId)}/messages`)).messages,
       send: (input: ChatInput) => request<ChatReply>("POST", "/assistant/chat", input),
       stream: async (input: ChatInput, onProgress: (step: ChatStep) => void, signal?: AbortSignal): Promise<ChatReply> => {
         const res = await exchange("POST", "/api/assistant/chat", input, undefined, { Accept: "text/event-stream" }, signal);
