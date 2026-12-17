@@ -39,14 +39,13 @@ var (
 const duplicateWindow = 14 * 24 * time.Hour
 
 type Settings struct {
-	Thresholds      domain.Thresholds
-	Budget          Budget
-	MaxText         int
-	HistoryTurns    int
-	ConversationTTL time.Duration
-	ActionTTL       time.Duration
-	Retention       time.Duration
-	StrongRetry     bool
+	Thresholds   domain.Thresholds
+	Budget       Budget
+	MaxText      int
+	HistoryTurns int
+	ActionTTL    time.Duration
+	Retention    time.Duration
+	StrongRetry  bool
 }
 
 type Service struct {
@@ -105,7 +104,6 @@ func (s *Service) begin(ctx context.Context, userID uuid.UUID) (context.Context,
 
 type ChatInput struct {
 	ConversationID *uuid.UUID
-	New            bool
 	Text           string
 	Page           domain.Page
 	ClientErrors   []domain.ClientError
@@ -126,6 +124,7 @@ type PendingView struct {
 
 type ChatOutput struct {
 	ConversationID uuid.UUID
+	Title          string
 	Reply          domain.Message
 	Route          domain.Route
 	Clarify        domain.Clarify
@@ -185,35 +184,11 @@ func (s *Service) validate(in ChatInput) error {
 }
 
 func (s *Service) conversation(ctx context.Context, userID uuid.UUID, in ChatInput) (domain.Conversation, error) {
-	now := s.now()
-	if in.ConversationID != nil && !in.New {
-		c, err := s.repo.GetConversation(ctx, userID, *in.ConversationID)
-		if err == nil {
-			return c, nil
-		}
-
-		if !errors.Is(err, domain.ErrNotFound) {
-			return domain.Conversation{}, err
-		}
+	if in.ConversationID != nil {
+		return s.repo.GetConversation(ctx, userID, *in.ConversationID)
 	}
 
-	if !in.New {
-		c, err := s.repo.LatestConversation(ctx, userID, now.Add(-s.settings.ConversationTTL))
-		if err == nil {
-			return c, nil
-		}
-
-		if !errors.Is(err, domain.ErrNotFound) {
-			return domain.Conversation{}, err
-		}
-	}
-
-	c := domain.Conversation{ID: s.newID(), UserID: userID, CreatedAt: now, UpdatedAt: now}
-	if err := s.repo.InsertConversation(ctx, c); err != nil {
-		return domain.Conversation{}, err
-	}
-
-	return c, nil
+	return s.startConversation(ctx, userID)
 }
 
 func turns(ms []domain.Message) []Turn {
@@ -333,7 +308,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 	scores, err := s.classifier.Classify(ctx, classifyIn)
 	if errors.Is(err, domain.ErrBusy) {
 		return ChatOutput{
-			ConversationID: conv.ID,
+			ConversationID: conv.ID, Title: conv.Title,
 			Reply: domain.Message{
 				ID: s.newID(), ConversationID: conv.ID, Role: domain.RoleAssistant,
 				Text: s.book.Render("busy", text, nil), CreatedAt: s.now(),
@@ -354,6 +329,10 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		CreatedAt: s.now(),
 	}
 	if err := s.repo.InsertMessage(ctx, userMsg); err != nil {
+		return ChatOutput{}, err
+	}
+
+	if err := s.title(ctx, &conv, text); err != nil {
 		return ChatOutput{}, err
 	}
 
@@ -399,7 +378,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		}
 	}
 
-	out := ChatOutput{ConversationID: conv.ID, Route: decision.Route}
+	out := ChatOutput{ConversationID: conv.ID, Title: conv.Title, Route: decision.Route}
 	conv.Awaiting, conv.PendingText = domain.AwaitingNothing, ""
 
 	history := append(agentTurns(recent), Turn{Role: domain.RoleUser, Text: text})
@@ -769,7 +748,7 @@ func (s *Service) settle(
 		message: fmt.Sprintf("%s %s", a.Kind, a.DeckName), seed: a.ID.String(), tone: domain.ToneNeutral,
 		recent: assistantTexts(recent), hour: -1,
 	}
-	out := ChatOutput{ConversationID: conv.ID}
+	out := ChatOutput{ConversationID: conv.ID, Title: conv.Title}
 
 	var text string
 
@@ -808,29 +787,6 @@ func (s *Service) settle(
 	out.Reply, err = s.reply(ctx, &conv, text, out.actions)
 
 	return out, err
-}
-
-type History struct {
-	ConversationID *uuid.UUID       `json:"conversationId"`
-	Messages       []domain.Message `json:"messages"`
-}
-
-func (s *Service) History(ctx context.Context, userID uuid.UUID) (History, error) {
-	c, err := s.repo.LatestConversation(ctx, userID, s.now().Add(-s.settings.ConversationTTL))
-	if errors.Is(err, domain.ErrNotFound) {
-		return History{Messages: []domain.Message{}}, nil
-	}
-
-	if err != nil {
-		return History{}, err
-	}
-
-	ms, err := s.repo.RecentMessages(ctx, c.ID, 50)
-	if err != nil {
-		return History{}, err
-	}
-
-	return History{ConversationID: &c.ID, Messages: ms}, nil
 }
 
 func (s *Service) Reports(ctx context.Context, _ uuid.UUID, status domain.ReportStatus) ([]domain.Report, error) {

@@ -33,7 +33,11 @@ func NewHandler(service *usecase.Service, maxBody int64) *Handler {
 
 func (h *Handler) Routes(mux Router) {
 	mux.Handle("GET /api/assistant/chat/status", httpx.Handle(h.status, mapError))
-	mux.Handle("GET /api/assistant/chat", httpx.Handle(h.history, mapError))
+	mux.Handle("GET /api/assistant/chat/conversations", httpx.Handle(h.conversations, mapError))
+	mux.Handle("POST /api/assistant/chat/conversations", httpx.Handle(h.createConversation, mapError))
+	mux.Handle("PATCH /api/assistant/chat/conversations/{id}", httpx.Handle(h.renameConversation, mapError))
+	mux.Handle("DELETE /api/assistant/chat/conversations/{id}", httpx.Handle(h.deleteConversation, mapError))
+	mux.Handle("GET /api/assistant/chat/conversations/{id}/messages", httpx.Handle(h.messages, mapError))
 	mux.Handle("POST /api/assistant/chat", httpx.Handle(h.chat, mapError))
 	mux.Handle("POST /api/assistant/chat/actions/{id}", httpx.Handle(h.confirm, mapError))
 	mux.Handle("GET /api/assistant/reports", httpx.Handle(h.reports, mapError))
@@ -65,33 +69,119 @@ func message(m domain.Message) messageJSON {
 	return messageJSON{ID: m.ID, Role: m.Role, Text: m.Text, CreatedAt: m.CreatedAt}
 }
 
-type historyResponse struct {
-	ConversationID *uuid.UUID    `json:"conversationId"`
-	Messages       []messageJSON `json:"messages"`
+type conversationJSON struct {
+	ID        uuid.UUID `json:"id"`
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
-func (h *Handler) history(w http.ResponseWriter, r *http.Request) error {
+func (h *Handler) conversations(w http.ResponseWriter, r *http.Request) error {
 	userID, err := auth.RequireUserID(r.Context())
 	if err != nil {
 		return err
 	}
 
-	hist, err := h.service.History(r.Context(), userID)
+	list, err := h.service.Conversations(r.Context(), userID)
 	if err != nil {
 		return err
 	}
 
-	out := historyResponse{ConversationID: hist.ConversationID, Messages: make([]messageJSON, 0, len(hist.Messages))}
-	for _, m := range hist.Messages {
-		out.Messages = append(out.Messages, message(m))
+	out := make([]conversationJSON, 0, len(list))
+	for _, c := range list {
+		out = append(out, conversationJSON{ID: c.ID, Title: c.Title, UpdatedAt: c.UpdatedAt})
 	}
 
-	return httpx.WriteJSON(w, http.StatusOK, out)
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"conversations": out})
+}
+
+func (h *Handler) createConversation(w http.ResponseWriter, r *http.Request) error {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
+		return err
+	}
+
+	c, err := h.service.CreateConversation(r.Context(), userID)
+	if err != nil {
+		return err
+	}
+
+	return httpx.WriteJSON(w, http.StatusCreated, conversationJSON{ID: c.ID, Title: c.Title, UpdatedAt: c.UpdatedAt})
+}
+
+type renameRequest struct {
+	Title string `json:"title"`
+}
+
+func (h *Handler) renameConversation(w http.ResponseWriter, r *http.Request) error {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
+		return err
+	}
+
+	id, ok := httpx.PathUUID(r, "id")
+	if !ok {
+		return domain.ErrNotFound
+	}
+
+	body, err := httpx.DecodeJSON[renameRequest](w, r, 1024)
+	if err != nil {
+		return err
+	}
+
+	c, err := h.service.RenameConversation(r.Context(), userID, id, body.Title)
+	if err != nil {
+		return err
+	}
+
+	return httpx.WriteJSON(w, http.StatusOK, conversationJSON{ID: c.ID, Title: c.Title, UpdatedAt: c.UpdatedAt})
+}
+
+func (h *Handler) deleteConversation(w http.ResponseWriter, r *http.Request) error {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
+		return err
+	}
+
+	id, ok := httpx.PathUUID(r, "id")
+	if !ok {
+		return domain.ErrNotFound
+	}
+
+	if err := h.service.DeleteConversation(r.Context(), userID, id); err != nil {
+		return err
+	}
+
+	httpx.NoContent(w)
+
+	return nil
+}
+
+func (h *Handler) messages(w http.ResponseWriter, r *http.Request) error {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
+		return err
+	}
+
+	id, ok := httpx.PathUUID(r, "id")
+	if !ok {
+		return domain.ErrNotFound
+	}
+
+	list, err := h.service.Messages(r.Context(), userID, id)
+	if err != nil {
+		return err
+	}
+
+	out := make([]messageJSON, 0, len(list))
+	for _, m := range list {
+		out = append(out, message(m))
+	}
+
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"messages": out})
 }
 
 type chatRequest struct {
 	ConversationID *uuid.UUID           `json:"conversationId"`
-	New            bool                 `json:"new"`
 	Text           string               `json:"text"`
 	Page           domain.Page          `json:"page"`
 	ClientErrors   []domain.ClientError `json:"clientErrors"`
@@ -101,6 +191,7 @@ type chatRequest struct {
 
 type chatResponse struct {
 	ConversationID uuid.UUID            `json:"conversationId"`
+	Title          string               `json:"title"`
 	Reply          messageJSON          `json:"reply"`
 	Route          domain.Route         `json:"route,omitempty"`
 	Clarify        domain.Clarify       `json:"clarify,omitempty"`
@@ -112,7 +203,7 @@ type chatResponse struct {
 
 func response(out usecase.ChatOutput) chatResponse {
 	return chatResponse{
-		ConversationID: out.ConversationID, Reply: message(out.Reply), Route: out.Route,
+		ConversationID: out.ConversationID, Title: out.Title, Reply: message(out.Reply), Route: out.Route,
 		Clarify: out.Clarify, Pending: out.Pending, Reported: out.ReportID != nil, Suggestions: out.Suggestions,
 		Decks: out.Decks,
 	}
@@ -130,7 +221,7 @@ func (h *Handler) chat(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	in := usecase.ChatInput{
-		ConversationID: body.ConversationID, New: body.New, Text: body.Text, Page: body.Page,
+		ConversationID: body.ConversationID, Text: body.Text, Page: body.Page,
 		ClientErrors: body.ClientErrors, AppVersion: body.AppVersion, UserAgent: r.UserAgent(),
 		Timezone: r.Header.Get("X-Timezone"), Ask: body.Ask,
 	}

@@ -127,6 +127,7 @@ const (
 type Conversation struct {
 	ID          uuid.UUID
 	UserID      uuid.UUID
+	Title       string
 	Awaiting    Awaiting
 	PendingText string
 	CreatedAt   time.Time
@@ -145,6 +146,7 @@ type Message struct {
 
 type ConversationSummary struct {
 	ID        uuid.UUID
+	Title     string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	Messages  int

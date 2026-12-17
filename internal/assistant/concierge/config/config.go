@@ -46,7 +46,6 @@ type Config struct {
 	MaxText         int           `env:"MAX_TEXT" envDefault:"2000"`
 	MaxBodyBytes    int64         `env:"MAX_BODY_BYTES" envDefault:"65536"`
 	HistoryTurns    int           `env:"HISTORY_TURNS" envDefault:"16"`
-	ConversationTTL time.Duration `env:"CONVERSATION_TTL" envDefault:"24h"`
 	ActionTTL       time.Duration `env:"ACTION_TTL" envDefault:"10m"`
 	Retention       time.Duration `env:"RETENTION" envDefault:"2160h"`
 	CleanupEvery    time.Duration `env:"CLEANUP_EVERY" envDefault:"1h"`
@@ -93,7 +92,7 @@ func (c Config) Validate() error {
 		errs = append(errs, errors.New("claude effort must be low, medium, high, xhigh or max"))
 	}
 
-	if c.JevTimeout <= 0 || c.ClaudeTimeout <= 0 || c.ConversationTTL <= 0 || c.ActionTTL <= 0 || c.Retention <= 0 ||
+	if c.JevTimeout <= 0 || c.ClaudeTimeout <= 0 || c.ActionTTL <= 0 || c.Retention <= 0 ||
 		c.CleanupEvery <= 0 || c.WebhookTimeout <= 0 || c.LookupTimeout <= 0 {
 		errs = append(errs, errors.New("durations must be positive"))
 	}

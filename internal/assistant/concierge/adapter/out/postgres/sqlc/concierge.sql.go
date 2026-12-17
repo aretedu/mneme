@@ -12,6 +12,34 @@ import (
 	"uuid"
 )
 
+const countConversations = `-- name: CountConversations :one
+SELECT COUNT(*) FROM concierge_conversations WHERE user_id = $1
+`
+
+func (q *Queries) CountConversations(ctx context.Context, userID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countConversations, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const deleteConversation = `-- name: DeleteConversation :execrows
+DELETE FROM concierge_conversations WHERE id = $1 AND user_id = $2
+`
+
+type DeleteConversationParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) DeleteConversation(ctx context.Context, arg DeleteConversationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteConversation, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteConversationsBefore = `-- name: DeleteConversationsBefore :execrows
 DELETE FROM concierge_conversations WHERE updated_at < $1
 `
@@ -60,8 +88,30 @@ func (q *Queries) DeleteUserReports(ctx context.Context, userID uuid.UUID) (int6
 	return result.RowsAffected(), nil
 }
 
+const emptyConversation = `-- name: EmptyConversation :one
+SELECT c.id, c.user_id, c.awaiting, c.pending_text, c.created_at, c.updated_at, c.title FROM concierge_conversations c
+WHERE c.user_id = $1 AND NOT EXISTS (SELECT 1 FROM concierge_messages m WHERE m.conversation_id = c.id)
+ORDER BY c.updated_at DESC
+LIMIT 1
+`
+
+func (q *Queries) EmptyConversation(ctx context.Context, userID uuid.UUID) (ConciergeConversation, error) {
+	row := q.db.QueryRow(ctx, emptyConversation, userID)
+	var i ConciergeConversation
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Awaiting,
+		&i.PendingText,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Title,
+	)
+	return i, err
+}
+
 const getConversation = `-- name: GetConversation :one
-SELECT id, user_id, awaiting, pending_text, created_at, updated_at FROM concierge_conversations WHERE id = $1 AND user_id = $2
+SELECT id, user_id, awaiting, pending_text, created_at, updated_at, title FROM concierge_conversations WHERE id = $1 AND user_id = $2
 `
 
 type GetConversationParams struct {
@@ -79,6 +129,7 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 		&i.PendingText,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Title,
 	)
 	return i, err
 }
@@ -128,13 +179,14 @@ func (q *Queries) InsertClassification(ctx context.Context, arg InsertClassifica
 }
 
 const insertConversation = `-- name: InsertConversation :exec
-INSERT INTO concierge_conversations (id, user_id, awaiting, pending_text, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO concierge_conversations (id, user_id, title, awaiting, pending_text, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertConversationParams struct {
 	ID          uuid.UUID
 	UserID      uuid.UUID
+	Title       string
 	Awaiting    string
 	PendingText string
 	CreatedAt   time.Time
@@ -145,6 +197,7 @@ func (q *Queries) InsertConversation(ctx context.Context, arg InsertConversation
 	_, err := q.db.Exec(ctx, insertConversation,
 		arg.ID,
 		arg.UserID,
+		arg.Title,
 		arg.Awaiting,
 		arg.PendingText,
 		arg.CreatedAt,
@@ -249,32 +302,6 @@ func (q *Queries) InsertReport(ctx context.Context, arg InsertReportParams) erro
 	return err
 }
 
-const latestConversation = `-- name: LatestConversation :one
-SELECT id, user_id, awaiting, pending_text, created_at, updated_at FROM concierge_conversations
-WHERE user_id = $1 AND updated_at >= $2
-ORDER BY updated_at DESC
-LIMIT 1
-`
-
-type LatestConversationParams struct {
-	UserID    uuid.UUID
-	UpdatedAt time.Time
-}
-
-func (q *Queries) LatestConversation(ctx context.Context, arg LatestConversationParams) (ConciergeConversation, error) {
-	row := q.db.QueryRow(ctx, latestConversation, arg.UserID, arg.UpdatedAt)
-	var i ConciergeConversation
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.Awaiting,
-		&i.PendingText,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
 const listReports = `-- name: ListReports :many
 SELECT id, user_id, conversation_id, kind, status, title, summary, context, created_at, updated_at FROM concierge_reports
 WHERE ($1::text = '' OR status = $1::text)
@@ -319,7 +346,7 @@ func (q *Queries) ListReports(ctx context.Context, arg ListReportsParams) ([]Con
 }
 
 const listUserConversations = `-- name: ListUserConversations :many
-SELECT c.id, c.created_at, c.updated_at, COUNT(m.id)::bigint AS messages
+SELECT c.id, c.title, c.created_at, c.updated_at, COUNT(m.id)::bigint AS messages
 FROM concierge_conversations c
 LEFT JOIN concierge_messages m ON m.conversation_id = c.id
 WHERE c.user_id = $1
@@ -335,6 +362,7 @@ type ListUserConversationsParams struct {
 
 type ListUserConversationsRow struct {
 	ID        uuid.UUID
+	Title     string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	Messages  int64
@@ -351,6 +379,7 @@ func (q *Queries) ListUserConversations(ctx context.Context, arg ListUserConvers
 		var i ListUserConversationsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Title,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Messages,
@@ -581,6 +610,24 @@ func (q *Queries) RecentMessages(ctx context.Context, arg RecentMessagesParams) 
 	return items, nil
 }
 
+const renameConversation = `-- name: RenameConversation :execrows
+UPDATE concierge_conversations SET title = $3 WHERE id = $1 AND user_id = $2
+`
+
+type RenameConversationParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+	Title  string
+}
+
+func (q *Queries) RenameConversation(ctx context.Context, arg RenameConversationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renameConversation, arg.ID, arg.UserID, arg.Title)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const takePendingAction = `-- name: TakePendingAction :one
 DELETE FROM concierge_pending_actions WHERE id = $1 AND user_id = $2 RETURNING id, user_id, conversation_id, kind, deck_id, deck_name, card_ids, questions, expires_at, created_at
 `
@@ -606,6 +653,21 @@ func (q *Queries) TakePendingAction(ctx context.Context, arg TakePendingActionPa
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const titleConversation = `-- name: TitleConversation :exec
+UPDATE concierge_conversations SET title = $3 WHERE id = $1 AND user_id = $2 AND title = ''
+`
+
+type TitleConversationParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+	Title  string
+}
+
+func (q *Queries) TitleConversation(ctx context.Context, arg TitleConversationParams) error {
+	_, err := q.db.Exec(ctx, titleConversation, arg.ID, arg.UserID, arg.Title)
+	return err
 }
 
 const updateConversation = `-- name: UpdateConversation :execrows

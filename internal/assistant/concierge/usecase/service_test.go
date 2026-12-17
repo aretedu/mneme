@@ -3,6 +3,7 @@ package usecase_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -32,25 +33,6 @@ func newRepo() *memRepo {
 	return &memRepo{conversations: map[uuid.UUID]domain.Conversation{}, pending: map[uuid.UUID]domain.PendingAction{}}
 }
 
-func (r *memRepo) LatestConversation(_ context.Context, userID uuid.UUID, since time.Time) (domain.Conversation, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	var best *domain.Conversation
-	for _, c := range r.conversations {
-		if c.UserID == userID && !c.UpdatedAt.Before(since) && (best == nil || c.UpdatedAt.After(best.UpdatedAt)) {
-			c := c
-			best = &c
-		}
-	}
-
-	if best == nil {
-		return domain.Conversation{}, domain.ErrNotFound
-	}
-
-	return *best, nil
-}
-
 func (r *memRepo) GetConversation(_ context.Context, userID, id uuid.UUID) (domain.Conversation, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -71,8 +53,99 @@ func (r *memRepo) InsertConversation(_ context.Context, c domain.Conversation) e
 	return nil
 }
 
-func (r *memRepo) UpdateConversation(ctx context.Context, c domain.Conversation) error {
-	return r.InsertConversation(ctx, c)
+func (r *memRepo) UpdateConversation(_ context.Context, c domain.Conversation) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	old, ok := r.conversations[c.ID]
+	if !ok || old.UserID != c.UserID {
+		return domain.ErrNotFound
+	}
+
+	c.Title = old.Title
+	r.conversations[c.ID] = c
+
+	return nil
+}
+
+func (r *memRepo) EmptyConversation(_ context.Context, userID uuid.UUID) (domain.Conversation, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	var best *domain.Conversation
+
+	for _, c := range r.conversations {
+		if c.UserID != userID || slices.ContainsFunc(r.messages, func(m domain.Message) bool { return m.ConversationID == c.ID }) {
+			continue
+		}
+
+		if best == nil || c.UpdatedAt.After(best.UpdatedAt) {
+			best = &c
+		}
+	}
+
+	if best == nil {
+		return domain.Conversation{}, domain.ErrNotFound
+	}
+
+	return *best, nil
+}
+
+func (r *memRepo) CountConversations(_ context.Context, userID uuid.UUID) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	n := 0
+
+	for _, c := range r.conversations {
+		if c.UserID == userID {
+			n++
+		}
+	}
+
+	return n, nil
+}
+
+func (r *memRepo) RenameConversation(_ context.Context, userID, id uuid.UUID, title string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	c, ok := r.conversations[id]
+	if !ok || c.UserID != userID {
+		return domain.ErrNotFound
+	}
+
+	c.Title = title
+	r.conversations[id] = c
+
+	return nil
+}
+
+func (r *memRepo) TitleConversation(_ context.Context, userID, id uuid.UUID, title string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if c, ok := r.conversations[id]; ok && c.UserID == userID && c.Title == "" {
+		c.Title = title
+		r.conversations[id] = c
+	}
+
+	return nil
+}
+
+func (r *memRepo) DeleteConversation(_ context.Context, userID, id uuid.UUID) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	c, ok := r.conversations[id]
+	if !ok || c.UserID != userID {
+		return domain.ErrNotFound
+	}
+
+	delete(r.conversations, id)
+	r.messages = slices.DeleteFunc(r.messages, func(m domain.Message) bool { return m.ConversationID == id })
+
+	return nil
 }
 
 func (r *memRepo) InsertMessage(_ context.Context, m domain.Message) error {
@@ -232,8 +305,10 @@ func (r *memRepo) UserConversations(_ context.Context, userID uuid.UUID, limit i
 			}
 		}
 
-		out = append(out, domain.ConversationSummary{ID: c.ID, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, Messages: n})
+		out = append(out, domain.ConversationSummary{ID: c.ID, Title: c.Title, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, Messages: n})
 	}
+
+	sort.Slice(out, func(i, j int) bool { return out[i].UpdatedAt.After(out[j].UpdatedAt) })
 
 	return out[:min(limit, len(out))], nil
 }
@@ -403,6 +478,7 @@ type env struct {
 	notifier *fakeNotifier
 	budget   *fakeBudget
 	now      *time.Time
+	conv     *uuid.UUID
 }
 
 type boundKey struct{}
@@ -437,11 +513,11 @@ func setup(t *testing.T, actor *fakeActor, scores ...domain.Scores) env {
 	book, err := replies.Ukrainian()
 	require.NoError(t, err)
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	e := env{repo: newRepo(), cls: &fakeClassifier{scores: scores}, actor: actor, notifier: &fakeNotifier{}, budget: &fakeBudget{left: 5}, now: &now}
+	e := env{repo: newRepo(), cls: &fakeClassifier{scores: scores}, actor: actor, notifier: &fakeNotifier{}, budget: &fakeBudget{left: 5}, now: &now, conv: new(uuid.UUID)}
 	clock := func() time.Time { *e.now = e.now.Add(time.Second); return *e.now }
 	settings := usecase.Settings{
 		Thresholds: domain.DefaultThresholds, Budget: e.budget, MaxText: 2000, HistoryTurns: 8,
-		ConversationTTL: 24 * time.Hour, ActionTTL: 10 * time.Minute, Retention: 90 * 24 * time.Hour,
+		ActionTTL: 10 * time.Minute, Retention: 90 * 24 * time.Hour,
 		StrongRetry: true,
 	}
 
@@ -457,8 +533,16 @@ func setup(t *testing.T, actor *fakeActor, scores ...domain.Scores) env {
 
 func chat(t *testing.T, e env, text string) usecase.ChatOutput {
 	t.Helper()
-	out, err := e.svc.Chat(context.Background(), user, usecase.ChatInput{Text: text, Page: domain.Page{Route: "/decks/d1"}, ClientErrors: []domain.ClientError{{Method: "POST", Path: "/api/decks", Status: 500}}})
+
+	in := usecase.ChatInput{Text: text, Page: domain.Page{Route: "/decks/d1"}, ClientErrors: []domain.ClientError{{Method: "POST", Path: "/api/decks", Status: 500}}}
+	if *e.conv != (uuid.UUID{}) {
+		in.ConversationID = e.conv
+	}
+
+	out, err := e.svc.Chat(context.Background(), user, in)
 	require.NoError(t, err)
+
+	*e.conv = out.ConversationID
 
 	return out
 }

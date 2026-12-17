@@ -23,13 +23,14 @@ func TestConciergeRepository(t *testing.T) {
 	require.NoError(t, repo.InsertConversation(ctx, conv))
 	conv.Awaiting, conv.PendingText, conv.UpdatedAt = domain.AwaitingClarify, "не працює", now.Add(time.Minute)
 	require.NoError(t, repo.UpdateConversation(ctx, conv))
-	got, err := repo.LatestConversation(ctx, user, now)
+	got, err := repo.GetConversation(ctx, user, conv.ID)
 	require.NoError(t, err)
 	require.Equal(t, domain.AwaitingClarify, got.Awaiting)
 	_, err = repo.GetConversation(ctx, other, conv.ID)
 	require.ErrorIs(t, err, domain.ErrNotFound)
-	_, err = repo.LatestConversation(ctx, user, now.Add(time.Hour))
-	require.ErrorIs(t, err, domain.ErrNotFound)
+	empty, err := repo.EmptyConversation(ctx, user)
+	require.NoError(t, err)
+	require.Equal(t, conv.ID, empty.ID)
 
 	var ids []uuid.UUID
 
@@ -38,6 +39,22 @@ func TestConciergeRepository(t *testing.T) {
 		require.NoError(t, repo.InsertMessage(ctx, m))
 		ids = append(ids, m.ID)
 	}
+
+	_, err = repo.EmptyConversation(ctx, user)
+	require.ErrorIs(t, err, domain.ErrNotFound)
+
+	require.NoError(t, repo.TitleConversation(ctx, user, conv.ID, "перше"))
+	require.NoError(t, repo.TitleConversation(ctx, user, conv.ID, "друге"))
+	got, err = repo.GetConversation(ctx, user, conv.ID)
+	require.NoError(t, err)
+	require.Equal(t, "перше", got.Title)
+	require.ErrorIs(t, repo.RenameConversation(ctx, other, conv.ID, "чуже"), domain.ErrNotFound)
+	require.NoError(t, repo.RenameConversation(ctx, user, conv.ID, "Слова"))
+	conv.UpdatedAt = now.Add(2 * time.Minute)
+	require.NoError(t, repo.UpdateConversation(ctx, conv))
+	got, err = repo.GetConversation(ctx, user, conv.ID)
+	require.NoError(t, err)
+	require.Equal(t, "Слова", got.Title)
 
 	recent, err := repo.RecentMessages(ctx, conv.ID, 2)
 	require.NoError(t, err)
@@ -111,6 +128,23 @@ func TestConciergeRepository(t *testing.T) {
 	removed, err := repo.DeleteConversationsBefore(ctx, now.Add(-90*24*time.Hour))
 	require.NoError(t, err)
 	require.Equal(t, 1, removed)
+
+	second := domain.Conversation{ID: uuid.NewV7(), UserID: user, CreatedAt: now, UpdatedAt: now.Add(time.Hour)}
+	require.NoError(t, repo.InsertConversation(ctx, second))
+	require.NoError(t, repo.InsertMessage(ctx, domain.Message{ID: uuid.NewV7(), ConversationID: second.ID, UserID: user, Role: domain.RoleUser, Text: "x", CreatedAt: now}))
+	count, err := repo.CountConversations(ctx, user)
+	require.NoError(t, err)
+	require.Equal(t, 2, count)
+	summaries, err := repo.UserConversations(ctx, user, 10)
+	require.NoError(t, err)
+	require.Equal(t, []uuid.UUID{second.ID, conv.ID}, []uuid.UUID{summaries[0].ID, summaries[1].ID})
+	require.Equal(t, "Слова", summaries[1].Title)
+	require.ErrorIs(t, repo.DeleteConversation(ctx, other, second.ID), domain.ErrNotFound)
+	require.NoError(t, repo.DeleteConversation(ctx, user, second.ID))
+	require.ErrorIs(t, repo.DeleteConversation(ctx, user, second.ID), domain.ErrNotFound)
+	left, err := repo.UserMessages(ctx, user, &second.ID, now.Add(time.Hour), 10)
+	require.NoError(t, err)
+	require.Empty(t, left)
 
 	deleted, err := repo.DeleteUserData(ctx, user)
 	require.NoError(t, err)
