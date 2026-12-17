@@ -400,6 +400,8 @@ func mapError(err error) *httpx.Error {
 		errors.Is(err, domain.ErrNeedsCheckout), errors.Is(err, domain.ErrNoSubscription),
 		errors.Is(err, domain.ErrNotCancelled):
 		return httpx.NewError(http.StatusConflict, err.Error())
+	case errors.Is(err, domain.ErrSalesClosed):
+		return httpx.NewError(http.StatusConflict, domain.ErrSalesClosed.Error())
 	}
 
 	return nil

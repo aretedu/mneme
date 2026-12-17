@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/aretedu/mneme/internal/billing/subscriptions/adapter/out/fakepay"
+	"github.com/aretedu/mneme/internal/billing/subscriptions/adapter/out/nopay"
 	"github.com/aretedu/mneme/internal/billing/subscriptions/domain"
 	"github.com/aretedu/mneme/internal/billing/subscriptions/usecase"
 	"github.com/aretedu/mneme/kit/audit"
@@ -295,6 +296,7 @@ type harness struct {
 	svc      *usecase.Service
 	repo     *memory
 	provider *fakepay.Provider
+	settings usecase.Settings
 	clock    *clock
 	user     uuid.UUID
 }
@@ -310,7 +312,7 @@ func setup(t *testing.T) *harness {
 	provider, err := fakepay.New("test-secret-0123456789")
 	require.NoError(t, err)
 	h := &harness{repo: newMemory(), provider: provider, clock: &clock{now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}, user: uuid.NewV7()}
-	h.svc = usecase.NewService(usecase.Settings{
+	h.settings = usecase.Settings{
 		Catalog:       cat,
 		Calendar:      domain.Calendar{},
 		RetryDelays:   []time.Duration{24 * time.Hour, 72 * time.Hour},
@@ -319,7 +321,8 @@ func setup(t *testing.T) *harness {
 		PendingAfter:  time.Hour,
 		RenewalBatch:  10,
 		RenewalPeriod: time.Minute,
-	}, h.repo, provider, h.clock.Now)
+	}
+	h.svc = usecase.NewService(h.settings, h.repo, provider, h.clock.Now)
 
 	return h
 }
@@ -640,4 +643,50 @@ func TestCheckoutIsAudited(t *testing.T) {
 	require.Len(t, list, 1)
 	assert.Equal(t, domain.CheckoutPaid, list[0].Status)
 	assert.Equal(t, []string{"checkout_started", "checkout_paid", "cancelled"}, events.kinds)
+}
+
+func (h *harness) closeSales() {
+	h.svc = usecase.NewService(h.settings, h.repo, nopay.Provider{}, h.clock.Now)
+}
+
+func TestClosedSalesRefuseCheckoutsAndWebhooks(t *testing.T) {
+	h := setup(t)
+	open, err := h.svc.StartCheckout(context.Background(), h.user, domain.Pro, domain.Month)
+	require.NoError(t, err)
+	h.closeSales()
+
+	_, err = h.svc.StartCheckout(context.Background(), h.user, domain.Pro, domain.Month)
+	require.ErrorIs(t, err, domain.ErrSalesClosed)
+	require.Len(t, h.repo.checkouts, 1)
+
+	body := fakeEvent(t, open.ID, "4242424242424242")
+	header := http.Header{}
+	header.Set(fakepay.SignatureHeader, h.provider.Sign(body))
+
+	for _, name := range []string{fakepay.Name, nopay.Name} {
+		require.ErrorIs(t, h.svc.HandleWebhook(context.Background(), name, header, body), domain.ErrInvalid)
+	}
+
+	assert.Equal(t, domain.Free, h.entitlements(t).Plan)
+}
+
+func TestClosedSalesEndPlansInsteadOfRenewingThem(t *testing.T) {
+	h := setup(t)
+	h.pay(t, domain.Pro, domain.Month, "4242424242424242")
+	h.closeSales()
+	assert.Equal(t, domain.Pro, h.entitlements(t).Plan)
+
+	h.clock.now = h.sub(t).PeriodEnd
+	n, err := h.svc.RenewDue(context.Background())
+	require.NoError(t, err)
+	assert.Zero(t, n)
+	assert.Equal(t, domain.Ended, h.sub(t).Status)
+	assert.Equal(t, domain.Free, h.entitlements(t).Plan)
+}
+
+func TestPlansCanBeGrantedWhileSalesAreClosed(t *testing.T) {
+	h := setup(t)
+	h.closeSales()
+	require.NoError(t, h.svc.GrantPlan(context.Background(), h.user, domain.Plus, h.clock.now.AddDate(0, 1, 0)))
+	assert.Equal(t, domain.Plus, h.entitlements(t).Plan)
 }

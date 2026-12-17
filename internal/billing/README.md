@@ -3,7 +3,8 @@
 Subscriptions and payments. Plans give more library space (drive) and a larger daily AI budget
 for the assistant chat. The group owns the subscription state machine and the renewal
 scheduler; a payment provider only runs checkouts, charges a saved method and sends webhooks.
-Today the only provider is `fake`: a simulated checkout with test cards, no money moves.
+There is no real provider yet. `none` (the default, and production) sells nothing; `fake` (local
+stack) is a simulated checkout with test cards, no money moves.
 
 Feature: `kb/features/billing.md`. Module: `subscriptions`. A group of the mneme monolith
 (`internal/billing`); the app is built and run from the repo root ([README](../../README.md)).
@@ -34,6 +35,10 @@ and never give less than a lower plan.
 - Renewal: at `period_end` the worker creates a pending payment, charges the saved method with the
   payment id as idempotency key, then settles it. Failure → `past_due`, retries after
   `RETRY_DELAYS` (1d, 3d, 5d), then `ended`. A checkout of any paid plan while past due recovers it.
+- Provider `none`: checkouts answer 409, the fake routes do not exist, webhooks are refused and
+  `/billing` shows the plans as not on sale. Plans already bought last until the period end and then
+  end, because a saved method is charged only by the provider that saved it. Grants from the admin
+  console still work.
 - Webhooks are verified by the provider adapter and are idempotent (paid checkout, settled payment).
 
 ## HTTP
@@ -45,7 +50,7 @@ Signed in (gateway sets `X-User-ID`):
 | `GET /api/billing/plans` | `{"currency","provider","plans":[{"id","limits","prices"}]}` |
 | `GET /api/billing/subscription` | `{"plan","limits","subscription":{…}\|null,"method","lastPayment":{"plan","period","amount","currency","paidAt"}\|null}` |
 | `POST /api/billing/quote` | `{"plan","period"}` → `{"price","credit","amount","currency"}`; 409 same plan or schedule-only |
-| `POST /api/billing/checkouts` | `{"plan","period"}` → 201 checkout with `url` to open |
+| `POST /api/billing/checkouts` | `{"plan","period"}` → 201 checkout with `url` to open; 409 while sales are closed |
 | `GET /api/billing/checkouts/{id}` | checkout with `status` `open\|paid\|failed\|expired` |
 | `POST /api/billing/subscription/cancel` / `resume` | overview; 409 without a subscription |
 | `POST /api/billing/subscription/schedule` | `{"plan","period"}` → overview; 409 for upgrades |
@@ -84,7 +89,7 @@ root [README](../../README.md). The group reads:
 
 | env | default |
 |---|---|
-| `MNEME_SUBSCRIPTIONS_PROVIDER` | `fake` |
+| `MNEME_SUBSCRIPTIONS_PROVIDER` | `none`; `fake` for local work |
 | `MNEME_SUBSCRIPTIONS_FAKE_SECRET` | required for fake, ≥16 chars (webhook HMAC) |
 | `MNEME_SUBSCRIPTIONS_RETURN_URL` | `http://localhost/billing` |
 | `MNEME_SUBSCRIPTIONS_CURRENCY` | `USD` |

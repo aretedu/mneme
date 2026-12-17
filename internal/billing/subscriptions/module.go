@@ -9,6 +9,7 @@ import (
 
 	"github.com/aretedu/mneme/internal/billing/subscriptions/adapter/in/rest"
 	"github.com/aretedu/mneme/internal/billing/subscriptions/adapter/out/fakepay"
+	"github.com/aretedu/mneme/internal/billing/subscriptions/adapter/out/nopay"
 	"github.com/aretedu/mneme/internal/billing/subscriptions/adapter/out/postgres"
 	"github.com/aretedu/mneme/internal/billing/subscriptions/config"
 	"github.com/aretedu/mneme/internal/billing/subscriptions/domain"
@@ -27,12 +28,18 @@ func New(cfg config.Config, db postgres.Querier) (*Module, error) {
 		return nil, err
 	}
 
+	repo := postgres.NewRepository(db)
+
+	if cfg.Provider == nopay.Name {
+		return NewWith(cfg, repo, nopay.Provider{}, time.Now)
+	}
+
 	provider, err := fakepay.New(cfg.FakeSecret)
 	if err != nil {
 		return nil, err
 	}
 
-	m, err := NewWith(cfg, postgres.NewRepository(db), provider, time.Now)
+	m, err := NewWith(cfg, repo, provider, time.Now)
 	if err != nil {
 		return nil, err
 	}

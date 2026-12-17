@@ -45,9 +45,19 @@ export type PlanAction =
   | { kind: "scheduled" }
   | { kind: "checkout" }
   | { kind: "schedule" }
-  | { kind: "cancel" };
+  | { kind: "cancel" }
+  | { kind: "closed" };
 
-export function planAction(overview: BillingOverview, plan: PlanId, period: BillingPeriod): PlanAction {
+export function salesOpen(provider: string): boolean {
+  return provider !== "none";
+}
+
+export function planAction(overview: BillingOverview, plan: PlanId, period: BillingPeriod, selling = true): PlanAction {
+  const action = openPlanAction(overview, plan, period);
+  return !selling && (action.kind === "checkout" || action.kind === "schedule") ? { kind: "closed" } : action;
+}
+
+function openPlanAction(overview: BillingOverview, plan: PlanId, period: BillingPeriod): PlanAction {
   const sub = overview.subscription;
   if (!sub) return plan === "free" ? { kind: "current" } : { kind: "checkout" };
   if (sub.status === "past_due") return plan === "free" ? { kind: "cancel" } : { kind: "checkout" };

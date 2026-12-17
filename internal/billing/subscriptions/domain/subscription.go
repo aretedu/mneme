@@ -14,6 +14,7 @@ var (
 	ErrNeedsCheckout  = errors.New("this change is an upgrade; pay for it instead of scheduling it")
 	ErrNoSubscription = errors.New("you have no paid subscription")
 	ErrNotCancelled   = errors.New("the subscription is not cancelled")
+	ErrSalesClosed    = errors.New("paid plans are not on sale yet")
 )
 
 type Status string

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BillingOverview, Subscription } from "./api";
-import { failureText, formatPrice, testCardNote, isUpgrade, multiplier, planAction, yearSaving } from "./billing";
+import { failureText, formatPrice, testCardNote, isUpgrade, multiplier, planAction, salesOpen, yearSaving } from "./billing";
 
 const limits = { storageBytes: 1, aiDailyMicros: 1 };
 
@@ -63,5 +63,14 @@ describe("billing", () => {
     expect(failureText("weird")).toContain("weird");
     expect(testCardNote("4000000000000341", "x")).toContain("продовження");
     expect(testCardNote("1", "fallback")).toBe("fallback");
+  });
+
+  it("sells nothing while there is no payment provider", () => {
+    expect(salesOpen("none")).toBe(false);
+    expect(salesOpen("fake")).toBe(true);
+    expect(planAction(overview(null), "pro", "month", false)).toEqual({ kind: "closed" });
+    expect(planAction(overview(null), "free", "month", false)).toEqual({ kind: "current" });
+    expect(planAction(overview({ plan: "pro" }), "plus", "month", false)).toEqual({ kind: "closed" });
+    expect(planAction(overview({ plan: "plus" }), "free", "month", false)).toEqual({ kind: "cancel" });
   });
 });

@@ -105,7 +105,7 @@ locals {
     MNEME_STORAGE_USE_TLS           = "true"
     MNEME_STORAGE_VIRTUAL_HOSTED    = "true"
     MNEME_STORAGE_BUCKET            = aws_s3_bucket.drive.id
-    MNEME_SUBSCRIPTIONS_PROVIDER    = "fake"
+    MNEME_SUBSCRIPTIONS_PROVIDER    = "none"
     MNEME_SUBSCRIPTIONS_RETURN_URL  = "${local.public_origin}/billing"
     MNEME_LOG_LEVEL                 = "info"
     MNEME_TELEMETRY_SERVICE_NAME    = "mneme"
@@ -113,7 +113,6 @@ locals {
   }
   mneme_secrets = {
     MNEME_DATABASE_URL                  = "${local.generated}:database_url::"
-    MNEME_SUBSCRIPTIONS_FAKE_SECRET     = "${local.generated}:billing_fake_secret::"
     MNEME_IDENTITY_GOOGLE_CLIENT_ID     = "${local.external}:google_client_id::"
     MNEME_IDENTITY_GOOGLE_CLIENT_SECRET = "${local.external}:google_client_secret::"
     MNEME_CONCIERGE_JEV_API_KEY         = "${local.external}:jev_api_key::"
