@@ -1,15 +1,27 @@
--- name: LatestConversation :one
-SELECT * FROM concierge_conversations
-WHERE user_id = $1 AND updated_at >= $2
-ORDER BY updated_at DESC
-LIMIT 1;
-
 -- name: GetConversation :one
 SELECT * FROM concierge_conversations WHERE id = $1 AND user_id = $2;
 
 -- name: InsertConversation :exec
-INSERT INTO concierge_conversations (id, user_id, awaiting, pending_text, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6);
+INSERT INTO concierge_conversations (id, user_id, title, awaiting, pending_text, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7);
+
+-- name: EmptyConversation :one
+SELECT c.* FROM concierge_conversations c
+WHERE c.user_id = $1 AND NOT EXISTS (SELECT 1 FROM concierge_messages m WHERE m.conversation_id = c.id)
+ORDER BY c.updated_at DESC
+LIMIT 1;
+
+-- name: CountConversations :one
+SELECT COUNT(*) FROM concierge_conversations WHERE user_id = $1;
+
+-- name: RenameConversation :execrows
+UPDATE concierge_conversations SET title = $3 WHERE id = $1 AND user_id = $2;
+
+-- name: TitleConversation :exec
+UPDATE concierge_conversations SET title = $3 WHERE id = $1 AND user_id = $2 AND title = '';
+
+-- name: DeleteConversation :execrows
+DELETE FROM concierge_conversations WHERE id = $1 AND user_id = $2;
 
 -- name: UpdateConversation :execrows
 UPDATE concierge_conversations SET awaiting = $3, pending_text = $4, updated_at = $5
@@ -73,7 +85,7 @@ DELETE FROM concierge_conversations WHERE user_id = $1;
 DELETE FROM concierge_conversations WHERE updated_at < $1;
 
 -- name: ListUserConversations :many
-SELECT c.id, c.created_at, c.updated_at, COUNT(m.id)::bigint AS messages
+SELECT c.id, c.title, c.created_at, c.updated_at, COUNT(m.id)::bigint AS messages
 FROM concierge_conversations c
 LEFT JOIN concierge_messages m ON m.conversation_id = c.id
 WHERE c.user_id = $1

@@ -29,7 +29,7 @@ func NewRepository(db Querier) *Repository {
 
 func conversation(c dbgen.ConciergeConversation) domain.Conversation {
 	return domain.Conversation{
-		ID: c.ID, UserID: c.UserID, Awaiting: domain.Awaiting(c.Awaiting),
+		ID: c.ID, UserID: c.UserID, Title: c.Title, Awaiting: domain.Awaiting(c.Awaiting),
 		PendingText: c.PendingText, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 }
@@ -40,17 +40,6 @@ func notFound(err error, what string) error {
 	}
 
 	return fmt.Errorf("%s: %w", what, err)
-}
-
-func (r *Repository) LatestConversation(
-	ctx context.Context, userID uuid.UUID, since time.Time,
-) (domain.Conversation, error) {
-	c, err := r.queries.LatestConversation(ctx, dbgen.LatestConversationParams{UserID: userID, UpdatedAt: since})
-	if err != nil {
-		return domain.Conversation{}, notFound(err, "select latest conversation")
-	}
-
-	return conversation(c), nil
 }
 
 func (r *Repository) GetConversation(ctx context.Context, userID, id uuid.UUID) (domain.Conversation, error) {
@@ -64,11 +53,64 @@ func (r *Repository) GetConversation(ctx context.Context, userID, id uuid.UUID) 
 
 func (r *Repository) InsertConversation(ctx context.Context, c domain.Conversation) error {
 	err := r.queries.InsertConversation(ctx, dbgen.InsertConversationParams{
-		ID: c.ID, UserID: c.UserID, Awaiting: string(c.Awaiting), PendingText: c.PendingText, CreatedAt: c.CreatedAt,
-		UpdatedAt: c.UpdatedAt,
+		ID: c.ID, UserID: c.UserID, Title: c.Title, Awaiting: string(c.Awaiting), PendingText: c.PendingText,
+		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	})
 	if err != nil {
 		return fmt.Errorf("insert conversation: %w", err)
+	}
+
+	return nil
+}
+
+func (r *Repository) EmptyConversation(ctx context.Context, userID uuid.UUID) (domain.Conversation, error) {
+	c, err := r.queries.EmptyConversation(ctx, userID)
+	if err != nil {
+		return domain.Conversation{}, notFound(err, "select empty conversation")
+	}
+
+	return conversation(c), nil
+}
+
+func (r *Repository) CountConversations(ctx context.Context, userID uuid.UUID) (int, error) {
+	n, err := r.queries.CountConversations(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("count conversations: %w", err)
+	}
+
+	return int(n), nil
+}
+
+func (r *Repository) RenameConversation(ctx context.Context, userID, id uuid.UUID, title string) error {
+	n, err := r.queries.RenameConversation(ctx, dbgen.RenameConversationParams{ID: id, UserID: userID, Title: title})
+	if err != nil {
+		return fmt.Errorf("rename conversation: %w", err)
+	}
+
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+
+	return nil
+}
+
+func (r *Repository) TitleConversation(ctx context.Context, userID, id uuid.UUID, title string) error {
+	err := r.queries.TitleConversation(ctx, dbgen.TitleConversationParams{ID: id, UserID: userID, Title: title})
+	if err != nil {
+		return fmt.Errorf("title conversation: %w", err)
+	}
+
+	return nil
+}
+
+func (r *Repository) DeleteConversation(ctx context.Context, userID, id uuid.UUID) error {
+	n, err := r.queries.DeleteConversation(ctx, dbgen.DeleteConversationParams{ID: id, UserID: userID})
+	if err != nil {
+		return fmt.Errorf("delete conversation: %w", err)
+	}
+
+	if n == 0 {
+		return domain.ErrNotFound
 	}
 
 	return nil
@@ -342,7 +384,8 @@ func (r *Repository) UserConversations(
 	out := make([]domain.ConversationSummary, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, domain.ConversationSummary{
-			ID: row.ID, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Messages: int(row.Messages),
+			ID: row.ID, Title: row.Title, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+			Messages: int(row.Messages),
 		})
 	}
 

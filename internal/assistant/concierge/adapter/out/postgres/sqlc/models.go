@@ -35,6 +35,7 @@ type ConciergeConversation struct {
 	PendingText string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Title       string
 }
 
 type ConciergeMessage struct {

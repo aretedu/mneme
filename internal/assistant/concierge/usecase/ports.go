@@ -9,9 +9,13 @@ import (
 )
 
 type Repository interface {
-	LatestConversation(ctx context.Context, userID uuid.UUID, since time.Time) (domain.Conversation, error)
 	GetConversation(ctx context.Context, userID, id uuid.UUID) (domain.Conversation, error)
 	InsertConversation(ctx context.Context, c domain.Conversation) error
+	EmptyConversation(ctx context.Context, userID uuid.UUID) (domain.Conversation, error)
+	CountConversations(ctx context.Context, userID uuid.UUID) (int, error)
+	RenameConversation(ctx context.Context, userID, id uuid.UUID, title string) error
+	TitleConversation(ctx context.Context, userID, id uuid.UUID, title string) error
+	DeleteConversation(ctx context.Context, userID, id uuid.UUID) error
 	UpdateConversation(ctx context.Context, c domain.Conversation) error
 	InsertMessage(ctx context.Context, m domain.Message) error
 	RecentMessages(ctx context.Context, conversationID uuid.UUID, limit int) ([]domain.Message, error)

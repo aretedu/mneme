@@ -153,7 +153,7 @@ func NewWith(cfg config.Config, p Ports) (*Module, error) {
 	service := usecase.NewService(p.Repository, p.Classifier, p.Actor, p.Notifier, book, p.Clock, p.IDs,
 		usecase.Settings{
 			Thresholds: cfg.Thresholds(), Budget: p.Budget, MaxText: cfg.MaxText, HistoryTurns: cfg.HistoryTurns,
-			ConversationTTL: cfg.ConversationTTL, ActionTTL: cfg.ActionTTL, Retention: cfg.Retention,
+			ActionTTL: cfg.ActionTTL, Retention: cfg.Retention,
 			StrongRetry: p.StrongRetry && p.Classifier != nil,
 		})
 
