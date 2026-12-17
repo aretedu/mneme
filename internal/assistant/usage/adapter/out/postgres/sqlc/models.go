@@ -21,6 +21,11 @@ type AiCall struct {
 	Micros       int64
 }
 
+type AiTotal struct {
+	Day         time.Time
+	SpentMicros int64
+}
+
 type AiUsage struct {
 	UserID      uuid.UUID
 	Day         time.Time

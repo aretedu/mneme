@@ -22,12 +22,13 @@ var (
 	spentMicros = telemetry.Counter(instrumentation, "mneme.ai.cost", "u$",
 		"Model cost charged to people, in micro-dollars, by model")
 	refusals = telemetry.Counter(instrumentation, "mneme.ai.budget_refusals", "{request}",
-		"AI requests refused because the daily budget is used up")
+		"AI requests refused because a daily budget is used up, by scope: user or total")
 )
 
 type Repository interface {
 	Add(ctx context.Context, userID uuid.UUID, day time.Time, micros int64) error
 	Spent(ctx context.Context, userID uuid.UUID, day time.Time) (int64, error)
+	Total(ctx context.Context, day time.Time) (int64, error)
 	DeleteUser(ctx context.Context, userID uuid.UUID) (int, error)
 	DeleteBefore(ctx context.Context, day time.Time) (int, error)
 	AddCall(ctx context.Context, c domain.Call) error
@@ -42,6 +43,9 @@ const (
 	FeatureChat = "chat"
 	FeatureJev  = "jev"
 
+	scopeUser  = "user"
+	scopeTotal = "total"
+
 	maxCalls     = 200
 	defaultCalls = 50
 	maxDays      = 90
@@ -53,6 +57,7 @@ type Service struct {
 	repo         Repository
 	prices       domain.Prices
 	budget       Budget
+	total        int64
 	now          func() time.Time
 	writeTimeout time.Duration
 	audit        audit.Recorder
@@ -61,9 +66,11 @@ type Service struct {
 	unknown map[string]bool
 }
 
-func NewService(repo Repository, prices domain.Prices, budget Budget, now func() time.Time) *Service {
+func NewService(
+	repo Repository, prices domain.Prices, budget Budget, total int64, now func() time.Time,
+) *Service {
 	return &Service{
-		repo: repo, prices: prices, budget: budget, now: now, writeTimeout: 5 * time.Second,
+		repo: repo, prices: prices, budget: budget, total: total, now: now, writeTimeout: 5 * time.Second,
 		unknown: map[string]bool{}, audit: audit.Discard,
 	}
 }
@@ -100,25 +107,49 @@ func UserFrom(ctx context.Context) (uuid.UUID, bool) {
 }
 
 func (s *Service) Status(ctx context.Context, userID uuid.UUID) (domain.Status, error) {
-	now := s.now()
-	day := domain.Day(now)
+	status, _, err := s.status(ctx, userID)
+	return status, err
+}
+
+func (s *Service) status(ctx context.Context, userID uuid.UUID) (domain.Status, string, error) {
+	day := domain.Day(s.now())
 
 	spent, err := s.repo.Spent(ctx, userID, day)
 	if err != nil {
-		return domain.Status{}, err
+		return domain.Status{}, "", err
 	}
 
-	return domain.NewStatus(spent, s.budget(ctx, userID), day.AddDate(0, 0, 1)), nil
+	status := domain.NewStatus(spent, s.budget(ctx, userID), day.AddDate(0, 0, 1))
+	if status.Exhausted {
+		return status, scopeUser, nil
+	}
+
+	total, err := s.repo.Total(ctx, day)
+	if err != nil {
+		return domain.Status{}, "", err
+	}
+
+	if total >= s.total {
+		status.Exhausted = true
+		return status, scopeTotal, nil
+	}
+
+	return status, "", nil
 }
 
 func (s *Service) Begin(ctx context.Context, userID uuid.UUID) (context.Context, bool, error) {
-	status, err := s.Status(ctx, userID)
+	status, scope, err := s.status(ctx, userID)
 	if err != nil {
 		return ctx, false, err
 	}
 
 	if status.Exhausted {
-		refusals.Add(ctx, 1)
+		refusals.Add(ctx, 1, metric.WithAttributes(attribute.String("scope", scope)))
+
+		if scope == scopeTotal {
+			slog.WarnContext(ctx, "ai request refused: the daily total is used up", "total_micros", s.total)
+		}
+
 		return ctx, false, nil
 	}
 

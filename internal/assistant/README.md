@@ -209,6 +209,7 @@ calls in audit events. The group reads:
 | `MNEME_USAGE_PRICES` | `claude-haiku-5-5=0.10/0.50,claude-sonnet-5-5=2/10/0.10,claude-opus-5-5=4/20/0.20,jev=0.042/0`: input/output and optional cache-read dollars per million tokens (cache read defaults to a tenth of input, cache writes cost 1.25× input); a name also matches longer model names that start with it (`jev` → `jev-1.14.0`) |
 | `MNEME_USAGE_UNKNOWN_PRICE` | `2/10`: charged for a model missing from the list, with a warning in the log |
 | `MNEME_USAGE_DAILY_MICROS` | `200000` ($0.20): the budget when the plan cannot be read; normally the plan's `ai_daily_micros` |
+| `MNEME_USAGE_TOTAL_DAILY_MICROS` | `5000000` ($5): what all people together may spend per UTC day; not below `DAILY_MICROS` |
 | `MNEME_USAGE_KEEP` / `_KEEP_CALLS` / `_CLEANUP_EVERY` | `840h` / `2160h` (at least `24h`) / `1h` |
 | `MNEME_CONCIERGE_CONVERSATION_TTL` / `_ACTION_TTL` / `_RETENTION` / `_CLEANUP_EVERY` | `24h` / `10m` / `2160h` / `1h` |
 | `MNEME_CONCIERGE_WEBHOOK_URL` / `_WEBHOOK_FORMAT` / `_WEBHOOK_TIMEOUT` | empty / `text` or `slack` / `5s` |
@@ -232,8 +233,14 @@ used (`GET /api/assistant/usage`), never dollars.
   call it prices the reported tokens with `MNEME_USAGE_PRICES` and adds the
   cost to the person's row for the day, even when the call failed or was
   refused, because the provider bills those tokens too.
-- The check happens only before a request, so one large request can go past
-  100 %; the next one is refused. A chat message with Sonnet costs about
+- All people together have a daily total too (`MNEME_USAGE_TOTAL_DAILY_MICROS`). When it
+  is used up, everyone gets 429 until the next UTC day and the log says so; the
+  metric `mneme.ai.budget_refusals` has `scope` `user` or `total`. The total is its own row
+  per day (`ai_totals`, no person in it), so deleting an account or resetting a budget
+  does not refund it.
+- The checks happen only before a request, so a large request, or several sent at
+  once, can go past the limit; the next one is refused. The hard stop is the spend
+  limit in the provider consoles. A chat message with Sonnet costs about
   $0.04–0.11 (2026-12-17); an Opus retry costs twice as much per token.
 - Calls without a person in the context (the eval runner) are not charged.
 - Rows older than `MNEME_USAGE_KEEP` are deleted; account deletion removes

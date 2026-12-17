@@ -40,7 +40,7 @@ func New(cfg config.Config, db postgres.Querier, budget Budget) (*Module, error)
 		budget = func(context.Context, uuid.UUID) int64 { return fallback }
 	}
 
-	service := usecase.NewService(postgres.NewRepository(db), prices, budget, time.Now)
+	service := usecase.NewService(postgres.NewRepository(db), prices, budget, cfg.TotalMicros, time.Now)
 
 	return &Module{
 		service: service, rest: rest.NewHandler(service), keep: cfg.Keep, calls: cfg.KeepCalls, every: cfg.CleanupEvery,
