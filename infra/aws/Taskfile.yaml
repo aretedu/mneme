@@ -1,35 +1,6 @@
 version: "3"
 
 tasks:
-  push:
-    desc: Build the app, gateway and migrate images of HEAD, push them to ECR and make them the release (then tofu apply)
-    preconditions:
-      - sh: test -z "$(git status --porcelain)"
-        msg: commit or stash changes first; a release is one commit
-    vars:
-      TAG:
-        sh: git rev-parse --short=12 HEAD
-      OUT:
-        sh: tofu output -json
-    cmds:
-      - aws ecr get-login-password --region {{(.OUT | fromJson).region.value}} | docker login --username AWS --password-stdin {{(.OUT | fromJson).registry.value}}
-      - docker buildx build --platform {{(.OUT | fromJson).platform.value}} --push -t {{(.OUT | fromJson).repositories.value.app}}:{{.TAG}} ../..
-      - docker buildx build --platform {{(.OUT | fromJson).platform.value}} --push -t {{(.OUT | fromJson).repositories.value.gateway}}:{{.TAG}} --build-context web=../../web ../gateway
-      - docker buildx build --platform {{(.OUT | fromJson).platform.value}} --push -t {{(.OUT | fromJson).repositories.value.migrate}}:{{.TAG}} --build-context src=../.. ../postgres
-      - aws ssm put-parameter --region {{(.OUT | fromJson).region.value}} --name {{(.OUT | fromJson).image_tag_parameter.value}} --value {{.TAG}} --overwrite >/dev/null
-      - echo "release {{.TAG}} is set; run tofu apply to deploy it"
-
-  secrets:set:
-    desc: Set the Google client, model API keys and concierge webhook (prompts; Enter keeps a value)
-    interactive: true
-    vars:
-      OUT:
-        sh: tofu output -json
-    env:
-      AWS_REGION: '{{(.OUT | fromJson).region.value}}'
-    cmds:
-      - ./set-secrets.sh {{(.OUT | fromJson).external_secret.value}}
-
   logs:
     desc: 'Follow container logs, e.g. task logs -- --since 1h'
     vars:

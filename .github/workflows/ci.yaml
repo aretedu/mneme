@@ -1,41 +1,88 @@
 name: ci
 
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
   pull_request:
+    branches: [main]
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 env:
   GOWORK: "off"
   TASK_VERSION: v3.53.1
   GOLANGCI_LINT_VERSION: v2.15.0
+  GOVULNCHECK_VERSION: v1.11.0
+  NODE_VERSION: "24.22.0"
+  AWS_REGION: eu-central-1
+  TF_STATE_BUCKET: mneme-tofu-state-506576267942
+  TF_STATE_KEY: mneme/prod.tfstate
 
 jobs:
   lint:
     name: lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - run: go install "github.com/go-task/task/v3/cmd/task@${TASK_VERSION}"
       - run: go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}"
       - run: task lint
+      - name: code is formatted
+        run: golangci-lint fmt --diff ./...
       - name: go.mod is tidy
         run: go mod tidy -diff
+
+  generated:
+    name: generated
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: go install "github.com/go-task/task/v3/cmd/task@${TASK_VERSION}"
+      - run: task tools
+      - run: task generate
+      - name: generated code is committed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            git diff
+            echo "::error::run task generate and commit the result"
+            exit 1
+          fi
+
+  vuln:
+    name: vuln
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+      - run: govulncheck ./...
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - working-directory: web
+        run: npm audit --omit=dev --audit-level=high
 
   test:
     name: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
@@ -60,49 +107,13 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - run: go install "github.com/go-task/task/v3/cmd/task@${TASK_VERSION}"
       - run: task test:integration
-
-  image:
-    name: image
-    needs: [lint, test, integration]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    env:
-      PUSH: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        if: env.PUSH == 'true'
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/mneme
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=sha,format=long
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: ${{ env.PUSH == 'true' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=mneme
-          cache-to: type=gha,mode=max,scope=mneme
 
   web:
     name: web
@@ -111,10 +122,10 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: "24.22.0"
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci --no-audit --no-fund
@@ -122,14 +133,111 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  images:
+    name: images
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: app
+            context: .
+            contexts: ""
+          - image: gateway
+            context: infra/gateway
+            contexts: web=web
+          - image: migrate
+            context: infra/postgres
+            contexts: src=.
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          build-contexts: ${{ matrix.contexts }}
+          platforms: linux/arm64
+          push: false
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  smoke:
+    name: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: start the local stack
+        working-directory: infra
+        run: docker compose up -d --build gateway
+      - name: wait for the gateway
+        run: |
+          for _ in $(seq 1 90); do
+            if curl -sf -o /dev/null http://localhost/auth/status; then exit 0; fi
+            sleep 2
+          done
+          echo "::error::the stack did not come up"
+          exit 1
+      - run: test/smoke/smoke.sh
+      - name: logs
+        if: failure()
+        working-directory: infra
+        run: docker compose logs --no-color --tail 200 migrate mneme gateway oidc
+
   infra:
     name: infra
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
-      - run: docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.10.0 infra/github/*.sh infra/postgres/*.sh infra/seed/*.sh infra/aws/*.sh test/decks/*.sh
-      - run: docker run --rm -v "$PWD:/repo" -w /repo/infra/aws ghcr.io/opentofu/opentofu:1.13 fmt -check -recursive
-      - run: docker run --rm -v "$PWD:/repo" -w /repo/infra/aws --entrypoint sh ghcr.io/opentofu/opentofu:1.13 -c 'tofu init -backend=false -input=false && tofu validate && cd bootstrap && tofu init -backend=false -input=false && tofu validate'
-      - run: cp infra/.env.example infra/.env
+      - run: docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.10.0 infra/github/*.sh infra/postgres/*.sh infra/seed/*.sh infra/aws/*.sh test/decks/*.sh test/smoke/*.sh
+      - run: infra/aws/tofu.sh fmt -check -recursive
+      - run: infra/aws/tofu.sh init -backend=false
+      - run: infra/aws/tofu.sh validate
+      - run: TOFU_DIR=infra/aws/bootstrap infra/aws/tofu.sh init -backend=false
+      - run: TOFU_DIR=infra/aws/bootstrap infra/aws/tofu.sh validate
       - run: docker compose -f infra/compose.yaml config --quiet
+
+  plan:
+    name: plan
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::506576267942:role/mneme-github-plan
+          aws-region: ${{ env.AWS_REGION }}
+      - run: >-
+          infra/aws/tofu.sh init
+          -backend-config="bucket=${TF_STATE_BUCKET}"
+          -backend-config="key=${TF_STATE_KEY}"
+          -backend-config="region=${AWS_REGION}"
+          >/dev/null
+      - run: infra/aws/tofu.sh plan -lock=false -out=tfplan >/dev/null
+      - name: summary
+        run: |
+          infra/aws/tofu.sh show -json tfplan >"$RUNNER_TEMP/plan.json"
+          infra/aws/plan-summary.sh "$RUNNER_TEMP/plan.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  required:
+    name: required
+    if: always()
+    needs: [lint, generated, vuln, test, integration, web, images, smoke, infra, plan]
+    runs-on: ubuntu-latest
+    steps:
+      - name: every check passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          failed=$(jq -r --argjson same "$SAME_REPO" 'to_entries[] | select(.value.result != "success" and (.key != "plan" or $same or .value.result != "skipped")) | "\(.key): \(.value.result)"' <<<"$RESULTS")
+          if [ -n "$failed" ]; then
+            echo "$failed"
+            exit 1
+          fi

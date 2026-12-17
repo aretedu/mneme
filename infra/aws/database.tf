@@ -96,7 +96,7 @@ locals {
 
 resource "aws_secretsmanager_secret" "external" {
   name                    = "${local.name}/external"
-  description             = "Values the owner sets by hand: Google OAuth client, model API keys, concierge webhook"
+  description             = "Google OAuth client, model API keys and concierge webhook, copied from the GitHub production environment by every deploy"
   recovery_window_in_days = 7
 }
 

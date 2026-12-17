@@ -1,0 +1,232 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag to deploy instead of main (12-char sha of an earlier release, its images must still be in ECR)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-central-1
+  TF_STATE_BUCKET: mneme-tofu-state-506576267942
+  TF_STATE_KEY: mneme/prod.tfstate
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: production
+      url: https://mneme.handziur.com
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::506576267942:role/mneme-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+          role-duration-seconds: 7200
+
+      - name: tofu init
+        run: >-
+          infra/aws/tofu.sh init
+          -backend-config="bucket=${TF_STATE_BUCKET}"
+          -backend-config="key=${TF_STATE_KEY}"
+          -backend-config="region=${AWS_REGION}"
+          >/dev/null
+
+      - name: release
+        id: release
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          infra/aws/tofu.sh output -json >"$RUNNER_TEMP/out.json"
+          out() { jq -r "$1" "$RUNNER_TEMP/out.json"; }
+          tag=${INPUT_TAG:-$(git rev-parse --short=12 HEAD)}
+          if ! [[ $tag =~ ^[0-9a-f]{12}$ ]]; then
+            echo "::error::tag must be a 12-char sha, got $tag"
+            exit 1
+          fi
+          parameter=$(out .image_tag_parameter.value)
+          {
+            echo "tag=$tag"
+            echo "previous=$(aws ssm get-parameter --name "$parameter" --query Parameter.Value --output text)"
+            echo "parameter=$parameter"
+            echo "registry=$(out .registry.value)"
+            echo "platform=$(out .platform.value)"
+            echo "app=$(out .repositories.value.app)"
+            echo "gateway=$(out .repositories.value.gateway)"
+            echo "migrate=$(out .repositories.value.migrate)"
+            echo "cluster=$(out .cluster.value)"
+            echo "service=$(out .service.value)"
+            echo "secret=$(out .external_secret.value)"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: images that are missing
+        id: missing
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          REGISTRY: ${{ steps.release.outputs.registry }}
+          ROLLBACK: ${{ inputs.tag != '' }}
+          app: ${{ steps.release.outputs.app }}
+          gateway: ${{ steps.release.outputs.gateway }}
+          migrate: ${{ steps.release.outputs.migrate }}
+        run: |
+          for image in app gateway migrate; do
+            repository=${!image#"$REGISTRY"/}
+            if aws ecr describe-images --repository-name "$repository" --image-ids "imageTag=$TAG" >/dev/null 2>&1; then
+              echo "$image=false" >>"$GITHUB_OUTPUT"
+            elif [ "$ROLLBACK" = true ]; then
+              echo "::error::$repository:$TAG is not in ECR"
+              exit 1
+            else
+              echo "$image=true" >>"$GITHUB_OUTPUT"
+            fi
+          done
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - if: steps.missing.outputs.app == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: ${{ steps.release.outputs.platform }}
+          push: true
+          provenance: false
+          tags: ${{ steps.release.outputs.app }}:${{ steps.release.outputs.tag }}
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,mode=max,scope=app
+
+      - if: steps.missing.outputs.gateway == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: infra/gateway
+          build-contexts: web=web
+          platforms: ${{ steps.release.outputs.platform }}
+          push: true
+          provenance: false
+          tags: ${{ steps.release.outputs.gateway }}:${{ steps.release.outputs.tag }}
+          cache-from: type=gha,scope=gateway
+          cache-to: type=gha,mode=max,scope=gateway
+
+      - if: steps.missing.outputs.migrate == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: infra/postgres
+          build-contexts: src=.
+          platforms: ${{ steps.release.outputs.platform }}
+          push: true
+          provenance: false
+          tags: ${{ steps.release.outputs.migrate }}:${{ steps.release.outputs.tag }}
+          cache-from: type=gha,scope=migrate
+          cache-to: type=gha,mode=max,scope=migrate
+
+      - name: app secrets from the production environment
+        id: secrets
+        env:
+          SECRET: ${{ steps.release.outputs.secret }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          JEV_API_KEY: ${{ secrets.JEV_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CONCIERGE_WEBHOOK_URL: ${{ secrets.CONCIERGE_WEBHOOK_URL }}
+        run: |
+          for required in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET JEV_API_KEY ANTHROPIC_API_KEY; do
+            if [ -z "${!required}" ]; then
+              echo "::error::secret $required is empty in the production environment"
+              exit 1
+            fi
+          done
+          wanted=$(jq -nS '{
+            google_client_id: env.GOOGLE_CLIENT_ID,
+            google_client_secret: env.GOOGLE_CLIENT_SECRET,
+            jev_api_key: env.JEV_API_KEY,
+            anthropic_api_key: env.ANTHROPIC_API_KEY,
+            concierge_webhook_url: env.CONCIERGE_WEBHOOK_URL
+          }')
+          current=$(aws secretsmanager get-secret-value --secret-id "$SECRET" --query SecretString --output text | jq -S .)
+          if [ "$wanted" = "$current" ]; then
+            echo "changed=false" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          input="$RUNNER_TEMP/secret.json"
+          umask 077
+          jq -n --arg id "$SECRET" --arg s "$wanted" '{SecretId: $id, SecretString: $s}' >"$input"
+          aws secretsmanager put-secret-value --cli-input-json "file://$input" >/dev/null
+          rm -f "$input"
+          echo "changed=true" >>"$GITHUB_OUTPUT"
+
+      - name: set the release
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          PARAMETER: ${{ steps.release.outputs.parameter }}
+        run: aws ssm put-parameter --name "$PARAMETER" --value "$TAG" --overwrite >/dev/null
+
+      - name: tofu plan
+        run: |
+          infra/aws/tofu.sh plan -out=tfplan >/dev/null
+          infra/aws/tofu.sh show -json tfplan >"$RUNNER_TEMP/plan.json"
+          infra/aws/plan-summary.sh "$RUNNER_TEMP/plan.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: tofu apply
+        id: apply
+        run: infra/aws/tofu.sh apply tfplan >/dev/null
+
+      - name: put the previous release back
+        if: failure() && steps.apply.outcome != 'success' && steps.release.outputs.previous != ''
+        env:
+          PREVIOUS: ${{ steps.release.outputs.previous }}
+          PARAMETER: ${{ steps.release.outputs.parameter }}
+        run: aws ssm put-parameter --name "$PARAMETER" --value "$PREVIOUS" --overwrite >/dev/null
+
+      - name: restart for new secrets
+        if: steps.secrets.outputs.changed == 'true' && steps.release.outputs.tag == steps.release.outputs.previous
+        env:
+          CLUSTER: ${{ steps.release.outputs.cluster }}
+          SERVICE: ${{ steps.release.outputs.service }}
+        run: aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" --force-new-deployment >/dev/null
+
+      - name: rollout finished on the release
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          CLUSTER: ${{ steps.release.outputs.cluster }}
+          SERVICE: ${{ steps.release.outputs.service }}
+        run: |
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
+          described=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" --query 'services[0]')
+          state=$(jq -r '.deployments[] | select(.status == "PRIMARY") | .rolloutState' <<<"$described")
+          definition=$(jq -r '.taskDefinition' <<<"$described")
+          image=$(aws ecs describe-task-definition --task-definition "$definition" --query "taskDefinition.containerDefinitions[?name=='mneme'].image | [0]" --output text)
+          echo "rollout $state, running $image"
+          if [ "$state" != COMPLETED ] || [[ $image != *":$TAG" ]]; then
+            echo "::error::the service did not settle on $TAG (circuit breaker rollback?)"
+            exit 1
+          fi
+
+      - name: smoke
+        run: |
+          base=https://mneme.handziur.com
+          for _ in $(seq 1 30); do
+            if curl -sf "$base/auth/status" | jq -e '.authenticated == false' >/dev/null; then break; fi
+            sleep 5
+          done
+          curl -sf "$base/auth/status" | jq -e '.authenticated == false' >/dev/null
+          curl -sf -o /dev/null "$base/"
+          curl -sf -o /dev/null "$base/skill/SKILL.md"
+          status=$(curl -s -o /dev/null -w '%{http_code}' "$base/api/decks")
+          [ "$status" = 401 ]
