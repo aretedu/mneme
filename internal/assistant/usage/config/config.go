@@ -11,7 +11,7 @@ import (
 type Config struct {
 	Prices       string        `env:"PRICES"`
 	UnknownPrice string        `env:"UNKNOWN_PRICE" envDefault:"2/10"`
-	DailyMicros  int64         `env:"DAILY_MICROS" envDefault:"200000"`
+	DailyMicros  int64         `env:"DAILY_MICROS" envDefault:"250000"`
 	TotalMicros  int64         `env:"TOTAL_DAILY_MICROS" envDefault:"5000000"`
 	Keep         time.Duration `env:"KEEP" envDefault:"840h"`
 	KeepCalls    time.Duration `env:"KEEP_CALLS" envDefault:"2160h"`
