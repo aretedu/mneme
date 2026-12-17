@@ -65,6 +65,7 @@ U = upstream (its model wins), D = downstream.
 | cards → drive | release files before drive deletes them | drive's `Owners` port, implemented by cards | `bridges.go::fileOwners` |
 | users → cards | author display names | Anticorruption layer: registry's `Authors` port | `bridges.go::authors` |
 | cards → assistant | deck operations; writes to AI-locked decks refused | Anticorruption layer on the assistant side (`internal/assistant/deckops`) | `agent.go::agentDecks` |
+| cards → assistant | learning progress of a person: cards, due, recall, hardest cards (read only) | Assistant port `deckops.Learning` | `learning.go::agentDecks.Progress` |
 | every group → admin | user overview, actions, audit lists | each group offers an admin port; admin conforms | `internal/mneme/admin*.go` |
 
 Drive and cards depend on each other (files one way, release the other), so they change

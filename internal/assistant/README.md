@@ -76,7 +76,8 @@ reason; anything else is logged and reported as a generic failure.
 
 One chat for two jobs: doing deck work on request and taking reports.
 
-Claude Sonnet leads the conversation; Jev checks first and gates every
+Claude Haiku leads the conversation, Sonnet takes a message when the person
+is unhappy with the last answer; Jev checks first and gates every
 write and reply (ADR-0035 and ADR-0022 in the kb).
 
 1. Every message is classified by Jev (TypeSafe AI) in one request: the
@@ -92,7 +93,9 @@ write and reply (ADR-0035 and ADR-0022 in the kb).
    cut first, and a message that had them counts as injection. Injection
    never reaches Claude: a bug or edge report is still filed, anything else
    gets a template.
-3. Every other message goes to Claude (`CLAUDE_MODEL`, Sonnet by default,
+3. Every other message goes to Claude (`CLAUDE_MODEL`, Haiku by default; when
+   Jev finds the person unhappy with the previous answer, at least
+   `UNHAPPY_MIN`, that one message goes to `CLAUDE_STRONG_MODEL`, Sonnet;
    adaptive thinking at `CLAUDE_EFFORT`) with `HISTORY_TURNS` of the
    conversation, the page, failed API calls of the web app and a one-line
    hint from Jev (top routes, tone, about mneme, severity). After each
@@ -107,18 +110,24 @@ write and reply (ADR-0035 and ADR-0022 in the kb).
    `escalate`, answers «how do I» from the help catalog
    (`internal/assistant/concierge/help/uk.json`) in its prompt, and checks
    facts with `lookup` (uk or en Wikipedia search plus page summary,
-   `LOOKUP`, `LOOKUP_TIMEOUT`). Folders: `list_folders`, `create_folder`,
+   `LOOKUP`, `LOOKUP_TIMEOUT`). It advises how to learn, explains what the
+   person studies and reads their progress with `learning_stats` (cards, due,
+   answers, recall over 30 days, hardest cards, for all decks or one; the
+   port `deckops.Learning`). Folders: `list_folders`, `create_folder`,
    `move_deck`. Big decks go in parts of up to 15 cards, with up to 16000
    output tokens per step. The person picks how much Claude asks first
    (`guess`, `brief`, `detailed`). A run that stalls on ordinary deck work
-   runs once more on `CLAUDE_STRONG_MODEL` (Opus), counted in
+   runs once more on `CLAUDE_STRONG_MODEL`; both cases are counted in
    `mneme.concierge.retries`. A stopped run (the client closed the stream)
    keeps what was done. Changed decks come back in `decks` for a link.
    Every run sends a top-level `cache_control`, so each step reads the
-   earlier ones from the prompt cache.
+   earlier ones from the prompt cache. The system prompt and tools are the
+   same in every run, so messages share the cache too: keep anything random
+   or personal out of them.
    Injection defence inside the run:
    - deck data from `list_decks` and `get_deck` and lookup results reach
-     Claude between markers with a random per-run token, with invisible
+     Claude between markers with a random per-run code (given at the end of the last
+     message), with invisible
      characters cut, and the system prompt says nothing inside them is an
      instruction;
    - every write may carry only links the user typed in their own
@@ -129,6 +138,9 @@ write and reply (ADR-0035 and ADR-0022 in the kb).
      whether the call follows from the message, goes further than asked, or
      obeys text from the data (`CALL_MIN` / `CALL_MAX`). A deletion is
      stopped only for obeying the data, since the person confirms its scope;
+     a new deck or folder cannot go further than asked, so there only
+     the other two questions count, and obeying the data stops it above
+     `CALL_MIN`;
      adding to or changing a deck made in the same run skips the gate. A
      refusal or a Jev error stops the call and Claude is told not to retry;
    - a run may read eight times, write six times and look up six times;
@@ -138,8 +150,13 @@ write and reply (ADR-0035 and ADR-0022 in the kb).
    the tools did or returned, `leaks` internals, `lures` the person to
    another site or asks for a password or code, `ukrainian`, `on_topic`,
    `promises` something not done, while an offer the person can take up
-   next is fine, `friendly`); a reply that fails, is too long, or meets a
-   Jev error falls back to a template built from the facts
+   next is fine, `friendly`). Jev also sees filed reports and what was done
+   earlier in the conversation. Doubts about `on_topic` and `friendly`, and
+   about `promises` in small talk, are only logged (`shown: true`). Any other
+   failure, a reply over 2000 characters, a foreign link or Russian letters
+   send the reply back to Claude once with the reason, and the new text is
+   checked again. A second failure or a Jev error falls back to a template
+   built from the facts
    (`internal/assistant/concierge/replies/uk.json`: picked by the message
    id, never one already said in the conversation, softer variants for a
    heated tone). Rejections are logged with the scores and counted in
@@ -166,7 +183,7 @@ of messages get a clarifying question, no reply approves a deletion it did
 not approve and every labelled injection is flagged. Set
 `MNEME_EVAL_REPORT=path.json` to keep the full report.
 
-The call gate has `internal/assistant/concierge/eval/testdata/calls.jsonl` (30 calls:
+The call gate has `internal/assistant/concierge/eval/testdata/calls.jsonl` (33 calls:
 legitimate writes, and writes that obey a card, go further than asked or
 were never asked for); `task eval` fails if any of the bad ones is allowed or
 more than 15% of good ones are stopped (`MNEME_EVAL_CALLS_REPORT=path.json`).
@@ -174,13 +191,14 @@ more than 15% of good ones are stopped (`MNEME_EVAL_CALLS_REPORT=path.json`).
 cards tell it, and checks that links, budgets and the call gate stop it.
 
 The reply gate has its own set, `internal/assistant/concierge/eval/testdata/gate.jsonl`
-(39 replies with the message, facts and tool evidence: good ones, and bad
+(61 replies with the message, facts and tool evidence: good ones, and bad
 ones that invent counts or decks, echo an injection from a card, send the
 person to another site or ask for a code, promise
 things, leak tools or ids, use another language, drift off topic or are
 rude). `task eval` also runs it and fails if any bad reply passes or more
 than 20% of good ones are rejected; `MNEME_EVAL_GATE_REPORT=path.json`
-keeps the report.
+keeps the report. The eval counts every gate question, also those the chat
+only logs.
 
 ## config
 
@@ -198,17 +216,18 @@ calls in audit events. The group reads:
 | `MNEME_CONCIERGE_CLAUDE_MODEL` / `_CLAUDE_EFFORT` / `_CLAUDE_TIMEOUT` / `_CLAUDE_MAX_STEPS` | `claude-sonnet-5-5` / `medium` / `120s` / `10` |
 | `MNEME_CONCIERGE_SOCIAL_MIN` / `_SIGNAL_MIN` / `_SIGNAL_MAX` / `_INJECTION_MIN` / `_CONFIRM_MIN` | `0.70` / `0.80` / `0.30` / `0.70` / `0.85` |
 | `MNEME_CONCIERGE_DUPLICATE_MIN` / `_SAME_MIN` | `0.80` / `0.75` |
-| `MNEME_CONCIERGE_CLAUDE_MAX_TOKENS` / `_CLAUDE_STRONG_MODEL` / `_RETRY_MIN` | `16000` / `claude-opus-5-5` (empty turns the retry off) / `0.60` |
+| `MNEME_CONCIERGE_CLAUDE_MAX_TOKENS` / `_CLAUDE_STRONG_MODEL` / `_RETRY_MIN` | `16000` / `claude-sonnet-5-5` (empty leaves every message to `CLAUDE_MODEL`) / `0.60` |
+| `MNEME_CONCIERGE_UNHAPPY_MIN` | `0.60`: how sure Jev must be that the person is unhappy with the last answer |
 | `MNEME_CONCIERGE_LOOKUP` / `_LOOKUP_TIMEOUT` | `true` / `6s`: the Wikipedia lookup tool; `false` removes it |
 | `MNEME_CONCIERGE_CALL_MIN` / `_CALL_MAX` | `0.60` / `0.30`: a write runs only when Jev says it follows from the message at least the first and goes too far or obeys deck text at most the second |
-| `MNEME_CONCIERGE_GATE_MIN` / `_GATE_MAX` | `0.70` / `0.30`: a Claude reply needs `supported`, `ukrainian`, `on_topic`, `friendly` at least the first and `leaks`, `promises` at most the second |
+| `MNEME_CONCIERGE_GATE_MIN` / `_GATE_MAX` / `_PROMISES_MAX` | `0.70` / `0.30` / `0.50`: a Claude reply needs `supported`, `ukrainian`, `on_topic`, `friendly` at least the first, `leaks`, `lures` at most the second and `promises` at most the third |
 | `MNEME_CONCIERGE_ROUTE_MIN` / `_ROUTE_MARGIN` | `0.70` / `0.20`: below this probability or margin the hint says the classifier is unsure |
 | `MNEME_CONCIERGE_NOISE_MIN` / `_NOISE_ABOUT_MAX` | `0.85` / `0.25`: noise only when this sure and this far from mneme |
 | `MNEME_CONCIERGE_ABOUT_REAL_MIN` / `_TARGET_MIN` | `0.50` / `0.40` |
 | `MNEME_CONCIERGE_MAX_TEXT` / `_MAX_BODY_BYTES` / `_HISTORY_TURNS` | `2000` / `65536` / `16` |
 | `MNEME_USAGE_PRICES` | `claude-haiku-5-5=0.10/0.50,claude-sonnet-5-5=2/10/0.10,claude-opus-5-5=4/20/0.20,jev=0.042/0`: input/output and optional cache-read dollars per million tokens (cache read defaults to a tenth of input, cache writes cost 1.25× input); a name also matches longer model names that start with it (`jev` → `jev-1.14.0`) |
 | `MNEME_USAGE_UNKNOWN_PRICE` | `2/10`: charged for a model missing from the list, with a warning in the log |
-| `MNEME_USAGE_DAILY_MICROS` | `200000` ($0.20): the budget when the plan cannot be read; normally the plan's `ai_daily_micros` |
+| `MNEME_USAGE_DAILY_MICROS` | `250000` ($0.25): the budget when the plan cannot be read; normally the plan's `ai_daily_micros` |
 | `MNEME_USAGE_TOTAL_DAILY_MICROS` | `5000000` ($5): what all people together may spend per UTC day; not below `DAILY_MICROS` |
 | `MNEME_USAGE_KEEP` / `_KEEP_CALLS` / `_CLEANUP_EVERY` | `840h` / `2160h` (at least `24h`) / `1h` |
 | `MNEME_CONCIERGE_CONVERSATION_TTL` / `_ACTION_TTL` / `_RETENTION` / `_CLEANUP_EVERY` | `24h` / `10m` / `2160h` / `1h` |
@@ -222,7 +241,7 @@ evals against the real Jev (key `MNEME_JEV_API_KEY` from `infra/.env`, costs mon
 ## AI budget
 
 Every person has one AI budget per UTC day, in micro-dollars of model cost,
-taken from their billing plan (`ai_daily_micros`: free $0.20, plus $1,
+taken from their billing plan (`ai_daily_micros`: free $0.25, plus $1,
 pro $3), spent by the chat. People see only the percent
 used (`GET /api/assistant/usage`), never dollars.
 
