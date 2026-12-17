@@ -18,6 +18,10 @@ still work.
 ([ADR-0036](../decisions/ADR-0036-ci-cd-and-local-sign-in.md)): the roles live in the local-state
 bootstrap stack, environments and secrets are set in GitHub, rulesets need `gh` with admin rights.
 
+A second cause of the same AssumeRole error: GitHub signs tokens of this repository with the
+immutable subject `repo:<owner>@<id>/<name>@<id>:...`, so a trust policy on `repo:aretedu/mneme:...`
+never matches (`infra/aws/bootstrap/github.tf`, fixed on 2026-12-17).
+
 **Fix:** the steps under "Continuous deploy, once" in `infra/aws/README.md`. Still open from earlier:
 Postgres backups beyond the Free plan's one day, the stress dictionary license (poetry is shelved).
 

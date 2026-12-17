@@ -53,6 +53,8 @@ Nothing here runs `tofu apply` from a laptop any more, except the bootstrap stac
 1. Bootstrap stack (local state, needs admin AWS credentials once): state bucket, KMS key and the
    GitHub OIDC roles `mneme-github-deploy` (trusted for the environment `production` of
    `aretedu/mneme` only, `AdministratorAccess`) and `mneme-github-plan` (pull requests, read-only).
+   The trust uses the immutable subject with the owner and repository ids (`github_subject_prefix`,
+   from `gh api repos/aretedu/mneme/actions/oidc/customization/sub`); a recreated repository needs a new one.
    If the account already has the GitHub OIDC provider, import it first
    (`tofu import aws_iam_openid_connect_provider.github arn:aws:iam::<account>:oidc-provider/token.actions.githubusercontent.com`).
 
