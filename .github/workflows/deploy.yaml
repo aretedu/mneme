@@ -3,6 +3,21 @@ name: deploy
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "kb/**"
+      - "attic/**"
+      - "test/**"
+      - "web/.claude/**"
+      - "**/README.md"
+      - "CLAUDE.md"
+      - "DEVELOPMENT.md"
+      - "web/DESIGN.md"
+      - ".github/workflows/ci.yaml"
+      - "infra/github/**"
+      - "infra/compose.yaml"
+      - "infra/oidc/**"
+      - "infra/seed/**"
+      - "infra/observability/**"
   workflow_dispatch:
     inputs:
       tag:
