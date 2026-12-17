@@ -15,6 +15,8 @@ decision: accepted
 
 Date: 2026-12-17 · Decision: accepted · Deciders: owner
 
+Changed on 2026-12-17 by [ADR-0037](ADR-0037-haiku-leads-sonnet-on-demand.md): Haiku answers, Sonnet only for an unhappy person or a stalled run; free budget $0.25. The rest stands.
+
 ## Context
 On 2026-12-17 the owner called the chat "very dumb", with screenshots. A bare topic
 («відомі укр військові за часів російсько-української війни») split between `request` and

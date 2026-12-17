@@ -21,7 +21,7 @@ Status: built 2026-12-02 with the fake provider only; no real money, invoices or
 
 ## Rules
 
-- Plans (`internal/billing/README.md`, configurable): Free 128 MiB and $0.20 AI a day; Plus 2 GiB,
+- Plans (`internal/billing/README.md`, configurable): Free 128 MiB and $0.25 AI a day; Plus 2 GiB,
   $1, $1 a month or $10 a year; Pro 10 GiB, $3, $5 or $50 (AI amounts since 2026-12-17,
   [ADR-0035](../decisions/ADR-0035-sonnet-leads-the-chat.md)).
 - AI is metered as model cost in micro-dollars per day, one budget for the person
@@ -71,8 +71,8 @@ Status: built 2026-12-02 with the fake provider only; no real money, invoices or
 
 - Billing down: drive uses `MNEME_FILES_DEFAULT_QUOTA_BYTES`, assistant `MNEME_USAGE_DAILY_MICROS`,
   so paying users get free limits instead of errors (logged `plan ... unavailable`).
-- A chat message costs $0.04–0.11 with Sonnet (2026-12-17), so free $0.20 lasts about three deck
-  tasks. A month at the paid caps now costs more than the plan price; revisit prices before real
+- A chat message costs about $0.001–0.007 with Haiku and $0.02–0.06 when Sonnet takes it
+  (2026-12-17); the $5 total covers about twenty people at the free cap. A month at the paid caps now costs more than the plan price; revisit prices before real
   payments. Tune `MNEME_SUBSCRIPTIONS_*_AI_DAILY_MICROS` from `ai usage charged` logs.
 - A renewal that succeeds after a checkout replaced the subscription is logged
   (`renewal succeeded for a subscription that moved on`) and must be refunded by hand.

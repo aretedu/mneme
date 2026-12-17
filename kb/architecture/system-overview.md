@@ -26,7 +26,7 @@ code, commits and docs are English.
 | `internal/cards` | plugins, decks + folders, cards, review, registry, transfer (JSON import/export, deck document) |
 | `internal/drive` | files and quotas, the only S3 client; `internal/drive/client` is the in-process file API |
 | `internal/billing` | plans, subscriptions, test payments (fake provider), renewals, entitlements |
-| `internal/assistant` | MCP server, public SKILL.md, assistant chat (Sonnet-led deck work and reports, Jev gates), AI usage |
+| `internal/assistant` | MCP server, public SKILL.md, assistant chat (Claude-led deck work and reports, Jev gates), AI usage |
 | `internal/admin` | admin console `/api/admin/*` over Go ports of every group, journal of admin actions |
 | `kit` | infrastructure only: bootstrap, http, auth headers, postgres, telemetry, images, safe fetch, S3, audit, AI clients |
 | `web` | the React app, built into the gateway image |

@@ -2,7 +2,7 @@
 id: assistant-context
 type: architecture
 title: Assistant bounded context
-summary: DDD canvas of assistant (core AI deck work, supporting support): aggregates Conversation, PendingAction, Report, AI usage; Jev gates and a Sonnet-led chat as policies; MCP and SKILL.md as open host.
+summary: DDD canvas of assistant (core AI deck work, supporting support): aggregates Conversation, PendingAction, Report, AI usage; Jev gates and a Claude-led chat as policies; MCP and SKILL.md as open host.
 tags: [architecture, ddd, assistant, ai, aggregates]
 related: [context-map, glossary, assistant-group, adr-0035-sonnet-leads-the-chat, adr-0020-assistant-chat-triage, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, adr-0012-mcp-agents-and-ai-lock, jev-first-option-bias]
 sources: [internal/assistant/concierge/domain/domain.go, internal/assistant/concierge/domain/policy.go, internal/assistant/concierge/usecase/ports.go, internal/assistant/concierge/usecase/service.go, internal/assistant/usage/domain/domain.go, internal/assistant/assistant.go, internal/assistant/skill, internal/assistant/tools]
@@ -33,7 +33,7 @@ Values: `Classification` (route scores, tone, social, injection, severity), rout
 
 - Gate first: text that reaches a generative model or starts an action is checked by Jev for
   prompt injection; writes and replies pass Jev gates ([ADR-0022](../decisions/ADR-0022-jev-first-gate.md)).
-- The model leads: every message but injection goes to Claude Sonnet with the history, action
+- The model leads: every message but injection goes to Claude Haiku (Sonnet when the person is unhappy with the last answer) with the history, action
   logs and a Jev route hint; it does deck work through the cards port and files reports itself
   ([ADR-0035](../decisions/ADR-0035-sonnet-leads-the-chat.md)).
 - Destructive intents never run directly: they become a pending action.

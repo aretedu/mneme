@@ -2,7 +2,7 @@
 id: assistant-group
 type: module
 title: assistant group
-summary: MCP server for agents over the cards deck port, public SKILL.md and the assistant chat (Sonnet-led deck work and reports behind Jev gates).
+summary: MCP server for agents over the cards deck port, public SKILL.md and the assistant chat (Claude-led deck work and reports behind Jev gates).
 tags: [module, assistant, mcp, jev, claude]
 related: [adr-0027-admin-console-and-role, adr-0028-audit-events-in-kit, adr-0012-mcp-agents-and-ai-lock, adr-0024-remove-editor-assistant, adr-0020-assistant-chat-triage, adr-0035-sonnet-leads-the-chat, adr-0022-jev-first-gate, adr-0023-ai-budget-in-model-cost, ai-library, deck-format-four-places, account-deletion-flow]
 sources: [internal/assistant/README.md, internal/assistant/tools, internal/assistant/skill/files/SKILL.md, internal/assistant/concierge, internal/assistant/deckops/deckops.go, internal/assistant/usage]
@@ -39,7 +39,7 @@ Tools, routes, limits, config: `internal/assistant/README.md`; features [ai-agen
   ([ADR-0023](../decisions/ADR-0023-ai-budget-in-model-cost.md), `usage/usecase/service_test.go`).
 - A refusal with `Locked` means the AI lock, `Stale` a changed version (`internal/mneme/agent.go::agentError`).
 - Chat: Jev runs before Claude on every message ([ADR-0022](../decisions/ADR-0022-jev-first-gate.md));
-  flagged injection never reaches Claude; everything else goes to Sonnet with a route hint
+  flagged injection never reaches Claude; everything else goes to Haiku, or Sonnet for an unhappy person, with a route hint
   ([ADR-0035](../decisions/ADR-0035-sonnet-leads-the-chat.md)); a text «так» settles a deletion
   only above `CONFIRM_MIN`, with «approve» listed last (`classifier.confirmQuestion`).
 - Chat replies Claude writes pass a seven-question Jev gate against tool facts and evidence; any
