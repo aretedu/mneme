@@ -57,6 +57,11 @@ tasks:
     cmds:
       - docker compose run --rm migrate
 
+  accounts:
+    desc: List local accounts with their sign-in subject; type a subject on the local sign-in page to enter that account
+    cmds:
+      - docker compose exec -T postgres psql -U mneme -d mneme -c "SELECT u.id, u.display_name, u.role, i.subject, i.email FROM users.users u LEFT JOIN users.identities i ON i.user_id = u.id ORDER BY u.created_at"
+
   admin:grant:
     desc: 'Make an account an admin, e.g. task admin:grant -- you@example.com (or a user id)'
     requires:

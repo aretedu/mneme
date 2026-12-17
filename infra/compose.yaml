@@ -50,11 +50,10 @@ services:
     image: mneme:local
     environment:
       MNEME_DATABASE_URL: postgres://mneme:mneme@postgres:5432/mneme?sslmode=disable
-#      MNEME_IDENTITY_PUBLIC_ORIGIN: ${MNEME_PUBLIC_ORIGIN:-http://localhost}
-      MNEME_IDENTITY_PUBLIC_ORIGIN: ${MNEME_PUBLIC_ORIGIN:-https://mneme.handziur.com}
-      MNEME_IDENTITY_GOOGLE_ISSUER: ${MNEME_GOOGLE_ISSUER:-https://accounts.google.com}
-      MNEME_IDENTITY_GOOGLE_CLIENT_ID: ${MNEME_GOOGLE_CLIENT_ID?set MNEME_GOOGLE_CLIENT_ID in .env}
-      MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: ${MNEME_GOOGLE_CLIENT_SECRET?set MNEME_GOOGLE_CLIENT_SECRET in .env}
+      MNEME_IDENTITY_PUBLIC_ORIGIN: http://localhost
+      MNEME_IDENTITY_GOOGLE_ISSUER: http://oidc.localhost:8090/google
+      MNEME_IDENTITY_GOOGLE_CLIENT_ID: mneme-local
+      MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: mneme-local-secret
       MNEME_FILES_DEFAULT_QUOTA_BYTES: ${MNEME_DRIVE_DEFAULT_QUOTA_BYTES:-134217728}
       MNEME_STORAGE_ENDPOINT: rustfs:9000
       MNEME_STORAGE_ACCESS_KEY: ${MNEME_STORAGE_ACCESS_KEY:-mneme-local}
@@ -62,7 +61,7 @@ services:
       MNEME_STORAGE_BUCKET: mneme-drive
       MNEME_SUBSCRIPTIONS_PROVIDER: fake
       MNEME_SUBSCRIPTIONS_FAKE_SECRET: ${MNEME_BILLING_FAKE_SECRET:-mneme-local-fake-payments}
-      MNEME_SUBSCRIPTIONS_RETURN_URL: ${MNEME_PUBLIC_ORIGIN:-http://localhost}/billing
+      MNEME_SUBSCRIPTIONS_RETURN_URL: http://localhost/billing
       MNEME_SUBSCRIPTIONS_MONTH_LENGTH: ${MNEME_BILLING_MONTH_LENGTH:-0s}
       MNEME_CONCIERGE_JEV_API_KEY: ${MNEME_JEV_API_KEY:-}
       MNEME_CONCIERGE_ANTHROPIC_API_KEY: ${MNEME_ANTHROPIC_API_KEY:-}
@@ -75,6 +74,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      oidc:
+        condition: service_started
       rustfs:
         condition: service_started
       victoria-metrics:
@@ -107,6 +108,20 @@ services:
       - ../test/decks:/test:ro
     depends_on:
       - mneme
+
+  oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:8.1.0
+    environment:
+      SERVER_PORT: "8090"
+      JSON_CONFIG: '{"interactiveLogin":true,"loginPagePath":"/login.html"}'
+    volumes:
+      - ./oidc/login.html:/login.html:ro
+    ports:
+      - "127.0.0.1:8090:8090"
+    networks:
+      default:
+        aliases: [oidc.localhost]
+    restart: unless-stopped
 
   rustfs:
     image: rustfs/rustfs:1.0.3

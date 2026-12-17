@@ -21,9 +21,10 @@ tasks:
     env:
       MNEME_HTTP_ADDR: '{{.MNEME_HTTP_ADDR | default "127.0.0.1:8080"}}'
       MNEME_DATABASE_URL: '{{.MNEME_DATABASE_URL | default .LOCAL_DATABASE_URL}}'
-      MNEME_IDENTITY_PUBLIC_ORIGIN: '{{.MNEME_PUBLIC_ORIGIN | default "http://localhost"}}'
-      MNEME_IDENTITY_GOOGLE_CLIENT_ID: '{{.MNEME_GOOGLE_CLIENT_ID}}'
-      MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: '{{.MNEME_GOOGLE_CLIENT_SECRET}}'
+      MNEME_IDENTITY_PUBLIC_ORIGIN: http://localhost
+      MNEME_IDENTITY_GOOGLE_ISSUER: http://oidc.localhost:8090/google
+      MNEME_IDENTITY_GOOGLE_CLIENT_ID: mneme-local
+      MNEME_IDENTITY_GOOGLE_CLIENT_SECRET: mneme-local-secret
       MNEME_CONCIERGE_JEV_API_KEY: '{{.MNEME_JEV_API_KEY}}'
       MNEME_CONCIERGE_ANTHROPIC_API_KEY: '{{.MNEME_ANTHROPIC_API_KEY}}'
       MNEME_STORAGE_ENDPOINT: '{{.MNEME_STORAGE_ENDPOINT | default "localhost:9000"}}'
@@ -85,6 +86,11 @@ tasks:
       MNEME_ADMIN_TEST_DATABASE_URL: '{{.TEST_DATABASE_URL}}'
     cmds:
       - go test -count=1 ./kit/audit/... ./internal/.../adapter/out/postgres/...
+
+  smoke:
+    desc: Sign in through the local provider and walk decks, cards, photos, registry, review, billing and account deletion against the running stack
+    cmds:
+      - test/smoke/smoke.sh
 
   eval:
     desc: Run the concierge classification, reply gate and call gate evals against the real Jev (key from infra/.env as MNEME_JEV_API_KEY, costs money)
