@@ -24,12 +24,9 @@ Then open http://localhost: the gateway serves the built UI and the API on one o
 | VictoriaMetrics | http://localhost:8428/vmui | OTLP metrics from the app, scrapes the gateway and the Victoria backends |
 | VictoriaLogs | http://localhost:9428/select/vmui | OTLP logs |
 | VictoriaTraces | http://localhost:10428 | OTLP traces from the app and the gateway, read through Grafana |
+| oidc | http://oidc.localhost:8090 | mock OIDC provider in place of Google, page `oidc/login.html` (see sign-in locally) |
 | RustFS | localhost:9000, console http://localhost:9001 | S3 storage, used only by the drive group (bucket `mneme-drive`, `rustfs:9000` inside the network), keys from `MNEME_STORAGE_*` in `.env` |
 | Grafana | http://localhost:3000 | anonymous admin, dashboards «mneme · cards» and «mneme · users» |
-
-Volumes made before 2026-12-13 still hold the old per-service databases (`users`,
-`cards`, `drive`, `assistant`, `billing`, `admin`); their data was copied into the
-schemas and nothing reads them.
 
 ## gateway
 
@@ -63,38 +60,44 @@ Every route goes to the one app (`mneme:8080`); the group named below handles it
 
 ## sign-in locally
 
-Sign-in always goes through real Google; there is no mock provider. `task infra:up`
-refuses to start until `MNEME_GOOGLE_CLIENT_ID` and `MNEME_GOOGLE_CLIENT_SECRET`
-exist in `.env`. To check the UI without Google, run a temporary gateway that
-sets a fixed `X-User-ID` (kb pattern `browser-testing-without-google`).
+No Google client is needed. The `oidc` service (mock-oauth2-server, `http://oidc.localhost:8090/google`)
+stands in for Google: «Увійти через Google» opens a local page with «Власник», «Олена», «Тарас» or any
+latin name, and the same name always opens the same account (subject `local-<name>`, email
+`<name>@mneme.local`). The whole real flow runs: state, PKCE, nonce, session cookie, `forward_auth`.
+Browsers and curl resolve `*.localhost` to 127.0.0.1; inside Docker the service carries the network
+alias `oidc.localhost`, so the app reaches the same issuer URL.
 
-Settings come from `.env` (ignored by git, see `.env.example`):
+```
+task infra:accounts                          # accounts with their subjects; type a subject on the page to enter it
+task infra:admin:grant -- owner@mneme.local  # admin pages for «Власник»
+task smoke                                   # curl walk through sign-in, decks, photos, registry, review, deletion
+```
+
+Settings come from `.env` (ignored by git, see `.env.example`); none is required:
 
 | variable | default |
 | --- | --- |
-| `MNEME_PUBLIC_ORIGIN` | `http://localhost` |
-| `MNEME_GOOGLE_ISSUER` | `https://accounts.google.com` |
-| `MNEME_GOOGLE_CLIENT_ID`, `MNEME_GOOGLE_CLIENT_SECRET` | required: the Google OAuth client |
 | `MNEME_JEV_API_KEY` | empty: the assistant chat is off; a TypeSafe AI key turns on message classification |
 | `MNEME_ANTHROPIC_API_KEY` | empty: the chat still triages and escalates but cannot act on decks; an Anthropic key lets it create and edit decks and cards |
 | `MNEME_CONCIERGE_WEBHOOK_URL` | optional; posts a link to each new report, never the user's text |
 | `MNEME_BILLING_FAKE_SECRET` | `mneme-local-fake-payments`: HMAC key of the fake payment provider's webhooks |
 | `MNEME_BILLING_MONTH_LENGTH` | `0s` (calendar month); e.g. `5m` makes billing periods short to test renewals |
 
-Google client: in Google Cloud Console configure the OAuth consent screen, create
-an OAuth client of type "Web application" with the redirect URI
-`<MNEME_PUBLIC_ORIGIN>/auth/google/callback`, then put the client id and secret
-into `.env` and `task infra:up`.
+Working on the UI with hot reload: `task web` from the repo root (or `task dev` in `../web`) proxies
+to the gateway. Sign in on http://localhost once: the session cookie is not bound to the port, and the
+Vite proxy rewrites `Origin`, so writes from :5173 pass.
 
-Working on the UI with hot reload: `task web` from the repo root (or `task dev` in `../web`) proxies to the gateway;
-set `MNEME_PUBLIC_ORIGIN=http://localhost:5173` so sign-in returns to Vite.
+## CI and deploy
 
-## CI
+`.github/workflows/ci.yaml` runs on every pull request to `main`: `lint` (golangci-lint, format,
+`go mod tidy`), `generated` (sqlc and mockery output committed), `vuln` (govulncheck, `npm audit`),
+`test` (race), `integration` (Postgres service), `web` (type check, tests, build), `images` (app,
+gateway and migrate for `linux/arm64`), `smoke` (this stack plus `test/smoke/smoke.sh`), `infra`
+(actionlint, shellcheck, tofu fmt and validate, `docker compose config`) and `plan` (read-only
+`tofu plan` of production, same-repo pull requests only). `required` fails when any of them did not
+pass; the ruleset requires only it.
 
-One workflow, `.github/workflows/ci.yaml` at the repo root, runs on pushes to `main` and on
-pull requests: `lint` (golangci-lint), `test`, `integration` (against a Postgres service),
-`image` (builds the root `Dockerfile`), `web` (type check, tests, build) and `infra`
-(actionlint, shellcheck, `docker compose config`). It has never run: the repo is not pushed yet.
+`.github/workflows/deploy.yaml` deploys every merge into `main` to AWS; see `aws/README.md`.
 
 ## GitHub rulesets
 
@@ -108,7 +111,7 @@ task infra:github:rulesets       # create or update by name
 
 - `main`: no deletion, no force push, linear history, changes through a pull
   request (no approvals required, threads resolved, squash or rebase) with the
-  checks from `repos.json` green; org admins may bypass
+  checks from `repos.json` green on a branch that is up to date; nobody may bypass
 - `release-tags`: `v*` tags can not be moved or deleted
 - rulesets on private repos need a paid plan of the org (Team); on Free they are
   only enforced for public repos

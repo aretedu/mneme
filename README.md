@@ -38,16 +38,16 @@
 | AI | Claude Haiku for deck work, a prompt-injection classifier in front of every model call |
 | Observability | OpenTelemetry to VictoriaMetrics, VictoriaLogs, VictoriaTraces and Grafana |
 | Cloud | AWS ECS on EC2, RDS, S3, Secrets Manager behind a Cloudflare tunnel, all in OpenTofu |
-| Quality | golangci-lint, unit and Postgres integration tests, GitHub Actions CI |
+| Quality | golangci-lint, govulncheck, unit, Postgres and end-to-end smoke tests on every pull request |
+| Delivery | every merge to main deploys through GitHub Actions with OIDC into AWS, no stored cloud keys |
 
-Design notes live in [`kb/`](kb/INDEX.md): domain model, 33 architecture decision records, invariants.
+Design notes live in [`kb/`](kb/INDEX.md): domain model, 36 architecture decision records, invariants.
 
 ## Run locally
 
-Put a Google OAuth client ID and secret into `infra/.env`, start the stack and open http://localhost.
+Start the stack and open http://localhost; sign-in goes to a local mock of Google, no client needed.
 
 ```bash
-cp infra/.env.example infra/.env
 task infra:up
 ```
 
