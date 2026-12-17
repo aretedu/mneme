@@ -60,6 +60,10 @@ func (s *Service) vet(ctx context.Context, v voice, facts, evidence []string, re
 
 func (s *Service) written(ctx context.Context, v voice, r ActResult) string {
 	template := s.facts(r, v)
+	if len(r.Reports) > 0 {
+		taken := s.say(v.reseed(v.seed+"-report"), reportKey(r.Reports[0].Kind), nil)
+		template = strings.TrimSpace(template + " " + taken)
+	}
 
 	reply := strings.TrimSpace(r.Text)
 	if reply == "" {
@@ -75,7 +79,7 @@ func (s *Service) written(ctx context.Context, v voice, r ActResult) string {
 		facts = []string{template}
 	}
 
-	if s.vet(ctx, v, facts, r.Evidence, reply, true) {
+	if s.vet(ctx, v, facts, r.Evidence, reply, len(facts) > 0 || len(r.Evidence) > 0) {
 		return reply
 	}
 
@@ -84,6 +88,17 @@ func (s *Service) written(ctx context.Context, v voice, r ActResult) string {
 	}
 
 	return s.say(v, "agent.unsure", nil)
+}
+
+func reportKey(kind domain.ReportKind) string {
+	switch kind {
+	case domain.ReportEdgeCase:
+		return "edge.escalated"
+	case domain.ReportFeedback:
+		return "feedback.taken"
+	default:
+		return "bug.escalated"
+	}
 }
 
 func (s *Service) asked(ctx context.Context, v voice, r ActResult) string {
@@ -117,7 +132,7 @@ func (g CallGate) Allow(ctx context.Context, in CallInput) (bool, string) {
 		return false, reason
 	}
 
-	ok, why := g.Thresholds.Allows(v)
+	ok, why := g.Thresholds.Allows(v, in.Confirmed)
 
 	reason = why
 	if !ok {

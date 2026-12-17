@@ -17,12 +17,12 @@ type Config struct {
 	JevEndpoint     string        `env:"JEV_ENDPOINT" envDefault:"https://api.typesafe.ai"`
 	JevTimeout      time.Duration `env:"JEV_TIMEOUT" envDefault:"8s"`
 	AnthropicAPIKey string        `env:"ANTHROPIC_API_KEY"`
-	ClaudeModel     string        `env:"CLAUDE_MODEL" envDefault:"claude-haiku-5-5"`
+	ClaudeModel     string        `env:"CLAUDE_MODEL" envDefault:"claude-sonnet-5-5"`
 	ClaudeEffort    string        `env:"CLAUDE_EFFORT" envDefault:"medium"`
 	ClaudeTimeout   time.Duration `env:"CLAUDE_TIMEOUT" envDefault:"120s"`
 	ClaudeMaxSteps  int           `env:"CLAUDE_MAX_STEPS" envDefault:"10"`
 	ClaudeMaxTokens int           `env:"CLAUDE_MAX_TOKENS" envDefault:"16000"`
-	StrongModel     string        `env:"CLAUDE_STRONG_MODEL" envDefault:"claude-sonnet-5-5"`
+	StrongModel     string        `env:"CLAUDE_STRONG_MODEL" envDefault:"claude-opus-5-5"`
 	RouteMin        float64       `env:"ROUTE_MIN" envDefault:"0.70"`
 	RouteMargin     float64       `env:"ROUTE_MARGIN" envDefault:"0.20"`
 	NoiseMin        float64       `env:"NOISE_MIN" envDefault:"0.85"`
@@ -34,11 +34,6 @@ type Config struct {
 	SignalMax       float64       `env:"SIGNAL_MAX" envDefault:"0.30"`
 	InjectionMin    float64       `env:"INJECTION_MIN" envDefault:"0.70"`
 	ConfirmMin      float64       `env:"CONFIRM_MIN" envDefault:"0.85"`
-	IntentMin       float64       `env:"INTENT_MIN" envDefault:"0.75"`
-	DeckMin         float64       `env:"DECK_MIN" envDefault:"0.70"`
-	NamedMin        float64       `env:"NAMED_MIN" envDefault:"0.60"`
-	HelpMin         float64       `env:"HELP_MIN" envDefault:"0.70"`
-	HelpFitsMin     float64       `env:"HELP_FITS_MIN" envDefault:"0.70"`
 	DuplicateMin    float64       `env:"DUPLICATE_MIN" envDefault:"0.80"`
 	SameMin         float64       `env:"SAME_MIN" envDefault:"0.75"`
 	GateMin         float64       `env:"GATE_MIN" envDefault:"0.70"`
@@ -48,11 +43,13 @@ type Config struct {
 	RetryMin        float64       `env:"RETRY_MIN" envDefault:"0.60"`
 	MaxText         int           `env:"MAX_TEXT" envDefault:"2000"`
 	MaxBodyBytes    int64         `env:"MAX_BODY_BYTES" envDefault:"65536"`
-	HistoryTurns    int           `env:"HISTORY_TURNS" envDefault:"8"`
+	HistoryTurns    int           `env:"HISTORY_TURNS" envDefault:"16"`
 	ConversationTTL time.Duration `env:"CONVERSATION_TTL" envDefault:"24h"`
 	ActionTTL       time.Duration `env:"ACTION_TTL" envDefault:"10m"`
 	Retention       time.Duration `env:"RETENTION" envDefault:"2160h"`
 	CleanupEvery    time.Duration `env:"CLEANUP_EVERY" envDefault:"1h"`
+	Lookup          bool          `env:"LOOKUP" envDefault:"true"`
+	LookupTimeout   time.Duration `env:"LOOKUP_TIMEOUT" envDefault:"6s"`
 	WebhookURL      string        `env:"WEBHOOK_URL"`
 	WebhookFormat   string        `env:"WEBHOOK_FORMAT" envDefault:"text"`
 	WebhookTimeout  time.Duration `env:"WEBHOOK_TIMEOUT" envDefault:"5s"`
@@ -65,10 +62,8 @@ func (c Config) Thresholds() domain.Thresholds {
 		RouteMin: c.RouteMin, Margin: c.RouteMargin, NoiseMin: c.NoiseMin,
 		NoiseAboutMax: c.NoiseAboutMax, AboutRealMin: c.AboutRealMin, TargetMin: c.TargetMin,
 		SocialMin: c.SocialMin, SignalMin: c.SignalMin, SignalMax: c.SignalMax, InjectionMin: c.InjectionMin,
-		ConfirmMin: c.ConfirmMin,
-		IntentMin:  c.IntentMin, DeckMin: c.DeckMin, NamedMin: c.NamedMin, HelpMin: c.HelpMin,
-		HelpFitsMin:  c.HelpFitsMin,
-		DuplicateMin: c.DuplicateMin, SameMin: c.SameMin, GateMin: c.GateMin, GateMax: c.GateMax, CallMin: c.CallMin,
+		ConfirmMin: c.ConfirmMin, DuplicateMin: c.DuplicateMin, SameMin: c.SameMin, GateMin: c.GateMin,
+		GateMax: c.GateMax, CallMin: c.CallMin,
 		CallMax: c.CallMax, RetryMin: c.RetryMin,
 	}
 }
@@ -97,7 +92,7 @@ func (c Config) Validate() error {
 	}
 
 	if c.JevTimeout <= 0 || c.ClaudeTimeout <= 0 || c.ConversationTTL <= 0 || c.ActionTTL <= 0 || c.Retention <= 0 ||
-		c.CleanupEvery <= 0 || c.WebhookTimeout <= 0 {
+		c.CleanupEvery <= 0 || c.WebhookTimeout <= 0 || c.LookupTimeout <= 0 {
 		errs = append(errs, errors.New("durations must be positive"))
 	}
 

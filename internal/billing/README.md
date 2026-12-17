@@ -12,15 +12,17 @@ Feature: `kb/features/billing.md`. Module: `subscriptions`. A group of the mneme
 
 | plan | storage | AI budget / day | month | year |
 |---|---|---|---|---|
-| free | 128 MiB | $0.01 | — | — |
-| plus | 2 GiB | $0.03 | $1 | $10 |
-| pro | 10 GiB | $0.10 | $5 | $50 |
+| free | 128 MiB | $0.20 | — | — |
+| plus | 2 GiB | $1 | $1 | $10 |
+| pro | 10 GiB | $3 | $5 | $50 |
 
 Prices are integer minor units (cents). The AI budget is in micro-dollars (`10000` = $0.01) of
 model cost: assistant prices every model call by its tokens and shows people only the percent of
-the day's budget they used, never dollars. A full month at the daily maximum stays below the plan
-price ($0.90 for plus, $3 for pro). Every number is configurable (see config); the catalog
-must keep paid plans strictly more expensive per period and never give less than a lower plan.
+the day's budget they used, never dollars. Since 2026-12-17 the chat runs on Sonnet and a month
+at the daily maximum costs more than the plan ($30 of AI for plus at $1, $90 for pro at $5); the
+plan prices must be revisited before real payments (ADR-0035 in the kb). Every number is
+configurable (see config); the catalog must keep paid plans strictly more expensive per period
+and never give less than a lower plan.
 
 ## Rules
 

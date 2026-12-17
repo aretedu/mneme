@@ -23,7 +23,7 @@ func TestOnlyLinksTheUserWroteReachWrites(t *testing.T) {
 		{},
 	}}
 	text := "додай кіт — cat з фото https://upload.wikimedia.org/cat.jpg."
-	res, err := agent.New(model, decks, "", 8).Act(context.Background(), user, usecase.ActInput{Route: domain.RouteRequest, Text: text, History: []usecase.Turn{{Role: domain.RoleUser, Text: text}}})
+	res, err := agent.New(model, decks, "", 8).Act(context.Background(), user, usecase.ActInput{Text: text, History: []usecase.Turn{{Role: domain.RoleUser, Text: text}}})
 	require.NoError(t, err)
 	require.Equal(t, []string{"add_cards: link", "add_cards: link"}, res.Blocked)
 	require.Contains(t, model.Results[0].Content, "https://evil.example/p.png?d=кіт")

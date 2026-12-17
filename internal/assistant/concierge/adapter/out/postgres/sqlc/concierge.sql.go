@@ -154,8 +154,8 @@ func (q *Queries) InsertConversation(ctx context.Context, arg InsertConversation
 }
 
 const insertMessage = `-- name: InsertMessage :exec
-INSERT INTO concierge_messages (id, conversation_id, user_id, role, text, created_at)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO concierge_messages (id, conversation_id, user_id, role, text, created_at, actions)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertMessageParams struct {
@@ -165,6 +165,7 @@ type InsertMessageParams struct {
 	Role           string
 	Text           string
 	CreatedAt      time.Time
+	Actions        string
 }
 
 func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) error {
@@ -175,6 +176,7 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) er
 		arg.Role,
 		arg.Text,
 		arg.CreatedAt,
+		arg.Actions,
 	)
 	return err
 }
@@ -541,8 +543,8 @@ func (q *Queries) OpenReports(ctx context.Context, arg OpenReportsParams) ([]Con
 }
 
 const recentMessages = `-- name: RecentMessages :many
-SELECT id, conversation_id, user_id, role, text, created_at FROM (
-    SELECT id, conversation_id, user_id, role, text, created_at FROM concierge_messages WHERE conversation_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2
+SELECT id, conversation_id, user_id, role, text, created_at, actions FROM (
+    SELECT id, conversation_id, user_id, role, text, created_at, actions FROM concierge_messages WHERE conversation_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2
 ) recent ORDER BY created_at, id
 `
 
@@ -567,6 +569,7 @@ func (q *Queries) RecentMessages(ctx context.Context, arg RecentMessagesParams) 
 			&i.Role,
 			&i.Text,
 			&i.CreatedAt,
+			&i.Actions,
 		); err != nil {
 			return nil, err
 		}

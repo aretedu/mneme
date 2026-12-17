@@ -16,8 +16,8 @@ UPDATE concierge_conversations SET awaiting = $3, pending_text = $4, updated_at 
 WHERE id = $1 AND user_id = $2;
 
 -- name: InsertMessage :exec
-INSERT INTO concierge_messages (id, conversation_id, user_id, role, text, created_at)
-VALUES ($1, $2, $3, $4, $5, $6);
+INSERT INTO concierge_messages (id, conversation_id, user_id, role, text, created_at, actions)
+VALUES ($1, $2, $3, $4, $5, $6, $7);
 
 -- name: RecentMessages :many
 SELECT * FROM (

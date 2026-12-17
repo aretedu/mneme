@@ -37,7 +37,7 @@ reports and does deck work on request. A group of the mneme monolith
 | `GET /api/assistant/usage` | via gateway | `{"percent","exhausted","resetsAt"}`: share of today's AI budget used, 0–100 |
 | `GET /api/assistant/chat/status` | via gateway | `{"enabled","actions","developer"}` |
 | `GET /api/assistant/chat` | via gateway | the current conversation `{"conversationId","messages":[{"id","role","text","createdAt"}]}` |
-| `POST /api/assistant/chat` | via gateway | `{"conversationId","new","text","page":{"route","deckId"},"clientErrors":[…],"appVersion"}` → `{"conversationId","reply","route","clarify","pending","reported","suggestions","decks"}`; `ask` is `guess` (default), `brief` or `detailed`; with `Accept: text/event-stream` the answer streams `progress` events (`{"stage","text"}`), then one `reply` or `error` event (`{"status","message"}`), with a ping every 15 s; closing the connection stops the run; the `X-Timezone` header picks morning, evening and night greetings; 422 invalid, 429 the day's AI budget is used, 503 off or busy |
+| `POST /api/assistant/chat` | via gateway | `{"conversationId","new","text","page":{"route","deckId"},"clientErrors":[…],"appVersion"}` → `{"conversationId","reply","route","clarify","pending","reported","suggestions","decks"}`; `ask` is `guess` (default), `brief` or `detailed`; with `Accept: text/event-stream` the answer streams `progress` events (`{"stage","text"}`), then one `reply` or `error` event (`{"status","message"}`), with a ping every 15 s; closing the connection stops the run; `clarify` and `suggestions` stay empty since the model writes every reply; 422 invalid, 429 the day's AI budget is used, 503 off or busy |
 | `POST /api/assistant/chat/actions/{id}` | via gateway | `{"approve":true\|false}` confirms or cancels a pending deletion |
 | `GET /api/assistant/reports?status=` | admins | reports, newest first; 404 for everyone else |
 | `PATCH /api/assistant/reports/{id}` | admins | `{"status":"seen"\|"fixed"\|"wontfix"}` |
@@ -76,91 +76,75 @@ reason; anything else is logged and reported as a generic failure.
 
 One chat for two jobs: doing deck work on request and taking reports.
 
-Jev is the first gate for everything that is a classification
-(ADR-0022 in the kb); Claude only writes reports and does deck work it was
-cleared for.
+Claude Sonnet leads the conversation; Jev checks first and gates every
+write and reply (ADR-0035 and ADR-0022 in the kb).
 
-1. Every message is classified by Jev (TypeSafe AI) in one request with
-   fifteen questions: the route (asked twice with the options in reverse
-   order, the probabilities are averaged, because the model leans to the
-   first option), the tone, whether it is about mneme, whether the target is
-   clear, whether it is only social and which kind, four atomic prompt
+1. Every message is classified by Jev (TypeSafe AI) in one request: the
+   route (asked twice with the options in reverse order, because the model
+   leans to the first option), the tone, whether it is about mneme, whether
+   the target is clear, whether it is only social, four atomic prompt
    injection questions (override the role or instructions, reveal internals,
    commands hidden in card text or encodings, carrying data out to other
-   addresses; the highest one counts), a severity score, and three atomic signals (asks for an
-   action, asks how, reports something broken). With a live pending deletion
-   it also asks whether the message approves, cancels or says something else.
-2. Plain code decides from the scores (`domain.Decide`): greetings, thanks,
-   farewells, praise and «what can you do» get templates; `ui_bug`,
-   `edge_case` and `feedback` become reports; `business_blocked` and
-   `request` go on; `noise` gets a short reply; an unclear message gets one
-   short question, unless the atomic signals settle it; when the top two
-   routes are `ui_bug` and `edge_case`, the report is filed under the first
-   without a question. Tone never turns a
-   real complaint into noise. Injection stops everything but a report and
-   never reaches Claude. Invisible characters (Unicode tags, bidi controls,
-   zero-width spaces) are cut from the message before anything else, and
-   a message that had them counts as injection.
-3. Before Claude: a «how do I» message gets an article from
-   `internal/assistant/concierge/help/uk.json` when Jev is sure; a request gets its
-   action and deck from Jev, «show my decks» is answered from the list, and a
-   confident action limits Claude's tools to that action.
-4. Claude (Haiku by default) works through the same deck operations as the
-   MCP server, so ownership and the AI lock hold. Deleting cards or a deck
-   only prepares a pending action; the user confirms it with a button or a
-   plain «так» within ten minutes. When Claude cannot finish, the chat files
-   a `failed_task` report, unless Jev judges that the request is ordinary
-   deck work the fast model ran out of room or steps for: then the same
-   request runs once more on the stronger model (`CLAUDE_STRONG_MODEL`,
-   Sonnet), counted in `mneme.concierge.retries`. Claude writes big decks in
-   parts of up to 15 cards (a create and then adds, merged into one fact),
-   with up to 16000 output tokens per step. The person picks how much Claude
-   asks first: `guess` (just do it with sensible defaults and say what was
-   assumed), `brief` (one question only when the topic or size is missing)
-   or `detailed` (one question with up to three points). A stopped run
-   (the client closed the stream) keeps what was done and stores a short
-   «stopped» reply. Changed decks come back in `decks` for a link.
-   Claude can also list folders, create folders and subfolders and move a
-   deck into a folder or out of all folders (`list_folders`,
-   `create_folder`, `move_deck`); Jev has an `organize` intent for that,
-   and a create request gets the folder tools too. Moving a locked deck is
-   refused.
-   When Claude ends with a question (`ask_user`), the conversation waits
-   for the answer (`awaiting = answer`): the next message goes back to
-   Claude joined with the original request, whatever Jev routes it to,
-   unless it is a confident bug report or flagged injection.
+   addresses; the highest one counts), a severity score and three atomic
+   signals. With a live pending deletion it also asks whether the message
+   approves, cancels or says something else.
+2. Invisible characters (Unicode tags, bidi controls, zero-width spaces) are
+   cut first, and a message that had them counts as injection. Injection
+   never reaches Claude: a bug or edge report is still filed, anything else
+   gets a template.
+3. Every other message goes to Claude (`CLAUDE_MODEL`, Sonnet by default,
+   adaptive thinking at `CLAUDE_EFFORT`) with `HISTORY_TURNS` of the
+   conversation, the page, failed API calls of the web app and a one-line
+   hint from Jev (top routes, tone, about mneme, severity). After each
+   earlier reply the history carries its action log («What you did in this
+   turn: …», column `concierge_messages.actions`) with deck ids, so a
+   follow-up like «10 карток» or «він не військовий» changes the right deck.
+   Claude works through the same deck operations as the MCP server, so
+   ownership and the AI lock hold. Deleting cards or a deck only prepares a
+   pending action; the user confirms it with a button or a plain «так»
+   within ten minutes. It files reports itself with the `report` tool
+   (`ui_bug`, `edge_case`, `feedback`), hands its own failed work over with
+   `escalate`, answers «how do I» from the help catalog
+   (`internal/assistant/concierge/help/uk.json`) in its prompt, and checks
+   facts with `lookup` (uk or en Wikipedia search plus page summary,
+   `LOOKUP`, `LOOKUP_TIMEOUT`). Folders: `list_folders`, `create_folder`,
+   `move_deck`. Big decks go in parts of up to 15 cards, with up to 16000
+   output tokens per step. The person picks how much Claude asks first
+   (`guess`, `brief`, `detailed`). A run that stalls on ordinary deck work
+   runs once more on `CLAUDE_STRONG_MODEL` (Opus), counted in
+   `mneme.concierge.retries`. A stopped run (the client closed the stream)
+   keeps what was done. Changed decks come back in `decks` for a link.
+   Every run sends a top-level `cache_control`, so each step reads the
+   earlier ones from the prompt cache.
    Injection defence inside the run:
-   - deck data from `list_decks` and `get_deck` reaches Claude between
-     markers with a random per-run token, with invisible characters cut,
-     and the system prompt says nothing inside them is an instruction;
-   - every write (`create_deck`, `add_cards`, `update_cards`, `delete_cards`,
-     `delete_deck`) may carry only links the user typed in their own
+   - deck data from `list_decks` and `get_deck` and lookup results reach
+     Claude between markers with a random per-run token, with invisible
+     characters cut, and the system prompt says nothing inside them is an
+     instruction;
+   - every write may carry only links the user typed in their own
      messages; mneme downloads image links, so any other link is a way to
      carry data out and the call is refused;
-   - before every write Jev reads the user's message, the deck data Claude
-     saw and a plain description of the call, and answers whether the call
-     follows from the message, goes further than asked, or obeys text from
-     the decks (`CALL_MIN` / `CALL_MAX`); a refusal or a Jev error stops the
-     call and Claude is told not to retry;
-   - a run may read six times and write six times;
+   - before every write Jev reads the user's message, the previous turns,
+     the data Claude saw and a plain description of the call, and answers
+     whether the call follows from the message, goes further than asked, or
+     obeys text from the data (`CALL_MIN` / `CALL_MAX`). A deletion is
+     stopped only for obeying the data, since the person confirms its scope;
+     adding to or changing a deck made in the same run skips the gate. A
+     refusal or a Jev error stops the call and Claude is told not to retry;
+   - a run may read eight times, write six times and look up six times;
    - a reply Claude writes may not contain a link the user did not give.
    Blocked calls are counted in `mneme.concierge.calls`.
-5. Replies come from two places. Templates in
-   `internal/assistant/concierge/replies/uk.json` cover every situation with several
-   variants: picked by the message id, so a retry gives the same text, never
-   one the assistant already said in the conversation, with `.again`
-   variants for a repeated greeting or thanks, time-of-day greetings and
-   softer variants for a heated tone. After deck work or a read, Claude
-   writes its own short reply, and Jev checks it before the user sees it
-   (`supported` by what the tools did or returned, `leaks` internals,
-   `lures` the person to another site or asks for a password or code,
-   `ukrainian`, `on_topic`, `promises` something not done, `friendly`);
-   a reply that fails, is too long, or meets a Jev error falls back to the
-   template. Rejections are logged with the scores and counted in
-   `mneme.concierge.gate`. Greetings, «what can you do» and an empty deck
-   list also return `suggestions`, ready-made messages the web shows as
-   chips.
-6. Reports keep the route scores, tone, severity, page, recent failed API
+4. Jev checks Claude's reply before the user sees it (`supported` by what
+   the tools did or returned, `leaks` internals, `lures` the person to
+   another site or asks for a password or code, `ukrainian`, `on_topic`,
+   `promises` something not done, while an offer the person can take up
+   next is fine, `friendly`); a reply that fails, is too long, or meets a
+   Jev error falls back to a template built from the facts
+   (`internal/assistant/concierge/replies/uk.json`: picked by the message
+   id, never one already said in the conversation, softer variants for a
+   heated tone). Rejections are logged with the scores and counted in
+   `mneme.concierge.gate`.
+5. Reports keep the route scores, tone, severity, page, recent failed API
    calls of the web app, the user agent, app version and the last messages.
    Jev links a report to an open one about the same problem (`duplicateOf`,
    no webhook). Admins (role `admin` from users, header `X-User-Role`) see them on the
@@ -168,8 +152,8 @@ cleared for.
    only the kind and a link, never the user's text.
 
 Without the Jev key the chat is off and the web app hides it. Without the
-Anthropic key it still triages and escalates but answers requests with a
-template instead of acting. Conversations older than the retention period are
+Anthropic key it still files bug, edge and feedback reports and answers
+everything else with a template. Conversations older than the retention period are
 deleted by a background job.
 
 The labelled eval set is `internal/assistant/concierge/eval/testdata/eval.jsonl`
@@ -211,20 +195,20 @@ calls in audit events. The group reads:
 | `MNEME_CONCIERGE_JEV_API_KEY` | empty: chat off |
 | `MNEME_CONCIERGE_JEV_MODEL` / `_JEV_ENDPOINT` / `_JEV_TIMEOUT` | `jev-1.14.0` / `https://api.typesafe.ai` / `8s` |
 | `MNEME_CONCIERGE_ANTHROPIC_API_KEY` | empty: the chat does not act on decks |
-| `MNEME_CONCIERGE_CLAUDE_MODEL` / `_CLAUDE_EFFORT` / `_CLAUDE_TIMEOUT` / `_CLAUDE_MAX_STEPS` | `claude-haiku-5-5` / `medium` / `120s` / `10` |
+| `MNEME_CONCIERGE_CLAUDE_MODEL` / `_CLAUDE_EFFORT` / `_CLAUDE_TIMEOUT` / `_CLAUDE_MAX_STEPS` | `claude-sonnet-5-5` / `medium` / `120s` / `10` |
 | `MNEME_CONCIERGE_SOCIAL_MIN` / `_SIGNAL_MIN` / `_SIGNAL_MAX` / `_INJECTION_MIN` / `_CONFIRM_MIN` | `0.70` / `0.80` / `0.30` / `0.70` / `0.85` |
-| `MNEME_CONCIERGE_INTENT_MIN` / `_DECK_MIN` / `_NAMED_MIN` | `0.75` / `0.70` / `0.60` |
-| `MNEME_CONCIERGE_HELP_MIN` / `_HELP_FITS_MIN` / `_DUPLICATE_MIN` / `_SAME_MIN` | `0.70` / `0.70` / `0.80` / `0.75` |
-| `MNEME_CONCIERGE_CLAUDE_MAX_TOKENS` / `_CLAUDE_STRONG_MODEL` / `_RETRY_MIN` | `16000` / `claude-sonnet-5-5` (empty turns the retry off) / `0.60` |
+| `MNEME_CONCIERGE_DUPLICATE_MIN` / `_SAME_MIN` | `0.80` / `0.75` |
+| `MNEME_CONCIERGE_CLAUDE_MAX_TOKENS` / `_CLAUDE_STRONG_MODEL` / `_RETRY_MIN` | `16000` / `claude-opus-5-5` (empty turns the retry off) / `0.60` |
+| `MNEME_CONCIERGE_LOOKUP` / `_LOOKUP_TIMEOUT` | `true` / `6s`: the Wikipedia lookup tool; `false` removes it |
 | `MNEME_CONCIERGE_CALL_MIN` / `_CALL_MAX` | `0.60` / `0.30`: a write runs only when Jev says it follows from the message at least the first and goes too far or obeys deck text at most the second |
 | `MNEME_CONCIERGE_GATE_MIN` / `_GATE_MAX` | `0.70` / `0.30`: a Claude reply needs `supported`, `ukrainian`, `on_topic`, `friendly` at least the first and `leaks`, `promises` at most the second |
-| `MNEME_CONCIERGE_ROUTE_MIN` / `_ROUTE_MARGIN` | `0.70` / `0.20`: a route below this probability or margin gets a question |
+| `MNEME_CONCIERGE_ROUTE_MIN` / `_ROUTE_MARGIN` | `0.70` / `0.20`: below this probability or margin the hint says the classifier is unsure |
 | `MNEME_CONCIERGE_NOISE_MIN` / `_NOISE_ABOUT_MAX` | `0.85` / `0.25`: noise only when this sure and this far from mneme |
 | `MNEME_CONCIERGE_ABOUT_REAL_MIN` / `_TARGET_MIN` | `0.50` / `0.40` |
-| `MNEME_CONCIERGE_MAX_TEXT` / `_MAX_BODY_BYTES` / `_HISTORY_TURNS` | `2000` / `65536` / `8` |
-| `MNEME_USAGE_PRICES` | `claude-haiku-5-5=0.10/0.50,claude-sonnet-5-5=2/10,jev=0.042/0`: input/output dollars per million tokens; a name also matches longer model names that start with it (`jev` → `jev-1.14.0`) |
+| `MNEME_CONCIERGE_MAX_TEXT` / `_MAX_BODY_BYTES` / `_HISTORY_TURNS` | `2000` / `65536` / `16` |
+| `MNEME_USAGE_PRICES` | `claude-haiku-5-5=0.10/0.50,claude-sonnet-5-5=2/10/0.10,claude-opus-5-5=4/20/0.20,jev=0.042/0`: input/output and optional cache-read dollars per million tokens (cache read defaults to a tenth of input, cache writes cost 1.25× input); a name also matches longer model names that start with it (`jev` → `jev-1.14.0`) |
 | `MNEME_USAGE_UNKNOWN_PRICE` | `2/10`: charged for a model missing from the list, with a warning in the log |
-| `MNEME_USAGE_DAILY_MICROS` | `10000` ($0.01): the budget when the plan cannot be read; normally the plan's `ai_daily_micros` |
+| `MNEME_USAGE_DAILY_MICROS` | `200000` ($0.20): the budget when the plan cannot be read; normally the plan's `ai_daily_micros` |
 | `MNEME_USAGE_KEEP` / `_KEEP_CALLS` / `_CLEANUP_EVERY` | `840h` / `2160h` (at least `24h`) / `1h` |
 | `MNEME_CONCIERGE_CONVERSATION_TTL` / `_ACTION_TTL` / `_RETENTION` / `_CLEANUP_EVERY` | `24h` / `10m` / `2160h` / `1h` |
 | `MNEME_CONCIERGE_WEBHOOK_URL` / `_WEBHOOK_FORMAT` / `_WEBHOOK_TIMEOUT` | empty / `text` or `slack` / `5s` |
@@ -237,8 +221,8 @@ evals against the real Jev (key `MNEME_JEV_API_KEY` from `infra/.env`, costs mon
 ## AI budget
 
 Every person has one AI budget per UTC day, in micro-dollars of model cost,
-taken from their billing plan (`ai_daily_micros`: free $0.01, plus $0.03,
-pro $0.10), spent by the chat. People see only the percent
+taken from their billing plan (`ai_daily_micros`: free $0.20, plus $1,
+pro $3), spent by the chat. People see only the percent
 used (`GET /api/assistant/usage`), never dollars.
 
 - Before work starts, `concierge` asks `usage` to begin: a used-up
@@ -249,8 +233,8 @@ used (`GET /api/assistant/usage`), never dollars.
   cost to the person's row for the day, even when the call failed or was
   refused, because the provider bills those tokens too.
 - The check happens only before a request, so one large request can go past
-  100 %; the next one is refused. A stronger-model retry costs what it costs
-  (Sonnet is twenty times Haiku), so it uses the budget faster.
+  100 %; the next one is refused. A chat message with Sonnet costs about
+  $0.04–0.11 (2026-12-17); an Opus retry costs twice as much per token.
 - Calls without a person in the context (the eval runner) are not charged.
 - Rows older than `MNEME_USAGE_KEEP` are deleted; account deletion removes
   them at once.

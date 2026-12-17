@@ -112,8 +112,10 @@ const (
 )
 
 type Usage struct {
-	InputTokens  int
-	OutputTokens int
+	InputTokens      int
+	CacheReadTokens  int
+	CacheWriteTokens int
+	OutputTokens     int
 }
 
 type Outcome struct {

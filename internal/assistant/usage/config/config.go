@@ -9,16 +9,24 @@ import (
 )
 
 type Config struct {
-	Prices       string        `env:"PRICES" envDefault:"claude-haiku-5-5=0.10/0.50,claude-sonnet-5-5=2/10,jev=0.042/0"`
+	Prices       string        `env:"PRICES"`
 	UnknownPrice string        `env:"UNKNOWN_PRICE" envDefault:"2/10"`
-	DailyMicros  int64         `env:"DAILY_MICROS" envDefault:"10000"`
+	DailyMicros  int64         `env:"DAILY_MICROS" envDefault:"200000"`
 	Keep         time.Duration `env:"KEEP" envDefault:"840h"`
 	KeepCalls    time.Duration `env:"KEEP_CALLS" envDefault:"2160h"`
 	CleanupEvery time.Duration `env:"CLEANUP_EVERY" envDefault:"1h"`
 }
 
+const DefaultPrices = "claude-haiku-5-5=0.10/0.50,claude-sonnet-5-5=2/10/0.10,claude-opus-5-5=4/20/0.20," +
+	"jev=0.042/0"
+
 func (c Config) PriceList() (domain.Prices, error) {
-	return domain.ParsePrices(c.Prices, c.UnknownPrice)
+	spec := c.Prices
+	if spec == "" {
+		spec = DefaultPrices
+	}
+
+	return domain.ParsePrices(spec, c.UnknownPrice)
 }
 
 func (c Config) Validate() error {

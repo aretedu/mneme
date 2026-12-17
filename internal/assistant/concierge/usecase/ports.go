@@ -53,52 +53,6 @@ type ClassifyInput struct {
 	Pending      *PendingInfo
 }
 
-type DeckRef struct {
-	ID     string
-	Name   string
-	Cards  int
-	Locked bool
-}
-
-type Decks interface {
-	ListDecks(ctx context.Context, userID uuid.UUID) ([]DeckRef, error)
-}
-
-type IntentInput struct {
-	Text     string
-	Previous []Turn
-	Page     domain.Page
-	Decks    []DeckRef
-}
-
-type Intent struct {
-	Action     domain.Intent
-	Confidence float64
-	Deck       *DeckRef
-	DeckP      float64
-	Named      float64
-}
-
-type Article struct {
-	ID       string
-	Title    string
-	What     string
-	Examples []string
-}
-
-type HelpInput struct {
-	Text     string
-	Previous []Turn
-	Page     domain.Page
-	Articles []Article
-}
-
-type HelpMatch struct {
-	Article string
-	P       float64
-	Fits    float64
-}
-
 type DuplicateInput struct {
 	Title      string
 	Summary    string
@@ -112,10 +66,11 @@ type DuplicateMatch struct {
 }
 
 type CallInput struct {
-	Message  string
-	Previous []Turn
-	Call     string
-	Seen     []string
+	Message   string
+	Previous  []Turn
+	Call      string
+	Seen      []string
+	Confirmed bool
 }
 
 type RetryInput struct {
@@ -135,8 +90,6 @@ type Classifier interface {
 	Call(ctx context.Context, in CallInput) (domain.CallVerdict, error)
 	Retry(ctx context.Context, in RetryInput) (float64, error)
 	Classify(ctx context.Context, in ClassifyInput) (domain.Scores, error)
-	Intent(ctx context.Context, in IntentInput) (Intent, error)
-	Help(ctx context.Context, in HelpInput) (HelpMatch, error)
 	Duplicate(ctx context.Context, in DuplicateInput) (DuplicateMatch, error)
 }
 
@@ -175,18 +128,19 @@ type Fact struct {
 }
 
 type ActInput struct {
-	Route   domain.Route
-	Text    string
-	History []Turn
-	Page    domain.Page
-	Intent  *Intent
-	Strong  bool
-	Ask     domain.AskMode
+	Text         string
+	History      []Turn
+	Page         domain.Page
+	ClientErrors []domain.ClientError
+	Hint         string
+	Strong       bool
+	Ask          domain.AskMode
 }
 
 type ActResult struct {
 	Kind       ResultKind
 	Facts      []Fact
+	Reports    []Writeup
 	Text       string
 	Deck       string
 	Pending    *domain.PendingAction
@@ -199,6 +153,7 @@ type ActResult struct {
 }
 
 type Writeup struct {
+	Kind    domain.ReportKind
 	Title   string
 	Summary string
 }

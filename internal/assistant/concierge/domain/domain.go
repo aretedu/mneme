@@ -138,6 +138,7 @@ type Message struct {
 	UserID         uuid.UUID
 	Role           Role
 	Text           string
+	Actions        string
 	CreatedAt      time.Time
 }
 
@@ -229,25 +230,6 @@ type Report struct {
 	Context        ReportContext
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
-}
-
-type Intent string
-
-const (
-	IntentListDecks   Intent = "list_decks"
-	IntentReadDeck    Intent = "read_deck"
-	IntentCreateDeck  Intent = "create_deck"
-	IntentAddCards    Intent = "add_cards"
-	IntentUpdateCards Intent = "update_cards"
-	IntentDeleteCards Intent = "delete_cards"
-	IntentDeleteDeck  Intent = "delete_deck"
-	IntentOrganize    Intent = "organize"
-	IntentMixed       Intent = "mixed"
-)
-
-var Intents = []Intent{
-	IntentListDecks, IntentReadDeck, IntentCreateDeck, IntentAddCards, IntentUpdateCards,
-	IntentDeleteCards, IntentDeleteDeck, IntentOrganize, IntentMixed,
 }
 
 type ActionKind string

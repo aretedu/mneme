@@ -92,7 +92,7 @@ func (r *Repository) UpdateConversation(ctx context.Context, c domain.Conversati
 func (r *Repository) InsertMessage(ctx context.Context, m domain.Message) error {
 	err := r.queries.InsertMessage(ctx, dbgen.InsertMessageParams{
 		ID: m.ID, ConversationID: m.ConversationID, UserID: m.UserID, Role: string(m.Role), Text: m.Text,
-		CreatedAt: m.CreatedAt,
+		CreatedAt: m.CreatedAt, Actions: m.Actions,
 	})
 	if err != nil {
 		return fmt.Errorf("insert message: %w", err)
@@ -116,7 +116,7 @@ func (r *Repository) RecentMessages(
 	for _, m := range rows {
 		out = append(out, domain.Message{
 			ID: m.ID, ConversationID: m.ConversationID, UserID: m.UserID,
-			Role: domain.Role(m.Role), Text: m.Text, CreatedAt: m.CreatedAt,
+			Role: domain.Role(m.Role), Text: m.Text, CreatedAt: m.CreatedAt, Actions: m.Actions,
 		})
 	}
 

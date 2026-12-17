@@ -125,7 +125,7 @@ func (s *Service) Begin(ctx context.Context, userID uuid.UUID) (context.Context,
 	return WithUser(ctx, userID), true, nil
 }
 
-func (s *Service) Charge(ctx context.Context, model string, input, output int) {
+func (s *Service) Charge(ctx context.Context, model string, spend domain.Spend) {
 	userID, ok := UserFrom(ctx)
 	if !ok {
 		return
@@ -136,7 +136,9 @@ func (s *Service) Charge(ctx context.Context, model string, input, output int) {
 		s.warnUnknown(ctx, model)
 	}
 
-	micros := price.Micros(input, output)
+	input, output := spend.InputTotal(), max(spend.Output, 0)
+
+	micros := price.Micros(spend)
 	if micros <= 0 && input <= 0 && output <= 0 {
 		return
 	}
@@ -146,7 +148,7 @@ func (s *Service) Charge(ctx context.Context, model string, input, output int) {
 
 	if err := s.repo.AddCall(ctx, domain.Call{
 		ID: uuid.NewV7(), UserID: userID, At: s.now().UTC(), Model: model, Feature: FeatureFrom(ctx, FeatureChat),
-		InputTokens: max(input, 0), OutputTokens: max(output, 0), Micros: max(micros, 0),
+		InputTokens: input, OutputTokens: output, Micros: max(micros, 0),
 	}); err != nil {
 		slog.WarnContext(ctx, "ai call not recorded", "user_id", userID, "model", model, "err", err)
 	}

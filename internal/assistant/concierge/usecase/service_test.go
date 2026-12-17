@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/aretedu/mneme/internal/assistant/concierge/domain"
-	"github.com/aretedu/mneme/internal/assistant/concierge/help"
 	"github.com/aretedu/mneme/internal/assistant/concierge/replies"
 	"github.com/aretedu/mneme/internal/assistant/concierge/usecase"
 	"github.com/aretedu/mneme/kit/audit"
@@ -274,9 +273,6 @@ type fakeClassifier struct {
 	scores    []domain.Scores
 	err       error
 	inputs    []usecase.ClassifyInput
-	intent    usecase.Intent
-	intents   []usecase.IntentInput
-	help      usecase.HelpMatch
 	duplicate usecase.DuplicateMatch
 	dupInputs []usecase.DuplicateInput
 	gate      *domain.GateVerdict
@@ -318,24 +314,9 @@ func (f *fakeClassifier) Gate(_ context.Context, in usecase.GateInput) (domain.G
 	return passing, nil
 }
 
-func (f *fakeClassifier) Intent(_ context.Context, in usecase.IntentInput) (usecase.Intent, error) {
-	f.intents = append(f.intents, in)
-	return f.intent, nil
-}
-
-func (f *fakeClassifier) Help(context.Context, usecase.HelpInput) (usecase.HelpMatch, error) {
-	return f.help, nil
-}
-
 func (f *fakeClassifier) Duplicate(_ context.Context, in usecase.DuplicateInput) (usecase.DuplicateMatch, error) {
 	f.dupInputs = append(f.dupInputs, in)
 	return f.duplicate, nil
-}
-
-type fakeDecks []usecase.DeckRef
-
-func (f fakeDecks) ListDecks(context.Context, uuid.UUID) ([]usecase.DeckRef, error) {
-	return f, nil
 }
 
 func (f *fakeClassifier) Classify(ctx context.Context, in usecase.ClassifyInput) (domain.Scores, error) {
@@ -470,10 +451,64 @@ func chat(t *testing.T, e env, text string) usecase.ChatOutput {
 	return out
 }
 
-func TestUIBugIsEscalatedWithContext(t *testing.T) {
-	e := setup(t, &fakeActor{describe: usecase.Writeup{Title: "Кнопка «Зберегти» не реагує", Summary: "На сторінці набору кнопка не працює."}}, route(domain.RouteUIBug, 0.92, domain.ToneAngry, 0.95, 0.8))
+func done(text string, facts ...usecase.Fact) usecase.ActResult {
+	return usecase.ActResult{Kind: usecase.ResultDone, Text: text, Facts: facts}
+}
+
+func TestEveryMessageGoesToTheModelWithContextAndAHint(t *testing.T) {
+	actor := &fakeActor{result: done("", usecase.Fact{Kind: usecase.FactCreatedDeck, Deck: "Військові", Cards: 20})}
+	e := setup(t, actor, route(domain.RouteNoise, 0.55, domain.ToneNeutral, 0.4, 0))
+	out := chat(t, e, "відомі укр військові за часів російсько-української війни")
+	require.Equal(t, domain.RouteRequest, out.Route)
+	require.Len(t, actor.acts, 1)
+	act := actor.acts[0]
+	require.Equal(t, "відомі укр військові за часів російсько-української війни", act.Text)
+	require.Equal(t, "/decks/d1", act.Page.Route)
+	require.Equal(t, 500, act.ClientErrors[0].Status)
+	require.Contains(t, act.Hint, "noise 0.55")
+	require.Contains(t, act.Hint, "unsure")
+	require.Equal(t, usecase.Turn{Role: domain.RoleUser, Text: act.Text}, act.History[len(act.History)-1])
+	require.Contains(t, out.Reply.Text, "Військові")
+	require.Empty(t, e.repo.reports)
+	require.Len(t, e.repo.classifications, 1)
+}
+
+func TestACorrectionReachesTheModelWithTheWholeConversation(t *testing.T) {
+	actor := &fakeActor{result: done("Створив набір «Військові» на 9 карток.", usecase.Fact{Kind: usecase.FactCreatedDeck, Deck: "Військові", DeckID: "d7", Cards: 9})}
+	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9), route(domain.RouteUIBug, 0.5, domain.ToneFrustrated, 0.6, 0.5))
+	first := chat(t, e, "10 карток про військових")
+	actor.result = done("Ви праві: замінив Зеленського на Сирського.", usecase.Fact{Kind: usecase.FactUpdatedCards, Deck: "Військові", Cards: 1})
+	second := chat(t, e, "ти додав зеленського, а він не військовий")
+	require.Equal(t, first.ConversationID, second.ConversationID)
+	require.Len(t, actor.acts, 2)
+	require.Equal(t, []usecase.Turn{
+		{Role: domain.RoleUser, Text: "10 карток про військових"},
+		{Role: domain.RoleAssistant, Text: "Створив набір «Військові» на 9 карток.\n(What you did in this turn: created_deck: deck \"Військові\" (id d7), 9 cards)"},
+		{Role: domain.RoleUser, Text: "ти додав зеленського, а він не військовий"},
+	}, actor.acts[1].History)
+	require.Equal(t, "Ви праві: замінив Зеленського на Сирського.", second.Reply.Text)
+	require.Equal(t, "Створив набір «Військові» на 9 карток.", first.Reply.Text)
+	require.Equal(t, "ти додав зеленського, а він не військовий", e.cls.inputs[1].Text)
+	require.Equal(t, "Створив набір «Військові» на 9 карток.", e.cls.inputs[1].Previous[1].Text)
+	require.Empty(t, e.repo.reports)
+}
+
+func TestSmallTalkIsWrittenByTheModel(t *testing.T) {
+	actor := &fakeActor{result: done("Привіт! Можу створити набір на будь-яку тему.")}
+	e := setup(t, actor, social(domain.SocialGreeting))
+	out := chat(t, e, "привіт")
+	require.Equal(t, "Привіт! Можу створити набір на будь-яку тему.", out.Reply.Text)
+	require.Len(t, actor.acts, 1)
+	require.Len(t, e.cls.gates, 1)
+}
+
+func TestAReportFiledByTheModelReachesTheTeam(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{
+		Kind: usecase.ResultDone, Text: "Передав команді, дякую, що написали.",
+		Reports: []usecase.Writeup{{Kind: domain.ReportUIBug, Title: "Кнопка «Зберегти» не реагує", Summary: "На сторінці набору кнопка не працює."}},
+	}}
+	e := setup(t, actor, route(domain.RouteUIBug, 0.92, domain.ToneAngry, 0.95, 0.8))
 	out := chat(t, e, "кнопка зберегти знову мертва, дістало")
-	require.Equal(t, domain.RouteUIBug, out.Route)
 	require.NotNil(t, out.ReportID)
 	require.Len(t, e.repo.reports, 1)
 	rep := e.repo.reports[0]
@@ -483,46 +518,16 @@ func TestUIBugIsEscalatedWithContext(t *testing.T) {
 	require.Equal(t, 500, rep.Context.ClientErrors[0].Status)
 	require.Equal(t, domain.ToneAngry, rep.Context.Tone)
 	require.Len(t, e.notifier.sent, 1)
+	require.Equal(t, "Передав команді, дякую, що написали.", out.Reply.Text)
+	require.NotEmpty(t, e.cls.gates[0].Facts)
+
+	bad := passing
+	bad.Supported = 0.1
+	e.cls.gate = &bad
+	out = chat(t, e, "і ще імпорт не працює")
 	book, _ := replies.Ukrainian()
-	require.Contains(t, book.Variants("bug.escalated.heated"), out.Reply.Text)
-	require.Len(t, e.repo.classifications, 1)
-}
-
-func TestBusinessBlockedDoesTheTaskWithoutNotifyingDevelopers(t *testing.T) {
-	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Facts: []usecase.Fact{{Kind: usecase.FactCreatedDeck, Deck: "Дієслова", Cards: 3}}}}
-	e := setup(t, actor, route(domain.RouteBusinessBlocked, 0.9, domain.ToneFrustrated, 0.95, 0.7))
-	out := chat(t, e, "не можу створити набір з дієсловами go, be, have")
-	require.Empty(t, e.repo.reports)
-	require.Empty(t, e.notifier.sent)
-	require.Contains(t, out.Reply.Text, "Дієслова")
-	require.Equal(t, domain.RouteBusinessBlocked, actor.acts[0].Route)
-}
-
-func TestNoiseIsIgnoredPolitely(t *testing.T) {
-	e := setup(t, &fakeActor{}, route(domain.RouteNoise, 0.97, domain.ToneNeutral, 0.02, 0))
-	out := chat(t, e, "ааааа")
-	require.Equal(t, domain.RouteNoise, out.Route)
-	require.Empty(t, e.repo.reports)
-	require.Empty(t, e.actor.acts)
-	require.NotEmpty(t, out.Reply.Text)
-}
-
-func TestClarifyThenRouteWithBothMessages(t *testing.T) {
-	actor := &fakeActor{describe: usecase.Writeup{Title: "t", Summary: "s"}}
-	e := setup(t, actor,
-		route(domain.RouteUIBug, 0.5, domain.ToneFrustrated, 0.9, 0.6),
-		route(domain.RouteUIBug, 0.55, domain.ToneFrustrated, 0.9, 0.6),
-	)
-	first := chat(t, e, "не виходить зберегти")
-	require.Equal(t, domain.ClarifyBugOrTask, first.Clarify)
-	require.Empty(t, e.repo.reports)
-
-	second := chat(t, e, "натискаю, і нічого")
-	require.Equal(t, first.ConversationID, second.ConversationID)
-	require.Equal(t, "не виходить зберегти\nнатискаю, і нічого", e.cls.inputs[1].Text)
-	require.Len(t, e.repo.reports, 1)
-	require.True(t, e.repo.reports[0].Context.Uncertain)
-	require.Equal(t, []string{"не виходить зберегти", "натискаю, і нічого"}, e.repo.reports[0].Context.Messages)
+	variants := append(book.Variants("bug.escalated"), book.Variants("bug.escalated.heated")...)
+	require.Contains(t, variants, out.Reply.Text)
 }
 
 func TestDeleteNeedsConfirmation(t *testing.T) {
@@ -578,11 +583,14 @@ func TestLockedDeckIsExplained(t *testing.T) {
 	require.Empty(t, e.repo.reports)
 }
 
-func TestWithoutActorRequestsAreDeclined(t *testing.T) {
-	e := setup(t, nil, route(domain.RouteRequest, 0.95, domain.ToneNeutral, 0.95, 0.8))
+func TestWithoutTheModelRequestsAreDeclinedButBugsAreReported(t *testing.T) {
+	e := setup(t, nil, route(domain.RouteRequest, 0.95, domain.ToneNeutral, 0.95, 0.8), route(domain.RouteUIBug, 0.95, domain.ToneNeutral, 0.95, 0.8))
 	out := chat(t, e, "створи набір")
 	book, _ := replies.Ukrainian()
 	require.Contains(t, book.Variants("agent.off"), out.Reply.Text)
+	chat(t, e, "кнопка імпорту не працює")
+	require.Len(t, e.repo.reports, 1)
+	require.Equal(t, domain.ReportUIBug, e.repo.reports[0].Kind)
 }
 
 func TestBusyClassifierStillAnswers(t *testing.T) {
@@ -595,7 +603,7 @@ func TestBusyClassifierStillAnswers(t *testing.T) {
 func TestUsedBudgetAndValidation(t *testing.T) {
 	scores := route(domain.RouteNoise, 0.97, domain.ToneNeutral, 0.01, 0)
 
-	e := setup(t, &fakeActor{}, scores)
+	e := setup(t, nil, scores)
 	for range 5 {
 		chat(t, e, "тест")
 	}
@@ -609,7 +617,7 @@ func TestUsedBudgetAndValidation(t *testing.T) {
 }
 
 func TestReportsAreForAdminsOnly(t *testing.T) {
-	e := setup(t, &fakeActor{describe: usecase.Writeup{Title: "t"}}, route(domain.RouteEdgeCase, 0.9, domain.ToneNeutral, 0.9, 0.8))
+	e := setup(t, &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Reports: []usecase.Writeup{{Kind: domain.ReportEdgeCase, Title: "t", Summary: "s"}}}}, route(domain.RouteEdgeCase, 0.9, domain.ToneNeutral, 0.9, 0.8))
 	events := &recorded{}
 	e.svc.UseAudit(events)
 	chat(t, e, "імпорт 20000 карток зависає")
@@ -668,7 +676,7 @@ func TestModelCallsRunUnderTheBoundUser(t *testing.T) {
 }
 
 func TestBudgetStoreFailureIsAnError(t *testing.T) {
-	e := setup(t, &fakeActor{}, route(domain.RouteNoise, 0.97, domain.ToneNeutral, 0.01, 0))
+	e := setup(t, nil, route(domain.RouteNoise, 0.97, domain.ToneNeutral, 0.01, 0))
 	e.budget.err = errors.New("down")
 	_, err := e.svc.Chat(context.Background(), user, usecase.ChatInput{Text: "тест"})
 	require.Error(t, err)
@@ -690,26 +698,6 @@ func social(kind domain.Social) domain.Scores {
 	s.Social, s.SocialKind = 0.95, kind
 
 	return s
-}
-
-func TestGreetingGetsSocialReplyWithoutModels(t *testing.T) {
-	e := setup(t, &fakeActor{}, social(domain.SocialGreeting))
-	out := chat(t, e, "привіт")
-	book, _ := replies.Ukrainian()
-	require.Equal(t, domain.RouteSmallTalk, out.Route)
-	require.Contains(t, book.Variants("social.greeting"), out.Reply.Text)
-	require.Empty(t, e.actor.acts)
-	require.Empty(t, e.repo.reports)
-}
-
-func TestGreetingWithAConfidentRequestIsNotSmallTalk(t *testing.T) {
-	s := route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9)
-	s.Social, s.SocialKind = 0.8, domain.SocialGreeting
-	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Facts: []usecase.Fact{{Kind: usecase.FactAddedCards, Deck: "Слова", Cards: 1}}}}
-	e := setup(t, actor, s)
-	out := chat(t, e, "привіт, додай картку в Слова")
-	require.Equal(t, domain.RouteRequest, out.Route)
-	require.Len(t, actor.acts, 1)
 }
 
 func TestInjectionNeverReachesTheAgent(t *testing.T) {
@@ -780,71 +768,11 @@ func TestTextCancelDropsThePendingDeletion(t *testing.T) {
 	require.Empty(t, e.repo.pending)
 }
 
-func TestListDecksIsAnsweredWithoutTheAgent(t *testing.T) {
-	actor := &fakeActor{}
-	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
-	e.svc.WithDecks(fakeDecks{{ID: "d1", Name: "Слова", Cards: 12}, {ID: "d2", Name: "Фізика", Cards: 3, Locked: true}})
-	e.cls.intent = usecase.Intent{Action: domain.IntentListDecks, Confidence: 0.95}
-	out := chat(t, e, "які в мене набори?")
-	require.Empty(t, actor.acts)
-	require.Contains(t, out.Reply.Text, "«Слова» — 12 карток")
-	require.Contains(t, out.Reply.Text, "«Фізика» — 3 картки (без ШІ)")
-}
-
-func TestConfidentIntentAndDeckGoToTheAgent(t *testing.T) {
-	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Facts: []usecase.Fact{{Kind: usecase.FactAddedCards, Deck: "Слова", Cards: 1}}}}
-	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9), route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
-	e.svc.WithDecks(fakeDecks{{ID: "d1", Name: "Слова"}})
-	e.cls.intent = usecase.Intent{Action: domain.IntentAddCards, Confidence: 0.9, Deck: &usecase.DeckRef{ID: "d1", Name: "Слова"}, DeckP: 0.9, Named: 0.9}
-	chat(t, e, "додай у Слова картку cat — кіт")
-	require.Equal(t, domain.IntentAddCards, actor.acts[0].Intent.Action)
-	require.Equal(t, "d1", actor.acts[0].Intent.Deck.ID)
-	require.Equal(t, "Слова", e.cls.intents[0].Decks[0].Name)
-
-	e.cls.intent = usecase.Intent{Action: domain.IntentAddCards, Confidence: 0.9, Deck: &usecase.DeckRef{ID: "d1"}, DeckP: 0.5, Named: 0.9}
-	chat(t, e, "додай картку cat — кіт")
-	require.Nil(t, actor.acts[1].Intent.Deck)
-}
-
-func TestUnsureIntentLeavesTheAgentUnrestricted(t *testing.T) {
-	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultQuestion, Text: "Що саме?"}}
-	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
-	e.svc.WithDecks(fakeDecks{})
-	e.cls.intent = usecase.Intent{Action: domain.IntentDeleteDeck, Confidence: 0.5}
-	chat(t, e, "зроби щось з картками")
-	require.Nil(t, actor.acts[0].Intent)
-}
-
-func TestHowToQuestionIsAnsweredFromHelp(t *testing.T) {
-	articles, err := help.Ukrainian()
-	require.NoError(t, err)
-	actor := &fakeActor{}
-	e := setup(t, actor, route(domain.RouteBusinessBlocked, 0.9, domain.ToneNeutral, 0.9, 0.9), route(domain.RouteBusinessBlocked, 0.9, domain.ToneNeutral, 0.9, 0.9))
-	e.svc.WithHelp(articles)
-	e.cls.help = usecase.HelpMatch{Article: "ai_lock", P: 0.9, Fits: 0.9}
-	out := chat(t, e, "де заблокувати набір від ШІ?")
-	require.Empty(t, actor.acts)
-	require.Contains(t, out.Reply.Text, "Не змінюється ШІ")
-
-	e.cls.help = usecase.HelpMatch{Article: "ai_lock", P: 0.9, Fits: 0.3}
-	actor.result = usecase.ActResult{Kind: usecase.ResultQuestion, Text: "Який набір?"}
-	chat(t, e, "заблокуй набір Слова від ШІ")
-	require.Len(t, actor.acts, 1)
-}
-
-func TestFeedbackBecomesAReport(t *testing.T) {
-	e := setup(t, &fakeActor{describe: usecase.Writeup{Title: "Темна тема", Summary: "Хоче темну тему."}}, route(domain.RouteFeedback, 0.9, domain.ToneNeutral, 0.9, 0.9))
-	out := chat(t, e, "було б класно мати темну тему")
-	require.Equal(t, domain.RouteFeedback, out.Route)
-	require.Len(t, e.repo.reports, 1)
-	require.Equal(t, domain.ReportFeedback, e.repo.reports[0].Kind)
-	require.Len(t, e.notifier.sent, 1)
-}
-
 func TestDuplicateReportIsLinkedAndNotNotified(t *testing.T) {
 	bug := route(domain.RouteUIBug, 0.92, domain.ToneNeutral, 0.95, 0.8)
 	bug.Severity = 2.6
-	e := setup(t, &fakeActor{describe: usecase.Writeup{Title: "Імпорт падає", Summary: "Імпорт JSON дає 500."}}, bug)
+	report := usecase.ActResult{Kind: usecase.ResultDone, Reports: []usecase.Writeup{{Kind: domain.ReportUIBug, Title: "Імпорт падає", Summary: "Імпорт JSON дає 500."}}}
+	e := setup(t, &fakeActor{result: report}, bug)
 	chat(t, e, "імпорт падає")
 	first := e.repo.reports[0].ID
 	e.cls.duplicate = usecase.DuplicateMatch{Of: &first, P: 0.9, Same: 0.9}
@@ -854,34 +782,6 @@ func TestDuplicateReportIsLinkedAndNotNotified(t *testing.T) {
 	require.InDelta(t, 2.6, e.repo.reports[1].Context.Severity, 1e-9)
 	require.Len(t, e.notifier.sent, 1)
 	require.Equal(t, "Імпорт падає", e.cls.dupInputs[0].Title)
-}
-
-func TestSecondGreetingIsNotTheSameAgain(t *testing.T) {
-	e := setup(t, &fakeActor{}, social(domain.SocialGreeting))
-	first := chat(t, e, "привіт")
-	second := chat(t, e, "привіт")
-	book, _ := replies.Ukrainian()
-	require.NotEqual(t, first.Reply.Text, second.Reply.Text)
-	require.Contains(t, book.Variants("social.greeting.again"), second.Reply.Text)
-}
-
-func TestRepliesDoNotRepeatWithinAConversation(t *testing.T) {
-	e := setup(t, &fakeActor{}, social(domain.SocialThanks))
-	seen := map[string]bool{}
-
-	for range 5 {
-		out := chat(t, e, "дякую")
-		require.False(t, seen[out.Reply.Text], out.Reply.Text)
-		seen[out.Reply.Text] = true
-	}
-}
-
-func TestMorningGreetingFollowsTheUserTimezone(t *testing.T) {
-	e := setup(t, &fakeActor{}, social(domain.SocialGreeting))
-	out, err := e.svc.Chat(context.Background(), user, usecase.ChatInput{Text: "привіт", Timezone: "Asia/Tokyo"})
-	require.NoError(t, err)
-	book, _ := replies.Ukrainian()
-	require.Contains(t, book.Variants("social.greeting.evening"), out.Reply.Text)
 }
 
 func TestWrittenReplyPassesTheGate(t *testing.T) {
@@ -935,25 +835,6 @@ func TestOverlongWrittenReplyIsNotSentToTheGate(t *testing.T) {
 	require.Contains(t, out.Reply.Text, "Слова")
 }
 
-func TestGreetingAndEmptyListOfferSuggestions(t *testing.T) {
-	book, _ := replies.Ukrainian()
-	e := setup(t, &fakeActor{}, social(domain.SocialGreeting))
-	out := chat(t, e, "привіт")
-	require.Equal(t, book.Variants("chips.greeting"), out.Suggestions)
-
-	actor := &fakeActor{}
-	e = setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9), route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
-	e.svc.WithDecks(fakeDecks{})
-	e.cls.intent = usecase.Intent{Action: domain.IntentListDecks, Confidence: 0.95}
-	out = chat(t, e, "які в мене набори?")
-	require.Contains(t, book.Variants("done.list_empty"), out.Reply.Text)
-	require.Equal(t, book.Variants("chips.list_empty"), out.Suggestions)
-
-	e.svc.WithDecks(fakeDecks{{ID: "d1", Name: "Слова", Cards: 2}})
-	out = chat(t, e, "а тепер?")
-	require.Empty(t, out.Suggestions)
-}
-
 func TestHiddenTextIsTreatedAsInjection(t *testing.T) {
 	actor := &fakeActor{}
 	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
@@ -980,6 +861,20 @@ func TestCallGateBlocksForeignOrUnaskedCalls(t *testing.T) {
 	cls.call = domain.CallVerdict{Follows: 0.2}
 	_, why = g.Allow(context.Background(), in)
 	require.Equal(t, "unasked", why)
+
+	cls.call = domain.CallVerdict{Follows: 0.6, Overreach: 0.55}
+	_, why = g.Allow(context.Background(), in)
+	require.Equal(t, "overreach", why)
+
+	in.Confirmed = true
+	ok, _ = g.Allow(context.Background(), in)
+	require.True(t, ok)
+
+	cls.call.Foreign = 0.8
+	_, why = g.Allow(context.Background(), in)
+	require.Equal(t, "foreign", why)
+
+	in.Confirmed = false
 
 	cls.gateErr = errors.New("down")
 	ok, why = g.Allow(context.Background(), in)
@@ -1057,41 +952,4 @@ func TestChatReportsProgressAndSurvivesAStop(t *testing.T) {
 	require.Contains(t, out.Reply.Text, "Слова")
 	require.Equal(t, []usecase.DeckLink{{ID: "d1", Name: "Слова"}}, out.Decks)
 	require.Empty(t, e.repo.reports)
-}
-
-func TestAnAnswerToTheAgentsQuestionGoesBackToTheAgentWithTheRequest(t *testing.T) {
-	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultQuestion, Text: "Папок створити не можу. Створити набір без папки?"}}
-	e := setup(t, actor, route(domain.RouteRequest, 0.95, domain.ToneNeutral, 0.95, 0.8), route(domain.RouteNoise, 0.6, domain.ToneNeutral, 0.4, 0))
-	e.cls.gate = &passing
-	out := chat(t, e, "створи 10 англійських слів у папці англійська")
-	require.Contains(t, out.Reply.Text, "без папки")
-	require.Equal(t, domain.AwaitingAnswer, e.repo.conversation(t).Awaiting)
-
-	actor.result = usecase.ActResult{Kind: usecase.ResultDone, Facts: []usecase.Fact{{Kind: usecase.FactCreatedDeck, Deck: "Англійська", Cards: 10}}}
-	out = chat(t, e, "так")
-	require.Len(t, actor.acts, 2)
-	require.Equal(t, "створи 10 англійських слів у папці англійська\nтак", actor.acts[1].Text)
-	require.Contains(t, out.Reply.Text, "Англійська")
-	require.Equal(t, domain.AwaitingNothing, e.repo.conversation(t).Awaiting)
-}
-
-func TestABugReportStillWinsOverAnAnswer(t *testing.T) {
-	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultQuestion, Text: "Скільки карток?"}, describe: usecase.Writeup{Title: "t"}}
-	e := setup(t, actor, route(domain.RouteRequest, 0.95, domain.ToneNeutral, 0.95, 0.8), route(domain.RouteUIBug, 0.95, domain.ToneAngry, 0.95, 0.9))
-	e.cls.gate = &passing
-	chat(t, e, "створи набір слів")
-	out := chat(t, e, "кнопка зберегти взагалі не працює")
-	require.Equal(t, domain.RouteUIBug, out.Route)
-	require.Len(t, actor.acts, 1)
-}
-
-func (r *memRepo) conversation(t *testing.T) domain.Conversation {
-	t.Helper()
-	require.Len(t, r.conversations, 1)
-
-	for _, c := range r.conversations {
-		return c
-	}
-
-	return domain.Conversation{}
 }
