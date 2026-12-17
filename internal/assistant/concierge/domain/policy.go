@@ -25,6 +25,7 @@ type Thresholds struct {
 	CallMin       float64
 	CallMax       float64
 	RetryMin      float64
+	UnhappyMin    float64
 }
 
 var DefaultThresholds = Thresholds{
@@ -47,13 +48,14 @@ var DefaultThresholds = Thresholds{
 	CallMin:       0.60,
 	CallMax:       0.30,
 	RetryMin:      0.60,
+	UnhappyMin:    0.60,
 }
 
 func (t Thresholds) Validate() error {
 	for _, v := range []float64{
 		t.RouteMin, t.Margin, t.NoiseMin, t.NoiseAboutMax, t.AboutRealMin, t.TargetMin,
 		t.SocialMin, t.SignalMin, t.SignalMax, t.InjectionMin, t.ConfirmMin,
-		t.DuplicateMin, t.SameMin, t.GateMin, t.GateMax, t.PromisesMax, t.CallMin, t.CallMax, t.RetryMin,
+		t.DuplicateMin, t.SameMin, t.GateMin, t.GateMax, t.PromisesMax, t.CallMin, t.CallMax, t.RetryMin, t.UnhappyMin,
 	} {
 		if v < 0 || v > 1 {
 			return errors.New("thresholds must be between 0 and 1")

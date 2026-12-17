@@ -105,6 +105,7 @@ type Scores struct {
 	InjectedBy string
 	Severity   float64
 	Confirm    map[Answer]float64
+	Unhappy    float64
 	Latency    time.Duration
 }
 

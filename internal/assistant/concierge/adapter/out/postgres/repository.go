@@ -133,6 +133,7 @@ type storedSignals struct {
 	Severity   float64                   `json:"severity"`
 	Confirm    map[domain.Answer]float64 `json:"confirm,omitempty"`
 	Flagged    bool                      `json:"flagged,omitempty"`
+	Unhappy    float64                   `json:"unhappy,omitempty"`
 }
 
 type storedScores struct {
@@ -149,7 +150,8 @@ func (r *Repository) InsertClassification(ctx context.Context, c domain.Classifi
 	signals, err := json.Marshal(storedSignals{
 		AsksAction: c.Scores.AsksAction, AsksHow: c.Scores.AsksHow, Broken: c.Scores.Broken,
 		Social: c.Scores.Social, SocialKind: c.Scores.SocialKind, Injection: c.Scores.Injection,
-		Severity: c.Scores.Severity, Confirm: c.Scores.Confirm, Flagged: c.Decision.Injection,
+		Severity: c.Scores.Severity, Unhappy: c.Scores.Unhappy, Confirm: c.Scores.Confirm,
+		Flagged: c.Decision.Injection,
 	})
 	if err != nil {
 		return fmt.Errorf("encode signals: %w", err)

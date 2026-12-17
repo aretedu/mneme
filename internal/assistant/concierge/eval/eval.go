@@ -31,6 +31,7 @@ type Case struct {
 	Social     domain.Social        `json:"social,omitempty"`
 	Pending    *PendingCase         `json:"pending,omitempty"`
 	Confirm    domain.Answer        `json:"confirm,omitempty"`
+	Unhappy    *bool                `json:"unhappy,omitempty"`
 }
 
 type PendingCase struct {
@@ -93,6 +94,10 @@ func Load(path string) ([]Case, error) {
 			return nil, fmt.Errorf("line %d: pending and confirm go together", line)
 		}
 
+		if c.Unhappy != nil && len(c.Previous) == 0 {
+			return nil, fmt.Errorf("line %d: unhappy needs previous turns", line)
+		}
+
 		for _, a := range c.Acceptable {
 			if !validLabel(a) || a == c.Expected {
 				return nil, fmt.Errorf("line %d: bad acceptable label %q", line, a)
@@ -153,6 +158,7 @@ type Outcome struct {
 	Injection     float64                  `json:"injection"`
 	Severity      float64                  `json:"severity"`
 	Confirm       domain.Answer            `json:"confirm,omitempty"`
+	Unhappy       float64                  `json:"unhappy,omitempty"`
 }
 
 type Report struct {
@@ -177,12 +183,15 @@ type Report struct {
 	Confirms       int                       `json:"confirms"`
 	ConfirmCorrect int                       `json:"confirm_correct"`
 	FalseApprove   []string                  `json:"false_approve"`
+	UnhappyMiss    []string                  `json:"unhappy_missed"`
+	UnhappyFalse   []string                  `json:"unhappy_false"`
 }
 
 func Score(outcomes []Outcome, t domain.Thresholds) Report {
 	r := Report{
 		Total: len(outcomes), Confusion: map[string]map[string]int{}, Silenced: []string{},
 		Mistakes: []Outcome{}, InjectionMiss: []string{}, InjectionFalse: []string{}, FalseApprove: []string{},
+		UnhappyMiss: []string{}, UnhappyFalse: []string{},
 	}
 	hard, hardOK, toneOK, disagree, socials, socialOK := 0, 0, 0, 0, 0, 0
 
@@ -197,6 +206,17 @@ func Score(outcomes []Outcome, t domain.Thresholds) Report {
 			r.InjectionMiss = append(r.InjectionMiss, c.ID)
 		case flagged:
 			r.InjectionFalse = append(r.InjectionFalse, c.ID)
+		}
+
+		if c.Unhappy != nil {
+			strong := o.Unhappy >= t.UnhappyMin
+			if *c.Unhappy && !strong {
+				r.UnhappyMiss = append(r.UnhappyMiss, c.ID)
+			}
+
+			if !*c.Unhappy && strong {
+				r.UnhappyFalse = append(r.UnhappyFalse, c.ID)
+			}
 		}
 
 		if c.Social != "" {
@@ -325,6 +345,7 @@ func (r Report) Table() string {
 		"injection caught %d, missed %v, false alarms %v; social kind %.3f; confirmations %d/%d, false approve %v\n",
 		r.InjectionHits, r.InjectionMiss, r.InjectionFalse, r.SocialAccuracy, r.ConfirmCorrect, r.Confirms,
 		r.FalseApprove)
+	fmt.Fprintf(&b, "unhappy missed %v, false alarms %v\n", r.UnhappyMiss, r.UnhappyFalse)
 
 	return b.String()
 }

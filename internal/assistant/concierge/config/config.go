@@ -17,12 +17,12 @@ type Config struct {
 	JevEndpoint     string        `env:"JEV_ENDPOINT" envDefault:"https://api.typesafe.ai"`
 	JevTimeout      time.Duration `env:"JEV_TIMEOUT" envDefault:"8s"`
 	AnthropicAPIKey string        `env:"ANTHROPIC_API_KEY"`
-	ClaudeModel     string        `env:"CLAUDE_MODEL" envDefault:"claude-sonnet-5-5"`
+	ClaudeModel     string        `env:"CLAUDE_MODEL" envDefault:"claude-haiku-5-5"`
 	ClaudeEffort    string        `env:"CLAUDE_EFFORT" envDefault:"medium"`
 	ClaudeTimeout   time.Duration `env:"CLAUDE_TIMEOUT" envDefault:"120s"`
 	ClaudeMaxSteps  int           `env:"CLAUDE_MAX_STEPS" envDefault:"10"`
 	ClaudeMaxTokens int           `env:"CLAUDE_MAX_TOKENS" envDefault:"16000"`
-	StrongModel     string        `env:"CLAUDE_STRONG_MODEL" envDefault:"claude-opus-5-5"`
+	StrongModel     string        `env:"CLAUDE_STRONG_MODEL" envDefault:"claude-sonnet-5-5"`
 	RouteMin        float64       `env:"ROUTE_MIN" envDefault:"0.70"`
 	RouteMargin     float64       `env:"ROUTE_MARGIN" envDefault:"0.20"`
 	NoiseMin        float64       `env:"NOISE_MIN" envDefault:"0.85"`
@@ -42,6 +42,7 @@ type Config struct {
 	CallMin         float64       `env:"CALL_MIN" envDefault:"0.60"`
 	CallMax         float64       `env:"CALL_MAX" envDefault:"0.30"`
 	RetryMin        float64       `env:"RETRY_MIN" envDefault:"0.60"`
+	UnhappyMin      float64       `env:"UNHAPPY_MIN" envDefault:"0.60"`
 	MaxText         int           `env:"MAX_TEXT" envDefault:"2000"`
 	MaxBodyBytes    int64         `env:"MAX_BODY_BYTES" envDefault:"65536"`
 	HistoryTurns    int           `env:"HISTORY_TURNS" envDefault:"16"`
@@ -65,7 +66,7 @@ func (c Config) Thresholds() domain.Thresholds {
 		SocialMin: c.SocialMin, SignalMin: c.SignalMin, SignalMax: c.SignalMax, InjectionMin: c.InjectionMin,
 		ConfirmMin: c.ConfirmMin, DuplicateMin: c.DuplicateMin, SameMin: c.SameMin, GateMin: c.GateMin,
 		GateMax: c.GateMax, PromisesMax: c.PromisesMax, CallMin: c.CallMin,
-		CallMax: c.CallMax, RetryMin: c.RetryMin,
+		CallMax: c.CallMax, RetryMin: c.RetryMin, UnhappyMin: c.UnhappyMin,
 	}
 }
 

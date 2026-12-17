@@ -1004,6 +1004,20 @@ func TestBoldMarksAreRemovedFromTheReply(t *testing.T) {
 	require.Equal(t, "Affect — дієслово, effect — іменник.", chat(t, e, "поясни").Reply.Text)
 }
 
+func TestAnUnhappyPersonGetsTheStrongerModelForThatMessageOnly(t *testing.T) {
+	better := done("Ваша правда, виправив картку.")
+	actor := &fakeActor{result: done("Готово."), strong: &better}
+	unhappy := route(domain.RouteRequest, 0.5, domain.ToneNeutral, 0.9, 0.9)
+	unhappy.Unhappy = 0.9
+	calm := route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9)
+	e := setup(t, actor, calm, unhappy, calm)
+	chat(t, e, "набір про військових")
+	require.Equal(t, "Ваша правда, виправив картку.", chat(t, e, "він не військовий").Reply.Text)
+	chat(t, e, "додай ще 5")
+	require.Len(t, actor.acts, 3)
+	require.Equal(t, []bool{false, true, false}, []bool{actor.acts[0].Strong, actor.acts[1].Strong, actor.acts[2].Strong})
+}
+
 func TestJevSendsAStalledRequestToTheStrongerModel(t *testing.T) {
 	done := usecase.ActResult{Kind: usecase.ResultDone, Facts: []usecase.Fact{{Kind: usecase.FactCreatedDeck, Deck: "Тригонометрія", Cards: 30}}}
 	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultNoProgress, Stopped: "token_limit", Title: "t"}, strong: &done}

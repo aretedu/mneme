@@ -420,7 +420,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 		out.Route = domain.RouteRequest
 		act := ActInput{
 			Text: text, History: history, Page: in.Page, ClientErrors: in.ClientErrors, Ask: in.Ask,
-			Hint: hint(scores, decision), Timezone: in.Timezone,
+			Hint: hint(scores, decision), Timezone: in.Timezone, Strong: s.unhappy(ctx, scores),
 		}
 		replyText, err = s.act(ctx, &conv, &out, act, info, v)
 	}
@@ -599,7 +599,11 @@ func (s *Service) escalate(ctx context.Context, conv domain.Conversation, kind d
 func (s *Service) act(
 	ctx context.Context, conv *domain.Conversation, out *ChatOutput, in ActInput, info domain.ReportContext, v voice,
 ) (string, error) {
-	Report(ctx, "act", "Думаю")
+	if in.Strong {
+		Report(ctx, "strong", "Передаю потужнішій моделі")
+	} else {
+		Report(ctx, "act", "Думаю")
+	}
 
 	result, err := s.actor.Act(ctx, conv.UserID, in)
 	if errors.Is(err, domain.ErrBusy) {
