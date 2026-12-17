@@ -77,10 +77,19 @@ pages; all of them use the tokens at the top of `styles.css`.
   has a one-line status and a round blue play button.
 - A deck page puts its tabs and a round settings button on one row; adding a
   card lives in the cards list toolbar.
-- The sign-in screen presents mneme as a memory training platform: the promise
-  and the Google button on the left, an empty square on the right kept for the
-  brain, then the list of methods with cards available and the rest marked
+- The sign-in screen presents mneme as a memory training platform: one large
+  Manrope headline (up to 104px, 12ch wide) over the lead and the Google
+  button, then the list of methods with cards available and the rest marked
   «незабаром».
+- Once the page scrolls the header turns into the usual white bar; when the
+  hero button leaves the screen a «Увійти через Google» button fades into the
+  header, and on phones it docks at the bottom in thumb reach instead.
+- The headline forgets (`FadingTitle.tsx`): after a short pause each letter
+  fades and blurs on its own forgetting curve down to 18% opacity. Passing the
+  pointer over faded letters recalls them with a brief blue flash and doubles
+  their half-life, the way spaced repetition does; a tap recalls the whole
+  line. Screen readers get the plain text, and with reduced motion the
+  headline stays still.
 
 ## Review
 
