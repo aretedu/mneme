@@ -1037,7 +1037,13 @@ div.empty p { margin: 0; max-width: 46ch; text-wrap: pretty; }
 .sign-in-lead { max-width: 44ch; margin: 0; font: 500 18px/1.6 var(--sans); color: var(--slate); text-wrap: pretty; }
 .sign-in .notice { margin: 0; }
 .sign-in .primary { margin-top: 8px; }
-.sign-in-brain { width: 100%; aspect-ratio: 1; max-height: 560px; }
+.sign-in-brain {
+  width: 100%; aspect-ratio: 1; max-height: 560px; touch-action: pan-y; cursor: grab;
+  background: radial-gradient(closest-side, rgb(20 60 222 / 0.14), transparent) 50% 86% / 62% 9% no-repeat;
+}
+.brain { opacity: 0; transition: opacity 600ms var(--ease); }
+.brain.ready { opacity: 1; }
+.sign-in-brain.dragging { cursor: grabbing; }
 .sign-in-methods { width: 100%; max-width: var(--page); margin: 0 auto; padding: 8px var(--gutter) 96px; display: flex; flex-direction: column; gap: 16px; }
 .sign-in-methods h2 { margin: 0; padding: 0 4px; font: 600 20px/1.2 var(--sans); color: var(--ink); }
 .sign-in-methods ul {
