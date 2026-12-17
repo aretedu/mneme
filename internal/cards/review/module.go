@@ -48,6 +48,10 @@ func (m *Module) Summary(ctx context.Context, userID uuid.UUID) (usecase.Summary
 	return m.service.Summary(ctx, userID)
 }
 
+func (m *Module) Progress(ctx context.Context, userID uuid.UUID, query usecase.StatsQuery) (usecase.Progress, error) {
+	return m.service.Progress(ctx, userID, query)
+}
+
 func (m *Module) States(ctx context.Context, userID, deckID uuid.UUID) ([]domain.State, error) {
 	return m.service.States(ctx, userID, &deckID)
 }
