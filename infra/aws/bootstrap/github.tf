@@ -4,6 +4,12 @@ variable "github_repository" {
   default     = "aretedu/mneme"
 }
 
+variable "github_subject_prefix" {
+  description = "Immutable OIDC subject prefix of that repository with the owner and repository ids; read it with gh api repos/<owner>/<name>/actions/oidc/customization/sub."
+  type        = string
+  default     = "repo:aretedu@351922117/mneme@1444302463"
+}
+
 locals {
   github_oidc_host = "token.actions.githubusercontent.com"
 }
@@ -15,8 +21,8 @@ resource "aws_iam_openid_connect_provider" "github" {
 
 data "aws_iam_policy_document" "github_trust" {
   for_each = {
-    deploy = "repo:${var.github_repository}:environment:production"
-    plan   = "repo:${var.github_repository}:pull_request"
+    deploy = "${var.github_subject_prefix}:environment:production"
+    plan   = "${var.github_subject_prefix}:pull_request"
   }
 
   statement {
