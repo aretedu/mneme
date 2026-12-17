@@ -28,7 +28,7 @@ func Classify(ctx context.Context, model ai.Classifier, t domain.Thresholds, c C
 		Case: c, Decided: Label(d), Tone: s.Tone, Uncertain: d.Uncertain, Reason: d.Reason,
 		OrderDisagree: v.Answers["route"].Choice != v.Answers["route_reversed"].Choice,
 		Scores:        s.Route, AboutMneme: s.AboutMneme, HasTarget: s.HasTarget,
-		Social: d.Social, Injection: s.Injection, Severity: s.Severity,
+		Social: d.Social, Injection: s.Injection, Severity: s.Severity, Unhappy: s.Unhappy,
 	}
 	if c.Pending != nil {
 		o.Confirm = domain.ConfirmAnswer(s, t)

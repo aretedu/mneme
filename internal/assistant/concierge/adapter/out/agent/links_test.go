@@ -42,11 +42,12 @@ func TestDeckDataIsMarkedAndRunsAreCapped(t *testing.T) {
 	model := &aitest.Agent{Steps: append(steps, aitest.Step{})}
 	res, err := agent.New(model, decks, "", 12).Act(context.Background(), user, usecase.ActInput{Text: "додай q", History: []usecase.Turn{{Role: domain.RoleUser, Text: "додай q"}}})
 	require.NoError(t, err)
-	system := model.Tasks[0].System
+	turns := model.Tasks[0].Turns
+	_, code, found := strings.Cut(turns[len(turns)-1].Text, "data marker code: ")
+	require.True(t, found)
+
 	read := model.Results[0].Content
-	start := strings.Index(system, "<<deck-data ")
-	require.Positive(t, start)
-	mark := system[start : start+len("<<deck-data ")+12+2]
+	mark := "<<deck-data " + code[:12] + ">>"
 	require.True(t, strings.HasPrefix(read, mark), read)
 	require.Contains(t, read, "<<end deck-data ")
 	require.Len(t, decks.added, 6)

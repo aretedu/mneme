@@ -428,6 +428,22 @@ func TestADeckMadeInThisRunCanBeRefinedWithoutTheChecker(t *testing.T) {
 	require.Contains(t, checker.seen[1].Call, "Додати в набір")
 }
 
+func TestTheSystemPromptIsTheSameInEveryRunSoItIsCached(t *testing.T) {
+	model := &aitest.Agent{Steps: []aitest.Step{{Text: "ok"}, {Text: "ok"}}}
+	a := agent.New(model, &fakeDecks{}, "", 8)
+
+	for range 2 {
+		_, err := a.Act(context.Background(), user, usecase.ActInput{Text: "x", History: []usecase.Turn{{Role: domain.RoleUser, Text: "x"}}})
+		require.NoError(t, err)
+	}
+
+	require.Equal(t, model.Tasks[0].System, model.Tasks[1].System)
+	require.Contains(t, model.Tasks[0].System, "Give learning advice only when the user asks")
+	require.Contains(t, model.Tasks[0].System, "Never take the initiative")
+	require.Equal(t, model.Tasks[0].Tools, model.Tasks[1].Tools)
+	require.NotEqual(t, model.Tasks[0].Turns, model.Tasks[1].Turns)
+}
+
 func TestStrongRunUsesTheStrongModelAndTheTokenBudget(t *testing.T) {
 	fast := &aitest.Agent{Steps: []aitest.Step{{Stop: ai.StopTokenLimit}}}
 	strong := &aitest.Agent{Steps: []aitest.Step{{Text: "Готово."}}}

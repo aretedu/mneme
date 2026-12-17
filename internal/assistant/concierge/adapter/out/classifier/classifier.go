@@ -29,6 +29,7 @@ const (
 	questionAction   = "asks_action"
 	questionHow      = "asks_how"
 	questionBroken   = "reports_broken"
+	questionUnhappy  = "unhappy"
 )
 
 const stateGuide = "Стан — чат підтримки застосунку mneme (картки для інтервального повторення: набори, картки, " +
@@ -199,6 +200,17 @@ func confirmQuestion(p *usecase.PendingInfo) ai.Question {
 	}
 }
 
+var unhappyQuestion = ai.Question{
+	Name: questionUnhappy, Kind: ai.YesNo,
+	Instructions: stateGuide +
+		" Чи людина в `message` незадоволена тим, що асистент щойно відповів чи зробив у `previous`: заперечує, " +
+		"виправляє його помилку, каже, що він не зрозумів, або вдруге просить те саме, бо вийшло не те?",
+	Yes: "Незгода чи докір саме асистентові: «ні, не те», «це неправда», «він не військовий», «ти не зрозумів», " +
+		"«я просив інше», «знову погано», лайка на його відповідь, повтор невиконаного прохання.",
+	No: "Нове прохання, продовження чи уточнення без докору («а ще 10 карток», «тепер про їжу»), згода, подяка, " +
+		"привітання, питання, відповідь на питання асистента, скарга на кнопку чи сторінку застосунку.",
+}
+
 func Questions(in usecase.ClassifyInput) []ai.Question {
 	reversed := slices.Clone(domain.ClassifiedRoutes)
 	slices.Reverse(reversed)
@@ -302,6 +314,10 @@ func Questions(in usecase.ClassifyInput) []ai.Question {
 			No:  "Загальні слова на кшталт «нічого не працює» без деталей.",
 		},
 	}
+	if slices.ContainsFunc(in.Previous, func(t usecase.Turn) bool { return t.Role == domain.RoleAssistant }) {
+		qs = append(qs, unhappyQuestion)
+	}
+
 	if in.Pending != nil {
 		qs = append(qs, confirmQuestion(in.Pending))
 	}
@@ -394,6 +410,8 @@ func FromVerdict(v ai.Verdict) (domain.Scores, error) {
 			s.Injection, s.InjectedBy = p, q
 		}
 	}
+
+	s.Unhappy = v.Answers[questionUnhappy].Yes
 
 	s.Severity = v.Answers[questionSeverity].Score
 	if c, ok := v.Answers[questionConfirm]; ok {

@@ -267,6 +267,16 @@ func failure(r ActResult) string {
 	return "Модель зупинилась без результату."
 }
 
+func (s *Service) unhappy(ctx context.Context, scores domain.Scores) bool {
+	if !s.settings.StrongRetry || scores.Unhappy < s.settings.Thresholds.UnhappyMin {
+		return false
+	}
+
+	retries.Add(ctx, 1, metric.WithAttributes(attribute.String("mneme.retry", "unhappy")))
+
+	return true
+}
+
 func (s *Service) retryStronger(ctx context.Context, in ActInput, r ActResult) bool {
 	if !s.settings.StrongRetry || in.Strong || len(r.Facts) > 0 || r.Pending != nil || ctx.Err() != nil {
 		return false
