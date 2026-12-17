@@ -13,6 +13,11 @@ import (
 )
 
 const addUsage = `-- name: AddUsage :exec
+WITH total AS (
+    INSERT INTO ai_totals (day, spent_micros)
+    VALUES ($2, $3)
+    ON CONFLICT (day) DO UPDATE SET spent_micros = ai_totals.spent_micros + EXCLUDED.spent_micros
+)
 INSERT INTO ai_usage (user_id, day, spent_micros)
 VALUES ($1, $2, $3)
 ON CONFLICT (user_id, day) DO UPDATE SET spent_micros = ai_usage.spent_micros + EXCLUDED.spent_micros
@@ -35,6 +40,18 @@ DELETE FROM ai_calls WHERE at < $1
 
 func (q *Queries) DeleteCallsBefore(ctx context.Context, at time.Time) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteCallsBefore, at)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteTotalsBefore = `-- name: DeleteTotalsBefore :execrows
+DELETE FROM ai_totals WHERE day < $1
+`
+
+func (q *Queries) DeleteTotalsBefore(ctx context.Context, day time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTotalsBefore, day)
 	if err != nil {
 		return 0, err
 	}
@@ -242,4 +259,17 @@ func (q *Queries) TokenTotals(ctx context.Context, arg TokenTotalsParams) (Token
 	var i TokenTotalsRow
 	err := row.Scan(&i.InputTokens, &i.OutputTokens)
 	return i, err
+}
+
+const totalOn = `-- name: TotalOn :one
+SELECT COALESCE(SUM(spent_micros), 0)::bigint AS spent
+FROM ai_totals
+WHERE day = $1
+`
+
+func (q *Queries) TotalOn(ctx context.Context, day time.Time) (int64, error) {
+	row := q.db.QueryRow(ctx, totalOn, day)
+	var spent int64
+	err := row.Scan(&spent)
+	return spent, err
 }

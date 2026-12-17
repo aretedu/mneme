@@ -1,4 +1,9 @@
 -- name: AddUsage :exec
+WITH total AS (
+    INSERT INTO ai_totals (day, spent_micros)
+    VALUES (@day, @micros)
+    ON CONFLICT (day) DO UPDATE SET spent_micros = ai_totals.spent_micros + EXCLUDED.spent_micros
+)
 INSERT INTO ai_usage (user_id, day, spent_micros)
 VALUES (@user_id, @day, @micros)
 ON CONFLICT (user_id, day) DO UPDATE SET spent_micros = ai_usage.spent_micros + EXCLUDED.spent_micros;
@@ -7,6 +12,14 @@ ON CONFLICT (user_id, day) DO UPDATE SET spent_micros = ai_usage.spent_micros + 
 SELECT COALESCE(SUM(spent_micros), 0)::bigint AS spent
 FROM ai_usage
 WHERE user_id = @user_id AND day = @day;
+
+-- name: TotalOn :one
+SELECT COALESCE(SUM(spent_micros), 0)::bigint AS spent
+FROM ai_totals
+WHERE day = @day;
+
+-- name: DeleteTotalsBefore :execrows
+DELETE FROM ai_totals WHERE day < @day;
 
 -- name: DeleteUserUsage :execrows
 DELETE FROM ai_usage WHERE user_id = @user_id;

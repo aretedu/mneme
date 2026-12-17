@@ -87,6 +87,12 @@ variable "drive_default_quota_bytes" {
   default     = 134217728
 }
 
+variable "ai_total_daily_micros" {
+  description = "Model cost all people together may spend per UTC day, in micro-dollars."
+  type        = number
+  default     = 5000000
+}
+
 variable "cloudflare_zone" {
   description = "Cloudflare zone that holds the domain; the API token in CLOUDFLARE_API_TOKEN needs Tunnel edit on its account, Zone read and DNS edit on the zone."
   type        = string

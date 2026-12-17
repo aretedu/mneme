@@ -25,6 +25,7 @@ type key struct {
 type memRepo struct {
 	mu    sync.Mutex
 	spent map[key]int64
+	total map[time.Time]int64
 	calls []domain.Call
 	fail  error
 }
@@ -123,6 +124,7 @@ func (m *memRepo) Add(_ context.Context, userID uuid.UUID, day time.Time, micros
 	}
 
 	m.spent[key{userID, day}] += micros
+	m.total[day] += micros
 
 	return nil
 }
@@ -132,6 +134,13 @@ func (m *memRepo) Spent(_ context.Context, userID uuid.UUID, day time.Time) (int
 	defer m.mu.Unlock()
 
 	return m.spent[key{userID, day}], m.fail
+}
+
+func (m *memRepo) Total(_ context.Context, day time.Time) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.total[day], m.fail
 }
 
 func (m *memRepo) DeleteUser(_ context.Context, userID uuid.UUID) (int, error) {
@@ -179,11 +188,16 @@ func (f fakeClassifier) Classify(context.Context, ai.Classification) (ai.Verdict
 
 func setup(t *testing.T, budget int64) (*usecase.Service, *memRepo, *time.Time) {
 	t.Helper()
+	return setupTotal(t, budget, 1_000_000_000)
+}
+
+func setupTotal(t *testing.T, budget, total int64) (*usecase.Service, *memRepo, *time.Time) {
+	t.Helper()
 	prices, err := domain.ParsePrices("claude-haiku-5-5=0.10/0.50,claude-sonnet-5-5=2/10,jev=0.042/0", "2/10")
 	require.NoError(t, err)
-	repo := &memRepo{spent: map[key]int64{}}
+	repo := &memRepo{spent: map[key]int64{}, total: map[time.Time]int64{}}
 	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
-	svc := usecase.NewService(repo, prices, func(context.Context, uuid.UUID) int64 { return budget }, func() time.Time { return now })
+	svc := usecase.NewService(repo, prices, func(context.Context, uuid.UUID) int64 { return budget }, total, func() time.Time { return now })
 
 	return svc, repo, &now
 }
@@ -341,4 +355,39 @@ func TestResetTodayClearsTheBudget(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.Equal(t, []string{"ai_budget_reset"}, events.got)
+}
+
+func TestTotalStopsEveryoneUntilTheNextDay(t *testing.T) {
+	svc, _, now := setupTotal(t, 1000, 1500)
+	spend := func(user uuid.UUID, tokens int) {
+		ctx, ok, err := svc.Begin(context.Background(), user)
+		require.NoError(t, err)
+		require.True(t, ok)
+		svc.Charge(ctx, "claude-haiku-5-5", domain.Spend{Input: tokens})
+	}
+
+	first, second, third := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	spend(first, 9000)
+	spend(second, 6000)
+
+	status, err := svc.Status(context.Background(), second)
+	require.NoError(t, err)
+	require.True(t, status.Exhausted)
+	require.Equal(t, 60, status.Percent)
+
+	_, ok, err := svc.Begin(context.Background(), third)
+	require.NoError(t, err)
+	require.False(t, ok)
+
+	_, err = svc.DeleteUserData(context.Background(), first)
+	require.NoError(t, err)
+	require.NoError(t, svc.ResetToday(context.Background(), second))
+	_, ok, err = svc.Begin(context.Background(), third)
+	require.NoError(t, err)
+	require.False(t, ok, "deleting an account or resetting a budget must not refund the total")
+
+	*now = now.Add(24 * time.Hour)
+	_, ok, err = svc.Begin(context.Background(), third)
+	require.NoError(t, err)
+	require.True(t, ok)
 }

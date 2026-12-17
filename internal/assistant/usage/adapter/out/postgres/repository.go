@@ -40,6 +40,15 @@ func (r *Repository) Spent(ctx context.Context, userID uuid.UUID, day time.Time)
 	return spent, nil
 }
 
+func (r *Repository) Total(ctx context.Context, day time.Time) (int64, error) {
+	spent, err := r.queries.TotalOn(ctx, day)
+	if err != nil {
+		return 0, fmt.Errorf("select ai total: %w", err)
+	}
+
+	return spent, nil
+}
+
 func (r *Repository) DeleteUser(ctx context.Context, userID uuid.UUID) (int, error) {
 	days, err := r.queries.DeleteUserUsage(ctx, userID)
 	if err != nil {
@@ -56,7 +65,16 @@ func (r *Repository) DeleteUser(ctx context.Context, userID uuid.UUID) (int, err
 
 func (r *Repository) DeleteBefore(ctx context.Context, day time.Time) (int, error) {
 	n, err := r.queries.DeleteUsageBefore(ctx, day)
-	return int(n), err
+	if err != nil {
+		return 0, fmt.Errorf("delete old ai usage: %w", err)
+	}
+
+	totals, err := r.queries.DeleteTotalsBefore(ctx, day)
+	if err != nil {
+		return int(n), fmt.Errorf("delete old ai totals: %w", err)
+	}
+
+	return int(n + totals), nil
 }
 
 func (r *Repository) AddCall(ctx context.Context, c domain.Call) error {

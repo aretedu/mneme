@@ -107,6 +107,7 @@ locals {
     MNEME_STORAGE_BUCKET            = aws_s3_bucket.drive.id
     MNEME_SUBSCRIPTIONS_PROVIDER    = "none"
     MNEME_SUBSCRIPTIONS_RETURN_URL  = "${local.public_origin}/billing"
+    MNEME_USAGE_TOTAL_DAILY_MICROS  = tostring(var.ai_total_daily_micros)
     MNEME_LOG_LEVEL                 = "info"
     MNEME_TELEMETRY_SERVICE_NAME    = "mneme"
     MNEME_TELEMETRY_ENVIRONMENT     = var.environment
