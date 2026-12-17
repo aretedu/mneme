@@ -132,10 +132,7 @@ func (s *Service) written(ctx context.Context, v voice, r ActResult) string {
 		return s.say(v, "agent.unsure", nil)
 	}
 
-	facts := reportFacts(r.Reports)
-	if done := s.facts(r, v); done != "" {
-		facts = append(facts, done)
-	}
+	facts := append(reportFacts(r.Reports), doneFacts(r.Facts)...)
 
 	needFacts := len(facts) > 0 || len(r.Evidence) > 0
 	if text, ok := s.approved(ctx, v, facts, append(v.earlierActions(), r.Evidence...), reply, needFacts); ok {
@@ -163,6 +160,37 @@ func reportFacts(reports []Writeup) []string {
 		}
 
 		out = append(out, fmt.Sprintf("Асистент передав команді mneme %s: «%s».", what, w.Title))
+	}
+
+	return out
+}
+
+func doneFacts(facts []Fact) []string {
+	var out []string
+
+	for _, f := range facts {
+		switch f.Kind {
+		case FactCreatedDeck:
+			out = append(out, fmt.Sprintf("Асистент щойно створив новий набір «%s», карток у ньому: %d.",
+				f.Deck, f.Cards))
+		case FactAddedCards:
+			out = append(out, fmt.Sprintf("Асистент щойно додав у набір «%s» карток: %d.", f.Deck, f.Cards))
+		case FactUpdatedCards:
+			out = append(out, fmt.Sprintf("Асистент щойно змінив у наборі «%s» карток: %d.", f.Deck, f.Cards))
+		case FactDeletedCards:
+			out = append(out, fmt.Sprintf("Асистент щойно видалив з набору «%s» карток: %d.", f.Deck, f.Cards))
+		case FactDeletedDeck:
+			out = append(out, fmt.Sprintf("Асистент щойно видалив набір «%s».", f.Deck))
+		case FactCreatedFolder:
+			out = append(out, fmt.Sprintf("Асистент щойно створив папку «%s».", f.Folder))
+		case FactMovedDeck:
+			if f.Folder == "" {
+				out = append(out, fmt.Sprintf("Асистент щойно вийняв набір «%s» з папки.", f.Deck))
+				continue
+			}
+
+			out = append(out, fmt.Sprintf("Асистент щойно переніс набір «%s» у папку «%s».", f.Deck, f.Folder))
+		}
 	}
 
 	return out

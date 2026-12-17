@@ -1081,3 +1081,13 @@ func TestChatReportsProgressAndSurvivesAStop(t *testing.T) {
 	require.Equal(t, []usecase.DeckLink{{ID: "d1", Name: "Слова"}}, out.Decks)
 	require.Empty(t, e.repo.reports)
 }
+
+func TestTheGateSeesPlainFactsAboutFinishedWork(t *testing.T) {
+	actor := &fakeActor{result: usecase.ActResult{
+		Kind: usecase.ResultDone, Text: "Створив набір «AWS» з 20 картками.",
+		Facts: []usecase.Fact{{Kind: usecase.FactCreatedDeck, Deck: "AWS", Cards: 20}},
+	}}
+	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+	chat(t, e, "створи набір AWS")
+	require.Equal(t, []string{"Асистент щойно створив новий набір «AWS», карток у ньому: 20."}, e.cls.gates[0].Facts)
+}
