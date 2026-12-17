@@ -213,6 +213,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::506576267942:role/mneme-github-plan
           aws-region: ${{ env.AWS_REGION }}
+          retry-max-attempts: 2
       - run: >-
           infra/aws/tofu.sh init
           -backend-config="bucket=${TF_STATE_BUCKET}"
