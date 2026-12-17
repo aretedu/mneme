@@ -209,8 +209,12 @@ jobs:
           SERVICE: ${{ steps.release.outputs.service }}
         run: |
           aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
-          described=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" --query 'services[0]')
-          state=$(jq -r '.deployments[] | select(.status == "PRIMARY") | .rolloutState' <<<"$described")
+          for _ in $(seq 1 60); do
+            described=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" --query 'services[0]')
+            state=$(jq -r '.deployments[] | select(.status == "PRIMARY") | .rolloutState' <<<"$described")
+            if [ "$state" != IN_PROGRESS ]; then break; fi
+            sleep 10
+          done
           definition=$(jq -r '.taskDefinition' <<<"$described")
           image=$(aws ecs describe-task-definition --task-definition "$definition" --query "taskDefinition.containerDefinitions[?name=='mneme'].image | [0]" --output text)
           echo "rollout $state, running $image"
