@@ -1,6 +1,6 @@
 {
   "owner": "aretedu",
   "repos": {
-    "mneme": ["ci / lint", "ci / test", "ci / integration", "ci / image", "ci / web", "ci / infra"]
+    "mneme": ["required"]
   }
 }
