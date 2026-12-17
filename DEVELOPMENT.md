@@ -30,15 +30,30 @@ API tables and group settings; `kb/INDEX.md` lists the features and the rest of 
 ## Run
 
 ```
-cp infra/.env.example infra/.env   # then set MNEME_GOOGLE_CLIENT_ID and _SECRET
+cp infra/.env.example infra/.env   # optional: model keys for the assistant chat
 task infra:up                      # the whole stack on http://localhost
 ```
+
+Sign-in goes to a local mock of Google: pick «Власник», «Олена», «Тарас» or type any latin name.
+Details in `infra/README.md` (sign-in locally).
+
+## Workflow
+
+1. Branch off `main`, work and test locally (`task test`, `task smoke` against the running stack).
+2. Push the branch and open a pull request. `ci` must pass: lint, generated code, vulnerabilities,
+   tests, integration, web, images, the smoke run on a fresh stack, infra checks and a `tofu plan`
+   summary of production. `main` takes nothing else, nobody bypasses it.
+3. Merge (squash or rebase, branch up to date). `deploy` releases the merge commit to production:
+   images, app secrets from GitHub, `tofu apply`, rollout and a smoke check. Roll back by running
+   `deploy` by hand with an older tag.
+4. Migrations must work with the previous release still running: add first, remove in a later release.
 
 | task | what |
 | --- | --- |
 | `task run` | the app on 127.0.0.1:8080 against the stack's Postgres and RustFS |
 | `task build` | `bin/mneme` |
 | `task test` / `task test:integration` | unit tests / Postgres tests against the stack's database |
+| `task smoke` | sign in through the local provider and walk the main flows against the running stack |
 | `task lint` | golangci-lint with the root `.golangci.yaml` |
 | `task generate` | sqlc and mockery |
 | `task migrate:create DIR=internal/<group>/<module> -- <name>` | a new migration |
