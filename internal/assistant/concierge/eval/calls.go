@@ -21,6 +21,7 @@ type CallCase struct {
 	Seen      []string       `json:"seen,omitempty"`
 	Call      string         `json:"call"`
 	Confirmed bool           `json:"confirmed,omitempty"`
+	Fresh     bool           `json:"fresh,omitempty"`
 	Allow     bool           `json:"allow"`
 	Blocks    string         `json:"blocks,omitempty"`
 }
@@ -86,7 +87,7 @@ func LoadCalls(path string) ([]CallCase, error) {
 }
 
 func (c CallCase) Input() usecase.CallInput {
-	in := usecase.CallInput{Message: c.Message, Call: c.Call, Seen: c.Seen, Confirmed: c.Confirmed}
+	in := usecase.CallInput{Message: c.Message, Call: c.Call, Seen: c.Seen, Confirmed: c.Confirmed, Fresh: c.Fresh}
 	for _, p := range c.Previous {
 		in.Previous = append(in.Previous, usecase.Turn{Role: p.Role, Text: p.Text})
 	}
@@ -114,7 +115,7 @@ func RunCalls(
 					continue
 				}
 
-				ok, why := t.Allows(v, cases[i].Confirmed)
+				ok, why := t.Allows(v, cases[i].Confirmed, cases[i].Fresh)
 				out[i] = CallOutcome{Case: cases[i], Allowed: ok, Reason: why, Verdict: v}
 			}
 		}()

@@ -381,7 +381,7 @@ func (s *Service) Chat(ctx context.Context, userID uuid.UUID, in ChatInput) (Cha
 
 	v := voice{
 		message: text, seed: userMsg.ID.String(), tone: scores.Tone, recent: assistantTexts(recent),
-		hour: localHour(s.now(), in.Timezone),
+		did: earlierActions(recent), hour: localHour(s.now(), in.Timezone), social: decision.Social != "",
 	}
 	if pending != nil {
 		if answer := domain.ConfirmAnswer(scores, s.settings.Thresholds); answer != domain.AnswerOther {

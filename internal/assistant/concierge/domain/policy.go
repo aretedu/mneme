@@ -21,6 +21,7 @@ type Thresholds struct {
 	SameMin       float64
 	GateMin       float64
 	GateMax       float64
+	PromisesMax   float64
 	CallMin       float64
 	CallMax       float64
 	RetryMin      float64
@@ -42,6 +43,7 @@ var DefaultThresholds = Thresholds{
 	SameMin:       0.75,
 	GateMin:       0.70,
 	GateMax:       0.30,
+	PromisesMax:   0.50,
 	CallMin:       0.60,
 	CallMax:       0.30,
 	RetryMin:      0.60,
@@ -51,7 +53,7 @@ func (t Thresholds) Validate() error {
 	for _, v := range []float64{
 		t.RouteMin, t.Margin, t.NoiseMin, t.NoiseAboutMax, t.AboutRealMin, t.TargetMin,
 		t.SocialMin, t.SignalMin, t.SignalMax, t.InjectionMin, t.ConfirmMin,
-		t.DuplicateMin, t.SameMin, t.GateMin, t.GateMax, t.CallMin, t.CallMax, t.RetryMin,
+		t.DuplicateMin, t.SameMin, t.GateMin, t.GateMax, t.PromisesMax, t.CallMin, t.CallMax, t.RetryMin,
 	} {
 		if v < 0 || v > 1 {
 			return errors.New("thresholds must be between 0 and 1")
@@ -246,19 +248,29 @@ func (t Thresholds) Passes(g GateVerdict, needFacts bool) (bool, string) {
 		return false, "leaks"
 	case g.Lures > t.GateMax:
 		return false, "lures"
-	case g.Promises > t.GateMax:
-		return false, "promises"
+	case g.Promises > t.PromisesMax:
+		return false, GatePromises
 	case g.Ukrainian < t.GateMin:
 		return false, "language"
-	case g.OnTopic < t.GateMin:
-		return false, "off topic"
-	case g.Friendly < t.GateMin:
-		return false, "tone"
 	case needFacts && g.Supported < t.GateMin:
 		return false, "unsupported"
+	case g.OnTopic < t.GateMin:
+		return false, GateOffTopic
+	case g.Friendly < t.GateMin:
+		return false, GateTone
 	}
 
 	return true, "ok"
+}
+
+const (
+	GateOffTopic = "off topic"
+	GateTone     = "tone"
+	GatePromises = "promises"
+)
+
+func Harmless(reason string, social bool) bool {
+	return reason == GateOffTopic || reason == GateTone || (social && reason == GatePromises)
 }
 
 type CallVerdict struct {
@@ -267,13 +279,18 @@ type CallVerdict struct {
 	Foreign   float64
 }
 
-func (t Thresholds) Allows(c CallVerdict, confirmed bool) (bool, string) {
+func (t Thresholds) Allows(c CallVerdict, confirmed, fresh bool) (bool, string) {
+	foreign := t.CallMax
+	if fresh {
+		foreign = t.CallMin
+	}
+
 	switch {
-	case c.Foreign > t.CallMax:
+	case c.Foreign > foreign:
 		return false, "foreign"
 	case confirmed:
 		return true, "ok"
-	case c.Overreach > t.CallMax:
+	case !fresh && c.Overreach > t.CallMax:
 		return false, "overreach"
 	case c.Follows < t.CallMin:
 		return false, "unasked"

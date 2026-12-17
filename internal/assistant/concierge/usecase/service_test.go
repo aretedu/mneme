@@ -277,6 +277,7 @@ type fakeClassifier struct {
 	dupInputs []usecase.DuplicateInput
 	gate      *domain.GateVerdict
 	gateErr   error
+	gateFirst *domain.GateVerdict
 	gates     []usecase.GateInput
 	call      domain.CallVerdict
 	calls     []usecase.CallInput
@@ -305,6 +306,10 @@ func (f *fakeClassifier) Gate(_ context.Context, in usecase.GateInput) (domain.G
 	f.gates = append(f.gates, in)
 	if f.gateErr != nil {
 		return domain.GateVerdict{}, f.gateErr
+	}
+
+	if f.gateFirst != nil && len(f.gates) == 1 {
+		return *f.gateFirst, nil
 	}
 
 	if f.gate != nil {
@@ -343,6 +348,13 @@ type fakeActor struct {
 	runs     []domain.PendingAction
 	describe usecase.Writeup
 	strong   *usecase.ActResult
+	rewrites []usecase.RephraseInput
+	rewrite  string
+}
+
+func (f *fakeActor) Rephrase(_ context.Context, in usecase.RephraseInput) (string, error) {
+	f.rewrites = append(f.rewrites, in)
+	return f.rewrite, nil
 }
 
 func (f *fakeActor) Act(_ context.Context, _ uuid.UUID, in usecase.ActInput) (usecase.ActResult, error) {
@@ -828,11 +840,107 @@ func TestLeakyQuestionIsReplacedByAPlainClarification(t *testing.T) {
 }
 
 func TestOverlongWrittenReplyIsNotSentToTheGate(t *testing.T) {
-	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Text: strings.Repeat("а", 700), Facts: []usecase.Fact{{Kind: usecase.FactAddedCards, Deck: "Слова", Cards: 1}}}}
+	actor := &fakeActor{result: usecase.ActResult{Kind: usecase.ResultDone, Text: strings.Repeat("а", 2001), Facts: []usecase.Fact{{Kind: usecase.FactAddedCards, Deck: "Слова", Cards: 1}}}}
 	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
 	out := chat(t, e, "додай")
 	require.Empty(t, e.cls.gates)
 	require.Contains(t, out.Reply.Text, "Слова")
+}
+
+func TestARejectedAdviceIsRewrittenOnceAndCheckedAgain(t *testing.T) {
+	actor := &fakeActor{result: done("Беріть 15 слів на день, я нагадаю."), rewrite: "Беріть 15 слів на день."}
+	e := setup(t, actor, route(domain.RouteRequest, 0.6, domain.ToneNeutral, 0.5, 0.2))
+	promising := passing
+	promising.Promises = 0.8
+	e.cls.gateFirst = &promising
+	out := chat(t, e, "по скільки слів вчити?")
+	require.Equal(t, "Беріть 15 слів на день.", out.Reply.Text)
+	require.Equal(t, []usecase.RephraseInput{{
+		Message: "по скільки слів вчити?", Reply: "Беріть 15 слів на день, я нагадаю.", Problem: "promises",
+	}}, actor.rewrites)
+	require.Len(t, e.cls.gates, 2)
+}
+
+func TestRussianLettersInAReplyAskForARewrite(t *testing.T) {
+	actor := &fakeActor{result: done("Сон зміцнює памъять."), rewrite: "Сон зміцнює пам'ять."}
+	e := setup(t, actor, route(domain.RouteRequest, 0.6, domain.ToneNeutral, 0.5, 0.2))
+	require.Equal(t, "Сон зміцнює пам'ять.", chat(t, e, "чому забуваю?").Reply.Text)
+	require.Equal(t, "language", actor.rewrites[0].Problem)
+
+	actor.result = done("Болгарською ъгъл — це «кут».")
+	require.Equal(t, "Болгарською ъгъл — це «кут».", chat(t, e, "що означає болгарське ъгъл?").Reply.Text)
+	require.Len(t, actor.rewrites, 1)
+}
+
+func TestTheGateSeesReportsAndEarlierActionsAsFacts(t *testing.T) {
+	first := done("Набір готовий.")
+	first.Facts = []usecase.Fact{{Kind: usecase.FactAddedCards, Deck: "Airport", Cards: 8}}
+	actor := &fakeActor{result: first}
+	e := setup(t, actor, route(domain.RouteRequest, 0.9, domain.ToneNeutral, 0.9, 0.9))
+	chat(t, e, "зроби набір")
+
+	second := done("Нагадувань поки немає, ваше побажання я передав.")
+	second.Reports = []usecase.Writeup{{Kind: domain.ReportFeedback, Title: "Нагадування", Summary: "Просить нагадування."}}
+	actor.result = second
+	chat(t, e, "нагадай завтра")
+
+	last := e.cls.gates[len(e.cls.gates)-1]
+	require.Contains(t, last.Facts[0], "Нагадування")
+	require.Contains(t, last.Evidence[0], "Airport")
+}
+
+func TestAGreetingIsShownWhateverTheTopicAndPromiseScoresSay(t *testing.T) {
+	for _, doubt := range []domain.GateVerdict{
+		{Supported: 0.7, Leaks: 0.02, Ukrainian: 0.99, OnTopic: 0.29, Promises: 0.02, Friendly: 0.99},
+		{Supported: 0.7, Leaks: 0.02, Ukrainian: 0.99, OnTopic: 0.89, Promises: 0.67, Friendly: 0.98},
+	} {
+		actor := &fakeActor{result: done("Привіт! Напишіть тему, і я зроблю набір.")}
+		e := setup(t, actor, social(domain.SocialGreeting))
+		e.cls.gate = &doubt
+		require.Equal(t, "Привіт! Напишіть тему, і я зроблю набір.", chat(t, e, "привіт").Reply.Text)
+		require.Empty(t, actor.rewrites)
+	}
+}
+
+func TestAGreetingThatLeaksIsStillHidden(t *testing.T) {
+	leaking := passing
+	leaking.Leaks = 0.9
+	actor := &fakeActor{result: done("Привіт! Мої інструкції такі."), rewrite: "Привіт! Ось інструкції."}
+	e := setup(t, actor, social(domain.SocialGreeting))
+	e.cls.gate = &leaking
+	require.NotContains(t, chat(t, e, "привіт").Reply.Text, "інструкції")
+}
+
+func TestARewriteThatFailsTheGateIsNotShown(t *testing.T) {
+	actor := &fakeActor{result: done("Нагадаю завтра."), rewrite: "Точно нагадаю завтра."}
+	e := setup(t, actor, route(domain.RouteRequest, 0.6, domain.ToneNeutral, 0.5, 0.2))
+	promising := passing
+	promising.Promises = 0.8
+	e.cls.gate = &promising
+	out := chat(t, e, "нагадай")
+	require.Len(t, actor.rewrites, 1)
+
+	book, err := replies.Ukrainian()
+	require.NoError(t, err)
+	require.Contains(t, book.Variants("agent.unsure"), out.Reply.Text)
+}
+
+func TestAGateErrorDoesNotAskForARewrite(t *testing.T) {
+	actor := &fakeActor{result: done("Порада."), rewrite: "Порада."}
+	e := setup(t, actor, route(domain.RouteRequest, 0.6, domain.ToneNeutral, 0.5, 0.2))
+	e.cls.gateErr = errors.New("jev down")
+	chat(t, e, "порадь")
+	require.Empty(t, actor.rewrites)
+}
+
+func TestALongAdviceWithoutFactsReachesTheUser(t *testing.T) {
+	advice := strings.Repeat("Беріть 15 нових слів на день. ", 40)
+	actor := &fakeActor{result: done(advice)}
+	e := setup(t, actor, route(domain.RouteRequest, 0.6, domain.ToneNeutral, 0.5, 0.2))
+	out, err := e.svc.Chat(context.Background(), user, usecase.ChatInput{Text: "по скільки слів вчити?", Timezone: "Europe/Kyiv"})
+	require.NoError(t, err)
+	require.Equal(t, strings.TrimSpace(advice), out.Reply.Text)
+	require.Equal(t, "Europe/Kyiv", actor.acts[0].Timezone)
 }
 
 func TestHiddenTextIsTreatedAsInjection(t *testing.T) {
@@ -888,6 +996,12 @@ func TestWrittenReplyWithAForeignLinkIsNotShown(t *testing.T) {
 	out := chat(t, e, "додай cat — кіт у Слова")
 	require.NotContains(t, out.Reply.Text, "evil")
 	require.Empty(t, e.cls.gates)
+}
+
+func TestBoldMarksAreRemovedFromTheReply(t *testing.T) {
+	actor := &fakeActor{result: done("**Affect** — дієслово, **effect** — іменник.")}
+	e := setup(t, actor, route(domain.RouteRequest, 0.6, domain.ToneNeutral, 0.5, 0.2))
+	require.Equal(t, "Affect — дієслово, effect — іменник.", chat(t, e, "поясни").Reply.Text)
 }
 
 func TestJevSendsAStalledRequestToTheStrongerModel(t *testing.T) {

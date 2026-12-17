@@ -12,7 +12,31 @@ type voice struct {
 	seed    string
 	tone    domain.Tone
 	recent  []string
+	did     []string
+	social  bool
 	hour    int
+}
+
+func (v voice) earlierActions() []string {
+	var out []string
+
+	for _, did := range v.did {
+		out = append(out, "Раніше в цій розмові асистент зробив: "+did)
+	}
+
+	return out
+}
+
+func earlierActions(recent []domain.Message) []string {
+	var out []string
+
+	for _, m := range recent {
+		if m.Role == domain.RoleAssistant && m.Actions != "" {
+			out = append(out, m.Actions)
+		}
+	}
+
+	return out
 }
 
 func (v voice) reseed(seed string) voice {
