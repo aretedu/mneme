@@ -49,6 +49,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("GET /auth/status", handle(h.status))
 	mux.Handle("GET /auth/session", handle(h.session))
 	mux.Handle("GET /auth/admin", handle(h.admin))
+	mux.Handle("GET /auth/visitor", handle(h.visitor))
 }
 
 const adminRole = "admin"
@@ -155,6 +156,27 @@ func (h *Handler) admin(w http.ResponseWriter, r *http.Request) error {
 
 	if principal.Role != adminRole {
 		return httpx.NewError(http.StatusForbidden, "admin role required")
+	}
+
+	h.writePrincipal(w, principal)
+
+	return nil
+}
+
+func (h *Handler) visitor(w http.ResponseWriter, r *http.Request) error {
+	principal, err := h.authorize(r)
+	if herr, ok := errors.AsType[*httpx.Error](err); ok && herr.Status == http.StatusForbidden {
+		return err
+	}
+
+	if err != nil {
+		if !errors.Is(err, domain.ErrUnauthenticated) {
+			slog.WarnContext(r.Context(), "visitor session not checked", "err", err)
+		}
+
+		httpx.NoContent(w)
+
+		return nil
 	}
 
 	h.writePrincipal(w, principal)

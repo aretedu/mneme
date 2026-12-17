@@ -266,3 +266,47 @@ func TestAdminForwardAuth(t *testing.T) {
 		require.Equal(t, http.StatusUnauthorized, rec.Code)
 	})
 }
+
+func TestVisitorForwardAuth(t *testing.T) {
+	request := func(method, origin string, cookie bool) *http.Request {
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/auth/visitor", http.NoBody)
+		req.Header.Set("X-Forwarded-Method", method)
+
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+
+		if cookie {
+			return withCookie(req, "tok")
+		}
+
+		return req
+	}
+
+	t.Run("signed in passes the user", func(t *testing.T) {
+		rec := serve(t, &fakeSessions{}, request(http.MethodPost, "http://localhost:5173", true))
+
+		require.Equal(t, http.StatusNoContent, rec.Code)
+		require.Equal(t, testUser.String(), rec.Header().Get("X-User-ID"))
+	})
+
+	t.Run("guest passes without a user", func(t *testing.T) {
+		rec := serve(t, &fakeSessions{}, request(http.MethodPost, "", false))
+
+		require.Equal(t, http.StatusNoContent, rec.Code)
+		require.Empty(t, rec.Header().Get("X-User-ID"))
+	})
+
+	t.Run("broken session store still passes as a guest", func(t *testing.T) {
+		rec := serve(t, &fakeSessions{authErr: errors.New("db down")}, request(http.MethodPost, "", true))
+
+		require.Equal(t, http.StatusNoContent, rec.Code)
+		require.Empty(t, rec.Header().Get("X-User-ID"))
+	})
+
+	t.Run("foreign origin is refused", func(t *testing.T) {
+		rec := serve(t, &fakeSessions{}, request(http.MethodPost, "https://evil.example", false))
+
+		require.Equal(t, http.StatusForbidden, rec.Code)
+	})
+}

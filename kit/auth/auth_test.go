@@ -78,3 +78,45 @@ func TestTrustedHeader(t *testing.T) {
 		})
 	}
 }
+
+func TestOptionalHeader(t *testing.T) {
+	id := uuid.New()
+	tests := []struct {
+		name  string
+		value string
+		want  uuid.UUID
+		found bool
+	}{
+		{name: "valid", value: id.String(), want: id, found: true},
+		{name: "missing", value: ""},
+		{name: "malformed", value: "not-a-uuid"},
+		{name: "nil", value: uuid.Nil().String()},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var (
+				seen  uuid.UUID
+				found bool
+			)
+
+			next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				seen, found = auth.UserID(r.Context())
+				w.WriteHeader(http.StatusNoContent)
+			})
+
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", http.NoBody)
+			if tt.value != "" {
+				req.Header.Set(header, tt.value)
+			}
+
+			rec := httptest.NewRecorder()
+
+			auth.OptionalHeader(header)(next).ServeHTTP(rec, req)
+
+			require.Equal(t, http.StatusNoContent, rec.Code)
+			require.Equal(t, tt.found, found)
+			require.Equal(t, tt.want, seen)
+		})
+	}
+}

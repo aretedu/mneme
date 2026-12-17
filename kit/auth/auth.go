@@ -52,3 +52,18 @@ func TrustedHeader(header string) httpx.Middleware {
 		})
 	}
 }
+
+func OptionalHeader(header string) httpx.Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			id, err := uuid.Parse(r.Header.Get(header))
+			if err != nil || id == uuid.Nil() {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			logging.Annotate(r.Context(), slog.String("user_id", id.String()))
+			next.ServeHTTP(w, r.WithContext(WithUserID(r.Context(), id)))
+		})
+	}
+}
