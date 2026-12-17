@@ -144,7 +144,7 @@ Columns: the name in code, the word in the Ukrainian UI ("—" when the UI has n
 
 | code | UI | meaning |
 |---|---|---|
-| conversation | асистент (tab) | a chat thread of a user; the UI shows the current one, `new` starts another |
+| conversation | розмова | one of a user's independent chat threads with a title; the assistant page lists them, the popover switches between them |
 | classification | — | Jev scores: route, tone, social, injection, severity; shown to the model as a route hint |
 | route | — | `ui_bug`, `business_blocked`, `edge_case`, `request`, `feedback`, `noise`, `small_talk` |
 | action log (`Message.Actions`) | — | what the assistant changed in one reply, with deck ids; the model sees it, people do not |
