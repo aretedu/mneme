@@ -20,6 +20,16 @@ type Deck struct {
 	UpdatedAt   string `json:"updated_at"`
 }
 
+type SplitPart struct {
+	ID    string `json:"deck_id"`
+	Name  string `json:"name"`
+	Cards int    `json:"cards"`
+}
+
+type Split struct {
+	Decks []SplitPart `json:"decks"`
+}
+
 type Folder struct {
 	ID   string `json:"id"`
 	Path string `json:"path"`
@@ -63,6 +73,7 @@ type Cards interface {
 	ListFolders(ctx context.Context, userID uuid.UUID) ([]Folder, error)
 	CreateFolder(ctx context.Context, userID uuid.UUID, name, parentID string) (Folder, error)
 	MoveDeck(ctx context.Context, userID uuid.UUID, deckID, folderID string) (Folder, error)
+	SplitDeck(ctx context.Context, userID uuid.UUID, deckID string, size int) ([]SplitPart, error)
 }
 
 type RefusalError struct {
@@ -166,6 +177,19 @@ func (o *Ops) CreateFolder(ctx context.Context, user uuid.UUID, name, parentID s
 
 func (o *Ops) MoveDeck(ctx context.Context, user uuid.UUID, deckID, folderID string) (Folder, error) {
 	return o.cards.MoveDeck(ctx, user, strings.TrimSpace(deckID), strings.TrimSpace(folderID))
+}
+
+func (o *Ops) SplitDeck(ctx context.Context, user uuid.UUID, deckID string, size int) (Split, error) {
+	if size < 1 {
+		return Split{}, &RefusalError{Message: "cards_per_deck must be a positive number of cards in one part"}
+	}
+
+	parts, err := o.cards.SplitDeck(ctx, user, strings.TrimSpace(deckID), size)
+	if err != nil {
+		return Split{}, err
+	}
+
+	return Split{Decks: parts}, nil
 }
 
 func (o *Ops) GetDeck(ctx context.Context, user uuid.UUID, deckID string) (View, error) {

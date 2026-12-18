@@ -33,6 +33,7 @@ type Decks interface {
 	ListFolders(ctx context.Context, user uuid.UUID) ([]deckops.Folder, error)
 	CreateFolder(ctx context.Context, user uuid.UUID, name, parentID string) (deckops.Folder, error)
 	MoveDeck(ctx context.Context, user uuid.UUID, deckID, folderID string) (deckops.Folder, error)
+	SplitDeck(ctx context.Context, user uuid.UUID, deckID string, size int) (deckops.Split, error)
 }
 
 type Checker interface {
@@ -149,6 +150,14 @@ var tools = []ai.Tool{
 			"deck in a folder, create the deck first, then move it.",
 		Schema: schema(`{"type":"object","properties":{"deck_id":{"type":"string"},"folder_id":{"type":"string"}},` +
 			`"required":["deck_id","folder_id"]}`),
+	},
+	{
+		Name: "split_deck",
+		Description: "Split a big deck into smaller decks of cards_per_deck cards each, in card order. The first " +
+			"part keeps the deck, the rest become new decks in the same folder; names get (1/N), (2/N). Cards keep " +
+			"their review progress. At most 50 parts.",
+		Schema: schema(`{"type":"object","properties":{"deck_id":{"type":"string"},"cards_per_deck":` +
+			`{"type":"integer","minimum":1}},"required":["deck_id","cards_per_deck"]}`),
 	},
 	{
 		Name: "delete_cards",
@@ -315,6 +324,8 @@ Decks and cards:
 		`folder with that path if it exists, otherwise create it (create_folder, subfolders with parent_id), then ` +
 		`move_deck. For a new deck in a folder: create the deck first, then move it. Folders cannot be deleted or ` +
 		`renamed here.
+- A big deck can be split into smaller ones with split_deck (cards_per_deck cards in each part); the parts stay ` +
+		`in the same folder and keep review progress.
 - Deleting needs the user's confirmation: delete_cards or delete_deck only prepare it; then stop. To fix a wrong ` +
 		`card, change it with update_cards instead of deleting it.
 - A deck locked against AI cannot be changed. Do not work around it; stop.
@@ -471,6 +482,7 @@ type deckArgs struct {
 	Summary  string          `json:"summary"`
 	Query    string          `json:"query"`
 	Lang     string          `json:"lang"`
+	PerDeck  int             `json:"cards_per_deck"`
 }
 
 func (r *run) handle(ctx context.Context, call ai.ToolCall) ai.ToolResult {
@@ -633,6 +645,21 @@ func (r *run) handle(ctx context.Context, call ai.ToolCall) ai.ToolResult {
 		r.note(map[string]any{"moved_deck": deck, "to_folder": f.Path})
 
 		return result(f)
+	case "split_deck":
+		deck := r.deckName(ctx, in.DeckID)
+
+		split, err := d.SplitDeck(ctx, r.user, in.DeckID, in.PerDeck)
+		if err != nil {
+			return r.fail(ctx, call.Name, in.DeckID, err)
+		}
+
+		r.facts = append(r.facts, usecase.Fact{
+			Kind: usecase.FactSplitDeck, Deck: deck, DeckID: in.DeckID, Parts: len(split.Decks),
+			Cards: in.PerDeck,
+		})
+		r.note(map[string]any{"split_deck": deck, "parts": split.Decks})
+
+		return result(split)
 	case "delete_cards", "delete_deck":
 		return r.prepareDelete(ctx, call.Name, in)
 	case "report":
@@ -1005,7 +1032,7 @@ func (a *Agent) Describe(
 
 var writes = map[string]bool{
 	"create_deck": true, "add_cards": true, "update_cards": true, "delete_cards": true,
-	"delete_deck": true, "create_folder": true, "move_deck": true,
+	"delete_deck": true, "create_folder": true, "move_deck": true, "split_deck": true,
 }
 
 func (r *run) check(ctx context.Context, tool string, in deckArgs) (ai.ToolResult, bool) {
@@ -1071,6 +1098,9 @@ func (r *run) describe(ctx context.Context, tool string, in deckArgs) string {
 		}
 
 		return fmt.Sprintf("Створити папку «%s» всередині «%s».", in.Name, r.folderPath(ctx, in.ParentID))
+	case "split_deck":
+		return fmt.Sprintf("Розділити набір «%s» на частини по %d карток у нові набори.", r.deckName(ctx, in.DeckID),
+			in.PerDeck)
 	case "move_deck":
 		if in.FolderID == "" {
 			return fmt.Sprintf("Вийняти набір «%s» з папки в загальний список.", r.deckName(ctx, in.DeckID))
@@ -1227,6 +1257,8 @@ func (r *run) announce(ctx context.Context, tool string, in deckArgs) {
 		text = "Створюю папку «" + in.Name + "»"
 	case "move_deck":
 		text = "Переношу «" + r.deckName(ctx, in.DeckID) + "»"
+	case "split_deck":
+		text = "Ділю «" + r.deckName(ctx, in.DeckID) + "» на частини"
 	case "delete_cards", "delete_deck":
 		text = "Готую видалення на ваше підтвердження"
 	case "learning_stats":

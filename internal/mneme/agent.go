@@ -60,6 +60,10 @@ func agentError(err error) error {
 		return refuse(validation.Message)
 	}
 
+	if split, ok := errors.AsType[*transferusecase.SplitError](err); ok {
+		return refuse(split.Message)
+	}
+
 	switch {
 	case errors.Is(err, decksdomain.ErrFolderNotFound):
 		return refuse(noFolderMessage)
@@ -347,6 +351,41 @@ func (a agentDecks) CreateFolder(
 	}
 
 	return a.folder(ctx, userID, &f.ID)
+}
+
+func (a agentDecks) SplitDeck(
+	ctx context.Context, userID uuid.UUID, rawDeck string, size int,
+) ([]deckops.SplitPart, error) {
+	deckID, err := parseDeck(rawDeck, true)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := a.writable(ctx, userID, deckID); err != nil {
+		return nil, err
+	}
+
+	decks, err := a.cards.Transfer().Split(ctx, userID, deckID, size)
+	if err != nil {
+		return nil, agentError(err)
+	}
+
+	ids := make([]uuid.UUID, 0, len(decks))
+	for _, deck := range decks {
+		ids = append(ids, deck.ID)
+	}
+
+	counts, err := a.cards.Cards().CountByDecks(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("count cards of the parts: %w", err)
+	}
+
+	out := make([]deckops.SplitPart, 0, len(decks))
+	for _, deck := range decks {
+		out = append(out, deckops.SplitPart{ID: deck.ID.String(), Name: deck.Name, Cards: counts[deck.ID]})
+	}
+
+	return out, nil
 }
 
 func (a agentDecks) MoveDeck(

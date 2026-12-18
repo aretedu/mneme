@@ -163,6 +163,14 @@ func (m *Module) server(write bool) *mcp.Server {
 		Annotations: &mcp.ToolAnnotations{OpenWorldHint: new(true), DestructiveHint: new(true)},
 	}, track(m, "update_deck", m.updateDeck))
 	mcp.AddTool(s, &mcp.Tool{
+		Name:  "split_deck",
+		Title: "Split a deck",
+		Description: "Split a big deck into smaller decks of cards_per_deck cards each, in card order. The first " +
+			"part keeps the deck, the others become new decks in the same folder with the same review settings; " +
+			"names get (1/N), (2/N) and so on. Cards keep their review progress. At most 50 parts.",
+		Annotations: &mcp.ToolAnnotations{OpenWorldHint: new(false), DestructiveHint: new(false)},
+	}, track(m, "split_deck", m.splitDeck))
+	mcp.AddTool(s, &mcp.Tool{
 		Name:  "delete_deck",
 		Title: "Delete a deck",
 		Description: "Delete a deck with all its cards, photos and review progress. Cannot be undone; ask the user " +
@@ -379,6 +387,19 @@ func (m *Module) updateDeck(ctx context.Context, user uuid.UUID, write bool, in 
 	a, err := m.ops.UpdateDeck(ctx, user, in.DeckID, in.Version, in.Document, in.DryRun)
 
 	return planOutput(a), err
+}
+
+type splitInput struct {
+	DeckID       string `json:"deck_id" jsonschema:"id of the deck from list_decks"`
+	CardsPerDeck int    `json:"cards_per_deck" jsonschema:"how many cards go into each part"`
+}
+
+func (m *Module) splitDeck(ctx context.Context, user uuid.UUID, write bool, in splitInput) (deckops.Split, error) {
+	if !write {
+		return deckops.Split{}, ErrReadOnly
+	}
+
+	return m.ops.SplitDeck(ctx, user, in.DeckID, in.CardsPerDeck)
 }
 
 type deletedOutput struct {

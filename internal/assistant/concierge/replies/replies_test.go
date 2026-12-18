@@ -12,7 +12,7 @@ import (
 
 var required = []string{
 	"bug.escalated", "bug.escalated.heated", "edge.escalated", "edge.escalated.heated", "failed.escalated",
-	"done.created_deck", "done.added_cards", "done.updated_cards", "done.deleted_cards", "done.deleted_deck", "done.created_folder", "done.moved_deck", "done.moved_deck_root", "done.read",
+	"done.created_deck", "done.added_cards", "done.updated_cards", "done.deleted_cards", "done.deleted_deck", "done.created_folder", "done.moved_deck", "done.moved_deck_root", "done.split_deck", "done.read",
 	"clarify.general", "confirm.delete_cards", "confirm.delete_deck",
 	"action.cancelled", "action.expired", "locked", "agent.off", "agent.question", "agent.refused", "busy", "limit.daily",
 	"feedback.taken", "guard.injection", "agent.unsure", "agent.stopped",
@@ -25,7 +25,7 @@ var robotic = []string{
 
 var (
 	slot         = regexp.MustCompile(`\{([a-z_]+)\}`)
-	allowedSlots = map[string]bool{"deck": true, "cards": true, "cards_acc": true, "text": true, "answer": true, "count": true, "decks": true, "folder": true}
+	allowedSlots = map[string]bool{"deck": true, "cards": true, "cards_acc": true, "text": true, "answer": true, "count": true, "decks": true, "folder": true, "parts_acc": true}
 )
 
 func TestEveryRouteAndOutcomeHasHumanVariants(t *testing.T) {
@@ -102,4 +102,12 @@ func TestPickAvoidsRecentTexts(t *testing.T) {
 	require.Contains(t, all, book.Pick("k", "seed", replies.Vars{"x": "a"}, all))
 	require.True(t, book.Said("k", replies.Vars{"x": "a"}, "два a"))
 	require.False(t, book.Said("k", replies.Vars{"x": "b"}, "два a"))
+}
+
+func TestDecksAccusative(t *testing.T) {
+	require.Equal(t, "1 набір", replies.DecksAccusative(1))
+	require.Equal(t, "3 набори", replies.DecksAccusative(3))
+	require.Equal(t, "9 наборів", replies.DecksAccusative(9))
+	require.Equal(t, "12 наборів", replies.DecksAccusative(12))
+	require.Equal(t, "22 набори", replies.DecksAccusative(22))
 }

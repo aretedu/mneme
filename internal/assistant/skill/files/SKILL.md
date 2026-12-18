@@ -108,7 +108,9 @@ shows the planned changes before they are applied.
 mneme has an MCP server at `<mneme origin>/mcp` (Streamable HTTP, OAuth or a
 personal access token from the account menu). Tools: `list_decks`,
 `get_deck`, `create_deck`, `add_cards`, `update_cards`, `delete_cards`,
-`update_deck`, `delete_deck`. The owner can lock a deck against changes by
+`update_deck`, `split_deck`, `delete_deck`. A big deck can be split into
+smaller decks with `split_deck` (`cards_per_deck` cards in each part, at most
+50 parts); cards keep their review progress. The owner can lock a deck against changes by
 AI; such a deck can be read but every change is refused. Read-only tokens
 only see the read tools. Before deleting cards or a deck, say what will be
 deleted and ask the user.

@@ -30,6 +30,7 @@ type fakeCards struct {
 	imported []string
 	applied  []string
 	deleted  []string
+	split    map[string]int
 }
 
 func newFake() *fakeCards {
@@ -102,6 +103,23 @@ func (f *fakeCards) CreateFolder(_ context.Context, _ uuid.UUID, name, _ string)
 
 func (f *fakeCards) MoveDeck(context.Context, uuid.UUID, string, string) (deckops.Folder, error) {
 	return deckops.Folder{}, nil
+}
+
+func (f *fakeCards) SplitDeck(_ context.Context, _ uuid.UUID, deckID string, size int) ([]deckops.SplitPart, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.locked {
+		return nil, &deckops.RefusalError{Message: "locked", Locked: true}
+	}
+
+	if f.split == nil {
+		f.split = map[string]int{}
+	}
+
+	f.split[deckID] = size
+
+	return []deckops.SplitPart{{ID: deckID, Name: "Words (1/2)", Cards: size}, {ID: "d2", Name: "Words (2/2)", Cards: 1}}, nil
 }
 
 type headers struct {
@@ -201,7 +219,7 @@ func TestReadOnlyConnectionsSeeOnlyReadTools(t *testing.T) {
 	require.Equal(t, []string{"get_deck", "get_deck_format", "list_decks"}, toolNames(t, read))
 
 	write := connect(t, newFake(), "write")
-	require.Equal(t, []string{"add_cards", "create_deck", "delete_cards", "delete_deck", "get_deck", "get_deck_format", "list_decks", "update_cards", "update_deck"}, toolNames(t, write))
+	require.Equal(t, []string{"add_cards", "create_deck", "delete_cards", "delete_deck", "get_deck", "get_deck_format", "list_decks", "split_deck", "update_cards", "update_deck"}, toolNames(t, write))
 }
 
 func TestReadTools(t *testing.T) {
@@ -286,6 +304,21 @@ func TestCreateAndAddCards(t *testing.T) {
 	require.Len(t, fake.imported, 2)
 	require.True(t, strings.HasPrefix(fake.imported[1], "d1||"))
 	require.NotContains(t, fake.imported[1], `"id"`)
+}
+
+func TestSplitDeck(t *testing.T) {
+	fake := newFake()
+	s := connect(t, fake, "write")
+
+	res, out := call(t, s, "split_deck", map[string]any{"deck_id": "d1", "cards_per_deck": 20})
+
+	require.False(t, res.IsError, text(res))
+	require.Len(t, out["decks"], 2)
+	require.Equal(t, 20, fake.split["d1"])
+
+	res, _ = call(t, s, "split_deck", map[string]any{"deck_id": "d1", "cards_per_deck": 0})
+	require.True(t, res.IsError)
+	require.Contains(t, text(res), "cards_per_deck")
 }
 
 func TestDeleteDeck(t *testing.T) {

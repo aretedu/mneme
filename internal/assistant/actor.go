@@ -60,6 +60,12 @@ func (a actingAsAssistant) MoveDeck(
 	return a.cards.MoveDeck(as(ctx), userID, deckID, folderID)
 }
 
+func (a actingAsAssistant) SplitDeck(
+	ctx context.Context, userID uuid.UUID, deckID string, size int,
+) ([]deckops.SplitPart, error) {
+	return a.cards.SplitDeck(as(ctx), userID, deckID, size)
+}
+
 func (a actingAsAssistant) DeleteDeck(ctx context.Context, userID uuid.UUID, deckID string) (int, error) {
 	return a.cards.DeleteDeck(as(ctx), userID, deckID)
 }
