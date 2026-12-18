@@ -95,6 +95,9 @@ type Repository interface {
 	List(ctx context.Context, userID uuid.UUID, filter ListFilter) ([]domain.Card, error)
 	ListIDsByDeck(ctx context.Context, userID, deckID uuid.UUID) ([]uuid.UUID, error)
 	Update(ctx context.Context, card domain.Card) error
+	MoveToDeck(
+		ctx context.Context, userID, fromDeckID, toDeckID uuid.UUID, cardIDs []uuid.UUID, at time.Time,
+	) (int, error)
 	Delete(ctx context.Context, userID, id uuid.UUID) error
 	DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID) error
 	GetInDeck(ctx context.Context, deckID, cardID uuid.UUID) (domain.Card, error)

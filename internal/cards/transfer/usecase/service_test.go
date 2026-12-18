@@ -29,6 +29,7 @@ type fixture struct {
 	decks  *mocks.MockDecks
 	cards  *mocks.MockCards
 	images *mocks.MockImages
+	review *mocks.MockReviewSettings
 }
 
 func newFixture(t *testing.T, concurrency int) fixture {
@@ -36,9 +37,10 @@ func newFixture(t *testing.T, concurrency int) fixture {
 	decks := mocks.NewMockDecks(t)
 	cards := mocks.NewMockCards(t)
 	images := mocks.NewMockImages(t)
-	svc := usecase.NewService(decks, cards, images, format.DefaultLimits(), concurrency, 50*time.Millisecond)
+	review := mocks.NewMockReviewSettings(t)
+	svc := usecase.NewService(decks, cards, images, review, format.DefaultLimits(), concurrency, 50*time.Millisecond)
 
-	return fixture{svc: svc, decks: decks, cards: cards, images: images}
+	return fixture{svc: svc, decks: decks, cards: cards, images: images, review: review}
 }
 
 func deckJSON(cards string) []byte {

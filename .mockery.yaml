@@ -41,6 +41,7 @@ packages:
       Decks: null
       Cards: null
       Images: null
+      ReviewSettings: null
   github.com/aretedu/mneme/internal/drive/files/usecase:
     interfaces:
       Files: null

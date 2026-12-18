@@ -30,6 +30,47 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("GET /api/decks/{id}/document", handle(h.document))
 	mux.Handle("POST /api/decks/{id}/document/plan", handle(h.planDocument))
 	mux.Handle("PUT /api/decks/{id}/document", handle(h.applyDocument))
+	mux.Handle("POST /api/decks/{id}/split", handle(h.split))
+}
+
+const maxSplitBody = 1024
+
+type splitRequest struct {
+	Size int `json:"size"`
+}
+
+type splitDeck struct {
+	ID       uuid.UUID  `json:"id"`
+	Name     string     `json:"name"`
+	FolderID *uuid.UUID `json:"folderId"`
+}
+
+type splitResponse struct {
+	Decks []splitDeck `json:"decks"`
+}
+
+func (h *Handler) split(w http.ResponseWriter, r *http.Request) error {
+	userID, deckID, err := deckRequest(r)
+	if err != nil {
+		return err
+	}
+
+	req, err := httpx.DecodeJSON[splitRequest](w, r, maxSplitBody)
+	if err != nil {
+		return err
+	}
+
+	decks, err := h.transfer.Split(r.Context(), userID, deckID, req.Size)
+	if err != nil {
+		return err
+	}
+
+	out := splitResponse{Decks: make([]splitDeck, 0, len(decks))}
+	for _, deck := range decks {
+		out.Decks = append(out.Decks, splitDeck{ID: deck.ID, Name: deck.Name, FolderID: deck.FolderID})
+	}
+
+	return httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 func handle(fn httpx.HandlerFunc) http.Handler {
@@ -262,6 +303,10 @@ func (h *Handler) readDocument(w http.ResponseWriter, r *http.Request) ([]byte, 
 func mapError(err error) *httpx.Error {
 	if problem, ok := errors.AsType[*format.Error](err); ok {
 		return httpx.NewError(http.StatusUnprocessableEntity, problem.Error())
+	}
+
+	if problem, ok := errors.AsType[*usecase.SplitError](err); ok {
+		return httpx.NewError(http.StatusUnprocessableEntity, problem.Message)
 	}
 
 	switch {

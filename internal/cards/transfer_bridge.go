@@ -15,6 +15,7 @@ import (
 	cardsusecase "github.com/aretedu/mneme/internal/cards/cards/usecase"
 	"github.com/aretedu/mneme/internal/cards/decks"
 	decksdomain "github.com/aretedu/mneme/internal/cards/decks/domain"
+	"github.com/aretedu/mneme/internal/cards/review"
 	"github.com/aretedu/mneme/internal/cards/transfer/format"
 	transfer "github.com/aretedu/mneme/internal/cards/transfer/usecase"
 	"github.com/aretedu/mneme/kit/fetch"
@@ -36,7 +37,14 @@ func (t transferDecks) Get(ctx context.Context, userID, deckID uuid.UUID) (trans
 		return transfer.Deck{}, err
 	}
 
-	return transfer.Deck{ID: deck.ID, Name: deck.Name, Description: deck.Description}, nil
+	return transfer.Deck{
+		ID: deck.ID, Name: deck.Name, Description: deck.Description, FolderID: deck.FolderID, Locked: deck.AILocked,
+	}, nil
+}
+
+func (t transferDecks) SetAILock(ctx context.Context, userID, deckID uuid.UUID, locked bool) error {
+	_, err := t.decks.SetAILock(ctx, userID, deckID, locked)
+	return err
 }
 
 func (t transferDecks) Create(
@@ -88,6 +96,12 @@ type transferCards struct {
 }
 
 var _ transfer.Cards = transferCards{}
+
+func (t transferCards) Move(
+	ctx context.Context, userID, fromDeckID, toDeckID uuid.UUID, cardIDs []uuid.UUID,
+) (int, error) {
+	return t.cards.MoveMany(ctx, userID, fromDeckID, toDeckID, cardIDs)
+}
 
 func (t transferCards) List(ctx context.Context, userID, deckID uuid.UUID) ([]transfer.Card, error) {
 	list, err := t.cards.List(ctx, userID, cardsusecase.ListFilter{DeckID: &deckID})
@@ -226,4 +240,14 @@ func (t transferImages) Download(ctx context.Context, url string) ([]byte, error
 	}
 
 	return file.Data, nil
+}
+
+type transferReview struct {
+	review *review.Module
+}
+
+var _ transfer.ReviewSettings = transferReview{}
+
+func (t transferReview) Copy(ctx context.Context, userID, fromDeckID, toDeckID uuid.UUID) error {
+	return t.review.CopySettings(ctx, userID, fromDeckID, toDeckID)
 }

@@ -101,6 +101,12 @@ func (m *Module) CopyDeck(ctx context.Context, fromDeckID, toUserID, toDeckID uu
 	return m.service.CopyDeck(ctx, fromDeckID, toUserID, toDeckID)
 }
 
+func (m *Module) MoveMany(
+	ctx context.Context, userID, fromDeckID, toDeckID uuid.UUID, cardIDs []uuid.UUID,
+) (int, error) {
+	return m.service.MoveMany(ctx, userID, fromDeckID, toDeckID, cardIDs)
+}
+
 func (m *Module) DeleteByDeck(ctx context.Context, userID, deckID uuid.UUID) error {
 	return m.service.DeleteByDeck(ctx, userID, deckID)
 }

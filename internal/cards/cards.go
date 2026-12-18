@@ -97,6 +97,7 @@ func New(cfg Config, db *pgxpool.Pool, events *audit.Store, deps Deps) (*Group, 
 		transferImages{
 			processor: imageProcessor, files: files, fetcher: fetch.New(fetchOptions(cfg.Cards.MaxImageBytes)),
 		},
+		transferReview{review: reviewModule},
 		transferLimits,
 	)
 

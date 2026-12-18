@@ -76,6 +76,10 @@ func (m *Module) CreateFolder(
 	return m.service.CreateFolder(ctx, userID, name, parentID)
 }
 
+func (m *Module) SetAILock(ctx context.Context, userID, deckID uuid.UUID, locked bool) (domain.Deck, error) {
+	return m.service.SetAILock(ctx, userID, deckID, locked)
+}
+
 func (m *Module) Move(ctx context.Context, userID, deckID uuid.UUID, folderID *uuid.UUID) (domain.Deck, error) {
 	return m.service.MoveDeck(ctx, userID, deckID, folderID)
 }

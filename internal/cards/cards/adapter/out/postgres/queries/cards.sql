@@ -78,3 +78,8 @@ WHERE c.user_id = $1 AND c.deck_id = $2;
 DELETE FROM card_images
 WHERE user_id = $1 AND file_id = ANY(sqlc.arg(file_ids)::uuid[])
 RETURNING file_id;
+
+-- name: MoveCardsToDeck :execrows
+UPDATE cards
+SET deck_id = sqlc.arg(to_deck_id), updated_at = sqlc.arg(updated_at)
+WHERE user_id = $1 AND deck_id = sqlc.arg(from_deck_id) AND id = ANY(sqlc.arg(card_ids)::uuid[]);

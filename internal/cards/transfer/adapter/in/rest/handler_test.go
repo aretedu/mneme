@@ -151,3 +151,20 @@ func TestExportErrors(t *testing.T) {
 	rec := do(mux, http.MethodGet, "/api/decks/"+id.String()+"/export", nil)
 	require.Equal(t, http.StatusNotFound, rec.Code)
 }
+
+func TestSplit(t *testing.T) {
+	mux, transfer := newMux(t)
+	deck, second := uuid.New(), uuid.New()
+	transfer.EXPECT().Split(mock.Anything, testUser, deck, 20).
+		Return([]usecase.Deck{{ID: deck, Name: "A (1/2)"}, {ID: second, Name: "A (2/2)"}}, nil).Once()
+	transfer.EXPECT().Split(mock.Anything, testUser, deck, 1).
+		Return(nil, &usecase.SplitError{Message: "at most 50 parts; choose a larger part size"}).Once()
+
+	rec := do(mux, http.MethodPost, "/api/decks/"+deck.String()+"/split", strings.NewReader(`{"size":20}`))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.JSONEq(t, `{"decks":[{"id":"`+deck.String()+`","name":"A (1/2)","folderId":null},`+
+		`{"id":"`+second.String()+`","name":"A (2/2)","folderId":null}]}`, rec.Body.String())
+
+	rec = do(mux, http.MethodPost, "/api/decks/"+deck.String()+"/split", strings.NewReader(`{"size":1}`))
+	require.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+}

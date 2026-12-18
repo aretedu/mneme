@@ -383,3 +383,27 @@ func TestRepositoryApplyDeckIsAllOrNothing(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list, 1)
 }
+
+func TestRepositoryMoveToDeckMovesOnlyTheOwnersCardsFromTheDeck(t *testing.T) {
+	repo := newRepository(t)
+	ctx := context.Background()
+	target := uuid.NewV7()
+	first, second, stranger := newCard(t, "first", 0), newCard(t, "second", time.Second), newCardOf(t, uuid.NewV7(), "x", 0)
+
+	for _, card := range []domain.Card{first, second, stranger} {
+		require.NoError(t, repo.Insert(ctx, card))
+	}
+
+	moved, err := repo.MoveToDeck(ctx, owner, deck, target, []uuid.UUID{second.ID, stranger.ID}, base.Add(time.Hour))
+	require.NoError(t, err)
+	require.Equal(t, 1, moved)
+
+	got, err := repo.Get(ctx, owner, second.ID)
+	require.NoError(t, err)
+	require.Equal(t, target, got.DeckID)
+	require.True(t, got.CreatedAt.Equal(second.CreatedAt))
+
+	got, err = repo.Get(ctx, owner, first.ID)
+	require.NoError(t, err)
+	require.Equal(t, deck, got.DeckID)
+}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -116,6 +117,19 @@ func (r *Repository) ListIDsByDeck(ctx context.Context, userID, deckID uuid.UUID
 	}
 
 	return ids, nil
+}
+
+func (r *Repository) MoveToDeck(
+	ctx context.Context, userID, fromDeckID, toDeckID uuid.UUID, cardIDs []uuid.UUID, at time.Time,
+) (int, error) {
+	n, err := r.queries.MoveCardsToDeck(ctx, dbgen.MoveCardsToDeckParams{
+		UserID: userID, FromDeckID: fromDeckID, ToDeckID: toDeckID, CardIds: cardIDs, UpdatedAt: at,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("move cards: %w", err)
+	}
+
+	return int(n), nil
 }
 
 func (r *Repository) Update(ctx context.Context, card domain.Card) error {
