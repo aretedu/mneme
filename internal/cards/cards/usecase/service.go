@@ -160,6 +160,27 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, in CardInput
 	return card, nil
 }
 
+func (s *Service) MoveMany(
+	ctx context.Context, userID, fromDeckID, toDeckID uuid.UUID, cardIDs []uuid.UUID,
+) (int, error) {
+	if len(cardIDs) == 0 || fromDeckID == toDeckID {
+		return 0, nil
+	}
+
+	if err := s.requireDeck(ctx, userID, toDeckID); err != nil {
+		return 0, err
+	}
+
+	moved, err := s.repo.MoveToDeck(ctx, userID, fromDeckID, toDeckID, cardIDs, s.now())
+	if err != nil {
+		return 0, err
+	}
+
+	s.recordDeck(ctx, userID, "cards_moved", toDeckID, map[string]any{"from_deck": fromDeckID.String(), "cards": moved})
+
+	return moved, nil
+}
+
 func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	if err := s.runDeleteHooks(ctx, userID, []uuid.UUID{id}); err != nil {
 		return err

@@ -471,6 +471,34 @@ func (q *Queries) ListImageFilesByDeck(ctx context.Context, arg ListImageFilesBy
 	return items, nil
 }
 
+const moveCardsToDeck = `-- name: MoveCardsToDeck :execrows
+UPDATE cards
+SET deck_id = $2, updated_at = $3
+WHERE user_id = $1 AND deck_id = $4 AND id = ANY($5::uuid[])
+`
+
+type MoveCardsToDeckParams struct {
+	UserID     uuid.UUID
+	ToDeckID   uuid.UUID
+	UpdatedAt  time.Time
+	FromDeckID uuid.UUID
+	CardIds    []uuid.UUID
+}
+
+func (q *Queries) MoveCardsToDeck(ctx context.Context, arg MoveCardsToDeckParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveCardsToDeck,
+		arg.UserID,
+		arg.ToDeckID,
+		arg.UpdatedAt,
+		arg.FromDeckID,
+		arg.CardIds,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateCard = `-- name: UpdateCard :execrows
 UPDATE cards
 SET deck_id = $3, title = $4, content = $5, updated_at = $6, front = $7, back = $8

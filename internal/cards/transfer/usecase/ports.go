@@ -29,6 +29,16 @@ type Deck struct {
 	ID          uuid.UUID
 	Name        string
 	Description string
+	FolderID    *uuid.UUID
+	Locked      bool
+}
+
+type SplitError struct {
+	Message string
+}
+
+func (e *SplitError) Error() string {
+	return e.Message
 }
 
 type Card struct {
@@ -130,12 +140,18 @@ type Decks interface {
 	Create(ctx context.Context, userID uuid.UUID, name, description string, folderID *uuid.UUID) (Deck, error)
 	Delete(ctx context.Context, userID, deckID uuid.UUID) error
 	Update(ctx context.Context, userID, deckID uuid.UUID, name, description string) (Deck, error)
+	SetAILock(ctx context.Context, userID, deckID uuid.UUID, locked bool) error
+}
+
+type ReviewSettings interface {
+	Copy(ctx context.Context, userID, fromDeckID, toDeckID uuid.UUID) error
 }
 
 type Cards interface {
 	List(ctx context.Context, userID, deckID uuid.UUID) ([]Card, error)
 	CreateMany(ctx context.Context, userID, deckID uuid.UUID, cards []NewCard) (int, error)
 	Apply(ctx context.Context, userID, deckID uuid.UUID, changes Changes) error
+	Move(ctx context.Context, userID, fromDeckID, toDeckID uuid.UUID, cardIDs []uuid.UUID) (int, error)
 }
 
 type Images interface {
@@ -150,4 +166,5 @@ type Transfer interface {
 	Document(ctx context.Context, userID, deckID uuid.UUID) (Document, error)
 	PlanDocument(ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string) (Plan, error)
 	ApplyDocument(ctx context.Context, userID, deckID uuid.UUID, raw []byte, version string) (Plan, Document, error)
+	Split(ctx context.Context, userID, deckID uuid.UUID, size int) ([]Deck, error)
 }

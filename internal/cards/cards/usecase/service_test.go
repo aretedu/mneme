@@ -480,3 +480,19 @@ func TestServiceDeleteByDeckLogsEvent(t *testing.T) {
 	require.Equal(t, testDeck.String(), entry["deck_id"])
 	require.EqualValues(t, 2, entry["cards"])
 }
+
+func TestServiceMoveMany(t *testing.T) {
+	svc, repo := newService(t)
+	ctx := context.Background()
+	target := uuid.New()
+	ids := []uuid.UUID{uuid.New(), uuid.New()}
+	repo.EXPECT().MoveToDeck(mock.Anything, testUser, testDeck, target, ids, testTime).Return(2, nil).Once()
+
+	moved, err := svc.MoveMany(ctx, testUser, testDeck, target, ids)
+	require.NoError(t, err)
+	require.Equal(t, 2, moved)
+
+	moved, err = svc.MoveMany(ctx, testUser, testDeck, testDeck, ids)
+	require.NoError(t, err)
+	require.Zero(t, moved)
+}

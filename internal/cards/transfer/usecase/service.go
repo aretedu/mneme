@@ -37,6 +37,7 @@ type Service struct {
 	decks   Decks
 	cards   Cards
 	images  Images
+	review  ReviewSettings
 	limits  format.Limits
 	slots   chan struct{}
 	waitFor time.Duration
@@ -45,11 +46,12 @@ type Service struct {
 var _ Transfer = (*Service)(nil)
 
 func NewService(
-	decks Decks, cards Cards, images Images, limits format.Limits, concurrency int, waitFor time.Duration,
+	decks Decks, cards Cards, images Images, review ReviewSettings, limits format.Limits, concurrency int,
+	waitFor time.Duration,
 ) *Service {
 	return &Service{
-		decks: decks, cards: cards, images: images, limits: limits, slots: make(chan struct{}, max(1, concurrency)),
-		waitFor: waitFor,
+		decks: decks, cards: cards, images: images, review: review, limits: limits,
+		slots: make(chan struct{}, max(1, concurrency)), waitFor: waitFor,
 	}
 }
 
