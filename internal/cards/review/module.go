@@ -28,9 +28,11 @@ func NewWith(cfg config.Config, repo usecase.Repository, cards usecase.Cards, cl
 	}
 
 	service := usecase.NewService(repo, cards, clock, usecase.Options{
-		NewPerDay: cfg.NewCardsPerDay,
-		Defaults:  cfg.Defaults(),
-		Algorithm: cfg.DefaultAlgorithm(),
+		NewPerDay:     cfg.NewCardsPerDay,
+		RecallsPerDay: cfg.RecallsPerDay,
+		RecallAfter:   time.Duration(cfg.RecallAfter) * 24 * time.Hour,
+		Defaults:      cfg.Defaults(),
+		Algorithm:     cfg.DefaultAlgorithm(),
 	})
 
 	return &Module{service: service, rest: rest.NewHandler(service, cfg)}, nil
@@ -63,6 +65,10 @@ func (m *Module) Algorithm(ctx context.Context, userID, deckID uuid.UUID) (strin
 	}
 
 	return string(settings.Effective), nil
+}
+
+func (m *Module) CopySettings(ctx context.Context, userID, fromDeckID, toDeckID uuid.UUID) error {
+	return m.service.CopySettings(ctx, userID, fromDeckID, toDeckID)
 }
 
 func (m *Module) ForgetDeck(ctx context.Context, userID, deckID uuid.UUID) error {

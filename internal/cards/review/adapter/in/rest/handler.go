@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -41,6 +42,76 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("POST /api/review/cards/{id}/restore", handle(h.restore))
 	mux.Handle("GET /api/review/settings", handle(h.settings))
 	mux.Handle("PUT /api/review/settings", handle(h.saveSettings))
+	mux.Handle("GET /api/review/session", handle(h.sessionCall(h.review.Session)))
+	mux.Handle("POST /api/review/session/round", handle(h.sessionCall(h.review.StartRound)))
+	mux.Handle("POST /api/review/session/answer", handle(h.answerInSession))
+	mux.Handle("POST /api/review/session/undo", handle(h.sessionCall(h.review.Undo)))
+	mux.Handle("POST /api/review/session/restart", handle(h.sessionCall(h.review.Restart)))
+	mux.Handle("POST /api/review/session/shuffle", handle(h.sessionCall(h.review.Shuffle)))
+}
+
+type sessionFunc func(ctx context.Context, userID, deckID uuid.UUID, loc *time.Location) (usecase.SessionView, error)
+
+func (h *Handler) sessionCall(fn sessionFunc) httpx.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		userID, err := auth.RequireUserID(r.Context())
+		if err != nil {
+			return err
+		}
+
+		deckID, err := requiredDeck(r)
+		if err != nil {
+			return err
+		}
+
+		loc, err := timezone(r)
+		if err != nil {
+			return err
+		}
+
+		view, err := fn(r.Context(), userID, deckID, loc)
+		if err != nil {
+			return err
+		}
+
+		return httpx.WriteJSON(w, http.StatusOK, toSessionResponse(view))
+	}
+}
+
+func (h *Handler) answerInSession(w http.ResponseWriter, r *http.Request) error {
+	userID, err := auth.RequireUserID(r.Context())
+	if err != nil {
+		return err
+	}
+
+	deckID, err := requiredDeck(r)
+	if err != nil {
+		return err
+	}
+
+	loc, err := timezone(r)
+	if err != nil {
+		return err
+	}
+
+	req, err := httpx.DecodeJSON[sessionAnswerRequest](w, r, h.maxBodyBytes)
+	if err != nil {
+		return err
+	}
+
+	grade, err := domain.ParseGrade(req.Grade)
+	if err != nil {
+		return err
+	}
+
+	view, err := h.review.AnswerInSession(r.Context(), usecase.SessionAnswer{
+		UserID: userID, DeckID: deckID, CardID: req.CardID, Grade: grade, Location: loc,
+	})
+	if err != nil {
+		return err
+	}
+
+	return httpx.WriteJSON(w, http.StatusOK, toSessionResponse(view))
 }
 
 func (h *Handler) states(w http.ResponseWriter, r *http.Request) error {
@@ -238,16 +309,7 @@ func queueQuery(r *http.Request) (usecase.QueueQuery, error) {
 		return usecase.QueueQuery{}, err
 	}
 
-	mode := usecase.QueueMode(r.URL.Query().Get("mode"))
-	switch mode {
-	case "":
-		mode = usecase.QueueDue
-	case usecase.QueueDue, usecase.QueueStale:
-	default:
-		return usecase.QueueQuery{}, httpx.NewError(http.StatusBadRequest, "mode must be due or stale")
-	}
-
-	return usecase.QueueQuery{DeckID: deckID, Limit: limit, Location: loc, Mode: mode}, nil
+	return usecase.QueueQuery{DeckID: deckID, Limit: limit, Location: loc}, nil
 }
 
 func statsQuery(r *http.Request) (usecase.StatsQuery, error) {
@@ -322,6 +384,10 @@ func mapError(err error) *httpx.Error {
 
 	if errors.Is(err, domain.ErrCardNotFound) {
 		return httpx.NewError(http.StatusNotFound, domain.ErrCardNotFound.Error())
+	}
+
+	if usecase.IsSessionConflict(err) {
+		return httpx.NewError(http.StatusConflict, err.Error())
 	}
 
 	if validation, ok := errors.AsType[*domain.ValidationError](err); ok {

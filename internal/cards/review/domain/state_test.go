@@ -46,6 +46,20 @@ func TestIsDue(t *testing.T) {
 	require.False(t, state.IsDue(now.Add(-time.Second)))
 }
 
+func TestWasRecalledSince(t *testing.T) {
+	day := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
+	s := domain.NewState(uuid.New(), uuid.New())
+	require.False(t, s.WasRecalledSince(day))
+
+	s.RetiredAt = day.AddDate(0, 0, -40)
+	s.ReviewedAt = day.Add(2 * time.Hour)
+	require.True(t, s.WasRecalledSince(day))
+	require.False(t, s.WasRecalledSince(day.Add(3*time.Hour)))
+
+	s.RetiredAt = s.ReviewedAt
+	require.False(t, s.WasRecalledSince(day))
+}
+
 func TestAnswer(t *testing.T) {
 	tests := []struct {
 		name         string

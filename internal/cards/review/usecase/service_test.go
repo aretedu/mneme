@@ -436,32 +436,39 @@ func TestQueueSkipsRetiredCards(t *testing.T) {
 	require.Equal(t, 1, queue.Retired)
 }
 
-func TestStaleQueueOrdersByLastReviewIncludingRetired(t *testing.T) {
+func TestQueueRecallsLongUnseenRetiredCardsUpToDailyLimit(t *testing.T) {
 	ctx := context.Background()
-	f := newFixture(t)
-	recent, oldest, middle, fresh := newCard("recent"), newCard("oldest"), newCard("middle"), newCard("fresh")
-	at := func(card usecase.Card, daysAgo int, retired bool) domain.State {
+	repo := mocks.NewMockRepository(t)
+	cards := mocks.NewMockCards(t)
+	svc := usecase.NewService(repo, cards, func() time.Time { return testTime }, usecase.Options{
+		NewPerDay: newPerDay, RecallsPerDay: 2, RecallAfter: 30 * 24 * time.Hour, Algorithm: domain.AlgorithmSM2,
+	})
+	due, recent, older, oldest, oldestTwin, checked := newCard("due"), newCard("recent"), newCard("older"),
+		newCard("oldest"), newCard("oldestTwin"), newCard("checked")
+	retired := func(card usecase.Card, retiredDaysAgo int, reviewed time.Time) domain.State {
 		s := stateDueAt(card, testTime.AddDate(0, 0, 30))
-
-		s.ReviewedAt = testTime.AddDate(0, 0, -daysAgo)
-		if retired {
-			s.RetiredAt = s.ReviewedAt
-		}
+		s.RetiredAt = testTime.AddDate(0, 0, -retiredDaysAgo)
+		s.ReviewedAt = reviewed
 
 		return s
 	}
-	f.cards.EXPECT().List(mock.Anything, testUser, &testDeck).Return([]usecase.Card{recent, oldest, middle, fresh}, nil).Once()
-	f.repo.EXPECT().ListByCards(mock.Anything, testUser, mock.Anything).Return([]domain.State{
-		at(recent, 1, false), at(oldest, 90, true), at(middle, 20, false),
+	cards.EXPECT().List(mock.Anything, testUser, &testDeck).
+		Return([]usecase.Card{due, recent, older, oldest, oldestTwin, checked}, nil).Once()
+	repo.EXPECT().ListByCards(mock.Anything, testUser, mock.Anything).Return([]domain.State{
+		stateDueAt(due, testTime),
+		retired(recent, 10, testTime.AddDate(0, 0, -10)),
+		retired(older, 60, testTime.AddDate(0, 0, -45)),
+		retired(oldest, 90, testTime.AddDate(0, 0, -90)),
+		retired(oldestTwin, 80, testTime.AddDate(0, 0, -80)),
+		retired(checked, 70, testTime.Add(-time.Hour)),
 	}, nil).Once()
 
-	queue, err := f.svc.Queue(ctx, testUser, usecase.QueueQuery{DeckID: &testDeck, Limit: 2, Mode: usecase.QueueStale})
+	queue, err := svc.Queue(ctx, testUser, usecase.QueueQuery{DeckID: &testDeck, Limit: 10})
 
 	require.NoError(t, err)
-	require.Equal(t, []usecase.Card{oldest, middle}, itemCards(queue.Items))
-	require.Equal(t, 3, queue.Due)
-	require.Equal(t, 1, queue.Retired)
-	require.Zero(t, queue.New)
+	require.Equal(t, []usecase.Card{due, oldest}, itemCards(queue.Items))
+	require.Equal(t, 2, queue.Due)
+	require.Equal(t, 5, queue.Retired)
 }
 
 func TestAnswerUsesDeckSettings(t *testing.T) {

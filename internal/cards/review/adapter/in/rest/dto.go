@@ -13,6 +13,22 @@ type answerRequest struct {
 	Grade string `json:"grade"`
 }
 
+type sessionAnswerRequest struct {
+	CardID uuid.UUID `json:"cardId"`
+	Grade  string    `json:"grade"`
+}
+
+type sessionResponse struct {
+	Kind     string         `json:"kind"`
+	Due      int            `json:"due"`
+	New      int            `json:"new"`
+	Repeats  int            `json:"repeats"`
+	Reviewed int            `json:"reviewed"`
+	Waiting  int            `json:"waiting"`
+	CanUndo  bool           `json:"canUndo"`
+	Cards    []itemResponse `json:"cards"`
+}
+
 type settingsRequest struct {
 	Algorithm   string  `json:"algorithm"`
 	RetireAfter int     `json:"retireAfter"`
@@ -129,9 +145,9 @@ func toSettingsResponse(s usecase.DeckSettings) settingsResponse {
 	}
 }
 
-func toQueueResponse(queue usecase.Queue) queueResponse {
-	cards := make([]itemResponse, 0, len(queue.Items))
-	for _, item := range queue.Items {
+func toItems(items []usecase.Item) []itemResponse {
+	cards := make([]itemResponse, 0, len(items))
+	for _, item := range items {
 		cards = append(cards, itemResponse{
 			ID:      item.Card.ID,
 			DeckID:  item.Card.DeckID,
@@ -144,7 +160,20 @@ func toQueueResponse(queue usecase.Queue) queueResponse {
 		})
 	}
 
-	return queueResponse{Due: queue.Due, New: queue.New, NewTotal: queue.NewTotal, Retired: queue.Retired, Cards: cards}
+	return cards
+}
+
+func toQueueResponse(queue usecase.Queue) queueResponse {
+	return queueResponse{
+		Due: queue.Due, New: queue.New, NewTotal: queue.NewTotal, Retired: queue.Retired, Cards: toItems(queue.Items),
+	}
+}
+
+func toSessionResponse(v usecase.SessionView) sessionResponse {
+	return sessionResponse{
+		Kind: string(v.Kind), Due: v.Due, New: v.New, Repeats: v.Repeats, Reviewed: v.Reviewed, Waiting: v.Waiting,
+		CanUndo: v.CanUndo, Cards: toItems(v.Items),
+	}
 }
 
 func toDayResponse(day domain.DayStats) dayResponse {

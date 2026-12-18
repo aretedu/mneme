@@ -40,6 +40,10 @@ func (s State) IsRetired() bool {
 	return !s.RetiredAt.IsZero()
 }
 
+func (s State) WasRecalledSince(t time.Time) bool {
+	return s.IsRetired() && !s.ReviewedAt.Before(t) && s.RetiredAt.Before(s.ReviewedAt)
+}
+
 func (s State) IsDue(now time.Time) bool {
 	if s.IsRetired() {
 		return false
