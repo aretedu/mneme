@@ -128,6 +128,72 @@ func (_c *MockReview_Answer_Call) RunAndReturn(run func(ctx context.Context, use
 	return _c
 }
 
+// AnswerInSession provides a mock function for the type MockReview
+func (_mock *MockReview) AnswerInSession(ctx context.Context, in usecase.SessionAnswer) (usecase.SessionView, error) {
+	ret := _mock.Called(ctx, in)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AnswerInSession")
+	}
+
+	var r0 usecase.SessionView
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, usecase.SessionAnswer) (usecase.SessionView, error)); ok {
+		return returnFunc(ctx, in)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, usecase.SessionAnswer) usecase.SessionView); ok {
+		r0 = returnFunc(ctx, in)
+	} else {
+		r0 = ret.Get(0).(usecase.SessionView)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, usecase.SessionAnswer) error); ok {
+		r1 = returnFunc(ctx, in)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReview_AnswerInSession_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AnswerInSession'
+type MockReview_AnswerInSession_Call struct {
+	*mock.Call
+}
+
+// AnswerInSession is a helper method to define mock.On call
+//   - ctx context.Context
+//   - in usecase.SessionAnswer
+func (_e *MockReview_Expecter) AnswerInSession(ctx any, in any) *MockReview_AnswerInSession_Call {
+	return &MockReview_AnswerInSession_Call{Call: _e.mock.On("AnswerInSession", ctx, in)}
+}
+
+func (_c *MockReview_AnswerInSession_Call) Run(run func(ctx context.Context, in usecase.SessionAnswer)) *MockReview_AnswerInSession_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 usecase.SessionAnswer
+		if args[1] != nil {
+			arg1 = args[1].(usecase.SessionAnswer)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReview_AnswerInSession_Call) Return(sessionView usecase.SessionView, err error) *MockReview_AnswerInSession_Call {
+	_c.Call.Return(sessionView, err)
+	return _c
+}
+
+func (_c *MockReview_AnswerInSession_Call) RunAndReturn(run func(ctx context.Context, in usecase.SessionAnswer) (usecase.SessionView, error)) *MockReview_AnswerInSession_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Queue provides a mock function for the type MockReview
 func (_mock *MockReview) Queue(ctx context.Context, userID uuid.UUID, query usecase.QueueQuery) (usecase.Queue, error) {
 	ret := _mock.Called(ctx, userID, query)
@@ -196,6 +262,84 @@ func (_c *MockReview_Queue_Call) Return(queue usecase.Queue, err error) *MockRev
 }
 
 func (_c *MockReview_Queue_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, query usecase.QueueQuery) (usecase.Queue, error)) *MockReview_Queue_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Restart provides a mock function for the type MockReview
+func (_mock *MockReview) Restart(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location) (usecase.SessionView, error) {
+	ret := _mock.Called(ctx, userID, deckID, loc)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Restart")
+	}
+
+	var r0 usecase.SessionView
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) (usecase.SessionView, error)); ok {
+		return returnFunc(ctx, userID, deckID, loc)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) usecase.SessionView); ok {
+		r0 = returnFunc(ctx, userID, deckID, loc)
+	} else {
+		r0 = ret.Get(0).(usecase.SessionView)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) error); ok {
+		r1 = returnFunc(ctx, userID, deckID, loc)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReview_Restart_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Restart'
+type MockReview_Restart_Call struct {
+	*mock.Call
+}
+
+// Restart is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - loc *time.Location
+func (_e *MockReview_Expecter) Restart(ctx any, userID any, deckID any, loc any) *MockReview_Restart_Call {
+	return &MockReview_Restart_Call{Call: _e.mock.On("Restart", ctx, userID, deckID, loc)}
+}
+
+func (_c *MockReview_Restart_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location)) *MockReview_Restart_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *time.Location
+		if args[3] != nil {
+			arg3 = args[3].(*time.Location)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReview_Restart_Call) Return(sessionView usecase.SessionView, err error) *MockReview_Restart_Call {
+	_c.Call.Return(sessionView, err)
+	return _c
+}
+
+func (_c *MockReview_Restart_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location) (usecase.SessionView, error)) *MockReview_Restart_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -350,6 +494,84 @@ func (_c *MockReview_SaveSettings_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
+// Session provides a mock function for the type MockReview
+func (_mock *MockReview) Session(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location) (usecase.SessionView, error) {
+	ret := _mock.Called(ctx, userID, deckID, loc)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Session")
+	}
+
+	var r0 usecase.SessionView
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) (usecase.SessionView, error)); ok {
+		return returnFunc(ctx, userID, deckID, loc)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) usecase.SessionView); ok {
+		r0 = returnFunc(ctx, userID, deckID, loc)
+	} else {
+		r0 = ret.Get(0).(usecase.SessionView)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) error); ok {
+		r1 = returnFunc(ctx, userID, deckID, loc)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReview_Session_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Session'
+type MockReview_Session_Call struct {
+	*mock.Call
+}
+
+// Session is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - loc *time.Location
+func (_e *MockReview_Expecter) Session(ctx any, userID any, deckID any, loc any) *MockReview_Session_Call {
+	return &MockReview_Session_Call{Call: _e.mock.On("Session", ctx, userID, deckID, loc)}
+}
+
+func (_c *MockReview_Session_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location)) *MockReview_Session_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *time.Location
+		if args[3] != nil {
+			arg3 = args[3].(*time.Location)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReview_Session_Call) Return(sessionView usecase.SessionView, err error) *MockReview_Session_Call {
+	_c.Call.Return(sessionView, err)
+	return _c
+}
+
+func (_c *MockReview_Session_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location) (usecase.SessionView, error)) *MockReview_Session_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Settings provides a mock function for the type MockReview
 func (_mock *MockReview) Settings(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (usecase.DeckSettings, error) {
 	ret := _mock.Called(ctx, userID, deckID)
@@ -418,6 +640,162 @@ func (_c *MockReview_Settings_Call) Return(deckSettings usecase.DeckSettings, er
 }
 
 func (_c *MockReview_Settings_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (usecase.DeckSettings, error)) *MockReview_Settings_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Shuffle provides a mock function for the type MockReview
+func (_mock *MockReview) Shuffle(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location) (usecase.SessionView, error) {
+	ret := _mock.Called(ctx, userID, deckID, loc)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Shuffle")
+	}
+
+	var r0 usecase.SessionView
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) (usecase.SessionView, error)); ok {
+		return returnFunc(ctx, userID, deckID, loc)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) usecase.SessionView); ok {
+		r0 = returnFunc(ctx, userID, deckID, loc)
+	} else {
+		r0 = ret.Get(0).(usecase.SessionView)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) error); ok {
+		r1 = returnFunc(ctx, userID, deckID, loc)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReview_Shuffle_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Shuffle'
+type MockReview_Shuffle_Call struct {
+	*mock.Call
+}
+
+// Shuffle is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - loc *time.Location
+func (_e *MockReview_Expecter) Shuffle(ctx any, userID any, deckID any, loc any) *MockReview_Shuffle_Call {
+	return &MockReview_Shuffle_Call{Call: _e.mock.On("Shuffle", ctx, userID, deckID, loc)}
+}
+
+func (_c *MockReview_Shuffle_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location)) *MockReview_Shuffle_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *time.Location
+		if args[3] != nil {
+			arg3 = args[3].(*time.Location)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReview_Shuffle_Call) Return(sessionView usecase.SessionView, err error) *MockReview_Shuffle_Call {
+	_c.Call.Return(sessionView, err)
+	return _c
+}
+
+func (_c *MockReview_Shuffle_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location) (usecase.SessionView, error)) *MockReview_Shuffle_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// StartRound provides a mock function for the type MockReview
+func (_mock *MockReview) StartRound(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location) (usecase.SessionView, error) {
+	ret := _mock.Called(ctx, userID, deckID, loc)
+
+	if len(ret) == 0 {
+		panic("no return value specified for StartRound")
+	}
+
+	var r0 usecase.SessionView
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) (usecase.SessionView, error)); ok {
+		return returnFunc(ctx, userID, deckID, loc)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) usecase.SessionView); ok {
+		r0 = returnFunc(ctx, userID, deckID, loc)
+	} else {
+		r0 = ret.Get(0).(usecase.SessionView)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) error); ok {
+		r1 = returnFunc(ctx, userID, deckID, loc)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReview_StartRound_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'StartRound'
+type MockReview_StartRound_Call struct {
+	*mock.Call
+}
+
+// StartRound is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - loc *time.Location
+func (_e *MockReview_Expecter) StartRound(ctx any, userID any, deckID any, loc any) *MockReview_StartRound_Call {
+	return &MockReview_StartRound_Call{Call: _e.mock.On("StartRound", ctx, userID, deckID, loc)}
+}
+
+func (_c *MockReview_StartRound_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location)) *MockReview_StartRound_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *time.Location
+		if args[3] != nil {
+			arg3 = args[3].(*time.Location)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReview_StartRound_Call) Return(sessionView usecase.SessionView, err error) *MockReview_StartRound_Call {
+	_c.Call.Return(sessionView, err)
+	return _c
+}
+
+func (_c *MockReview_StartRound_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location) (usecase.SessionView, error)) *MockReview_StartRound_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -564,6 +942,84 @@ func (_c *MockReview_Stats_Call) Return(stats usecase.Stats, err error) *MockRev
 }
 
 func (_c *MockReview_Stats_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, query usecase.StatsQuery) (usecase.Stats, error)) *MockReview_Stats_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Undo provides a mock function for the type MockReview
+func (_mock *MockReview) Undo(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location) (usecase.SessionView, error) {
+	ret := _mock.Called(ctx, userID, deckID, loc)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Undo")
+	}
+
+	var r0 usecase.SessionView
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) (usecase.SessionView, error)); ok {
+		return returnFunc(ctx, userID, deckID, loc)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) usecase.SessionView); ok {
+		r0 = returnFunc(ctx, userID, deckID, loc)
+	} else {
+		r0 = ret.Get(0).(usecase.SessionView)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, *time.Location) error); ok {
+		r1 = returnFunc(ctx, userID, deckID, loc)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReview_Undo_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Undo'
+type MockReview_Undo_Call struct {
+	*mock.Call
+}
+
+// Undo is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - loc *time.Location
+func (_e *MockReview_Expecter) Undo(ctx any, userID any, deckID any, loc any) *MockReview_Undo_Call {
+	return &MockReview_Undo_Call{Call: _e.mock.On("Undo", ctx, userID, deckID, loc)}
+}
+
+func (_c *MockReview_Undo_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location)) *MockReview_Undo_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 *time.Location
+		if args[3] != nil {
+			arg3 = args[3].(*time.Location)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReview_Undo_Call) Return(sessionView usecase.SessionView, err error) *MockReview_Undo_Call {
+	_c.Call.Return(sessionView, err)
+	return _c
+}
+
+func (_c *MockReview_Undo_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, loc *time.Location) (usecase.SessionView, error)) *MockReview_Undo_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1085,6 +1541,69 @@ func (_c *MockRepository_DeleteByCards_Call) RunAndReturn(run func(ctx context.C
 	return _c
 }
 
+// DeleteSession provides a mock function for the type MockRepository
+func (_mock *MockRepository) DeleteSession(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) error {
+	ret := _mock.Called(ctx, userID, deckID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteSession")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r0 = returnFunc(ctx, userID, deckID)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_DeleteSession_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteSession'
+type MockRepository_DeleteSession_Call struct {
+	*mock.Call
+}
+
+// DeleteSession is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+func (_e *MockRepository_Expecter) DeleteSession(ctx any, userID any, deckID any) *MockRepository_DeleteSession_Call {
+	return &MockRepository_DeleteSession_Call{Call: _e.mock.On("DeleteSession", ctx, userID, deckID)}
+}
+
+func (_c *MockRepository_DeleteSession_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID)) *MockRepository_DeleteSession_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_DeleteSession_Call) Return(err error) *MockRepository_DeleteSession_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_DeleteSession_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) error) *MockRepository_DeleteSession_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // DeleteSettings provides a mock function for the type MockRepository
 func (_mock *MockRepository) DeleteSettings(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) error {
 	ret := _mock.Called(ctx, userID, deckID)
@@ -1222,6 +1741,84 @@ func (_c *MockRepository_Find_Call) Return(state domain.State, b bool, err error
 }
 
 func (_c *MockRepository_Find_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (domain.State, bool, error)) *MockRepository_Find_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// FindSession provides a mock function for the type MockRepository
+func (_mock *MockRepository) FindSession(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (domain.Session, bool, error) {
+	ret := _mock.Called(ctx, userID, deckID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FindSession")
+	}
+
+	var r0 domain.Session
+	var r1 bool
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) (domain.Session, bool, error)); ok {
+		return returnFunc(ctx, userID, deckID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID) domain.Session); ok {
+		r0 = returnFunc(ctx, userID, deckID)
+	} else {
+		r0 = ret.Get(0).(domain.Session)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID) bool); ok {
+		r1 = returnFunc(ctx, userID, deckID)
+	} else {
+		r1 = ret.Get(1).(bool)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, uuid.UUID, uuid.UUID) error); ok {
+		r2 = returnFunc(ctx, userID, deckID)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockRepository_FindSession_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindSession'
+type MockRepository_FindSession_Call struct {
+	*mock.Call
+}
+
+// FindSession is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+func (_e *MockRepository_Expecter) FindSession(ctx any, userID any, deckID any) *MockRepository_FindSession_Call {
+	return &MockRepository_FindSession_Call{Call: _e.mock.On("FindSession", ctx, userID, deckID)}
+}
+
+func (_c *MockRepository_FindSession_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID)) *MockRepository_FindSession_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_FindSession_Call) Return(session domain.Session, b bool, err error) *MockRepository_FindSession_Call {
+	_c.Call.Return(session, b, err)
+	return _c
+}
+
+func (_c *MockRepository_FindSession_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID) (domain.Session, bool, error)) *MockRepository_FindSession_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1443,6 +2040,81 @@ func (_c *MockRepository_Record_Call) RunAndReturn(run func(ctx context.Context,
 	return _c
 }
 
+// RecordStep provides a mock function for the type MockRepository
+func (_mock *MockRepository) RecordStep(ctx context.Context, state domain.State, entry domain.LogEntry, session domain.Session, step domain.Step) error {
+	ret := _mock.Called(ctx, state, entry, session, step)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RecordStep")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.State, domain.LogEntry, domain.Session, domain.Step) error); ok {
+		r0 = returnFunc(ctx, state, entry, session, step)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_RecordStep_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RecordStep'
+type MockRepository_RecordStep_Call struct {
+	*mock.Call
+}
+
+// RecordStep is a helper method to define mock.On call
+//   - ctx context.Context
+//   - state domain.State
+//   - entry domain.LogEntry
+//   - session domain.Session
+//   - step domain.Step
+func (_e *MockRepository_Expecter) RecordStep(ctx any, state any, entry any, session any, step any) *MockRepository_RecordStep_Call {
+	return &MockRepository_RecordStep_Call{Call: _e.mock.On("RecordStep", ctx, state, entry, session, step)}
+}
+
+func (_c *MockRepository_RecordStep_Call) Run(run func(ctx context.Context, state domain.State, entry domain.LogEntry, session domain.Session, step domain.Step)) *MockRepository_RecordStep_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 domain.State
+		if args[1] != nil {
+			arg1 = args[1].(domain.State)
+		}
+		var arg2 domain.LogEntry
+		if args[2] != nil {
+			arg2 = args[2].(domain.LogEntry)
+		}
+		var arg3 domain.Session
+		if args[3] != nil {
+			arg3 = args[3].(domain.Session)
+		}
+		var arg4 domain.Step
+		if args[4] != nil {
+			arg4 = args[4].(domain.Step)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_RecordStep_Call) Return(err error) *MockRepository_RecordStep_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_RecordStep_Call) RunAndReturn(run func(ctx context.Context, state domain.State, entry domain.LogEntry, session domain.Session, step domain.Step) error) *MockRepository_RecordStep_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Restore provides a mock function for the type MockRepository
 func (_mock *MockRepository) Restore(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (bool, error) {
 	ret := _mock.Called(ctx, userID, cardID)
@@ -1511,6 +2183,132 @@ func (_c *MockRepository_Restore_Call) Return(b bool, err error) *MockRepository
 }
 
 func (_c *MockRepository_Restore_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (bool, error)) *MockRepository_Restore_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RevertSession provides a mock function for the type MockRepository
+func (_mock *MockRepository) RevertSession(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, steps []domain.Step) error {
+	ret := _mock.Called(ctx, userID, deckID, steps)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RevertSession")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, []domain.Step) error); ok {
+		r0 = returnFunc(ctx, userID, deckID, steps)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_RevertSession_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RevertSession'
+type MockRepository_RevertSession_Call struct {
+	*mock.Call
+}
+
+// RevertSession is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - steps []domain.Step
+func (_e *MockRepository_Expecter) RevertSession(ctx any, userID any, deckID any, steps any) *MockRepository_RevertSession_Call {
+	return &MockRepository_RevertSession_Call{Call: _e.mock.On("RevertSession", ctx, userID, deckID, steps)}
+}
+
+func (_c *MockRepository_RevertSession_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, steps []domain.Step)) *MockRepository_RevertSession_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 []domain.Step
+		if args[3] != nil {
+			arg3 = args[3].([]domain.Step)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_RevertSession_Call) Return(err error) *MockRepository_RevertSession_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_RevertSession_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, steps []domain.Step) error) *MockRepository_RevertSession_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SaveSession provides a mock function for the type MockRepository
+func (_mock *MockRepository) SaveSession(ctx context.Context, session domain.Session) error {
+	ret := _mock.Called(ctx, session)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SaveSession")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Session) error); ok {
+		r0 = returnFunc(ctx, session)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_SaveSession_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveSession'
+type MockRepository_SaveSession_Call struct {
+	*mock.Call
+}
+
+// SaveSession is a helper method to define mock.On call
+//   - ctx context.Context
+//   - session domain.Session
+func (_e *MockRepository_Expecter) SaveSession(ctx any, session any) *MockRepository_SaveSession_Call {
+	return &MockRepository_SaveSession_Call{Call: _e.mock.On("SaveSession", ctx, session)}
+}
+
+func (_c *MockRepository_SaveSession_Call) Run(run func(ctx context.Context, session domain.Session)) *MockRepository_SaveSession_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 domain.Session
+		if args[1] != nil {
+			arg1 = args[1].(domain.Session)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_SaveSession_Call) Return(err error) *MockRepository_SaveSession_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_SaveSession_Call) RunAndReturn(run func(ctx context.Context, session domain.Session) error) *MockRepository_SaveSession_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1668,6 +2466,143 @@ func (_c *MockRepository_Settings_Call) RunAndReturn(run func(ctx context.Contex
 	return _c
 }
 
+// StartSession provides a mock function for the type MockRepository
+func (_mock *MockRepository) StartSession(ctx context.Context, session domain.Session) error {
+	ret := _mock.Called(ctx, session)
+
+	if len(ret) == 0 {
+		panic("no return value specified for StartSession")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Session) error); ok {
+		r0 = returnFunc(ctx, session)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_StartSession_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'StartSession'
+type MockRepository_StartSession_Call struct {
+	*mock.Call
+}
+
+// StartSession is a helper method to define mock.On call
+//   - ctx context.Context
+//   - session domain.Session
+func (_e *MockRepository_Expecter) StartSession(ctx any, session any) *MockRepository_StartSession_Call {
+	return &MockRepository_StartSession_Call{Call: _e.mock.On("StartSession", ctx, session)}
+}
+
+func (_c *MockRepository_StartSession_Call) Run(run func(ctx context.Context, session domain.Session)) *MockRepository_StartSession_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 domain.Session
+		if args[1] != nil {
+			arg1 = args[1].(domain.Session)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_StartSession_Call) Return(err error) *MockRepository_StartSession_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_StartSession_Call) RunAndReturn(run func(ctx context.Context, session domain.Session) error) *MockRepository_StartSession_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Steps provides a mock function for the type MockRepository
+func (_mock *MockRepository) Steps(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, limit int) ([]domain.Step, error) {
+	ret := _mock.Called(ctx, userID, deckID, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Steps")
+	}
+
+	var r0 []domain.Step
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, int) ([]domain.Step, error)); ok {
+		return returnFunc(ctx, userID, deckID, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, uuid.UUID, uuid.UUID, int) []domain.Step); ok {
+		r0 = returnFunc(ctx, userID, deckID, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.Step)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, uuid.UUID, uuid.UUID, int) error); ok {
+		r1 = returnFunc(ctx, userID, deckID, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRepository_Steps_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Steps'
+type MockRepository_Steps_Call struct {
+	*mock.Call
+}
+
+// Steps is a helper method to define mock.On call
+//   - ctx context.Context
+//   - userID uuid.UUID
+//   - deckID uuid.UUID
+//   - limit int
+func (_e *MockRepository_Expecter) Steps(ctx any, userID any, deckID any, limit any) *MockRepository_Steps_Call {
+	return &MockRepository_Steps_Call{Call: _e.mock.On("Steps", ctx, userID, deckID, limit)}
+}
+
+func (_c *MockRepository_Steps_Call) Run(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, limit int)) *MockRepository_Steps_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 uuid.UUID
+		if args[1] != nil {
+			arg1 = args[1].(uuid.UUID)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
+		}
+		var arg3 int
+		if args[3] != nil {
+			arg3 = args[3].(int)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_Steps_Call) Return(steps []domain.Step, err error) *MockRepository_Steps_Call {
+	_c.Call.Return(steps, err)
+	return _c
+}
+
+func (_c *MockRepository_Steps_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID, deckID uuid.UUID, limit int) ([]domain.Step, error)) *MockRepository_Steps_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Totals provides a mock function for the type MockRepository
 func (_mock *MockRepository) Totals(ctx context.Context, userID uuid.UUID) (int64, time.Time, error) {
 	ret := _mock.Called(ctx, userID)
@@ -1736,6 +2671,69 @@ func (_c *MockRepository_Totals_Call) Return(n int64, time1 time.Time, err error
 }
 
 func (_c *MockRepository_Totals_Call) RunAndReturn(run func(ctx context.Context, userID uuid.UUID) (int64, time.Time, error)) *MockRepository_Totals_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UndoStep provides a mock function for the type MockRepository
+func (_mock *MockRepository) UndoStep(ctx context.Context, session domain.Session, step domain.Step) error {
+	ret := _mock.Called(ctx, session, step)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UndoStep")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.Session, domain.Step) error); ok {
+		r0 = returnFunc(ctx, session, step)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_UndoStep_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UndoStep'
+type MockRepository_UndoStep_Call struct {
+	*mock.Call
+}
+
+// UndoStep is a helper method to define mock.On call
+//   - ctx context.Context
+//   - session domain.Session
+//   - step domain.Step
+func (_e *MockRepository_Expecter) UndoStep(ctx any, session any, step any) *MockRepository_UndoStep_Call {
+	return &MockRepository_UndoStep_Call{Call: _e.mock.On("UndoStep", ctx, session, step)}
+}
+
+func (_c *MockRepository_UndoStep_Call) Run(run func(ctx context.Context, session domain.Session, step domain.Step)) *MockRepository_UndoStep_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 domain.Session
+		if args[1] != nil {
+			arg1 = args[1].(domain.Session)
+		}
+		var arg2 domain.Step
+		if args[2] != nil {
+			arg2 = args[2].(domain.Step)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_UndoStep_Call) Return(err error) *MockRepository_UndoStep_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_UndoStep_Call) RunAndReturn(run func(ctx context.Context, session domain.Session, step domain.Step) error) *MockRepository_UndoStep_Call {
 	_c.Call.Return(run)
 	return _c
 }

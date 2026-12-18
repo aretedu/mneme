@@ -35,6 +35,13 @@ func TestValidateRejectsNegativeNewCardsPerDay(t *testing.T) {
 	require.ErrorContains(t, err, "new cards per day must not be negative")
 }
 
+func TestValidateRejectsNegativeRecalls(t *testing.T) {
+	err := config.Config{MaxBodyBytes: 1, RecallsPerDay: -1, RecallAfter: -1}.Validate()
+
+	require.ErrorContains(t, err, "recalls per day must not be negative")
+	require.ErrorContains(t, err, "recall after days must not be negative")
+}
+
 func TestValidateAllowsZeroNewCardsPerDay(t *testing.T) {
 	require.NoError(t, config.Config{MaxBodyBytes: 1}.Validate())
 }

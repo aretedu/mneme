@@ -13,6 +13,8 @@ type Config struct {
 	Algorithm      string  `env:"ALGORITHM" envDefault:"fsrs"`
 	RetireAfter    int     `env:"RETIRE_AFTER" envDefault:"0"`
 	Retention      float64 `env:"RETENTION" envDefault:"0.9"`
+	RecallsPerDay  int     `env:"RECALLS_PER_DAY" envDefault:"5"`
+	RecallAfter    int     `env:"RECALL_AFTER_DAYS" envDefault:"30"`
 }
 
 func (c Config) Defaults() domain.Settings {
@@ -40,6 +42,14 @@ func (c Config) Validate() error {
 
 	if c.NewCardsPerDay < 0 {
 		errs = append(errs, errors.New("new cards per day must not be negative"))
+	}
+
+	if c.RecallsPerDay < 0 {
+		errs = append(errs, errors.New("recalls per day must not be negative"))
+	}
+
+	if c.RecallAfter < 0 {
+		errs = append(errs, errors.New("recall after days must not be negative"))
 	}
 
 	if a, err := domain.ParseAlgorithm(string(c.DefaultAlgorithm())); err != nil || a == domain.AlgorithmAuto {

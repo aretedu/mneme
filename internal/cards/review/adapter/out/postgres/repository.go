@@ -58,45 +58,57 @@ func (r *Repository) ListByCards(ctx context.Context, userID uuid.UUID, cardIDs 
 
 func (r *Repository) Record(ctx context.Context, state domain.State, entry domain.LogEntry) error {
 	return r.inTx(ctx, func(q *dbgen.Queries) error {
-		err := q.UpsertReviewState(ctx, dbgen.UpsertReviewStateParams{
-			UserID:       state.UserID,
-			CardID:       state.CardID,
-			Ease:         state.Ease,
-			IntervalDays: int32(state.IntervalDays),
-			Repetitions:  int32(state.Repetitions),
-			Lapses:       int32(state.Lapses),
-			DueAt:        state.DueAt,
-			ReviewedAt:   state.ReviewedAt,
-			Stability:    state.Stability,
-			Difficulty:   state.Difficulty,
-			Streak:       int32(state.Streak),
-			Reviews:      int32(state.Reviews),
-			RetiredAt:    optionalTime(state.RetiredAt),
-		})
-		if err != nil {
-			return fmt.Errorf("upsert review state: %w", err)
-		}
-
-		err = q.InsertReviewLog(ctx, dbgen.InsertReviewLogParams{
-			ID:                   entry.ID,
-			UserID:               entry.UserID,
-			CardID:               entry.CardID,
-			Grade:                int16(entry.Grade),
-			WasNew:               entry.WasNew,
-			PreviousIntervalDays: int32(entry.PreviousIntervalDays),
-			IntervalDays:         int32(entry.IntervalDays),
-			Ease:                 entry.Ease,
-			ReviewedAt:           entry.ReviewedAt,
-			Algorithm:            string(entry.Algorithm),
-			Stability:            entry.Stability,
-			Difficulty:           entry.Difficulty,
-		})
-		if err != nil {
-			return fmt.Errorf("insert review log: %w", err)
-		}
-
-		return nil
+		return record(ctx, q, state, entry)
 	})
+}
+
+func record(ctx context.Context, q *dbgen.Queries, state domain.State, entry domain.LogEntry) error {
+	if err := upsertState(ctx, q, state); err != nil {
+		return err
+	}
+
+	err := q.InsertReviewLog(ctx, dbgen.InsertReviewLogParams{
+		ID:                   entry.ID,
+		UserID:               entry.UserID,
+		CardID:               entry.CardID,
+		Grade:                int16(entry.Grade),
+		WasNew:               entry.WasNew,
+		PreviousIntervalDays: int32(entry.PreviousIntervalDays),
+		IntervalDays:         int32(entry.IntervalDays),
+		Ease:                 entry.Ease,
+		ReviewedAt:           entry.ReviewedAt,
+		Algorithm:            string(entry.Algorithm),
+		Stability:            entry.Stability,
+		Difficulty:           entry.Difficulty,
+	})
+	if err != nil {
+		return fmt.Errorf("insert review log: %w", err)
+	}
+
+	return nil
+}
+
+func upsertState(ctx context.Context, q *dbgen.Queries, state domain.State) error {
+	err := q.UpsertReviewState(ctx, dbgen.UpsertReviewStateParams{
+		UserID:       state.UserID,
+		CardID:       state.CardID,
+		Ease:         state.Ease,
+		IntervalDays: int32(state.IntervalDays),
+		Repetitions:  int32(state.Repetitions),
+		Lapses:       int32(state.Lapses),
+		DueAt:        state.DueAt,
+		ReviewedAt:   state.ReviewedAt,
+		Stability:    state.Stability,
+		Difficulty:   state.Difficulty,
+		Streak:       int32(state.Streak),
+		Reviews:      int32(state.Reviews),
+		RetiredAt:    optionalTime(state.RetiredAt),
+	})
+	if err != nil {
+		return fmt.Errorf("upsert review state: %w", err)
+	}
+
+	return nil
 }
 
 func (r *Repository) Restore(ctx context.Context, userID, cardID uuid.UUID) (bool, error) {

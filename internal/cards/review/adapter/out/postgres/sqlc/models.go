@@ -25,6 +25,32 @@ type ReviewLog struct {
 	Difficulty           float64
 }
 
+type ReviewSession struct {
+	UserID    uuid.UUID
+	DeckID    uuid.UUID
+	Kind      string
+	Cards     []uuid.UUID
+	Repeats   []uuid.UUID
+	Reviewed  int32
+	Steps     int32
+	Version   int32
+	StartedAt time.Time
+	UpdatedAt time.Time
+}
+
+type ReviewSessionStep struct {
+	UserID          uuid.UUID
+	DeckID          uuid.UUID
+	Seq             int32
+	CardID          uuid.UUID
+	LogID           uuid.UUID
+	Before          []byte
+	AfterReviewedAt time.Time
+	Requeued        bool
+	Repeats         []uuid.UUID
+	Reviewed        int32
+}
+
 type ReviewSetting struct {
 	UserID      uuid.UUID
 	DeckID      uuid.UUID

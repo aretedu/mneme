@@ -69,7 +69,7 @@ func TestQueue(t *testing.T) {
 	due := usecase.Card{ID: uuid.New(), DeckID: testDeck, Title: "Q2", Content: "A2"}
 	dueState := domain.NewState(testUser, due.ID)
 	require.NoError(t, dueState.Answer(domain.GradeGood, testTime))
-	review.EXPECT().Queue(mock.Anything, testUser, usecase.QueueQuery{DeckID: &testDeck, Limit: 5, Location: time.UTC, Mode: usecase.QueueDue}).
+	review.EXPECT().Queue(mock.Anything, testUser, usecase.QueueQuery{DeckID: &testDeck, Limit: 5, Location: time.UTC}).
 		Return(usecase.Queue{
 			Items: []usecase.Item{
 				{Card: due, State: dueState},
@@ -103,7 +103,7 @@ func TestQueue(t *testing.T) {
 
 func TestQueueDefaults(t *testing.T) {
 	mux, review := newMux(t)
-	review.EXPECT().Queue(mock.Anything, testUser, usecase.QueueQuery{Limit: rest.DefaultQueueLimit, Location: time.UTC, Mode: usecase.QueueDue}).
+	review.EXPECT().Queue(mock.Anything, testUser, usecase.QueueQuery{Limit: rest.DefaultQueueLimit, Location: time.UTC}).
 		Return(usecase.Queue{}, nil).Once()
 
 	rec := do(mux, http.MethodGet, "/api/review/queue", "")
@@ -241,17 +241,6 @@ func TestAnswer(t *testing.T) {
 	}`, cardID), rec.Body.String())
 }
 
-func TestQueueStaleMode(t *testing.T) {
-	mux, review := newMux(t)
-	review.EXPECT().Queue(mock.Anything, testUser, usecase.QueueQuery{Limit: rest.DefaultQueueLimit, Location: time.UTC, Mode: usecase.QueueStale}).
-		Return(usecase.Queue{}, nil).Once()
-
-	rec := do(mux, http.MethodGet, "/api/review/queue?mode=stale", "")
-
-	require.Equal(t, http.StatusOK, rec.Code)
-	require.Equal(t, http.StatusBadRequest, do(mux, http.MethodGet, "/api/review/queue?mode=random", "").Code)
-}
-
 func TestSettings(t *testing.T) {
 	mux, review := newMux(t)
 	review.EXPECT().Settings(mock.Anything, testUser, testDeck).Return(usecase.DeckSettings{
@@ -375,4 +364,41 @@ func TestRequestsWithoutUserAreUnauthorized(t *testing.T) {
 			require.Equal(t, http.StatusUnauthorized, rec.Code)
 		})
 	}
+}
+
+func TestSessionRoutes(t *testing.T) {
+	mux, review := newMux(t)
+	view := usecase.SessionView{Kind: domain.SessionRound, Items: []usecase.Item{}, Due: 3, Repeats: 1, Reviewed: 2, CanUndo: true}
+	review.EXPECT().Session(mock.Anything, testUser, testDeck, time.UTC).Return(view, nil).Once()
+	review.EXPECT().StartRound(mock.Anything, testUser, testDeck, time.UTC).Return(view, nil).Once()
+	review.EXPECT().Undo(mock.Anything, testUser, testDeck, time.UTC).Return(usecase.SessionView{}, domain.ErrNothingToUndo).Once()
+	review.EXPECT().Restart(mock.Anything, testUser, testDeck, time.UTC).Return(view, nil).Once()
+	review.EXPECT().Shuffle(mock.Anything, testUser, testDeck, time.UTC).Return(view, nil).Once()
+
+	rec := do(mux, http.MethodGet, "/api/review/session?deckId="+testDeck.String(), "")
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.JSONEq(t, `{"kind":"round","due":3,"new":0,"repeats":1,"reviewed":2,"waiting":0,"canUndo":true,"cards":[]}`,
+		rec.Body.String())
+
+	require.Equal(t, http.StatusOK, do(mux, http.MethodPost, "/api/review/session/round?deckId="+testDeck.String(), "").Code)
+	require.Equal(t, http.StatusConflict, do(mux, http.MethodPost, "/api/review/session/undo?deckId="+testDeck.String(), "").Code)
+	require.Equal(t, http.StatusOK, do(mux, http.MethodPost, "/api/review/session/restart?deckId="+testDeck.String(), "").Code)
+	require.Equal(t, http.StatusOK, do(mux, http.MethodPost, "/api/review/session/shuffle?deckId="+testDeck.String(), "").Code)
+	require.Equal(t, http.StatusBadRequest, do(mux, http.MethodGet, "/api/review/session", "").Code)
+}
+
+func TestAnswerInSessionRoute(t *testing.T) {
+	mux, review := newMux(t)
+	card := uuid.NewV7()
+	review.EXPECT().AnswerInSession(mock.Anything, usecase.SessionAnswer{
+		UserID: testUser, DeckID: testDeck, CardID: card, Grade: domain.GradeHard, Location: time.UTC,
+	}).Return(usecase.SessionView{Kind: domain.SessionDue, Items: []usecase.Item{}}, nil).Once()
+	review.EXPECT().AnswerInSession(mock.Anything, mock.Anything).Return(usecase.SessionView{}, domain.ErrNotCurrent).Once()
+
+	path := "/api/review/session/answer?deckId=" + testDeck.String()
+	body := `{"cardId":"` + card.String() + `","grade":"hard"}`
+
+	require.Equal(t, http.StatusOK, do(mux, http.MethodPost, path, body).Code)
+	require.Equal(t, http.StatusConflict, do(mux, http.MethodPost, path, body).Code)
+	require.Equal(t, http.StatusUnprocessableEntity, do(mux, http.MethodPost, path, `{"cardId":"`+card.String()+`","grade":"meh"}`).Code)
 }
