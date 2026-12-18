@@ -71,3 +71,16 @@ export function canDrop(folders: readonly Folder[], decks: readonly Deck[], item
   if (!folder || folder.parentId === target) return false;
   return target === null || !descendants(folders, folder.id).has(target);
 }
+
+export const MAX_SPLIT_PARTS = 50;
+
+export function splitPlan(cards: number, size: number): { parts: number; last: number } | null {
+  if (!Number.isInteger(size) || cards < 2 || size < 1 || size >= cards) return null;
+  const parts = Math.ceil(cards / size);
+  if (parts > MAX_SPLIT_PARTS) return null;
+  return { parts, last: cards - (parts - 1) * size };
+}
+
+export function defaultSplitSize(cards: number): number {
+  return Math.max(1, Math.min(20, Math.ceil(cards / 2)));
+}

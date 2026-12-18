@@ -35,10 +35,8 @@ function plural(n: number, one: string, few: string, many: string): string {
 }
 
 function deckStatus(c: Counts): string {
-  const due = c.due > 0 ? `${c.due} до повторення` : "";
-  const fresh = c.fresh > 0 ? `${c.fresh} ${plural(c.fresh, "нова", "нові", "нових")}` : "";
-  if (due && fresh) return `${due}, ${fresh}`;
-  return due || fresh || "усе повторено";
+  const total = c.due + c.fresh;
+  return total > 0 ? `${total} до повторення` : "усе повторено";
 }
 
 function greeting(name: string): string {
@@ -53,11 +51,8 @@ function greeting(name: string): string {
 function lead(total: number, partial: boolean, due: number, fresh: number): string {
   if (total === 0) return "Створи перший набір або візьми готовий у реєстрі.";
   const where = partial ? "В останніх наборах " : "";
-  if (due > 0) {
-    const rest = fresh > 0 ? `, ще ${fresh} ${plural(fresh, "нова", "нові", "нових")} на сьогодні` : "";
-    return `${where}${due} ${plural(due, "картка чекає", "картки чекають", "карток чекають")} на повторення${rest}.`;
-  }
-  if (fresh > 0) return `Повторень на сьогодні немає. Можна вивчити ${fresh} ${plural(fresh, "нову картку", "нові картки", "нових карток")}.`;
+  const today = due + fresh;
+  if (today > 0) return `${where}${today} ${plural(today, "картка чекає", "картки чекають", "карток чекають")} на повторення.`;
   return "На сьогодні все повторено. Додай картки або візьми набір у реєстрі.";
 }
 

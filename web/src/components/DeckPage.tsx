@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Api, Author, Deck, Folder } from "../lib/api";
-import { folderPath } from "../lib/decks";
+import { defaultSplitSize, folderPath, MAX_SPLIT_PARTS, splitPlan } from "../lib/decks";
 import { navigate, type DeckTab } from "../lib/route";
 import { CardsView } from "./CardsView";
 import { Breadcrumbs, ConfirmDialog, MoveDialog } from "./DeckBrowser";
@@ -202,6 +202,7 @@ function GeneralSettings({ api, deck, folders, onDeckChange, onChanged, onDelete
           перемістити
         </button>
       </div>
+      <SplitLine api={api} deck={deck} onChanged={onChanged} onDone={onDeleted} />
       <div className="settings-line danger-zone">
         <div>
           <strong>Видалити набір</strong>
@@ -239,6 +240,105 @@ function GeneralSettings({ api, deck, folders, onDeckChange, onChanged, onDelete
       )}
     </div>
   );
+}
+
+function SplitLine({ api, deck, onChanged, onDone }: { api: Api; deck: Deck; onChanged: () => Promise<void>; onDone: () => void }) {
+  const [cards, setCards] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    api.cards.list(deck.id).then(
+      (list) => live && setCards(list.length),
+      () => live && setCards(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, deck.id]);
+
+  return (
+    <div className="settings-line">
+      <div>
+        <strong>Розділити набір</strong>
+        <p className="muted small">Перша частина лишиться тут, решта стануть новими наборами в цій самій папці. Картки переходять разом із прогресом повторень.</p>
+      </div>
+      <button className="ghost" disabled={cards === null || cards < 2} onClick={() => setOpen(true)}>
+        розділити
+      </button>
+      {open && cards !== null && (
+        <SplitDialog
+          deck={deck}
+          cards={cards}
+          onClose={() => setOpen(false)}
+          onSplit={async (size) => {
+            await api.decks.split(deck.id, size);
+            setOpen(false);
+            onDone();
+            await onChanged();
+            navigate({ page: "decks", folder: deck.folderId }, true);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function SplitDialog({ deck, cards, onClose, onSplit }: { deck: Deck; cards: number; onClose: () => void; onSplit: (size: number) => Promise<void> }) {
+  const [size, setSize] = useState(defaultSplitSize(cards));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const plan = splitPlan(cards, size);
+
+  const submit = async () => {
+    if (!plan) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onSplit(size);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={`Розділити «${deck.name}»`}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="ghost" onClick={onClose}>
+            скасувати
+          </button>
+          <button className="primary" disabled={!plan || busy} onClick={() => void submit()}>
+            {busy ? "…" : "розділити"}
+          </button>
+        </>
+      }
+    >
+      <div className="stack">
+        <label className="inline-number">
+          <span>карток в одній частині</span>
+          <input className="field compact" type="number" min={1} max={cards - 1} value={size} onChange={(e) => setSize(Math.floor(Number(e.target.value)) || 0)} />
+        </label>
+        <p className="muted small">
+          {plan
+            ? `Вийде ${plan.parts} ${partWord(plan.parts)} з ${cards} карток: «${deck.name} (1/${plan.parts})» і далі${plan.last !== size ? `, в останньому ${plan.last}` : ""}.`
+            : `Від 1 до ${cards - 1} карток в одній частині, не більше ${MAX_SPLIT_PARTS} частин.`}
+        </p>
+        {error && <p className="form-error">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+function partWord(n: number): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return "набір";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "набори";
+  return "наборів";
 }
 
 function AILockLine({ api, deck, onDeckChange }: { api: Api; deck: Deck; onDeckChange: (d: Deck) => void }) {

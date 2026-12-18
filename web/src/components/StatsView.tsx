@@ -59,7 +59,7 @@ export function StatsView({ api, deckId, deckName, onError }: Props) {
         <>
           <div className="tiles">
             <Tile label="повторено сьогодні" value={String(stats.today.reviews)} />
-            <Tile label="нових сьогодні" value={String(stats.today.newCards)} />
+            <Tile label="вперше сьогодні" value={String(stats.today.newCards)} />
             <Tile label={`утримання за ${DAYS} днів`} value={percent(stats.retention)} />
           </div>
           <ReviewsChart days={stats.days} />
@@ -101,7 +101,7 @@ function ReviewsChart({ days }: { days: DayStats[] }) {
         <span>повторення по днях</span>
         <span className="muted" aria-live="polite">
           {current
-            ? `${dayLabel(current.date)}: ${current.reviews}, знову ${current.again}, нових ${current.newCards}`
+            ? `${dayLabel(current.date)}: ${current.reviews}, знову ${current.again}, вперше ${current.newCards}`
             : `всього ${total}`}
         </span>
       </figcaption>
@@ -122,7 +122,7 @@ function ReviewsChart({ days }: { days: DayStats[] }) {
               onMouseEnter={() => setActive(i)}
               onFocus={() => setActive(i)}
               onBlur={() => setActive(null)}
-              aria-label={`${dayLabel(day.date)}: повторень ${day.reviews}, знову ${day.again}, нових ${day.newCards}`}
+              aria-label={`${dayLabel(day.date)}: повторень ${day.reviews}, знову ${day.again}, вперше ${day.newCards}`}
             >
               {day.reviews > 0 && <span className="bar" style={{ height: `${(day.reviews / max) * 100}%` }} />}
             </button>
@@ -144,7 +144,7 @@ function ReviewsChart({ days }: { days: DayStats[] }) {
               <th>день</th>
               <th>повторень</th>
               <th>знову</th>
-              <th>нових</th>
+              <th>вперше</th>
             </tr>
           </thead>
           <tbody>
