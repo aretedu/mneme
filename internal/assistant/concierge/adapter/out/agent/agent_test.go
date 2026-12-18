@@ -29,6 +29,7 @@ type fakeDecks struct {
 	deleted []string
 	folders []deckops.Folder
 	moved   map[string]string
+	split   map[string]int
 }
 
 func (f *fakeDecks) ListDecks(context.Context, uuid.UUID) ([]deckops.Deck, error) {
@@ -108,6 +109,20 @@ func (f *fakeDecks) CreateFolder(_ context.Context, _ uuid.UUID, name, parentID 
 	return folder, nil
 }
 
+func (f *fakeDecks) SplitDeck(_ context.Context, _ uuid.UUID, deckID string, size int) (deckops.Split, error) {
+	if f.split == nil {
+		f.split = map[string]int{}
+	}
+
+	f.split[deckID] = size
+
+	return deckops.Split{Decks: []deckops.SplitPart{
+		{ID: deckID, Name: "Слова (1/3)", Cards: size},
+		{ID: "d2", Name: "Слова (2/3)", Cards: size},
+		{ID: "d3", Name: "Слова (3/3)", Cards: 1},
+	}}, nil
+}
+
 func (f *fakeDecks) MoveDeck(_ context.Context, _ uuid.UUID, deckID, folderID string) (deckops.Folder, error) {
 	if f.moved == nil {
 		f.moved = map[string]string{}
@@ -147,7 +162,7 @@ func TestCreateDeckReportsFacts(t *testing.T) {
 	require.Equal(t, []usecase.Fact{{Kind: usecase.FactCreatedDeck, Deck: "Дієслова", DeckID: "d2", Cards: 2}}, res.Facts)
 	require.Contains(t, model.Tasks[0].System, "GUIDE")
 	require.Contains(t, model.Tasks[0].Turns[0].Text, "deck d1")
-	require.Len(t, model.Tasks[0].Tools, 12)
+	require.Len(t, model.Tasks[0].Tools, 13)
 	require.NotContains(t, model.Tasks[0].System, "Use lookup")
 }
 
@@ -288,7 +303,7 @@ func TestLookupWrapsResultsAsDataAndCountsThem(t *testing.T) {
 	require.Contains(t, model.Results[0].Content, "воєначальник")
 	require.True(t, model.Results[6].IsError)
 	require.Contains(t, res.Evidence[0], "воєначальник")
-	require.Len(t, model.Tasks[0].Tools, 13)
+	require.Len(t, model.Tasks[0].Tools, 14)
 	require.Contains(t, model.Tasks[0].System, "Use lookup")
 
 	wiki.err = errors.New("down")
@@ -326,7 +341,7 @@ func TestLearningStatsAreReadAsDataAndKeptAsEvidence(t *testing.T) {
 	require.Contains(t, model.Results[0].Content, `"due_now":14`)
 	require.Contains(t, res.Evidence[0], "ubiquitous")
 	require.Contains(t, model.Tasks[0].System, "learning_stats")
-	require.Len(t, model.Tasks[0].Tools, 13)
+	require.Len(t, model.Tasks[0].Tools, 14)
 }
 
 func TestRephraseSendsTheProblemAndTheDraftAsData(t *testing.T) {
@@ -511,6 +526,23 @@ func TestFoldersAreCreatedNestedAndDecksMovedIntoThem(t *testing.T) {
 	}, res.Facts)
 	require.Equal(t, "f2", decks.moved["d1"])
 	require.False(t, model.Results[2].IsError)
+}
+
+func TestSplitDeckIsAWriteWithAFact(t *testing.T) {
+	decks := &fakeDecks{}
+	checker := &fakeChecker{allow: true}
+	a := agent.New(&aitest.Agent{Steps: []aitest.Step{
+		{Calls: []ai.ToolCall{call("split_deck", `{"deck_id":"d1","cards_per_deck":20}`)}},
+		{},
+	}}, decks, "", 8).WithChecker(checker)
+
+	res, err := a.Act(context.Background(), user, usecase.ActInput{Text: "x", History: []usecase.Turn{{Role: domain.RoleUser, Text: "x"}}})
+
+	require.NoError(t, err)
+	require.Equal(t, 20, decks.split["d1"])
+	require.Equal(t, []usecase.Fact{{Kind: usecase.FactSplitDeck, Deck: "Слова", DeckID: "d1", Cards: 20, Parts: 3}}, res.Facts)
+	require.Len(t, checker.seen, 1)
+	require.Equal(t, "Розділити набір «Слова» на частини по 20 карток у нові набори.", checker.seen[0].Call)
 }
 
 func TestFolderWritesPassTheCallGateWithAReadableDescription(t *testing.T) {

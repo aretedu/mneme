@@ -220,6 +220,9 @@ func actionLog(r ActResult) string {
 			parts = append(parts, fmt.Sprintf("created folder %q", f.Folder))
 		case FactMovedDeck:
 			parts = append(parts, fmt.Sprintf("moved deck %q (id %s) to folder %q", f.Deck, f.DeckID, f.Folder))
+		case FactSplitDeck:
+			parts = append(parts, fmt.Sprintf("split deck %q (id %s) into %d decks of up to %d cards", f.Deck,
+				f.DeckID, f.Parts, f.Cards))
 		default:
 			parts = append(parts, fmt.Sprintf("%s: deck %q (id %s), %d cards", f.Kind, f.Deck, f.DeckID, f.Cards))
 		}
@@ -698,6 +701,7 @@ func (s *Service) facts(r ActResult, v voice) string {
 		vars := replies.Vars{
 			"deck": f.Deck, "cards": replies.Count(f.Cards),
 			"cards_acc": replies.CardsAccusative(f.Cards), "folder": f.Folder,
+			"parts_acc": replies.DecksAccusative(f.Parts),
 		}
 
 		key := "done." + string(f.Kind)

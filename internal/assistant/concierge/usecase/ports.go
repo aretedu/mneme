@@ -122,6 +122,7 @@ const (
 	FactDeletedDeck   FactKind = "deleted_deck"
 	FactCreatedFolder FactKind = "created_folder"
 	FactMovedDeck     FactKind = "moved_deck"
+	FactSplitDeck     FactKind = "split_deck"
 )
 
 type Fact struct {
@@ -130,6 +131,7 @@ type Fact struct {
 	DeckID string
 	Cards  int
 	Folder string
+	Parts  int
 }
 
 type ActInput struct {

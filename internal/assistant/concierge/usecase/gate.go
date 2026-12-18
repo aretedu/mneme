@@ -183,6 +183,9 @@ func doneFacts(facts []Fact) []string {
 			out = append(out, fmt.Sprintf("Асистент щойно видалив набір «%s».", f.Deck))
 		case FactCreatedFolder:
 			out = append(out, fmt.Sprintf("Асистент щойно створив папку «%s».", f.Folder))
+		case FactSplitDeck:
+			out = append(out, fmt.Sprintf("Асистент щойно розділив набір «%s» на менші набори (%d), до %d карток у "+
+				"кожному.", f.Deck, f.Parts, f.Cards))
 		case FactMovedDeck:
 			if f.Folder == "" {
 				out = append(out, fmt.Sprintf("Асистент щойно вийняв набір «%s» з папки.", f.Deck))

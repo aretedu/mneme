@@ -73,6 +73,20 @@ func CardsAccusative(n int) string {
 	return strconv.Itoa(n) + " " + word
 }
 
+func DecksAccusative(n int) string {
+	word := "наборів"
+
+	switch tens, ones := n%100, n%10; {
+	case tens >= 11 && tens <= 14:
+	case ones == 1:
+		word = "набір"
+	case ones >= 2 && ones <= 4:
+		word = "набори"
+	}
+
+	return strconv.Itoa(n) + " " + word
+}
+
 func fill(text string, vars Vars) string {
 	for k, v := range vars {
 		text = strings.ReplaceAll(text, "{"+k+"}", v)
