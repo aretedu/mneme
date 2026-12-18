@@ -40,6 +40,8 @@ audit) are in the root [README](../../README.md). The group reads:
 | `MNEME_REVIEW_ALGORITHM` | `fsrs` (`sm2`, `leitner`), used by decks set to `auto` |
 | `MNEME_REVIEW_RETIRE_AFTER` | `0` (never), default for decks without settings |
 | `MNEME_REVIEW_RETENTION` | `0.9`, default FSRS target |
+| `MNEME_REVIEW_RECALLS_PER_DAY` | `5`, retired cards the due queue brings back per day |
+| `MNEME_REVIEW_RECALL_AFTER_DAYS` | `30`, how long a retired card stays unseen before it can come back |
 
 Each module owns its tables in schema `cards` and its migrations table
 (`<module>_schema_migrations`).
@@ -58,7 +60,13 @@ Each module owns its tables in schema `cards` and its migrations table
 | `GET` | `/api/cards?deckId=` | `deckId` is optional |
 | `POST` | `/api/cards` | `{"deckId","title","content"}` or `{"deckId","front","back"}` documents, unknown deck → 422 |
 | `GET` `PUT` `DELETE` | `/api/cards/{id}` | `PUT` may move the card to another deck |
-| `GET` | `/api/review/queue?deckId=&limit=&mode=` | `due` (default): due cards (oldest first), then new ones, retired skipped; `stale`: reviewed cards, least recently reviewed first; `limit` 1..100, default 20 |
+| `GET` | `/api/review/queue?deckId=&limit=` | due cards (oldest first), long-unseen retired cards, then new ones; `limit` 1..100, default 20 |
+| `GET` | `/api/review/session?deckId=` | the deck's saved review pass: resumes an open one, otherwise starts one from the due queue; `{kind,due,new,repeats,reviewed,waiting,canUndo,cards}` with up to 3 next cards |
+| `POST` | `/api/review/session/answer?deckId=` | `{"cardId","grade"}` grades the current card of the pass; another card → 409 |
+| `POST` | `/api/review/session/round?deckId=` | a new pass over every card of the deck («перевірити ще») |
+| `POST` | `/api/review/session/undo?deckId=` | takes back the last answer of the pass and shows that card again |
+| `POST` | `/api/review/session/restart?deckId=` | takes back every answer of the pass and starts it again |
+| `POST` | `/api/review/session/shuffle?deckId=` | shuffles the cards left in the pass |
 | `GET` | `/api/review/states?deckId=` | review states of the deck's cards (reviews, streak, retired, last review) |
 | `POST` | `/api/review/cards/{id}/restore` | bring a retired card back into review |
 | `GET` `PUT` | `/api/review/settings?deckId=` | `{"algorithm":"auto"\|"fsrs"\|"sm2"\|"leitner","retireAfter":0..20,"retention":0.7..0.97}`; GET also returns `effective`, `custom` and `algorithms` |
@@ -76,6 +84,7 @@ Each module owns its tables in schema `cards` and its migrations table
 | `GET` | `/api/registry/authors?id=` | display names of up to 50 users |
 | `POST` | `/api/decks/import?deckId=&folderId=&name=` | `application/json` deck document; `deckId` adds to an existing deck, otherwise a new one (in `folderId` when given) |
 | `GET` | `/api/decks/{id}/export` | the deck as a JSON document, photos as library file ids |
+| `POST` | `/api/decks/{id}/split` | `{"size"}` splits the deck into parts of `size` cards in card order: the deck keeps the first part, the others become new decks in the same folder with the same description, review settings and AI lock; names get ` (i/N)`; 2..50 parts, otherwise 422 |
 | `GET` | `/api/decks/{id}/document` | the deck as an editable JSON document, `ETag` = its version |
 | `POST` | `/api/decks/{id}/document/plan` | `If-Match` + edited document → what would change |
 | `PUT` | `/api/decks/{id}/document` | `If-Match` + edited document → applies it, returns the plan and the new document |
@@ -84,8 +93,8 @@ In process, `cards.Group` gives `DeleteUserData` (account deletion), `ReleaseFil
 (drive asks to drop references to photos a user deletes in the library) and the
 modules behind the assistant's deck port (`internal/mneme/agent.go`): list decks
 with card counts and folder paths, read a deck as the JSON document, import a
-document as a new deck or into a deck, plan or apply an edited document, delete a
-deck. Every change to an existing deck is refused while the deck has `ai-lock` on;
+document as a new deck or into a deck, plan or apply an edited document, split a
+deck, delete a deck. Every change to an existing deck is refused while the deck has `ai-lock` on;
 a stale document version and format problems (with the per-card list) are refusals too.
 
 ## card content and plugins
@@ -194,10 +203,22 @@ a lapse when it had been learned:
 | `auto` | | the service default `MNEME_REVIEW_ALGORITHM` (`fsrs`) |
 
 Retiring: after `retireAfter` consecutive good/easy answers (0 = never, up to 20) a card
-leaves the due queue but stays in the deck; `again` resets the streak and brings a
+leaves the regular schedule but stays in the deck; once it has gone unseen for
+`MNEME_REVIEW_RECALL_AFTER_DAYS`, the due queue brings it back, oldest first, at most
+`MNEME_REVIEW_RECALLS_PER_DAY` per day (a good answer keeps it retired); `again` resets the streak and brings a
 retired card back, `POST /api/review/cards/{id}/restore` does the same by hand. Every
-state keeps `reviews` (answers in total), `streak` and `reviewedAt`; the `stale` queue
-returns every reviewed card, retired ones included, least recently reviewed first.
+state keeps `reviews` (answers in total), `streak` and `reviewedAt`.
+
+A review pass is saved per user and deck (`review_sessions`): the cards left in order,
+the repeats, how many were answered and a version for concurrent tabs. A due pass is
+built from the due queue; a round («перевірити ще») holds every card of the deck, seen
+ones oldest review first, then new ones in deck order. «не знаю» (again, and hard from
+API clients) puts the card three places later. Every answer adds a step (`review_session_steps`) with the
+card's state before it and the log entry, so undo restores the state and deletes the
+entry; restart does this for every step. A step is skipped when the card was answered
+again elsewhere since (its `reviewedAt` moved on). A finished pass stays on the done
+screen, with undo, for the rest of the user's day while nothing new is due; once cards
+are due again, opening the deck starts a new due pass.
 
 Every answer is also appended to `review_log` (grade, previous and new interval, ease,
 algorithm, stability, difficulty) in the same transaction as the state update, so FSRS

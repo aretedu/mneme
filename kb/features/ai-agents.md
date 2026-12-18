@@ -13,7 +13,7 @@ last_verified: 2026-12-13@73a19a0
 # AI agents (MCP, OAuth, personal tokens, AI lock)
 
 People connect an AI client to their decks: the agent reads decks and, with write access, creates,
-edits and deletes cards and decks through the MCP server at `/mcp` (Streamable HTTP). Access is
+edits, splits and deletes cards and decks through the MCP server at `/mcp` (Streamable HTTP). Access is
 OAuth (one-click connectors) or a personal token. SKILL.md teaches any chat the deck format, even
 without MCP. The chat is in [assistant-chat](assistant-chat.md), the format in [deck-document](deck-document.md).
 Status: shipped 2026-11-17; tested with a real MCP client over the gateway, OAuth end to end,

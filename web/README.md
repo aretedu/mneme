@@ -26,7 +26,7 @@ Routing is hand-written in `src/lib/route.ts`; every page has its own URL.
 | --- | --- |
 | `/` | home: the entry to the sections (the top section switch is hidden here) |
 | `/decks`, `/decks/f/<folder>` | «картки»: folders and decks (sets, «набори») as tiles with breadcrumbs and drag and drop |
-| `/deck/<id>[/review\|/stats]` | a deck: cards, review (due or «давно не бачені»), statistics; ⚙ opens the settings: загальне, повторення, доступ, імпорт і експорт, json |
+| `/deck/<id>[/review\|/stats]` | a deck: cards, review (a saved pass with undo and «почати знову», then «перевірити ще» rounds), statistics; ⚙ opens the settings: загальне, повторення, доступ, імпорт і експорт, json |
 | `/registry` | «реєстр»: public decks and plugins to copy or install |
 | `/library` | «бібліотека»: own files with the quota and installed plugins |
 | `/shared/<token>` | a deck shared by link |

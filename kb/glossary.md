@@ -39,7 +39,7 @@ Columns: the name in code, the word in the Ukrainian UI ("—" when the UI has n
 | user | admin | target user of an admin action or view |
 | plan | billing | Free, Plus or Pro with limits and prices |
 | plan | cards (transfer) | `PlanDocument`: dry run of a deck document, then `ApplyDocument` |
-| session | users (identity) | sign-in session; not a review sitting |
+| session | users (identity) | sign-in session; a review sitting is a «review pass» |
 | library | drive + cards (plugins) | UI «бібліотека»: the user's files with quota, plus installed plugins |
 
 ## Cards: authoring
@@ -65,14 +65,20 @@ Columns: the name in code, the word in the Ukrainian UI ("—" when the UI has n
 | queue | — | due cards plus new cards up to the daily limit (default 20) |
 | new card | нова картка | a card without review state |
 | due (`DueAt`) | — | the moment a card should be shown again |
-| grade | «ще раз», «знаю» | again, hard, good, easy; the UI offers again and good |
+| grade | «не знаю», «знаю» | again, hard, good, easy; the UI offers again and good |
 | review state (`review.State`) | — | per user and card: ease, interval, repetitions, lapses, stability, difficulty, streak, due, retired |
 | review log (`review.LogEntry`) | — | append-only record of one answer with algorithm and resulting state |
 | lapse | — | again on a card that had been learned |
 | streak | — | good answers in a row; again resets it |
 | retire (`RetiredAt`) | вивчена | a card leaves the daily queue after `retireAfter` good answers in a row; it stays in the deck |
 | restore | повернути в повторення | undo retire |
-| stale queue | давно не бачені | reviewed cards, retired included, oldest review first |
+| review pass (`review.Session`) | повторення | the saved order of cards being reviewed in one deck, resumed on any visit; kind `due` or `round`; not a sign-in session |
+| round | перевірити ще | a pass over every card of the deck, seen ones oldest review first, then new ones |
+| undo step (`review.Step`) | скасувати (↶) | one answer of a pass with the card's state before it; undo restores it and deletes the log entry |
+| restart | почати знову | take back every answer of the pass and start it again |
+| split | розділити набір | turn one deck into parts of N cards: the deck keeps the first, the rest become new decks |
+| recall | — | a retired card unseen for 30 days returns to the due queue, a few per day |
+| repeat | — | a card answered again or hard comes back three cards later in the same pass |
 | algorithm, scheduler | алгоритм повторення | `auto` (config default), `fsrs`, `sm2`, `leitner`; chosen per deck |
 | deck settings (`review.Settings`) | — | algorithm, retireAfter (0 = never, at most 20), retention |
 | retention | — | FSRS target chance to recall, 0.70 to 0.97, default 0.90 |

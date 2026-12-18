@@ -5,10 +5,10 @@ title: Decks and folders
 summary: Decks in nested folders with a file-manager browser, deck pages with tabs and settings, and the AI lock; folders nest 6 levels, at most 500 per user, delete only when empty.
 tags: [feature, cards, decks, folders]
 related: [cards-context, cards-group, cards-and-plugins, registry, deck-document, ai-agents, hook-runs-after-commit]
-sources: [internal/cards/decks/module.go, internal/cards/decks/adapter/in/rest/handler.go::Routes, internal/cards/decks/usecase/service.go, internal/cards/decks/domain/folder.go::CheckPlacement, internal/cards/decks/adapter/out/postgres/queries/decks.sql, internal/cards/decks/adapter/out/postgres/migrations, web/src/components/DeckBrowser.tsx, web/src/components/DeckPage.tsx, web/src/components/HomePage.tsx, web/src/lib/decks.ts::folderTree, web/src/lib/route.ts::parseRoute]
+sources: [internal/cards/transfer/usecase/split.go, internal/cards/decks/module.go, internal/cards/decks/adapter/in/rest/handler.go::Routes, internal/cards/decks/usecase/service.go, internal/cards/decks/domain/folder.go::CheckPlacement, internal/cards/decks/adapter/out/postgres/queries/decks.sql, internal/cards/decks/adapter/out/postgres/migrations, web/src/components/DeckBrowser.tsx, web/src/components/DeckPage.tsx, web/src/components/HomePage.tsx, web/src/lib/decks.ts::folderTree, web/src/lib/route.ts::parseRoute]
 status: active
 confidence: verified
-last_verified: 2026-12-13@73a19a0
+last_verified: 2026-12-18@99b0bb7
 ---
 # Decks and folders
 
@@ -27,6 +27,9 @@ Status: shipped; folders and URL routing 2026-11-16, AI lock 2026-11-17.
 - Only an empty folder can be deleted (409), so a click never deletes study progress; the foreign
   key backs it up.
 - Deleting a deck deletes its cards, their photos and review progress; the UI says so and asks.
+- A big deck splits into parts of N cards (settings → загальне → «Розділити набір»): the deck keeps
+  the first part, the rest become new decks «name (i/N)» in the same folder; cards keep photos and
+  review progress; 2..50 parts. Agents do the same with `split_deck`.
 - Every page has a URL (`/decks/f/<folder>`, `/deck/<id>/review`), so back and bookmarks work.
 - «Не змінюється ШІ» (`ai_locked`): agents only read the deck; only a person switches it.
 - Limits: name 1..200, description ≤5000, folder name 1..100.
@@ -45,6 +48,9 @@ Move a folder: `MoveDialog` shows `folderTree` without the folder and its descen
 
 Delete a deck: settings → «видалити» → confirm → `DELETE /api/decks/{id}` → the row goes, then
 `OnDelete` hooks: cards deletes the deck's cards and photos, review forgets their states.
+
+Split a deck: settings → «розділити» → part size with a preview of the parts (`lib/decks.ts::splitPlan`)
+→ `POST /api/decks/{id}/split {size}` → `transfer.Split` → back to the folder.
 
 AI lock: settings switch → `PUT /api/decks/{id}/ai-lock {locked}` → `SetDeckAILock`; `updated_at` is not touched.
 
