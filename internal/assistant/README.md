@@ -68,6 +68,7 @@ in `assistant.audit_events` (`kit/audit`).
 | `update_cards` | write | change fields of cards by id (read, patch, write with the version, one retry on a concurrent change) |
 | `delete_cards` | write | delete cards by id with their progress |
 | `update_deck` | write | replace the deck with an edited document, `dry_run` returns the plan |
+| `split_deck` | write | split a deck into parts of `cards_per_deck` cards; the first part keeps the deck, the rest are new decks in the same folder with the same review settings, cards keep their progress |
 | `delete_deck` | write | delete a deck with everything in it |
 
 Write tools carry `destructiveHint` where they delete, so clients ask the user
@@ -118,7 +119,8 @@ write and reply (ADR-0035 and ADR-0022 in the kb).
    person studies and reads their progress with `learning_stats` (cards, due,
    answers, recall over 30 days, hardest cards, for all decks or one; the
    port `deckops.Learning`). Folders: `list_folders`, `create_folder`,
-   `move_deck`. Big decks go in parts of up to 15 cards, with up to 16000
+   `move_deck`; `split_deck` breaks a big deck into smaller ones and passes
+   the call gate like every other write. Big decks go in parts of up to 15 cards, with up to 16000
    output tokens per step. The person picks how much Claude asks first
    (`guess`, `brief`, `detailed`). A run that stalls on ordinary deck work
    runs once more on `CLAUDE_STRONG_MODEL`; both cases are counted in

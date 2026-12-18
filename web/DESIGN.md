@@ -25,7 +25,7 @@ pages; all of them use the tokens at the top of `styles.css`.
 | `--blue-deep` / `--blue-wash` | `#0052C2` / `#E9F1FF` | selected state: text and fill |
 | `--glow` | `#143CDE` | the blurred radial glow behind the opening |
 | `--focus` | `#097BFF` | focus rings |
-| `--signal` (+ `-hover`, `-wash`) | `#D92D3A` | «ще раз», errors, destructive actions |
+| `--signal` (+ `-hover`, `-wash`) | `#D92D3A` | «не знаю», errors, destructive actions |
 | `--emblem` | blue gradient | deck icons, empty-state icons, the assistant |
 
 ## Type
@@ -95,9 +95,17 @@ pages; all of them use the tokens at the top of `styles.css`.
 
 - The card shows only the question, then the answer: no badges, hints or
   next-interval notes.
-- The stale mode («давно не бачені») is offered only when the regular queue is
-  empty or done. While it runs, a blue chip in the review head shows it, and its
-  cross returns to the regular review.
+- Two answers: «не знаю» (red ghost, ←) and «знаю» (primary, →); on phones
+  they sit in one row of two. The card flies to the answer's side.
+- No mode switches and no «last seen» dates: long-unseen cards come back on
+  their own. «перевірити ще» on the empty and done screens starts one more round
+  over the whole deck. Every pass has one «залишилось» counter, plus «не знаю»
+  while repeats wait; cards are never called «нові» (stats say «вперше»).
+- The pass lives on the server: the page shows what it returns and keeps no
+  queue. Undo is a 32px icon-only link (↶) in the review tools and on the done
+  screen, hidden when there is nothing to take back; «почати знову» is a text
+  link in the review tools that asks first, and the done screen leaves it out
+  because «перевірити ще» already starts over. No redo.
 
 ## Assistant
 

@@ -57,7 +57,7 @@ A message:
    is still filed. Otherwise `Service.act` runs the agent with 16 turns of history, each earlier
    reply followed by its action log («What you did in this turn: …», `concierge_messages.actions`),
    the page, failed requests and the hint (`usecase/service.go::hint`).
-5. Tools over `deckops.Ops`: decks, cards, folders, `report` (ui_bug, edge_case, feedback; one per
+5. Tools over `deckops.Ops`: decks, cards, folders, `split_deck`, `report` (ui_bug, edge_case, feedback; one per
    run, filed with Jev duplicate marking), `escalate` (own failed work), `learning_stats` (cards,
    due, recall over 30 days, hardest cards; `internal/mneme/learning.go`) and `lookup` (uk/en
    Wikipedia, `adapter/out/wiki`). Deck data and lookup results sit between per-run markers; only

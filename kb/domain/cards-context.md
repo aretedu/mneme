@@ -2,13 +2,13 @@
 id: cards-context
 type: architecture
 title: Cards bounded context
-summary: DDD canvas of cards (core): aggregates Folder, Deck, Card, review State with its log, deck review Settings, plugin installs; schedulers as domain services; deck and card deletion events.
+summary: DDD canvas of cards (core): Folder, Deck, Card, review State with its log, review pass, deck review Settings, plugin installs; schedulers as domain services; deletion events.
 tags: [architecture, ddd, cards, aggregates]
 related: [context-map, glossary, cards-group, cards-review, cards-registry, cards-transfer, cards-content-and-plugins, optimistic-concurrency, hook-runs-after-commit]
-sources: [internal/cards/decks/domain/deck.go, internal/cards/decks/domain/visibility.go, internal/cards/decks/domain/folder.go, internal/cards/cards/domain/card.go, internal/cards/review/domain/state.go, internal/cards/review/domain/settings.go, internal/cards/review/adapter/out/postgres/repository.go, internal/cards/plugins/registry.go, internal/cards/cards.go, internal/cards/transfer/usecase/document.go]
+sources: [internal/cards/decks/domain/deck.go, internal/cards/decks/domain/visibility.go, internal/cards/decks/domain/folder.go, internal/cards/cards/domain/card.go, internal/cards/review/domain/state.go, internal/cards/review/domain/settings.go, internal/cards/review/domain/session.go, internal/cards/review/adapter/out/postgres/repository.go, internal/cards/plugins/registry.go, internal/cards/cards.go, internal/cards/transfer/usecase/document.go]
 status: active
 confidence: verified
-last_verified: 2026-12-13@73a19a0
+last_verified: 2026-12-18@99b0bb7
 ---
 # Cards bounded context
 
@@ -28,6 +28,7 @@ An aggregate is changed in one transaction and points at other aggregates only b
 | Deck | `decks.Deck`; values `Visibility`, `Origin` | name ≤200 runes, description ≤5000; `private` has no share token and no publish date, `shared` has a token, `public` has a publish date and no token (`visibility.go::SetVisibility`); `ai_locked` changes only through `PUT /api/decks/{id}/ai-lock` | folder, origin deck and author, user |
 | Card | `cards.Card`; values front and back `content.Document`, `Image` | exactly one deck of the same user (unknown deck → 422); at most one photo; sides valid against every available plugin manifest; per side ≤40 blocks, ≤200 nodes, ≤5000 characters, ≤32 KiB | deck, drive file of the photo |
 | Review state | `review.State` per user and card, with `review.LogEntry` | state and log entry are written in one transaction (`repository.go::Record`); again resets the streak and un-retires; again brings the card back in 10 minutes | card |
+| Review pass | `review.Session` per user and deck, with `review.Step` per answer | changes only under its version; ends when every card got good; undo restores the step's earlier state only while the card was not answered elsewhere since | deck, cards |
 | Deck settings | `review.Settings` per user and deck | algorithm `auto`, `fsrs`, `sm2` or `leitner`; retireAfter 0 to 20; retention 0.70 to 0.97 | deck |
 | Plugin installs | per user and plugin flag over code-defined `plugins.Manifest` values | built-ins count as installed until removed | plugin id |
 
