@@ -39,6 +39,8 @@ export type Deck = {
   updatedAt: string;
 };
 
+export type SplitPart = { id: string; name: string; folderId: string | null };
+
 export type Folder = {
   id: string;
   parentId: string | null;
@@ -155,7 +157,6 @@ export type ReviewSettings = {
   algorithms: Algorithm[];
 };
 
-export type QueueMode = "due" | "stale";
 
 export type QueueItem = {
   id: string;
@@ -166,6 +167,19 @@ export type QueueItem = {
   back: Doc;
   image: CardImage | null;
   state: ReviewState;
+};
+
+export type SessionKind = "due" | "round";
+
+export type ReviewSession = {
+  kind: SessionKind;
+  due: number;
+  new: number;
+  repeats: number;
+  reviewed: number;
+  waiting: number;
+  canUndo: boolean;
+  cards: QueueItem[];
 };
 
 export type Queue = {
@@ -579,6 +593,8 @@ export function createApi(
         request<Deck>("PUT", `/decks/${id(deckId)}/visibility`, { visibility }),
       rotateShareLink: (deckId: string) => request<Deck>("POST", `/decks/${id(deckId)}/share-link`),
       setAILock: (deckId: string, locked: boolean) => request<Deck>("PUT", `/decks/${id(deckId)}/ai-lock`, { locked }),
+      split: async (deckId: string, size: number) =>
+        (await request<{ decks: SplitPart[] }>("POST", `/decks/${id(deckId)}/split`, { size })).decks,
       exportUrl: (deckId: string) => `/api/decks/${id(deckId)}/export`,
       document: async (deckId: string): Promise<DeckDocument> => {
         const res = await exchange("GET", `/api/decks/${id(deckId)}/document`);
@@ -658,8 +674,7 @@ export function createApi(
         request<void>("PUT", `/plugins/${id(pluginId)}/installed`, { installed }),
     },
     review: {
-      queue: (deckId: string, limit: number, mode: QueueMode = "due") =>
-        request<Queue>("GET", `/review/queue?deckId=${id(deckId)}&limit=${limit}&mode=${mode}`),
+      queue: (deckId: string, limit: number) => request<Queue>("GET", `/review/queue?deckId=${id(deckId)}&limit=${limit}`),
       answer: (cardId: string, grade: Grade) =>
         request<ReviewState>("POST", `/review/cards/${id(cardId)}`, { grade }),
       stats: (deckId: string | null, days: number) => {
@@ -671,6 +686,15 @@ export function createApi(
       settings: (deckId: string) => request<ReviewSettings>("GET", `/review/settings?deckId=${id(deckId)}`),
       saveSettings: (deckId: string, input: { algorithm: Algorithm; retireAfter: number; retention: number }) =>
         request<ReviewSettings>("PUT", `/review/settings?deckId=${id(deckId)}`, input),
+      session: {
+        get: (deckId: string) => request<ReviewSession>("GET", `/review/session?deckId=${id(deckId)}`),
+        round: (deckId: string) => request<ReviewSession>("POST", `/review/session/round?deckId=${id(deckId)}`),
+        answer: (deckId: string, cardId: string, grade: Grade) =>
+          request<ReviewSession>("POST", `/review/session/answer?deckId=${id(deckId)}`, { cardId, grade }),
+        undo: (deckId: string) => request<ReviewSession>("POST", `/review/session/undo?deckId=${id(deckId)}`),
+        restart: (deckId: string) => request<ReviewSession>("POST", `/review/session/restart?deckId=${id(deckId)}`),
+        shuffle: (deckId: string) => request<ReviewSession>("POST", `/review/session/shuffle?deckId=${id(deckId)}`),
+      },
     },
     connect: {
       get: (requestId: string) => request<ConnectRequest>("GET", `/users/connect/${id(requestId)}`),

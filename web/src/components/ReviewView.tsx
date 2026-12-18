@@ -1,21 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import type { Api, Grade, QueueMode } from "../lib/api";
-import {
-  GRADES,
-  advance,
-  formatSeen,
-  gradeForKey,
-  pileDepth,
-  sessionProgress,
-  shuffleSession,
-  startSession,
-  swipeGrade,
-  type Session,
-} from "../lib/review";
+import { ApiError, type Api, type Grade, type ReviewSession } from "../lib/api";
+import { GRADES, gradeForKey, isUndoKey, pileDepth, sessionProgress, swipeGrade } from "../lib/review";
+import { ConfirmDialog } from "./DeckBrowser";
 import { DocView } from "./DocView";
 import { Icon } from "./Modal";
 
-const BATCH = 20;
 const EXIT_MS = 280;
 const SHUFFLE_MS = 900;
 
@@ -24,6 +13,13 @@ const DRAG_START = 8;
 
 type Drag = { id: number; x: number; y: number; width: number; active: boolean };
 
+const waitingNote = (n: number) => {
+  const tens = n % 100;
+  const units = n % 10;
+  if (units === 1 && tens !== 11) return `на сьогодні досить, ще ${n} картка чекає на завтра`;
+  if (units >= 2 && units <= 4 && (tens < 12 || tens > 14)) return `на сьогодні досить, ще ${n} картки чекають на завтра`;
+  return `на сьогодні досить, ще ${n} карток чекають на завтра`;
+};
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -35,12 +31,12 @@ type Props = {
 };
 
 export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
-  const [mode, setMode] = useState<QueueMode>("due");
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<ReviewSession | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [exit, setExit] = useState<"left" | "right" | null>(null);
   const [shuffling, setShuffling] = useState(false);
+  const [confirmRestart, setConfirmRestart] = useState(false);
   const shuffleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const frontRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
@@ -69,57 +65,88 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
 
   useEffect(() => () => clearTimeout(shuffleTimer.current), []);
 
-  const load = useCallback(
-    async (reviewed: number) => {
-      try {
-        const queue = await api.review.queue(deckId, BATCH, mode);
-        setSession(startSession(queue, reviewed));
-        if (queue.cards.length > 1) playShuffle();
-      } catch (e) {
-        onError(e);
-        setSession(startSession({ due: 0, new: 0, newTotal: 0, retired: 0, cards: [] }, reviewed));
-      }
-    },
-    [api, deckId, mode, onError, playShuffle],
-  );
+  const show = useCallback((next: ReviewSession) => {
+    setSession(next);
+    setRevealed(false);
+  }, []);
 
-  useEffect(() => {
-    setMode("due");
-  }, [deckId]);
+  const reload = useCallback(async () => {
+    try {
+      show(await api.review.session.get(deckId));
+    } catch (e) {
+      onError(e);
+    }
+  }, [api, deckId, onError, show]);
 
   useEffect(() => {
     setSession(null);
     setRevealed(false);
     setExit(null);
-    void load(0);
-  }, [load]);
+    void reload();
+  }, [reload]);
 
-  const current = session?.items[0];
+  const run = useCallback(
+    async (action: () => Promise<ReviewSession>) => {
+      if (busy) return;
+      setBusy(true);
+      try {
+        show(await action());
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 409) await reload();
+        else onError(e);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [busy, onError, reload, show],
+  );
+
+  const current = session?.cards[0];
 
   const answer = useCallback(
     async (grade: Grade) => {
-      if (!session || !current || busy || shuffling) return;
+      if (!current || busy || shuffling) return;
       setBusy(true);
       setExit(EXIT_SIDE[grade]);
       try {
-        await Promise.all([api.review.answer(current.id, grade), wait(reducedMotion() ? 0 : EXIT_MS)]);
-        const next = advance(session);
-        setRevealed(false);
-        if (next.items.length === 0) {
-          await load(next.reviewed);
-        } else {
-          setSession(next);
-        }
+        const [next] = await Promise.all([
+          api.review.session.answer(deckId, current.id, grade),
+          wait(reducedMotion() ? 0 : EXIT_MS),
+        ]);
+        show(next);
       } catch (e) {
-        onError(e);
+        if (e instanceof ApiError && e.status === 409) await reload();
+        else onError(e);
       } finally {
         setDx(0);
         setExit(null);
         setBusy(false);
       }
     },
-    [api, busy, current, load, onError, session, shuffling],
+    [api, busy, current, deckId, onError, reload, show, shuffling],
   );
+
+  const undo = useCallback(() => {
+    if (!session?.canUndo || shuffling) return;
+    void run(() => api.review.session.undo(deckId));
+  }, [api, deckId, run, session, shuffling]);
+
+  const checkMore = () => {
+    void run(async () => {
+      const next = await api.review.session.round(deckId);
+      if (next.cards.length > 1) playShuffle();
+      return next;
+    });
+  };
+
+  const shuffle = () => {
+    if (!session || busy) return;
+    void run(async () => {
+      const next = await api.review.session.shuffle(deckId);
+      playShuffle();
+      return next;
+    });
+  };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (busy || shuffling || (e.pointerType === "mouse" && e.button !== 0)) return;
@@ -151,17 +178,17 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
     else setDx(0);
   };
 
-  const shuffle = () => {
-    if (!session || busy) return;
-    setRevealed(false);
-    setSession(shuffleSession(session));
-    playShuffle();
-  };
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.ctrlKey || e.metaKey || e.altKey || !current || shuffling) return;
+      if (confirmRestart || shuffling) return;
+      if (isUndoKey(e)) {
+        if (!session?.canUndo) return;
+        e.preventDefault();
+        undo();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey || !current) return;
       const ownButton = e.target instanceof HTMLButtonElement && e.target.closest(".review") !== null;
       if (ownButton && (e.key === " " || e.key === "Enter")) return;
       if (!revealed && (e.key === " " || e.key === "Enter")) {
@@ -177,30 +204,43 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [revealed, answer, current, shuffling]);
+  }, [revealed, answer, current, shuffling, session, undo, confirmRestart]);
 
   if (!session) return <p className="empty">завантаження…</p>;
 
+  const undoButton = session.canUndo && (
+    <button className="link icon-only" onClick={undo} disabled={busy || shuffling} aria-label="скасувати останню відповідь" title="скасувати останню відповідь (Backspace)">
+      <Icon name="undo" size={16} />
+    </button>
+  );
+
+  const restartDialog = confirmRestart && (
+    <ConfirmDialog
+      title="Почати знову?"
+      text={`Відповіді цього проходу (${session.reviewed}) буде скасовано, а картки повернуться до стану перед ним.`}
+      confirm="почати знову"
+      onClose={() => setConfirmRestart(false)}
+      onConfirm={async () => {
+        show(await api.review.session.restart(deckId));
+        setConfirmRestart(false);
+      }}
+    />
+  );
+
   if (!current) {
     const waiting =
-      session.waiting > 0 ? (
-        <p className="muted small">
-          ліміт нових на сьогодні вичерпано, ще {session.waiting} чекають на завтра
-        </p>
+      session.kind === "due" && session.waiting > 0 ? (
+        <p className="muted small">{waitingNote(session.waiting)}</p>
       ) : null;
     if (session.reviewed === 0) {
       return (
         <div className="empty">
-          <p>{mode === "stale" ? "Ви ще не повторювали жодної картки цього набору." : "На зараз нічого повторювати."}</p>
-          {mode === "due" && waiting}
+          <p>{session.kind === "round" ? "У цьому наборі ще немає карток." : "На зараз нічого повторювати."}</p>
+          {waiting}
           <div className="empty-actions">
-            {mode === "due" ? (
-              <button className="primary" onClick={() => setMode("stale")}>
-                повторити давно не бачені
-              </button>
-            ) : (
-              <button className="ghost" onClick={() => setMode("due")}>
-                до звичайного повторення
+            {session.kind === "due" && (
+              <button className="primary" onClick={checkMore} disabled={busy}>
+                перевірити ще
               </button>
             )}
             <button className="ghost" onClick={onEmpty}>
@@ -214,26 +254,18 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
       <div className="done">
         <p className="done-title">Готово</p>
         <p className="muted">повторено: {session.reviewed}</p>
-        {mode === "due" && waiting}
-        <div className="empty-actions">
-          <button className="primary" onClick={() => void load(session.reviewed)}>
-            {mode === "stale" ? "ще давно не бачені" : "перевірити ще"}
+        {waiting}
+        <div className="empty-actions done-actions">
+          {undoButton}
+          <button className="primary" onClick={checkMore} disabled={busy}>
+            перевірити ще
           </button>
-          {mode === "due" ? (
-            <button className="ghost" onClick={() => setMode("stale")}>
-              давно не бачені
-            </button>
-          ) : (
-            <button className="ghost" onClick={() => setMode("due")}>
-              до звичайного повторення
-            </button>
-          )}
         </div>
       </div>
     );
   }
 
-  const depth = pileDepth(session.items.length);
+  const depth = pileDepth(session.due + session.new + session.repeats);
   const progress = sessionProgress(session);
   const cardClass = ["flashcard", revealed && "flipped", exit && `exit-${exit}`].filter(Boolean).join(" ");
   const pull = Math.min(1, Math.abs(dx) / 120);
@@ -241,41 +273,31 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
   return (
     <section className="review">
       <div className="review-head">
-        {mode === "due" ? (
-          <dl className="counters">
+        <dl className="counters">
+          <div className="counter">
+            <dt>залишилось</dt>
+            <dd>{session.due + session.new}</dd>
+          </div>
+          {session.repeats > 0 && (
             <div className="counter">
-              <dt>до повторення</dt>
-              <dd>{session.due}</dd>
+              <dt>не знаю</dt>
+              <dd>{session.repeats}</dd>
             </div>
-            <div className="counter">
-              <dt>нових</dt>
-              <dd>{session.fresh}</dd>
-            </div>
-          </dl>
-        ) : (
-          <dl className="counters">
-            <div className="counter">
-              <dt>давно не бачені</dt>
-              <dd>{session.due}</dd>
-            </div>
-            <div className="counter">
-              <dt>вивчені</dt>
-              <dd>{session.retired}</dd>
-            </div>
-          </dl>
-        )}
-        <div className="review-tools">
-          {mode === "stale" && (
-            <button className="mode-chip" onClick={() => setMode("due")} disabled={busy} aria-label="повернутися до звичайного повторення">
-              давно не бачені
-              <Icon name="close" size={14} />
-            </button>
           )}
-          <button className="link" onClick={shuffle} disabled={busy || shuffling || session.items.length < 2}>
+        </dl>
+        <div className="review-tools">
+          {undoButton}
+          <button className="link" onClick={shuffle} disabled={busy || shuffling || session.due + session.new + session.repeats < 2}>
             перемішати
           </button>
+          {session.canUndo && (
+            <button className="link" onClick={() => setConfirmRestart(true)} disabled={busy || shuffling}>
+              почати знову
+            </button>
+          )}
         </div>
       </div>
+      {restartDialog}
 
       <div
         className="progress"
@@ -315,7 +337,7 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
             onPointerCancel={onPointerEnd}
           >
             <span className="swipe-label again" style={{ opacity: dx < 0 ? pull : 0 }} aria-hidden>
-              ще раз
+              не знаю
             </span>
             <span className="swipe-label good" style={{ opacity: dx > 0 ? pull : 0 }} aria-hidden>
               знаю
@@ -339,7 +361,6 @@ export function ReviewView({ api, deckId, onError, onEmpty }: Props) {
                   />
                 )}
                 <DocView doc={current.front} reveal={false} className="flash-title" />
-                {mode === "stale" && <span className="face-seen">{formatSeen(current.state.reviewedAt)}</span>}
               </button>
               <button
                 ref={backRef}

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import type { Api, Card, CardInput, Deck, ReviewState } from "../lib/api";
-import { formatSeen } from "../lib/review";
 import { AnimatePresence, motion } from "motion/react";
 import { CardForm, type ImageChange } from "./CardForm";
 import { DocView } from "./DocView";
@@ -182,16 +181,13 @@ export function CardsView({ api, deckId, decks, onError }: Props) {
 }
 
 function CardReviewLine({ state, onRestore }: { state: ReviewState | undefined; onRestore: () => void }) {
-  if (!state || state.new) return null;
+  if (!state || !state.retired) return null;
   return (
     <div className="card-review">
-      {state.retired && <span className="tag retired">вивчена</span>}
-      <span className="muted small">{formatSeen(state.reviewedAt)}</span>
-      {state.retired && (
-        <button className="link small" onClick={onRestore}>
-          повернути в повторення
-        </button>
-      )}
+      <span className="tag retired">вивчена</span>
+      <button className="link small" onClick={onRestore}>
+        повернути в повторення
+      </button>
     </div>
   );
 }

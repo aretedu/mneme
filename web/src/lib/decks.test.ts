@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Deck, Folder } from "./api";
-import { canDrop, childFolders, countInside, folderDecks, folderPath, folderTree } from "./decks";
+import { canDrop, childFolders, countInside, defaultSplitSize, folderDecks, folderPath, folderTree, splitPlan } from "./decks";
 
 const folder = (id: string, parentId: string | null, name = id): Folder => ({ id, parentId, name, createdAt: "", updatedAt: "" });
 
@@ -63,5 +63,27 @@ describe("canDrop", () => {
     expect(canDrop(folders, decks, { type: "folder", id: "b" }, "a")).toBe(false);
     expect(canDrop(folders, decks, { type: "folder", id: "b" }, "d")).toBe(true);
     expect(canDrop(folders, decks, { type: "folder", id: "c" }, null)).toBe(true);
+  });
+});
+
+describe("splitPlan", () => {
+  it("counts parts and the size of the last one", () => {
+    expect(splitPlan(180, 20)).toEqual({ parts: 9, last: 20 });
+    expect(splitPlan(181, 20)).toEqual({ parts: 10, last: 1 });
+    expect(splitPlan(5, 2)).toEqual({ parts: 3, last: 1 });
+  });
+
+  it("refuses sizes the server refuses", () => {
+    expect(splitPlan(1, 1)).toBeNull();
+    expect(splitPlan(5, 0)).toBeNull();
+    expect(splitPlan(5, 5)).toBeNull();
+    expect(splitPlan(120, 2)).toBeNull();
+    expect(splitPlan(10, 2.5)).toBeNull();
+  });
+
+  it("suggests twenty cards or half of a small deck", () => {
+    expect(defaultSplitSize(180)).toBe(20);
+    expect(defaultSplitSize(9)).toBe(5);
+    expect(defaultSplitSize(2)).toBe(1);
   });
 });

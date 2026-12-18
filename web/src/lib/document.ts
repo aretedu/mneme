@@ -136,7 +136,7 @@ export function planLines(plan: DocumentPlan): string[] {
   const lines: string[] = [];
   if (plan.renamed) lines.push("назва набору зміниться");
   if (plan.descriptionChanged) lines.push("опис набору зміниться");
-  if (plan.created > 0) lines.push(`нових карток: ${plan.created}`);
+  if (plan.created > 0) lines.push(`доданих карток: ${plan.created}`);
   if (plan.updated > 0) lines.push(`змінених карток: ${plan.updated}`);
   if (plan.deleted.length > 0) lines.push(`видалених карток: ${plan.deleted.length}`);
   if (plan.imagesRemoved > 0) lines.push(`фото прибрано: ${plan.imagesRemoved}`);
